@@ -245,6 +245,24 @@ public class SequenceDiagramGraph extends AbstractGraph
     }
 
     /**
+     * Lifelines and activation bars are only linked by messages (see {@link #connect})
+     */
+    @Override
+    protected boolean isGenericEdgeAllowed(INode start, INode end)
+    {
+        return !isBetweenParticipants(start, end);
+    }
+
+    /**
+     * A message makes the activation bars it calls and returns from: its ends never go to other nodes
+     */
+    @Override
+    public boolean isReconnectable(IEdge edge)
+    {
+        return !(edge instanceof MessageEdge);
+    }
+
+    /**
      * @return true if both nodes are lifelines or activation bars
      */
     private boolean isBetweenParticipants(INode start, INode end)

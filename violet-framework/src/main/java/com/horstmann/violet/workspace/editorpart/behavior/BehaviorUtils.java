@@ -317,6 +317,31 @@ public class BehaviorUtils
     }
 
     /**
+     * Outlines, in red, the node under the mouse that refuses what is dragged over it (a link it can't take): released there,
+     * nothing changes
+     *
+     * @param g2 the diagram graphics (graph coordinates)
+     * @param node the node that refuses
+     */
+    public static void drawRefusedTarget(Graphics2D g2, INode node)
+    {
+        Point2D locationOnGraph = node.getLocationOnGraph();
+        Rectangle2D bounds = node.getBounds();
+        Rectangle2D outline = new Rectangle2D.Double(locationOnGraph.getX() - DROP_OUTLINE_GAP,
+                locationOnGraph.getY() - DROP_OUTLINE_GAP, bounds.getWidth() + 2 * DROP_OUTLINE_GAP,
+                bounds.getHeight() + 2 * DROP_OUTLINE_GAP);
+        Color oldColor = g2.getColor();
+        Stroke oldStroke = g2.getStroke();
+        g2.setColor(REFUSED_FILL_COLOR);
+        g2.fill(outline);
+        g2.setColor(REFUSED_OUTLINE_COLOR);
+        g2.setStroke(REFUSED_OUTLINE_STROKE);
+        g2.draw(outline);
+        g2.setStroke(oldStroke);
+        g2.setColor(oldColor);
+    }
+
+    /**
      * Draws a dashed violet rectangle, as the drop target
      */
     public static void drawDropOutline(Graphics2D g2, Rectangle2D outline)
@@ -331,6 +356,12 @@ public class BehaviorUtils
     }
 
     private static final double DROP_OUTLINE_GAP = 3;
+
+    private static final Color REFUSED_OUTLINE_COLOR = new Color(210, 59, 74);
+
+    private static final Color REFUSED_FILL_COLOR = new Color(210, 59, 74, 30);
+
+    private static final Stroke REFUSED_OUTLINE_STROKE = new BasicStroke(2);
 
     private static final Color DROP_OUTLINE_COLOR = new Color(0.7f, 0.4f, 0.7f);
 

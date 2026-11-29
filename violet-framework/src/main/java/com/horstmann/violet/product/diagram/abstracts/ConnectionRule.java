@@ -47,6 +47,15 @@ public record ConnectionRule(Class<? extends INode> startNodeType, Class<? exten
         {
             return false;
         }
+        return allowsEdge(prototype);
+    }
+
+    /**
+     * @param prototype one of the edge prototypes of the diagram
+     * @return true if this rule names this prototype, whatever the nodes
+     */
+    public boolean allowsEdge(IEdge prototype)
+    {
         if (this.edgePrototypes.contains(prototype))
         {
             return true;

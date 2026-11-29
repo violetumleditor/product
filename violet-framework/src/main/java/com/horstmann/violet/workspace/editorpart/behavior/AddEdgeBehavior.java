@@ -9,38 +9,35 @@ import java.awt.geom.Point2D;
 
 import javax.swing.SwingUtilities;
 
-import com.horstmann.violet.framework.dialog.DialogFactory;
-import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjector;
-import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
-import com.horstmann.violet.framework.injection.resources.ResourceBundleInjector;
-import com.horstmann.violet.framework.injection.resources.annotation.ResourceBundleBean;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.IGridSticker;
 import com.horstmann.violet.product.diagram.abstracts.Id;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
+import com.horstmann.violet.product.diagram.common.ContainerNode;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
 import com.horstmann.violet.workspace.editorpart.IEditorPartBehaviorManager;
 import com.horstmann.violet.workspace.editorpart.IEditorPartSelectionHandler;
 import com.horstmann.violet.workspace.sidebar.graphtools.GraphTool;
 import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
-import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBarMouseListener;
 
-public class AddEdgeBehavior extends AbstractEditorPartBehavior implements IGraphToolsBarMouseListener
+/**
+ * Draws a link with a link tool, from a node to another one. While the tool is selected, the node under the mouse is outlined in
+ * violet if the link may leave it ({@link IGraph#canStartEdge}), in red if not; once the link is started, the node it would reach
+ * is outlined the same way ({@link IGraph#isEdgeAllowed}). A link tool dragged onto a node is handled by
+ * {@link DropLinkToolBehavior}.
+ */
+public class AddEdgeBehavior extends AbstractEditorPartBehavior
 {
 
     public AddEdgeBehavior(IEditorPart editorPart, IGraphToolsBar graphToolsBar)
     {
-    	BeanInjector.getInjector().inject(this);
-        ResourceBundleInjector.getInjector().inject(this);
     	this.editorPart = editorPart;
         this.graph = editorPart.getGraph();
         this.grid = editorPart.getGraph().getGridSticker();
         this.selectionHandler = editorPart.getSelectionHandler();
         this.behaviorManager = editorPart.getBehaviorManager();
         this.graphToolsBar = graphToolsBar;
-        this.dragging = false;
-        graphToolsBar.addMouseListener(this);
     }
 
     @Override
@@ -80,10 +77,45 @@ public class AddEdgeBehavior extends AbstractEditorPartBehavior implements IGrap
     {
         if (!this.isLinkingInProgress)
         {
+            updateHoveredNode(this.editorPart.toGraphPoint(event.getPoint()));
             return;
         }
         this.isLinkBySeparatedClicks = true;
         repaintOnMouseMoved(event);
+    }
+
+    /**
+     * Before the link starts: remembers the node under the mouse, whether the link of the selected tool may leave it, and
+     * repaints when either changes
+     */
+    private void updateHoveredNode(Point2D mousePoint)
+    {
+        IEdge prototype = getSelectedEdgeTool();
+        INode node = prototype == null ? null : this.graph.findNodeUnderMarkers(mousePoint);
+        boolean isAccepted = node != null && this.graph.canStartEdge(prototype, node);
+        if (node instanceof ContainerNode && !isAccepted)
+        {
+            node = null; // the background of the elements in it, not a target
+        }
+        if (node != this.hoveredNode || isAccepted != this.isHoveredNodeAccepted)
+        {
+            this.hoveredNode = node;
+            this.isHoveredNodeAccepted = isAccepted;
+            this.editorPart.getSwingComponent().repaint();
+        }
+    }
+
+    /**
+     * @return the edge of the selected tool, null if a link tool isn't selected
+     */
+    private IEdge getSelectedEdgeTool()
+    {
+        GraphTool selectedTool = this.graphToolsBar.getSelectedTool();
+        if (selectedTool == null || !(selectedTool.getNodeOrEdge() instanceof IEdge))
+        {
+            return null;
+        }
+        return (IEdge) selectedTool.getNodeOrEdge();
     }
 
     @Override
@@ -159,11 +191,14 @@ public class AddEdgeBehavior extends AbstractEditorPartBehavior implements IGrap
     {
         final Point2D mousePoint = this.editorPart.toGraphPoint(event.getPoint());
         INode targetNode = graph.findNodeUnderMarkers(mousePoint);
-        this.isLinkingInProgress = (targetNode != null);
-        this.firstMousePoint = grid.snap(mousePoint);
-        this.lastMousePoint = grid.snap(mousePoint);
         GraphTool selectedTool = this.selectionHandler.getSelectedTool();
         IEdge prototype = (IEdge) selectedTool.getNodeOrEdge();
+        // No link starts from a node it can't leave (outlined in red)
+        this.isLinkingInProgress = targetNode != null && graph.canStartEdge(prototype, targetNode);
+        this.startNode = this.isLinkingInProgress ? targetNode : null;
+        this.hoveredNode = null;
+        this.firstMousePoint = grid.snap(mousePoint);
+        this.lastMousePoint = grid.snap(mousePoint);
         this.newEdge = (IEdge) prototype.clone();
         this.newEdge.setId(new Id());
     }
@@ -190,6 +225,7 @@ public class AddEdgeBehavior extends AbstractEditorPartBehavior implements IGrap
         this.isLinkingInProgress = false;
         this.isLinkBySeparatedClicks = false;
         this.newEdge = null;
+        this.startNode = null;
         
     }
 
@@ -198,11 +234,13 @@ public class AddEdgeBehavior extends AbstractEditorPartBehavior implements IGrap
         this.isLinkingInProgress = false;
         this.isLinkBySeparatedClicks = false;
         this.newEdge = null;
+        this.startNode = null;
     }
 
     /**
-     * Adds an edge at a specific location
-     * 
+     * Adds an edge at a specific location, only if the diagram allows it between the nodes found there (the node under the mouse
+     * outlined in red refuses it)
+     *
      * @param newEdge
      * @param startPoint
      * @param endPoint
@@ -211,7 +249,8 @@ public class AddEdgeBehavior extends AbstractEditorPartBehavior implements IGrap
     public boolean addEdgeAtPoints(IEdge newEdge, Point2D startPoint, Point2D endPoint)
     {
         boolean isAdded = false;
-        if (startPoint.distance(endPoint) > CONNECT_THRESHOLD)
+        if (startPoint.distance(endPoint) > CONNECT_THRESHOLD
+                && graph.isEdgeAllowed(newEdge, graph.findNodeUnderMarkers(startPoint), graph.findNodeUnderMarkers(endPoint)))
         {
             this.behaviorManager.fireBeforeAddingEdgeAtPoints(newEdge, startPoint, endPoint);
             try
@@ -253,8 +292,10 @@ public class AddEdgeBehavior extends AbstractEditorPartBehavior implements IGrap
     {
         if (!isLinkingInProgress)
         {
+            paintHoveredNode(g2);
             return;
         }
+        paintEndNode(g2);
         Color oldColor = g2.getColor();
         g2.setColor(PURPLE);
         GeneralPath path = new GeneralPath();
@@ -264,32 +305,61 @@ public class AddEdgeBehavior extends AbstractEditorPartBehavior implements IGrap
         g2.setColor(oldColor);
     }
     
-	@Override
-	public void onMouseToolClicked(GraphTool selectedTool)
-	{
-		Object obj = selectedTool.getNodeOrEdge();
-		if (obj instanceof IEdge)
-		{
-			this.dragging = true;
-		}
-	}
+    /**
+     * Before the link starts, the node under the mouse in violet if the link may leave it, in red if not; nothing once another
+     * tool is chosen, nor while a link tool dropped on a node waits for its other node (it outlines the nodes itself)
+     */
+    private void paintHoveredNode(Graphics2D g2)
+    {
+        if (this.hoveredNode == null || getSelectedEdgeTool() == null || !this.graph.getAllNodes().contains(this.hoveredNode))
+        {
+            return;
+        }
+        for (DropLinkToolBehavior aBehavior : this.behaviorManager.getBehaviors(DropLinkToolBehavior.class))
+        {
+            if (aBehavior.isLinking())
+            {
+                return;
+            }
+        }
+        paintTarget(g2, this.hoveredNode, this.isHoveredNodeAccepted);
+    }
 
-	@Override
-	public void onMouseToolDragged(MouseEvent event)
-	{
-		if (this.dragging) {
-			this.dialogFactory.showWarningDialog(noDragMessage);
-			this.dragging = false;
-		}
-	}
+    /**
+     * Once the link is started, its start node in violet, and the node under the mouse in violet if the link may reach it, in red
+     * if not
+     */
+    private void paintEndNode(Graphics2D g2)
+    {
+        if (this.startNode == null)
+        {
+            return;
+        }
+        BehaviorUtils.drawDropTarget(g2, this.startNode);
+        INode endNode = this.graph.findNodeUnderMarkers(this.lastMousePoint);
+        if (endNode == null || endNode == this.startNode)
+        {
+            return;
+        }
+        boolean isAccepted = this.graph.isEdgeAllowed(this.newEdge, this.startNode, endNode);
+        if (endNode instanceof ContainerNode && !isAccepted)
+        {
+            return;
+        }
+        paintTarget(g2, endNode, isAccepted);
+    }
 
-	@Override
-	public void onMouseToolReleased(MouseEvent event)
-	{
-		this.dragging = false;
-	}
-	
-	
+    private void paintTarget(Graphics2D g2, INode node, boolean isAccepted)
+    {
+        if (isAccepted)
+        {
+            BehaviorUtils.drawDropTarget(g2, node);
+        }
+        else
+        {
+            BehaviorUtils.drawRefusedTarget(g2, node);
+        }
+    }
 
     private static final Color PURPLE = new Color(0.7f, 0.4f, 0.7f);
 
@@ -316,14 +386,15 @@ public class AddEdgeBehavior extends AbstractEditorPartBehavior implements IGrap
     private boolean isLinkBySeparatedClicks = false;
 
     private IEdge newEdge = null;
-    
-    private boolean dragging;
-    
-    @InjectedBean
-    private DialogFactory dialogFactory;
-    
-    @ResourceBundleBean(key = "addedge.properties.no_drag_message")
-    private String noDragMessage;
+
+    /** The node the link being drawn leaves */
+    private INode startNode = null;
+
+    /** Before the link starts, the node under the mouse */
+    private INode hoveredNode = null;
+
+    /** True if the link of the selected tool may leave the node under the mouse */
+    private boolean isHoveredNodeAccepted = false;
 
 
 }

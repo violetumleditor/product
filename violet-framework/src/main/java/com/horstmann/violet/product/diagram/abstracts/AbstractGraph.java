@@ -900,6 +900,76 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
         return Collections.emptyList();
     }
 
+    @Override
+    public boolean isEdgeAllowed(IEdge edge, INode start, INode end)
+    {
+        if (start == null || end == null || start instanceof MarkerNode || end instanceof MarkerNode)
+        {
+            return false;
+        }
+        if (edge instanceof GenericEdge)
+        {
+            return isGenericEdgeAllowed(start, end);
+        }
+        IEdge prototype = getPrototypeOf(edge);
+        return prototype != null && getEdgePrototypes(start, end).contains(prototype);
+    }
+
+    @Override
+    public boolean canStartEdge(IEdge edge, INode start)
+    {
+        if (start == null || start instanceof MarkerNode)
+        {
+            return false;
+        }
+        if (edge instanceof GenericEdge)
+        {
+            return true;
+        }
+        IEdge prototype = getPrototypeOf(edge);
+        if (prototype == null || isCommonNode(start))
+        {
+            return false;
+        }
+        for (ConnectionRule aRule : getConnectionRules())
+        {
+            if (aRule.startNodeType().isInstance(start) && aRule.allowsEdge(prototype))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @param start the start node, not a marker
+     * @param end the end node, not a marker
+     * @return true if a generic edge may link both nodes: always by default (see {@link GenericEdge})
+     */
+    protected boolean isGenericEdgeAllowed(INode start, INode end)
+    {
+        return true;
+    }
+
+    /**
+     * Tells which prototype of this diagram an edge is made from, to apply the rules of that prototype
+     *
+     * @param edge an edge of this diagram, or a copy of one of its prototypes
+     * @return the first prototype of the same class; null if there is none. A diagram whose prototypes share a class tells
+     *         them apart by their properties.
+     */
+    protected IEdge getPrototypeOf(IEdge edge)
+    {
+        for (IEdge aPrototype : getEdgePrototypes())
+        {
+            if (aPrototype.getClass().equals(edge.getClass()))
+            {
+                return aPrototype;
+            }
+        }
+        return null;
+    }
+
     private boolean isAllowedByRules(IEdge prototype, INode start, INode end)
     {
         for (ConnectionRule aRule : getConnectionRules())

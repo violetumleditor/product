@@ -72,6 +72,29 @@ public class UseCaseDiagramGraph extends AbstractGraph
         return CONNECTION_RULES;
     }
 
+    /**
+     * The four edges share one class: told apart by their look, as the user sees them. Dotted: include or extend, which follow
+     * the same rules; a white triangle: generalization; else communication.
+     */
+    @Override
+    protected IEdge getPrototypeOf(IEdge edge)
+    {
+        if (!(edge instanceof UseCaseRelationshipEdge))
+        {
+            return super.getPrototypeOf(edge);
+        }
+        UseCaseRelationshipEdge relationship = (UseCaseRelationshipEdge) edge;
+        if (LineStyle.DOTTED.equals(relationship.getLineStyle()))
+        {
+            return EXTEND;
+        }
+        if (ArrowHead.TRIANGLE.equals(relationship.getEndArrowHead()))
+        {
+            return GENERALIZATION;
+        }
+        return COMMUNICATION;
+    }
+
     private static final List<INode> NODE_PROTOTYPES = new ArrayList<INode>();
 
     private static final List<IEdge> EDGE_PROTOTYPES = new ArrayList<IEdge>();

@@ -34,7 +34,7 @@ public class GrabberUtils
     {
         Color oldColor = g2.getColor();
         g2.setColor(GrabberUtils.PURPLE);
-        g2.fill(new Rectangle2D.Double(x - GrabberUtils.GRABBER_WIDTH / 2, y - GrabberUtils.GRABBER_WIDTH / 2, GrabberUtils.GRABBER_WIDTH, GrabberUtils.GRABBER_WIDTH));
+        g2.fill(new Rectangle2D.Double(x - GrabberUtils.GRABBER_WIDTH / 2.0, y - GrabberUtils.GRABBER_WIDTH / 2.0, GrabberUtils.GRABBER_WIDTH, GrabberUtils.GRABBER_WIDTH));
         g2.setColor(oldColor);
     }
 
@@ -60,7 +60,7 @@ public class GrabberUtils
     {
         Color oldColor = g2.getColor();
         g2.setColor(GrabberUtils.GRAY);
-        g2.fill(new Rectangle2D.Double(x - GrabberUtils.GRABBER_WIDTH / 2, y - GrabberUtils.GRABBER_WIDTH / 2, GrabberUtils.GRABBER_WIDTH, GrabberUtils.GRABBER_WIDTH));
+        g2.fill(new Rectangle2D.Double(x - GrabberUtils.GRABBER_WIDTH / 2.0, y - GrabberUtils.GRABBER_WIDTH / 2.0, GrabberUtils.GRABBER_WIDTH, GrabberUtils.GRABBER_WIDTH));
         g2.setColor(oldColor);
     }
     
@@ -287,6 +287,75 @@ public class GrabberUtils
         g2.setColor(oldColor);
     }
 
+    /**
+     * Draws an end of the selected edge, which can be dragged to another node: a small white diamond bordered in violet, so that
+     * each shape has one meaning (square: resize a node, circle: transition point, diamond: end of an edge; user's choice among
+     * mockups); under the mouse (or dragged), larger, filled with the color, in a halo of it. Its size is the same on screen
+     * whatever the zoom.
+     *
+     * @param g2 the diagram graphics (graph coordinates, scaled by the zoom)
+     * @param p the end of the edge
+     * @param zoom the zoom factor of the editor
+     * @param hovered true if the mouse is on it, or if it is dragged
+     * @param color the color of the handle: violet, red while dragged over a node that refuses the edge; null for violet
+     */
+    public static void drawEdgeEndHandle(Graphics2D g2, Point2D p, double zoom, boolean hovered, Color color)
+    {
+        Color handleColor = color == null ? PURPLE : color;
+        Color oldColor = g2.getColor();
+        Stroke oldStroke = g2.getStroke();
+        if (hovered)
+        {
+            drawHalo(g2, p, EDGE_END_HALO_DIAMETER / zoom,
+                    new Color(handleColor.getRed(), handleColor.getGreen(), handleColor.getBlue(), 70));
+        }
+        Path2D diamond = createDiamond(p, (hovered ? HOVERED_EDGE_END_RADIUS : EDGE_END_RADIUS) / zoom);
+        g2.setColor(hovered ? handleColor : Color.WHITE);
+        g2.fill(diamond);
+        g2.setColor(hovered ? Color.WHITE : handleColor);
+        g2.setStroke(new BasicStroke((float) (EDGE_END_BORDER / zoom), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g2.draw(diamond);
+        g2.setStroke(oldStroke);
+        g2.setColor(oldColor);
+    }
+
+    /**
+     * @param radius half of a diagonal
+     * @return a square standing on a corner, centered on the point
+     */
+    private static Path2D createDiamond(Point2D p, double radius)
+    {
+        Path2D diamond = new Path2D.Double();
+        diamond.moveTo(p.getX(), p.getY() - radius);
+        diamond.lineTo(p.getX() + radius, p.getY());
+        diamond.lineTo(p.getX(), p.getY() + radius);
+        diamond.lineTo(p.getX() - radius, p.getY());
+        diamond.closePath();
+        return diamond;
+    }
+
+    /**
+     * Draws where a dragged end of an edge was: a dashed gray diamond, the place it goes back to if released where it can't go
+     *
+     * @param g2 the diagram graphics (graph coordinates, scaled by the zoom)
+     * @param p the former end of the edge
+     * @param zoom the zoom factor of the editor
+     */
+    public static void drawFormerEdgeEnd(Graphics2D g2, Point2D p, double zoom)
+    {
+        Color oldColor = g2.getColor();
+        Stroke oldStroke = g2.getStroke();
+        Path2D ring = createDiamond(p, EDGE_END_RADIUS / zoom);
+        g2.setColor(new Color(255, 255, 255, 180));
+        g2.fill(ring);
+        g2.setColor(GRAY);
+        g2.setStroke(new BasicStroke((float) (EDGE_END_BORDER / zoom), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10,
+                new float[] { (float) (3 / zoom), (float) (2 / zoom) }, 0));
+        g2.draw(ring);
+        g2.setStroke(oldStroke);
+        g2.setColor(oldColor);
+    }
+
     private static void drawHalo(Graphics2D g2, Point2D p, double diameter, Color color)
     {
         g2.setColor(color);
@@ -312,6 +381,16 @@ public class GrabberUtils
 
     /** Length on screen of the head of that arrow */
     private static final double ROTATION_ARROW_HEAD = 5;
+
+    /** Half of a diagonal, on screen, of the diamond at an end of the selected edge */
+    private static final double EDGE_END_RADIUS = 6;
+
+    /** Half of a diagonal, on screen, of that diamond under the mouse, or dragged */
+    private static final double HOVERED_EDGE_END_RADIUS = 8;
+
+    private static final double EDGE_END_HALO_DIAMETER = 30;
+
+    private static final double EDGE_END_BORDER = 2;
 
     private static final double SEGMENT_HANDLE_LENGTH = 16;
 

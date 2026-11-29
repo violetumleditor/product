@@ -270,7 +270,7 @@ public class SelectByClickBehavior extends AbstractEditorPartBehavior
     				Point2D center = new Point2D.Double(rect.getCenterX(), rect.getCenterY());
     				GrabberUtils.drawResizeHandle(g2, center, zoom, false);
     			});
-    		} else {
+    		} else if (!isShownByReconnectHandles(element)) {
     			// Regular purple squares for non-resizable nodes/edges
     			List<Point2D> selectionPoints = element.getSelectionPoints();
     			selectionPoints.forEach(p -> GrabberUtils.drawPurpleGrabber(g2, p));
@@ -284,6 +284,21 @@ public class SelectByClickBehavior extends AbstractEditorPartBehavior
     			});
     		}
         }
+    }
+
+    /**
+     * @return true for an edge whose ends already show the handles that move them to another node (a square there would hide them)
+     */
+    private boolean isShownByReconnectHandles(ISelectable element)
+    {
+        for (ReconnectEdgeBehavior aBehavior : this.editorPart.getBehaviorManager().getBehaviors(ReconnectEdgeBehavior.class))
+        {
+            if (aBehavior.isShowingEndsOf(element))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private IEditorPart editorPart;

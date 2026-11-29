@@ -72,73 +72,7 @@ public class UndoRedoOnAddBehavior extends AbstractEditorPartBehavior
     @Override
     public void afterAddingNodeAtPoint(final INode node, final Point2D location)
     {
-        List<INode> nodesOnGraphAfterAction = new ArrayList<INode>(this.editorPart.getGraph().getAllNodes());
-        List<IEdge> edgesOnGraphAfterAction = new ArrayList<IEdge>(this.editorPart.getGraph().getAllEdges());
-
-        List<INode> nodesReallyAdded = new ArrayList<INode>();
-        nodesReallyAdded.addAll(nodesOnGraphAfterAction);
-        nodesReallyAdded.removeAll(this.nodesOnGraphBeforeAdd);
-        
-        List<IEdge> edgesReallyAdded = new ArrayList<IEdge>();
-        edgesReallyAdded.addAll(edgesOnGraphAfterAction);
-        edgesReallyAdded.removeAll(this.edgesOnGraphBeforeAdd);
-        
-        this.compoundBehavior.startHistoryCapture();
-        CompoundEdit capturedEdit = this.compoundBehavior.getCurrentCapturedEdit();
-
-        for (final INode aSelectedNode : nodesReallyAdded)
-        {
-            
-            
-            UndoableEdit edit = new AbstractUndoableEdit()
-            {
-                @Override
-                public void undo() throws CannotUndoException
-                {
-                    IGraph graph = editorPart.getGraph();
-                    graph.removeNode(aSelectedNode);
-                    super.undo();
-                }
-
-                @Override
-                public void redo() throws CannotRedoException
-                {
-                    super.redo();
-                    IGraph graph = editorPart.getGraph();
-                    graph.addNode(aSelectedNode, aSelectedNode.getLocationOnGraph());
-                }
-            };
-            capturedEdit.addEdit(edit);
-        }
-        
-        for (final IEdge aSelectedEdge : edgesReallyAdded)
-        {
-            UndoableEdit edit = new AbstractUndoableEdit()
-            {
-                @Override
-                public void undo() throws CannotUndoException
-                {
-                    IGraph graph = editorPart.getGraph();
-                    graph.removeEdge(aSelectedEdge);
-                    super.undo();
-                }
-
-                @Override
-                public void redo() throws CannotRedoException
-                {
-                    super.redo();
-                    IGraph graph = editorPart.getGraph();
-                    graph.connect(aSelectedEdge, aSelectedEdge.getStartNode(), aSelectedEdge.getStartLocation(), aSelectedEdge.getEndNode(), aSelectedEdge.getEndLocation());
-                }
-            };
-            capturedEdit.addEdit(edit);
-        }
-
-        
-        
-        this.compoundBehavior.stopHistoryCapture();
-        this.nodesOnGraphBeforeAdd.clear();
-        this.edgesOnGraphBeforeAdd.clear();
+        recordChanges();
     }
 
     @Override
@@ -153,74 +87,114 @@ public class UndoRedoOnAddBehavior extends AbstractEditorPartBehavior
     @Override
     public void afterAddingEdgeAtPoints(final IEdge edge, final Point2D startPoint, final Point2D endPoint)
     {
-        List<INode> nodesOnGraphAfterAction = new ArrayList<INode>(this.editorPart.getGraph().getAllNodes());
-        List<IEdge> edgesOnGraphAfterAction = new ArrayList<IEdge>(this.editorPart.getGraph().getAllEdges());
-
-        List<INode> nodesReallyAdded = new ArrayList<INode>();
-        nodesReallyAdded.addAll(nodesOnGraphAfterAction);
-        nodesReallyAdded.removeAll(this.nodesOnGraphBeforeAdd);
-        
-        List<IEdge> edgesReallyAdded = new ArrayList<IEdge>();
-        edgesReallyAdded.addAll(edgesOnGraphAfterAction);
-        edgesReallyAdded.removeAll(this.edgesOnGraphBeforeAdd);
-        
-        this.compoundBehavior.startHistoryCapture();
-        CompoundEdit capturedEdit = this.compoundBehavior.getCurrentCapturedEdit();
-
-        for (final INode aSelectedNode : nodesReallyAdded)
-        {
-            
-            
-            UndoableEdit edit = new AbstractUndoableEdit()
-            {
-                @Override
-                public void undo() throws CannotUndoException
-                {
-                    IGraph graph = editorPart.getGraph();
-                    graph.removeNode(aSelectedNode);
-                    super.undo();
-                }
-
-                @Override
-                public void redo() throws CannotRedoException
-                {
-                    super.redo();
-                    IGraph graph = editorPart.getGraph();
-                    graph.addNode(aSelectedNode, aSelectedNode.getLocationOnGraph());
-                }
-            };
-            capturedEdit.addEdit(edit);
-        }
-        
-        for (final IEdge aSelectedEdge : edgesReallyAdded)
-        {
-            UndoableEdit edit = new AbstractUndoableEdit()
-            {
-                @Override
-                public void undo() throws CannotUndoException
-                {
-                    IGraph graph = editorPart.getGraph();
-                    graph.removeEdge(aSelectedEdge);
-                    super.undo();
-                }
-
-                @Override
-                public void redo() throws CannotRedoException
-                {
-                    super.redo();
-                    IGraph graph = editorPart.getGraph();
-                    graph.connect(aSelectedEdge, aSelectedEdge.getStartNode(), aSelectedEdge.getStartLocation(), aSelectedEdge.getEndNode(), aSelectedEdge.getEndLocation());
-                }
-            };
-            capturedEdit.addEdit(edit);
-        }
-
-        
-        
-        this.compoundBehavior.stopHistoryCapture();
-        this.nodesOnGraphBeforeAdd.clear();
-        this.edgesOnGraphBeforeAdd.clear();
+        recordChanges();
     }
 
+    /**
+     * Records, as one step to undo, the nodes and edges added since the before event, and the edges removed meanwhile: an edge
+     * replaced when one of its ends goes to another node. Nothing if nothing changed.
+     */
+    private void recordChanges()
+    {
+        IGraph graph = this.editorPart.getGraph();
+        List<IEdge> edgesOnGraphAfterAction = new ArrayList<IEdge>(graph.getAllEdges());
+        List<INode> nodesReallyAdded = new ArrayList<INode>(graph.getAllNodes());
+        nodesReallyAdded.removeAll(this.nodesOnGraphBeforeAdd);
+        List<IEdge> edgesReallyAdded = new ArrayList<IEdge>(edgesOnGraphAfterAction);
+        edgesReallyAdded.removeAll(this.edgesOnGraphBeforeAdd);
+        List<IEdge> edgesReallyRemoved = new ArrayList<IEdge>(this.edgesOnGraphBeforeAdd);
+        edgesReallyRemoved.removeAll(edgesOnGraphAfterAction);
+        this.nodesOnGraphBeforeAdd.clear();
+        this.edgesOnGraphBeforeAdd.clear();
+        if (nodesReallyAdded.isEmpty() && edgesReallyAdded.isEmpty() && edgesReallyRemoved.isEmpty())
+        {
+            return;
+        }
+
+        this.compoundBehavior.startHistoryCapture();
+        CompoundEdit capturedEdit = this.compoundBehavior.getCurrentCapturedEdit();
+        // Undone in the reverse order: the added elements go first, then the removed edges come back
+        for (IEdge anEdge : edgesReallyRemoved)
+        {
+            capturedEdit.addEdit(createEdgeEdit(anEdge, false));
+        }
+        for (INode aNode : nodesReallyAdded)
+        {
+            capturedEdit.addEdit(createAddedNodeEdit(aNode));
+        }
+        for (IEdge anEdge : edgesReallyAdded)
+        {
+            capturedEdit.addEdit(createEdgeEdit(anEdge, true));
+        }
+        this.compoundBehavior.stopHistoryCapture();
+    }
+
+    private UndoableEdit createAddedNodeEdit(final INode node)
+    {
+        return new AbstractUndoableEdit()
+        {
+            @Override
+            public void undo() throws CannotUndoException
+            {
+                editorPart.getGraph().removeNode(node);
+                super.undo();
+            }
+
+            @Override
+            public void redo() throws CannotRedoException
+            {
+                super.redo();
+                editorPart.getGraph().addNode(node, node.getLocationOnGraph());
+            }
+        };
+    }
+
+    /**
+     * @param isAdded true for an edge added by the action, false for an edge it removed
+     */
+    private UndoableEdit createEdgeEdit(final IEdge edge, final boolean isAdded)
+    {
+        return new AbstractUndoableEdit()
+        {
+            @Override
+            public void undo() throws CannotUndoException
+            {
+                if (isAdded)
+                {
+                    removeEdge(edge);
+                }
+                else
+                {
+                    putEdgeBack(edge);
+                }
+                super.undo();
+            }
+
+            @Override
+            public void redo() throws CannotRedoException
+            {
+                super.redo();
+                if (isAdded)
+                {
+                    putEdgeBack(edge);
+                }
+                else
+                {
+                    removeEdge(edge);
+                }
+            }
+        };
+    }
+
+    private void removeEdge(IEdge edge)
+    {
+        this.editorPart.getGraph().removeEdge(edge);
+    }
+
+    private void putEdgeBack(IEdge edge)
+    {
+        this.editorPart.getGraph().connect(edge, edge.getStartNode(), edge.getStartLocation(), edge.getEndNode(),
+                edge.getEndLocation());
+    }
 
 }

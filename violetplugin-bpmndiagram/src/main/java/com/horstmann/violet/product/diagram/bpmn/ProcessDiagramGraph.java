@@ -83,6 +83,23 @@ public class ProcessDiagramGraph extends AbstractGraph
     }
 
     /**
+     * Same refusals as {@link #connect}, for a link tool dropped on a node or a moved end of a flow
+     */
+    @Override
+    public boolean isEdgeAllowed(IEdge edge, INode start, INode end)
+    {
+        if (edge instanceof ProcessSequenceFlowEdge && end instanceof ProcessStartEventNode)
+        {
+            return false;
+        }
+        if (edge instanceof ProcessMessageFlowEdge && end instanceof ProcessEndEventNode)
+        {
+            return false;
+        }
+        return super.isEdgeAllowed(edge, start, end);
+    }
+
+    /**
      * Where both a sequence flow and a message flow fit (two tasks...), BPMN tells which one: a sequence flow inside a pool, a
      * message flow between two pools. So the link is drawn without a choice.
      */

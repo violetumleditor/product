@@ -50,6 +50,45 @@ public interface IGraph
      */
     public abstract List<IEdge> getEdgePrototypes(INode start, INode end);
 
+    /**
+     * Tells, without changing anything, whether an edge of the same kind as the given one may link both nodes: by the rules of
+     * the diagram for its own edges (see {@link #getEdgePrototypes(INode, INode)}), any nodes for a generic edge, never a marker.
+     * The links made by the user (a link tool dropped on a node, a moved end) go through it, so that they never break
+     * the rules of UML or BPMN. {@link #connect} may still refuse what only a node can tell (a loop on some nodes).
+     *
+     * @param edge an edge, or a copy of a prototype; it isn't changed
+     * @param start the start node
+     * @param end the end node, maybe the start node itself
+     * @return true if such an edge may go from start to end
+     */
+    public default boolean isEdgeAllowed(IEdge edge, INode start, INode end)
+    {
+        return false;
+    }
+
+    /**
+     * Tells, without changing anything, whether an edge of the same kind as the given one may leave this node, whatever node it
+     * reaches: a link tool dropped on a node starts a link from it only if so.
+     *
+     * @param edge an edge, or a copy of a prototype; it isn't changed
+     * @param start the start node
+     * @return true if at least one rule of the diagram lets such an edge leave this node
+     */
+    public default boolean canStartEdge(IEdge edge, INode start)
+    {
+        return false;
+    }
+
+    /**
+     * @param edge an edge of this graph
+     * @return true if the user may move its start or its end to another node (see {@link #isEdgeAllowed}); false for the
+     *         edges whose ends make other elements (the messages of a sequence diagram create and size activation bars)
+     */
+    public default boolean isReconnectable(IEdge edge)
+    {
+        return true;
+    }
+
 
     /**
      * Gets ALL the nodes of this graph.

@@ -42,6 +42,8 @@ import com.horstmann.violet.workspace.editorpart.IEditorPartBehaviorManager;
 import com.horstmann.violet.workspace.editorpart.behavior.AddContainerByFrameBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.AddEdgeBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.AddNodeBehavior;
+import com.horstmann.violet.workspace.editorpart.behavior.DropLinkToolBehavior;
+import com.horstmann.violet.workspace.editorpart.behavior.ReconnectEdgeBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.RotateNodeBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.EditTextInPlaceBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.HighlightHoveredElementBehavior;
@@ -184,6 +186,10 @@ public class Workspace implements IWorkspace
             behaviorManager.addBehavior(new EditButtonBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
             // Right after, for the same reason: it consumes the gestures started on its handle
             behaviorManager.addBehavior(new AddEdgeByDragBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
+            // Then, as it consumes the presses while a link tool dropped on a node waits for the other node
+            behaviorManager.addBehavior(new DropLinkToolBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
+            // Then, for the same reason: it consumes the gestures started on an end of the selected edge
+            behaviorManager.addBehavior(new ReconnectEdgeBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
             // Then, for the same reason: it consumes the gestures started on the handle that turns a free text
             behaviorManager.addBehavior(new RotateNodeBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar(),
                     this.getGraphFile()));
