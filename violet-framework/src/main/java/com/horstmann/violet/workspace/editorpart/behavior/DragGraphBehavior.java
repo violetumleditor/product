@@ -44,8 +44,8 @@ import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBarListener;
  * With the navigation tool, a plain drag moves the view wherever it starts, even on an element: its gestures are consumed, so the
  * elements and the selection stay as they are. The cursor is then an open hand until the diagram is held.
  * <p>
- * While the diagram is held, the mouse cursor is a closed hand (a touch screen shows none). Once released, the view
- * keeps going for a while (inertia). A double tap without moving still shows the node choice of AddNodeByTapBehavior. Comes
+ * While the diagram is held, the mouse cursor is a closed hand (a touch screen shows none). Once released on a touch screen,
+ * the view keeps going for a while (inertia); with a mouse, it stops at once. A double tap without moving still shows the node choice of AddNodeByTapBehavior. Comes
  * before AddNodeByTapBehavior in the behaviors, as that one consumes the second press, made on its "+".
  */
 public class DragGraphBehavior extends AbstractEditorPartBehavior
@@ -389,6 +389,10 @@ public class DragGraphBehavior extends AbstractEditorPartBehavior
 
     private void startInertia(MouseEvent event)
     {
+        if (!this.launchingPreferences.isTouchScreen())
+        {
+            return; // with a mouse, the view stops where it is released: going on would only look slow
+        }
         Deque<long[]> samples = getSamples();
         if (samples.size() < 2 || event.getWhen() - samples.getLast()[0] > INERTIA_MAX_PAUSE)
         {
