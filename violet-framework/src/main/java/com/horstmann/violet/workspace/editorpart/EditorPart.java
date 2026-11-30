@@ -36,10 +36,9 @@ import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
 import java.awt.event.MouseWheelEvent;
 import java.awt.event.MouseWheelListener;
-import java.awt.geom.AffineTransform;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
-import java.awt.image.BufferedImage;
+import java.beans.PropertyChangeEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -58,6 +57,7 @@ import com.horstmann.violet.framework.theme.ITheme;
 import com.horstmann.violet.framework.util.KeyModifierUtil;
 import com.horstmann.violet.framework.theme.ThemeManager;
 import com.horstmann.violet.product.diagram.abstracts.GeometryCache;
+import com.horstmann.violet.product.diagram.abstracts.IColorable;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.ISelectable;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
@@ -88,6 +88,9 @@ public class EditorPart extends JPanel implements IEditorPart
             public void mousePressed(MouseEvent event)
             {
                 isMousePressed = true;
+                pressPoint = event.getPoint();
+                isGraphChangedAside = false;
+                isGraphChangeNotified = false;
                 getViewAnimation().stop();
                 revision++;
                 behaviorManager.fireOnMousePressed(event);
@@ -97,7 +100,15 @@ public class EditorPart extends JPanel implements IEditorPart
             public void mouseReleased(MouseEvent event)
             {
                 revision++;
-                behaviorManager.fireOnMouseReleased(event);
+                isDispatchingRelease = true;
+                try
+                {
+                    behaviorManager.fireOnMouseReleased(event);
+                }
+                finally
+                {
+                    isDispatchingRelease = false;
+                }
                 revision++;
                 isMousePressed = false;
                 stopMoving();
@@ -134,9 +145,23 @@ public class EditorPart extends JPanel implements IEditorPart
         {
             public void mouseDragged(MouseEvent event)
             {
-                revision++;
-                behaviorManager.fireOnMouseDragged(event);
-                revision++;
+                // The graph as it is before this step: what a gesture that changes nothing keeps drawn, see startMoving
+                revisionBeforeDrag = revision;
+                if (!isMoving)
+                {
+                    rememberElementsBeforeGesture();
+                }
+                isDispatchingDrag = true;
+                try
+                {
+                    revision++;
+                    behaviorManager.fireOnMouseDragged(event);
+                    revision++;
+                }
+                finally
+                {
+                    isDispatchingDrag = false;
+                }
                 updateDrawingArea();
             }
 
@@ -432,8 +457,7 @@ public class EditorPart extends JPanel implements IEditorPart
         setPreferredSize(area.getSize());
         viewport.setViewSize(area.getSize());
         viewport.setViewPosition(viewPosition);
-        invalidate();
-        repaint();
+        repaintView();
         if (isOriginChanged)
         {
             firePropertyChange(DRAWING_AREA_PROPERTY, null, getDrawingArea());
@@ -759,6 +783,24 @@ public class EditorPart extends JPanel implements IEditorPart
         return getComponentCount() < 2; // the toolbar of the in-place text editor may lie on its text
     }
 
+    /**
+     * Repaints after a move of the visible part or a change of the drawing area, which change nothing in the graph: its drawing
+     * is kept (see {@link #repaint(long, int, int, int, int)}), only what comes into view is drawn
+     */
+    public void repaintView()
+    {
+        invalidate();
+        this.overlayRepaintDepth++;
+        try
+        {
+            repaint();
+        }
+        finally
+        {
+            this.overlayRepaintDepth--;
+        }
+    }
+
     @Override
     protected void paintComponent(Graphics g)
     {
@@ -777,23 +819,31 @@ public class EditorPart extends JPanel implements IEditorPart
         {
             Predicate<Object> isMoving = getMovingElementsFilter();
             Graphics2D diagramGraphics;
-            if (isMoving != null)
+            if (isMoving != null && isMoving != NOTHING_CHANGES)
             {
-                // During a drag: what doesn't move comes from an image drawn once, only the moving elements are drawn again
-                paintStaticLayer(g2, theme, isMoving);
-                diagramGraphics = getDiagramGraphics(g2, theme, false);
-                if (isMoving != NOTHING_CHANGES)
+                // During a drag: what doesn't move comes from an image drawn once, only the moving elements are drawn again,
+                // with the geometry the drawing area has just measured after this step (same state of the graph)
+                GeometryCache.begin(getGeometrySnapshot());
+                try
                 {
+                    paintStaticLayer(g2, theme, isMoving);
+                    diagramGraphics = getDiagramGraphics(g2, theme, false);
                     this.graph.draw(diagramGraphics, isMoving);
+                }
+                finally
+                {
+                    GeometryCache.end();
                 }
             }
             else
             {
-                this.staticLayer = null;
+                // A gesture that changes nothing (drag of the view, lasso, link followed by the mouse) shows the graph as it was
+                // at its start
+                long drawnRevision = getDrawnRevision();
                 GeometryCache.begin(getGeometrySnapshot());
                 try
                 {
-                    if (paintCachedDiagram(g2, theme))
+                    if (paintCachedDiagram(g2, theme, drawnRevision))
                     {
                         diagramGraphics = getDiagramGraphics(g2, theme, false);
                     }
@@ -830,8 +880,25 @@ public class EditorPart extends JPanel implements IEditorPart
         if (this.overlayRepaintDepth == 0)
         {
             this.revision++;
+            if (!this.isDispatchingDrag)
+            {
+                // Changed from elsewhere (keyboard, timer) during a gesture that changes nothing: shown as it is now
+                this.isRevisionFrozen = false;
+                // A change beyond what the gesture told, see stopMoving (the behaviors repaint at the release to show their
+                // handles again)
+                this.isGraphChangedAside |= this.isMoving && !this.isDispatchingRelease;
+            }
         }
         super.repaint(tm, x, y, width, height);
+    }
+
+    /**
+     * @return the state of the graph to draw: the current one, or the one at the start of the current gesture if it changes nothing
+     *         in the graph (see {@link #startMoving(Collection, Collection)}), whatever the repaints asked meanwhile
+     */
+    private long getDrawnRevision()
+    {
+        return this.isRevisionFrozen ? this.frozenRevision : this.revision;
     }
 
     /**
@@ -840,79 +907,35 @@ public class EditorPart extends JPanel implements IEditorPart
      */
     private GeometryCache.Snapshot getGeometrySnapshot()
     {
-        if (this.geometrySnapshot == null || this.geometrySnapshotRevision != this.revision)
+        long drawnRevision = getDrawnRevision();
+        if (this.geometrySnapshot == null || this.geometrySnapshotRevision != drawnRevision)
         {
             this.geometrySnapshot = GeometryCache.newSnapshot();
-            this.geometrySnapshotRevision = this.revision;
+            this.geometrySnapshotRevision = drawnRevision;
         }
         return this.geometrySnapshot;
     }
 
     /**
-     * Paints the background, the grid and the graph from an image of the view, drawn again only when the graph may have changed
-     * (or the view, the zoom, the theme): a halo or a handle following the mouse is then painted upon a copy of it
+     * Paints the background, the grid and the graph from tiles kept while the graph stays the same (and the zoom, the theme):
+     * a halo or a handle following the mouse is painted upon them, and a move of the view only draws what comes into view
      *
      * @param g2 the graphics of this component, left unchanged
-     * @return false if nothing was painted: the graph is then drawn directly (a part of the view only, as while scrolling, or
-     *         an in-place text box on it, or the optimizations turned off)
+     * @param drawnRevision the state of the graph shown
+     * @return false if nothing was painted: the graph is then drawn directly (an in-place text box on it, or the optimizations
+     *         turned off)
      */
-    private boolean paintCachedDiagram(Graphics2D g2, ITheme theme)
+    private boolean paintCachedDiagram(Graphics2D g2, ITheme theme, long drawnRevision)
     {
         JViewport viewport = getViewport();
         if (viewport == null || !GeometryCache.isEnabled() || getComponentCount() > 0)
         {
-            this.diagramImage = null;
+            this.tiles.clear();
             return false;
         }
-        Rectangle visible = viewport.getViewRect();
-        AffineTransform baseTransform = g2.getTransform();
-        Rectangle deviceArea = baseTransform.createTransformedShape(visible).getBounds();
-        if (deviceArea.isEmpty())
-        {
-            return false;
-        }
-        List<Object> key = Arrays.asList(new Point(this.origin), this.zoom, visible, baseTransform, theme, this.graph, this.revision);
-        if (this.diagramImage == null || !key.equals(this.diagramImageKey))
-        {
-            Rectangle clip = g2.getClipBounds();
-            if (clip == null || !clip.contains(visible))
-            {
-                // Only a part is painted: the image would not be whole
-                this.diagramImage = null;
-                return false;
-            }
-            BufferedImage image = this.diagramImage;
-            if (image == null || image.getWidth() != deviceArea.width || image.getHeight() != deviceArea.height)
-            {
-                // Opaque: the background covers it whole, and an opaque image is copied faster
-                image = new BufferedImage(deviceArea.width, deviceArea.height, BufferedImage.TYPE_INT_RGB);
-            }
-            Graphics2D imageGraphics = image.createGraphics();
-            try
-            {
-                imageGraphics.translate(-deviceArea.x, -deviceArea.y);
-                imageGraphics.transform(baseTransform);
-                imageGraphics.setClip(visible);
-                this.graph.draw(getDiagramGraphics(imageGraphics, theme, true));
-            }
-            finally
-            {
-                imageGraphics.dispose();
-            }
-            this.diagramImage = image;
-            this.diagramImageKey = key;
-        }
-        Graphics2D copyGraphics = (Graphics2D) g2.create();
-        try
-        {
-            copyGraphics.setTransform(new AffineTransform());
-            copyGraphics.drawImage(this.diagramImage, deviceArea.x, deviceArea.y, null);
-        }
-        finally
-        {
-            copyGraphics.dispose();
-        }
-        return true;
+        List<Object> key = getDiagramKey(theme, drawnRevision);
+        return this.tiles.paint(g2, viewport.getViewRect(), this.origin, key,
+                imageGraphics -> this.graph.draw(getDiagramGraphics(imageGraphics, theme, true)));
     }
 
     /**
@@ -936,7 +959,10 @@ public class EditorPart extends JPanel implements IEditorPart
             this.grid.paint(g2);
         }
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        Graphics2D diagramGraphics = theme.getDiagramGraphics(g2);
+        // The texts come from images of their characters, under the theme so that they have the colors shown (the same pixels
+        // as a direct filling, see TextSprites)
+        Graphics2D screenGraphics = GeometryCache.isEnabled() ? new TextSpriteGraphics2D(g2, this.textSprites) : g2;
+        Graphics2D diagramGraphics = theme.getDiagramGraphics(screenGraphics);
         diagramGraphics.setColor(Color.BLACK);
         return diagramGraphics;
     }
@@ -949,11 +975,23 @@ public class EditorPart extends JPanel implements IEditorPart
             return;
         }
         this.isMoving = true;
+        this.movingGesture++;
         this.movingNodes = new ArrayList<INode>(nodes);
         this.movingEdges = new ArrayList<IEdge>(edges);
         this.changingElements = null;
-        this.staticLayer = null;
-        this.staticLayerKey = null;
+        if (this.elementsBeforeGesture != null && (!this.isDispatchingDrag
+                || this.elementsBeforeGesture.revision() != this.revisionBeforeDrag
+                || !this.elementsBeforeGesture.isMovedBy(this.movingNodes, this.movingEdges)))
+        {
+            this.elementsBeforeGesture = null;
+        }
+        if (nodes.isEmpty() && edges.isEmpty())
+        {
+            // Nothing changes in the graph until the release: it stays drawn as it was before this step, with what is already
+            // drawn of it, whatever the repaints of the gesture (a drag of the view moves it at each step)
+            this.isRevisionFrozen = true;
+            this.frozenRevision = this.isDispatchingDrag ? this.revisionBeforeDrag : this.revision;
+        }
     }
 
     /**
@@ -965,13 +1003,215 @@ public class EditorPart extends JPanel implements IEditorPart
         {
             return;
         }
+        Predicate<Object> changing = this.changingElements;
+        boolean isUnchangedAside = !this.isGraphChangedAside && !this.isGraphChangeNotified && GeometryCache.isEnabled()
+                && getComponentCount() == 0;
+        // As they are now: a node dropped into another one has a new ancestor
+        Predicate<Object> changingNow = changing != null && changing != NOT_LAYERED && changing != NOTHING_CHANGES
+                ? getChangingElements() : null;
+        ITheme theme = ThemeManager.getInstance().getTheme();
+        List<Object> gestureKey = changing == NOTHING_CHANGES ? getDiagramKey(theme, this.frozenRevision) : getStaticLayerKey(theme);
         this.isMoving = false;
+        this.isRevisionFrozen = false;
         this.movingNodes = Collections.emptyList();
         this.movingEdges = Collections.emptyList();
         this.changingElements = null;
-        this.staticLayer = null;
-        this.staticLayerKey = null;
+        this.elementsBeforeGesture = null;
         repaint();
+        // Nothing changed but what the gesture told (no change told to the behaviors, as an addition or an edit, nor repaint
+        // asked from elsewhere): the tiles of the gesture show the diagram as it is now, but where its changing elements are
+        if (isUnchangedAside && changing != null && changing != NOT_LAYERED)
+        {
+            List<Rectangle2D> region = Collections.<Rectangle2D> emptyList();
+            if (changing != NOTHING_CHANGES)
+            {
+                region = getDrawnRegion(changing);
+                List<Rectangle2D> regionNow = changingNow != null ? getDrawnRegion(changingNow) : null;
+                if (region != null && regionNow != null)
+                {
+                    region.addAll(regionNow);
+                }
+                else
+                {
+                    region = null;
+                }
+            }
+            if (region != null)
+            {
+                this.tiles.reuse(gestureKey, getDiagramKey(theme, this.revision), region);
+            }
+        }
+    }
+
+    /**
+     * @return what the drawing of the diagram depends on, besides its place, in this state
+     */
+    private List<Object> getDiagramKey(ITheme theme, long aRevision)
+    {
+        return Arrays.asList(this.zoom, theme, this.graph, Long.valueOf(aRevision));
+    }
+
+    /**
+     * @return what the drawing of the elements that don't move during the current gesture depends on, besides its place
+     */
+    private List<Object> getStaticLayerKey(ITheme theme)
+    {
+        return Arrays.asList(this.zoom, theme, this.graph, "gesture", Long.valueOf(this.movingGesture));
+    }
+
+    /**
+     * Remembers, before a drag step, where the elements a move of the selection would change are drawn, so that the drawing of what
+     * doesn't move during the gesture may start from the drawing of the diagram (see {@link #paintStaticLayer}). Only when the
+     * press was on the selection, where a drag moves, resizes or reshapes it.
+     */
+    private void rememberElementsBeforeGesture()
+    {
+        this.elementsBeforeGesture = null;
+        if (!GeometryCache.isEnabled() || !this.isMousePressed || this.pressPoint == null)
+        {
+            return;
+        }
+        List<INode> nodes = new ArrayList<INode>();
+        List<IEdge> edges = new ArrayList<IEdge>();
+        for (ISelectable anElement : this.selectionHandler.getSelectedElements())
+        {
+            if (anElement instanceof INode)
+            {
+                nodes.add((INode) anElement);
+            }
+            else if (anElement instanceof IEdge)
+            {
+                edges.add((IEdge) anElement);
+            }
+        }
+        if (nodes.isEmpty() && edges.isEmpty() || !isOnElements(toGraphPoint(this.pressPoint), nodes, edges))
+        {
+            return;
+        }
+        Predicate<Object> changing = this.graph.getChangingElements(nodes, edges);
+        List<Rectangle2D> region = changing != null ? getDrawnRegion(changing) : null;
+        if (region != null)
+        {
+            this.elementsBeforeGesture = new ElementsBeforeGesture(this.revision, nodes, edges, region);
+        }
+    }
+
+    /**
+     * @return true if the point is on one of these elements or near them (their handles lie around them)
+     */
+    private boolean isOnElements(Point2D point, List<INode> nodes, List<IEdge> edges)
+    {
+        double margin = NEAR_SELECTION / this.zoom;
+        GeometryCache.begin(getGeometrySnapshot());
+        try
+        {
+            for (INode aNode : nodes)
+            {
+                Point2D location = aNode.getLocationOnGraph();
+                Rectangle2D bounds = aNode.getBounds();
+                if (new Rectangle2D.Double(location.getX() - margin, location.getY() - margin, bounds.getWidth() + 2 * margin,
+                        bounds.getHeight() + 2 * margin).contains(point))
+                {
+                    return true;
+                }
+            }
+            for (IEdge anEdge : edges)
+            {
+                Rectangle2D bounds = anEdge.getBounds();
+                if (bounds != null && new Rectangle2D.Double(bounds.getX() - margin, bounds.getY() - margin,
+                        bounds.getWidth() + 2 * margin, bounds.getHeight() + 2 * margin).contains(point))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+        finally
+        {
+            GeometryCache.end();
+        }
+    }
+
+    /**
+     * @return where these elements may draw, as the graph decides which elements to draw in a part (their bounds, the text a node
+     *         draws outside, and the margin of the graph), in pixels of the diagram (zoomed graph coordinates); null if one of them
+     *         may draw anywhere
+     */
+    private List<Rectangle2D> getDrawnRegion(Predicate<Object> isIncluded)
+    {
+        List<Rectangle2D> region = new ArrayList<Rectangle2D>();
+        GeometryCache.begin(getGeometrySnapshot());
+        try
+        {
+            for (INode aNode : this.graph.getAllNodes())
+            {
+                if (isIncluded.test(aNode))
+                {
+                    Point2D location = aNode.getLocationOnGraph();
+                    Rectangle2D bounds = aNode.getBounds();
+                    addToRegion(region, new Rectangle2D.Double(location.getX(), location.getY(), Math.max(1, bounds.getWidth()),
+                            Math.max(1, bounds.getHeight())));
+                    Rectangle2D labelBounds = aNode.getOutsideLabelBounds();
+                    if (labelBounds != null)
+                    {
+                        addToRegion(region, labelBounds);
+                    }
+                }
+            }
+            for (IEdge anEdge : this.graph.getAllEdges())
+            {
+                if (isIncluded.test(anEdge))
+                {
+                    Rectangle2D bounds = anEdge.getBounds();
+                    if (bounds == null)
+                    {
+                        return null;
+                    }
+                    addToRegion(region, bounds);
+                }
+            }
+        }
+        finally
+        {
+            GeometryCache.end();
+        }
+        return region;
+    }
+
+    private void addToRegion(List<Rectangle2D> region, Rectangle2D boundsOnGraph)
+    {
+        region.add(new Rectangle2D.Double((boundsOnGraph.getX() - DRAWN_MARGIN) * this.zoom, (boundsOnGraph.getY() - DRAWN_MARGIN) * this.zoom,
+                (Math.max(1, boundsOnGraph.getWidth()) + 2 * DRAWN_MARGIN) * this.zoom,
+                (Math.max(1, boundsOnGraph.getHeight()) + 2 * DRAWN_MARGIN) * this.zoom));
+    }
+
+    /**
+     * The selection and where the elements its move would change were drawn, before a drag step
+     *
+     * @param revision the state of the graph then
+     * @param nodes the selected nodes
+     * @param edges the selected edges
+     * @param region where these elements were drawn, see {@link EditorPart#getDrawnRegion(Predicate)}
+     */
+    private record ElementsBeforeGesture(long revision, List<INode> nodes, List<IEdge> edges, List<Rectangle2D> region)
+    {
+        /**
+         * @return true if a gesture moving these elements changes the elements remembered: the graph computes them the same way
+         *         (the editor adds the selected edges to the moved nodes, see getMovingElementsFilter)
+         */
+        boolean isMovedBy(List<INode> movedNodes, List<IEdge> movedEdges)
+        {
+            if (!movedNodes.isEmpty())
+            {
+                return movedEdges.isEmpty() && isSame(movedNodes, this.nodes);
+            }
+            return this.nodes.isEmpty() && isSame(movedEdges, this.edges);
+        }
+
+        private static boolean isSame(List<?> some, List<?> others)
+        {
+            return new java.util.HashSet<Object>(some).equals(new java.util.HashSet<Object>(others));
+        }
     }
 
     /**
@@ -994,78 +1234,69 @@ public class EditorPart extends JPanel implements IEditorPart
             }
             else
             {
-                List<IEdge> edges = new ArrayList<IEdge>(this.movingEdges);
-                if (!this.movingNodes.isEmpty())
-                {
-                    // Their transition points move with the nodes
-                    for (ISelectable anElement : this.selectionHandler.getSelectedElements())
-                    {
-                        if (anElement instanceof IEdge)
-                        {
-                            edges.add((IEdge) anElement);
-                        }
-                    }
-                }
-                Predicate<Object> changing = this.graph.getChangingElements(this.movingNodes, edges);
+                Predicate<Object> changing = getChangingElements();
                 this.changingElements = changing != null ? changing : NOT_LAYERED;
             }
         }
         return this.changingElements == NOT_LAYERED ? null : this.changingElements;
     }
 
+    /**
+     * @return what the graph says the current gesture may change, see IGraph.getChangingElements, or null for anything
+     */
+    private Predicate<Object> getChangingElements()
+    {
+        List<IEdge> edges = new ArrayList<IEdge>(this.movingEdges);
+        if (!this.movingNodes.isEmpty())
+        {
+            // Their transition points move with the nodes
+            for (ISelectable anElement : this.selectionHandler.getSelectedElements())
+            {
+                if (anElement instanceof IEdge)
+                {
+                    edges.add((IEdge) anElement);
+                }
+            }
+        }
+        return this.graph.getChangingElements(this.movingNodes, edges);
+    }
+
 
     /**
-     * Paints the background, the grid and the elements that don't move from an image of the visible part, drawn again only when
-     * the view, the zoom, the theme or the moving nodes change
+     * Paints the background, the grid and the elements that don't move from tiles drawn once for the gesture, again only when the
+     * zoom or the theme change; a scroll during the gesture only draws what comes into view
      *
      * @param g2 the graphics of this component, left unchanged
      */
     private void paintStaticLayer(Graphics2D g2, ITheme theme, Predicate<Object> isMoving)
     {
-        // The whole view, whatever the part repainted now (the clip), so that the image serves the next steps too
         JViewport viewport = getViewport();
         Rectangle visible = viewport != null ? viewport.getViewRect() : g2.getClipBounds();
         if (visible == null)
         {
             visible = new Rectangle(0, 0, getWidth(), getHeight());
         }
-        AffineTransform baseTransform = g2.getTransform();
-        // In device pixels, so that the image is copied pixel for pixel, whatever the scale of the screen
-        Rectangle deviceArea = baseTransform.createTransformedShape(visible).getBounds();
-        if (deviceArea.isEmpty())
+        Predicate<Object> isStatic = isMoving.negate();
+        List<Object> key = getStaticLayerKey(theme);
+        if (this.elementsBeforeGesture != null)
+        {
+            // The diagram as drawn before the gesture shows what doesn't move, but where the moving elements were
+            this.tiles.reuse(getDiagramKey(theme, this.elementsBeforeGesture.revision()), key, this.elementsBeforeGesture.region());
+            this.elementsBeforeGesture = null;
+        }
+        if (this.tiles.paint(g2, visible, this.origin, key,
+                imageGraphics -> this.graph.draw(getDiagramGraphics(imageGraphics, theme, true), isStatic)))
         {
             return;
         }
-        List<Object> key = Arrays.asList(new Point(this.origin), this.zoom, visible, baseTransform, theme, this.graph);
-        if (this.staticLayer == null || !key.equals(this.staticLayerKey))
-        {
-            // Opaque: the background covers it whole, and an opaque image is copied faster
-            BufferedImage image = new BufferedImage(deviceArea.width, deviceArea.height, BufferedImage.TYPE_INT_RGB);
-            Graphics2D imageGraphics = image.createGraphics();
-            try
-            {
-                imageGraphics.translate(-deviceArea.x, -deviceArea.y);
-                imageGraphics.transform(baseTransform);
-                imageGraphics.setClip(visible);
-                Graphics2D diagramGraphics = getDiagramGraphics(imageGraphics, theme, true);
-                this.graph.draw(diagramGraphics, isMoving.negate());
-            }
-            finally
-            {
-                imageGraphics.dispose();
-            }
-            this.staticLayer = image;
-            this.staticLayerKey = key;
-        }
-        Graphics2D copyGraphics = (Graphics2D) g2.create();
+        Graphics2D directGraphics = (Graphics2D) g2.create();
         try
         {
-            copyGraphics.setTransform(new AffineTransform());
-            copyGraphics.drawImage(this.staticLayer, deviceArea.x, deviceArea.y, null);
+            this.graph.draw(getDiagramGraphics(directGraphics, theme, true), isStatic);
         }
         finally
         {
-            copyGraphics.dispose();
+            directGraphics.dispose();
         }
     }
 
@@ -1098,11 +1329,44 @@ public class EditorPart extends JPanel implements IEditorPart
 
     private long geometrySnapshotRevision = -1;
 
-    /** The view painted with the graph, see {@link #paintCachedDiagram(Graphics2D, ITheme)}, or null */
-    private BufferedImage diagramImage;
+    /**
+     * The drawing of the diagram (see {@link #paintCachedDiagram(Graphics2D, ITheme, long)}) or, during a gesture, of what doesn't
+     * move (see {@link #paintStaticLayer(Graphics2D, ITheme, Predicate)})
+     */
+    private final DiagramTiles tiles = new DiagramTiles();
 
-    /** What the diagram image was drawn for: view, zoom, screen transform, theme, graph, revision */
-    private List<Object> diagramImageKey;
+    /** The images of the characters of the texts, see TextSprites */
+    private final TextSprites textSprites = new TextSprites();
+
+    /** True while a mouse drag is dispatched to the behaviors */
+    private boolean isDispatchingDrag;
+
+    /** True while a mouse release is dispatched to the behaviors */
+    private boolean isDispatchingRelease;
+
+    /** True if a repaint was asked during a gesture told by {@link #startMoving(Collection, Collection)}, out of its drags */
+    private boolean isGraphChangedAside;
+
+    /** True if a change of the graph was told to the behaviors since the press */
+    private boolean isGraphChangeNotified;
+
+    /** Where the mouse was last pressed, in the coordinates of this component */
+    private Point pressPoint;
+
+    /** See {@link #rememberElementsBeforeGesture()}, or null */
+    private ElementsBeforeGesture elementsBeforeGesture;
+
+    /** The revision before the drag being dispatched */
+    private long revisionBeforeDrag;
+
+    /** True during a gesture that changes nothing in the graph, see {@link #startMoving(Collection, Collection)} */
+    private boolean isRevisionFrozen;
+
+    /** The state of the graph shown while the revision is frozen */
+    private long frozenRevision;
+
+    /** Counts the gestures told by {@link #startMoving(Collection, Collection)} */
+    private long movingGesture;
 
     /** True from the first step of a gesture told by {@link #startMoving(Collection, Collection)} until the release */
     private boolean isMoving = false;
@@ -1120,12 +1384,6 @@ public class EditorPart extends JPanel implements IEditorPart
 
     /** For a gesture that changes nothing in the graph */
     private static final Predicate<Object> NOTHING_CHANGES = anElement -> false;
-
-    /** The elements that don't move during the current drag, drawn once on the visible part, or null */
-    private BufferedImage staticLayer;
-
-    /** What the static layer was drawn for: view, zoom, screen transform, theme, graph */
-    private List<Object> staticLayerKey;
 
     private IGrid grid;
 
@@ -1162,6 +1420,12 @@ public class EditorPart extends JPanel implements IEditorPart
      */
     private static final int DRAWING_AREA_MARGIN = IGraph.DEFAULT_MARGIN;
 
+    /** Margin of the graph when it decides which elements to draw in a part (AbstractGraph), in graph units */
+    private static final double DRAWN_MARGIN = 40;
+
+    /** Distance from the selection where a press may still move or reshape it (its handles), in pixels */
+    private static final double NEAR_SELECTION = 30;
+
     /** In ms */
     private static final int DRAWING_AREA_DELAY = 150;
 
@@ -1171,8 +1435,73 @@ public class EditorPart extends JPanel implements IEditorPart
     /** In ms */
     private static final int ANIMATION_TICK = 15;
 
-    private IEditorPartBehaviorManager behaviorManager = new EditorPartBehaviorManager();
+    /** Notes the changes of the graph told to the behaviors (additions, removals, edits), see stopMoving */
+    private IEditorPartBehaviorManager behaviorManager = new EditorPartBehaviorManager()
+    {
+        @Override
+        public void fireAfterEditingNode(INode node)
+        {
+            isGraphChangeNotified = true;
+            super.fireAfterEditingNode(node);
+        }
+
+        @Override
+        public void fireAfterEditingEdge(IEdge edge)
+        {
+            isGraphChangeNotified = true;
+            super.fireAfterEditingEdge(edge);
+        }
+
+        @Override
+        public void fireWhileEditingNode(INode node, PropertyChangeEvent event)
+        {
+            isGraphChangeNotified = true;
+            super.fireWhileEditingNode(node, event);
+        }
+
+        @Override
+        public void fireWhileEditingEdge(IEdge edge, PropertyChangeEvent event)
+        {
+            isGraphChangeNotified = true;
+            super.fireWhileEditingEdge(edge, event);
+        }
+
+        @Override
+        public void fireAfterRemovingSelectedElements()
+        {
+            isGraphChangeNotified = true;
+            super.fireAfterRemovingSelectedElements();
+        }
+
+        @Override
+        public void fireAfterAddingNodeAtPoint(INode node, Point2D location)
+        {
+            isGraphChangeNotified = true;
+            super.fireAfterAddingNodeAtPoint(node, location);
+        }
+
+        @Override
+        public void fireAfterAddingEdgeAtPoints(IEdge edge, Point2D startPoint, Point2D endPoint)
+        {
+            isGraphChangeNotified = true;
+            super.fireAfterAddingEdgeAtPoints(edge, startPoint, endPoint);
+        }
+
+        @Override
+        public void fireAfterChangingTransitionPointsOnEdge(IEdge edge)
+        {
+            isGraphChangeNotified = true;
+            super.fireAfterChangingTransitionPointsOnEdge(edge);
+        }
+
+        @Override
+        public void fireAfterChangingColorOnElement(IColorable element)
+        {
+            isGraphChangeNotified = true;
+            super.fireAfterChangingColorOnElement(element);
+        }
+    };
     
 
 
-}
+}

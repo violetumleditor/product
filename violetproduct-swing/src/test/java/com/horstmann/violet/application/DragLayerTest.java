@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
@@ -28,8 +29,10 @@ import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.classes.ClassDiagramGraph;
 import com.horstmann.violet.product.diagram.classes.nodes.ClassNode;
 import com.horstmann.violet.product.diagram.classes.nodes.PackageNode;
+import com.horstmann.violet.product.diagram.common.NoteNode;
 import com.horstmann.violet.workspace.Workspace;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
+import com.horstmann.violet.workspace.sidebar.graphtools.GraphTool;
 
 /**
  * While nodes are dragged in a class diagram, the editor draws what doesn't move once in an image, then only the moving
@@ -160,6 +163,215 @@ class DragLayerTest
         dragAndCompare(child, 20, 10, 5);
     }
 
+    @Test
+    void shouldPaintEachStepOfADragOfTheViewAsAFullPaint()
+    {
+        createDiagram(15, 10);
+        this.workspace.getSideBar().getGraphToolsBar().setSelectedTool(GraphTool.NAVIGATION_TOOL);
+        Point2D press = new Point2D.Double(600, 400);
+        fire(MouseEvent.MOUSE_PRESSED, press, 600, 400);
+        paint();
+        Point before = this.scrollPane.getViewport().getViewPosition();
+        for (int i = 1; i <= 6; i++)
+        {
+            // Diagonally, by steps crossing the tiles
+            fire(MouseEvent.MOUSE_DRAGGED, press, 600 - i * 97, 400 - i * 61);
+            BufferedImage cached = paint();
+            GeometryCache.setEnabled(false);
+            BufferedImage full = paint();
+            GeometryCache.setEnabled(true);
+            assertSameImage("view step " + i, full, cached);
+        }
+        fire(MouseEvent.MOUSE_RELEASED, press, 600 - 6 * 97, 400 - 6 * 61);
+        assertTrue(this.scrollPane.getViewport().getViewPosition().x > before.x, "the view moved");
+    }
+
+    @Test
+    void shouldDrawOnlyWhatComesIntoViewWhileTheViewMoves()
+    {
+        createDiagram(15, 10);
+        CountingNote note = new CountingNote();
+        Point2D center = this.editorPart.toGraphPoint(new Point2D.Double(this.scrollPane.getViewport().getViewRect().getCenterX(),
+                this.scrollPane.getViewport().getViewRect().getCenterY()));
+        assertTrue(this.editorPart.getGraph().addNode(note, center));
+        this.diagram.repaint();
+        paint();
+        assertTrue(note.draws > 0);
+
+        // Dragged by the navigation tool: what was drawn is copied, the note in the middle is not drawn again
+        this.workspace.getSideBar().getGraphToolsBar().setSelectedTool(GraphTool.NAVIGATION_TOOL);
+        Point2D press = new Point2D.Double(300, 300);
+        fire(MouseEvent.MOUSE_PRESSED, press, 300, 300);
+        paint();
+        int draws = note.draws;
+        Point before = this.scrollPane.getViewport().getViewPosition();
+        for (int i = 1; i <= 8; i++)
+        {
+            fire(MouseEvent.MOUSE_DRAGGED, press, 300 - i * 6, 300 - i * 4);
+            paint();
+        }
+        assertEquals(draws, note.draws, "drawn again while the view was dragged");
+        assertEquals(new Point(before.x + 48, before.y + 32), this.scrollPane.getViewport().getViewPosition());
+        fire(MouseEvent.MOUSE_RELEASED, press, 300 - 8 * 6, 300 - 8 * 4);
+        this.workspace.getSideBar().getGraphToolsBar().setSelectedTool(GraphTool.SELECTION_TOOL);
+
+        // Scrolled (scroll bars, wheel, inertia)
+        paint();
+        draws = note.draws;
+        for (int i = 1; i <= 5; i++)
+        {
+            this.scrollPane.getHorizontalScrollBar().setValue(this.scrollPane.getHorizontalScrollBar().getValue() + 9);
+            this.scrollPane.getVerticalScrollBar().setValue(this.scrollPane.getVerticalScrollBar().getValue() + 5);
+            BufferedImage cached = paint();
+            assertEquals(draws, note.draws, "drawn again while scrolling, step " + i);
+            GeometryCache.setEnabled(false);
+            BufferedImage full = paint();
+            GeometryCache.setEnabled(true);
+            assertSameImage("scroll step " + i, full, cached);
+            paint();
+            draws = note.draws;
+        }
+    }
+
+    @Test
+    void shouldKeepTheTilesWhenTheScreenScaleMovesTheViewByAFractionOfPixel()
+    {
+        createDiagram(15, 10);
+        CountingNote note = new CountingNote();
+        Point2D center = this.editorPart.toGraphPoint(new Point2D.Double(this.scrollPane.getViewport().getViewRect().getCenterX(),
+                this.scrollPane.getViewport().getViewRect().getCenterY()));
+        assertTrue(this.editorPart.getGraph().addNode(note, center));
+        this.diagram.repaint();
+        BufferedImage cached = paint(1.25);
+        GeometryCache.setEnabled(false);
+        assertSameImage("drawn at 125 %", paint(1.25), cached);
+        GeometryCache.setEnabled(true);
+        paint(1.25);
+        int draws = note.draws;
+        // Each pixel of the view is 1.25 pixel of the screen: the tiles are copied to the nearest pixel, not drawn again
+        for (int i = 1; i <= 6; i++)
+        {
+            this.scrollPane.getHorizontalScrollBar().setValue(this.scrollPane.getHorizontalScrollBar().getValue() + 1);
+            this.scrollPane.getVerticalScrollBar().setValue(this.scrollPane.getVerticalScrollBar().getValue() + 1);
+            paint(1.25);
+        }
+        assertEquals(draws, note.draws, "drawn again while scrolling at 125 %");
+        // Exact again once the diagram changes
+        this.diagram.repaint();
+        cached = paint(1.25);
+        GeometryCache.setEnabled(false);
+        assertSameImage("changed at 125 %", paint(1.25), cached);
+        GeometryCache.setEnabled(true);
+    }
+
+    @Test
+    void shouldStartAndEndADragFromTheTilesAlreadyDrawn()
+    {
+        createDiagram(15, 10);
+        CountingClass farClass = new CountingClass();
+        assertTrue(this.editorPart.getGraph().addNode(farClass, new Point2D.Double(1000, 700)));
+        this.diagram.repaint();
+        INode node = this.editorPart.getGraph().findNode(new Point2D.Double(40 + 20, 40 + 10));
+        Point2D press = this.editorPart.toComponentPoint(new Point2D.Double(node.getLocationOnGraph().getX() + 15,
+                node.getLocationOnGraph().getY() + 8));
+        fire(MouseEvent.MOUSE_PRESSED, press);
+        paint();
+        int draws = farClass.draws;
+
+        // First step: what doesn't move comes from the diagram drawn at the press, far from the moved node
+        fire(MouseEvent.MOUSE_DRAGGED, new Point2D.Double(press.getX() + 30, press.getY() + 20));
+        BufferedImage cached = paint();
+        assertEquals(draws, farClass.draws, "drawn again at the first step");
+        for (int i = 2; i <= 4; i++)
+        {
+            fire(MouseEvent.MOUSE_DRAGGED, new Point2D.Double(press.getX() + i * 30, press.getY() + i * 20));
+            cached = paint();
+        }
+        // Released: drawn again only around the elements that changed
+        fire(MouseEvent.MOUSE_RELEASED, new Point2D.Double(press.getX() + 120, press.getY() + 80));
+        cached = paint();
+        assertEquals(draws, farClass.draws, "drawn again at the release");
+        GeometryCache.setEnabled(false);
+        BufferedImage full = paint();
+        GeometryCache.setEnabled(true);
+        assertSameImage("after the release", full, cached);
+    }
+
+    @Test
+    void shouldDrawTheFirstStepLikeAFullPaint()
+    {
+        createDiagram(15, 10);
+        INode node = this.editorPart.getGraph().findNode(new Point2D.Double(300 + 20, 260 + 10));
+        Point2D press = this.editorPart.toComponentPoint(new Point2D.Double(node.getLocationOnGraph().getX() + 15,
+                node.getLocationOnGraph().getY() + 8));
+        fire(MouseEvent.MOUSE_PRESSED, press);
+        paint();
+        fire(MouseEvent.MOUSE_DRAGGED, new Point2D.Double(press.getX() + 50, press.getY() + 30));
+        BufferedImage cached = paint();
+        GeometryCache.setEnabled(false);
+        BufferedImage full = paint();
+        GeometryCache.setEnabled(true);
+        assertSameImage("first step", full, cached);
+        fire(MouseEvent.MOUSE_RELEASED, new Point2D.Double(press.getX() + 50, press.getY() + 30));
+    }
+
+    @Test
+    void shouldDrawAClassDroppedIntoAPackageLikeAFullPaint()
+    {
+        PackageNode packageNode = new PackageNode();
+        assertTrue(this.editorPart.getGraph().addNode(packageNode, new Point2D.Double(40, 900)));
+        ClassNode aClass = new ClassNode();
+        assertTrue(this.editorPart.getGraph().addNode(aClass, new Point2D.Double(400, 1000)));
+        layOut();
+        this.diagram.repaint();
+        Point2D press = this.editorPart.toComponentPoint(new Point2D.Double(410, 1008));
+        fire(MouseEvent.MOUSE_PRESSED, press);
+        paint();
+        Point2D target = this.editorPart.toComponentPoint(new Point2D.Double(packageNode.getLocationOnGraph().getX() + 40,
+                packageNode.getLocationOnGraph().getY() + 50));
+        for (int i = 1; i <= 5; i++)
+        {
+            fire(MouseEvent.MOUSE_DRAGGED, new Point2D.Double(press.getX() + (target.getX() - press.getX()) * i / 5,
+                    press.getY() + (target.getY() - press.getY()) * i / 5));
+            paint();
+        }
+        fire(MouseEvent.MOUSE_RELEASED, target);
+        assertEquals(packageNode, aClass.getParent(), "dropped into the package");
+        BufferedImage cached = paint();
+        GeometryCache.setEnabled(false);
+        BufferedImage full = paint();
+        GeometryCache.setEnabled(true);
+        assertSameImage("after the drop", full, cached);
+    }
+
+    @Test
+    void shouldEndADragOfTheViewWithoutDrawingAgain()
+    {
+        createDiagram(15, 10);
+        CountingClass farClass = new CountingClass();
+        Point2D center = this.editorPart.toGraphPoint(new Point2D.Double(this.scrollPane.getViewport().getViewRect().getCenterX(),
+                this.scrollPane.getViewport().getViewRect().getCenterY()));
+        assertTrue(this.editorPart.getGraph().addNode(farClass, center));
+        this.diagram.repaint();
+        this.workspace.getSideBar().getGraphToolsBar().setSelectedTool(GraphTool.NAVIGATION_TOOL);
+        Point2D press = new Point2D.Double(300, 300);
+        fire(MouseEvent.MOUSE_PRESSED, press, 300, 300);
+        paint();
+        int draws = farClass.draws;
+        for (int i = 1; i <= 5; i++)
+        {
+            fire(MouseEvent.MOUSE_DRAGGED, press, 300 - i * 7, 300 - i * 5);
+            paint();
+        }
+        fire(MouseEvent.MOUSE_RELEASED, press, 300 - 35, 300 - 25);
+        BufferedImage cached = paint();
+        assertEquals(draws, farClass.draws, "drawn again at the release");
+        GeometryCache.setEnabled(false);
+        BufferedImage full = paint();
+        GeometryCache.setEnabled(true);
+        assertSameImage("after the drag of the view", full, cached);
+    }
+
     /**
      * Not a check: prints how long a step of a drag takes (mouse event, then paint) on a large class diagram, without and with
      * the optimizations
@@ -196,6 +408,41 @@ class DragLayerTest
                 times[0] / times[1]));
     }
 
+    /**
+     * Not a check: prints how long a step of a drag of the view takes (mouse event, then paint) on a large class diagram, without
+     * and with the optimizations (without, the whole view is drawn at each step)
+     */
+    @Test
+    void printViewDragTimes()
+    {
+        createDiagram(15, 10);
+        this.workspace.getSideBar().getGraphToolsBar().setSelectedTool(GraphTool.NAVIGATION_TOOL);
+        double[] times = new double[2];
+        for (int round = 0; round < 6; round++)
+        {
+            boolean isOptimized = round % 2 == 1;
+            GeometryCache.setEnabled(isOptimized);
+            Point2D press = new Point2D.Double(600, 400);
+            fire(MouseEvent.MOUSE_PRESSED, press, 600, 400);
+            paint();
+            long start = System.nanoTime();
+            int sign = round % 4 < 2 ? 1 : -1;
+            for (int i = 1; i <= 30; i++)
+            {
+                fire(MouseEvent.MOUSE_DRAGGED, press, 600 - sign * i * 8, 400 - sign * i * 5);
+                paint();
+            }
+            if (round >= 2)
+            {
+                times[isOptimized ? 1 : 0] += (System.nanoTime() - start) / 1e6 / 30 / 2;
+            }
+            fire(MouseEvent.MOUSE_RELEASED, press, 600 - sign * 240, 400 - sign * 150);
+        }
+        System.out.println(String.format(java.util.Locale.ROOT,
+                "[perf] drag of the view on a class diagram of 150 classes: %.1f ms -> %.1f ms per step (x%.1f)", times[0], times[1],
+                times[0] / times[1]));
+    }
+
     private void dragAndCompare(INode node, int dx, int dy, int steps)
     {
         Point2D press = this.editorPart.toComponentPoint(new Point2D.Double(node.getLocationOnGraph().getX() + 15,
@@ -222,11 +469,21 @@ class DragLayerTest
      */
     private BufferedImage paint()
     {
+        return paint(1);
+    }
+
+    /**
+     * @param scale of the screen
+     */
+    private BufferedImage paint(double scale)
+    {
         Rectangle visible = this.scrollPane.getViewport().getViewRect();
-        BufferedImage image = new BufferedImage(visible.width, visible.height, BufferedImage.TYPE_INT_RGB);
+        BufferedImage image = new BufferedImage((int) Math.ceil(visible.width * scale), (int) Math.ceil(visible.height * scale),
+                BufferedImage.TYPE_INT_RGB);
         Graphics2D g2 = image.createGraphics();
         g2.setColor(Color.MAGENTA);
-        g2.fillRect(0, 0, visible.width, visible.height);
+        g2.fillRect(0, 0, image.getWidth(), image.getHeight());
+        g2.scale(scale, scale);
         g2.translate(-visible.x, -visible.y);
         g2.setClip(visible);
         this.diagram.invalidate();
@@ -255,7 +512,42 @@ class DragLayerTest
 
     private void fire(int id, Point2D point)
     {
+        fire(id, point, 500, 400);
+    }
+
+    private void fire(int id, Point2D point, int xOnScreen, int yOnScreen)
+    {
         this.diagram.dispatchEvent(new MouseEvent(this.diagram, id, System.currentTimeMillis(), 0, (int) point.getX(),
-                (int) point.getY(), 500, 400, 1, false, MouseEvent.BUTTON1));
+                (int) point.getY(), xOnScreen, yOnScreen, 1, false, MouseEvent.BUTTON1));
+    }
+
+    /**
+     * A class that counts how many times it is drawn
+     */
+    private static class CountingClass extends ClassNode
+    {
+        int draws;
+
+        @Override
+        public void draw(Graphics2D g2)
+        {
+            this.draws++;
+            super.draw(g2);
+        }
+    }
+
+    /**
+     * A note that counts how many times it is drawn
+     */
+    private static class CountingNote extends NoteNode
+    {
+        int draws;
+
+        @Override
+        public void draw(Graphics2D g2)
+        {
+            this.draws++;
+            super.draw(g2);
+        }
     }
 }

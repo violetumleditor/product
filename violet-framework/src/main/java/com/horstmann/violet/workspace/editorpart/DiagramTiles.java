@@ -1,0 +1,364 @@
+package com.horstmann.violet.workspace.editorpart;
+
+import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The drawing of the diagram on the screen, cut into square tiles placed on the diagram itself rather than on the visible part: when
+ * the view moves (drag of the view, inertia, scroll bars, wheel), the tiles already drawn are only copied, and only those coming
+ * into view are drawn, in one pass. They are kept as long as what they show stays the same (see the key given to
+ * {@link #paint(Graphics2D, Rectangle, Point, List, Painter)}), within a memory budget.
+ * <p>
+ * The tiles are in device pixels, so that they are copied pixel for pixel: a tile is drawn with the transform of the screen up to
+ * whole pixels, so it holds exactly the pixels the diagram would have there if drawn directly. With a screen scale that moves the
+ * diagram by a fraction of a pixel when the view moves (125 %, phones), the tiles all keep the fraction of pixel they were drawn
+ * with and are copied to the nearest whole pixel: the diagram may be shown up to half a pixel of the screen away from its exact
+ * place until it changes, which can't be seen.
+ */
+class DiagramTiles
+{
+    /**
+     * Draws what the tiles show
+     */
+    interface Painter
+    {
+        /**
+         * @param g2 graphics in the coordinates of the editor, clipped to the part to draw (larger than the visible part)
+         */
+        void paint(Graphics2D g2);
+    }
+
+    /**
+     * Paints the visible part of the editor from the tiles, drawing first those it lacks
+     *
+     * @param g2 the graphics of the editor, in its coordinates, left unchanged
+     * @param visible the visible part of the editor, in its coordinates
+     * @param origin where the top left corner of the editor is on the diagram, in whole pixels (zoomed graph coordinates)
+     * @param contentKey what the drawing depends on besides its place (zoom, theme, graph, its changes...): the tiles drawn for
+     *        another key are forgotten
+     * @param painter draws a part of the diagram
+     * @return false if nothing was painted: the transform of the screen turns or flips the drawing, which tiles can't follow
+     */
+    boolean paint(Graphics2D g2, Rectangle visible, Point origin, List<Object> contentKey, Painter painter)
+    {
+        AffineTransform screen = g2.getTransform();
+        int otherThanScale = screen.getType()
+                & ~(AffineTransform.TYPE_TRANSLATION | AffineTransform.TYPE_UNIFORM_SCALE | AffineTransform.TYPE_GENERAL_SCALE);
+        if (otherThanScale != 0 || screen.getScaleX() <= 0 || screen.getScaleY() <= 0)
+        {
+            clear();
+            return false;
+        }
+        // Device pixel = tile pixel + (shiftX, shiftY), whatever the place of the view: the editor moves in its viewport, the
+        // diagram stays where it is on the editor plus its origin
+        double offsetX = screen.getTranslateX() - screen.getScaleX() * origin.x;
+        double offsetY = screen.getTranslateY() - screen.getScaleY() * origin.y;
+        List<Object> key = Arrays.asList(screen.getScaleX(), screen.getScaleY(), contentKey);
+        if (!key.equals(this.key))
+        {
+            clear();
+            this.key = key;
+            this.fractionX = offsetX - Math.floor(offsetX);
+            this.fractionY = offsetY - Math.floor(offsetY);
+        }
+        int shiftX = (int) Math.round(offsetX - this.fractionX);
+        int shiftY = (int) Math.round(offsetY - this.fractionY);
+        // Zero unless the screen scale moved the diagram by a fraction of a pixel since the tiles were started
+        double residualX = getResidual(offsetX - shiftX - this.fractionX);
+        double residualY = getResidual(offsetY - shiftY - this.fractionY);
+        Rectangle clip = g2.getClipBounds();
+        Rectangle painted = clip == null ? new Rectangle(visible) : clip.intersection(visible);
+        if (painted.isEmpty())
+        {
+            return true;
+        }
+        Rectangle device = screen.createTransformedShape(painted).getBounds();
+        int firstColumn = Math.floorDiv(device.x - shiftX, TILE_SIZE);
+        int lastColumn = Math.floorDiv(device.x + device.width - 1 - shiftX, TILE_SIZE);
+        int firstRow = Math.floorDiv(device.y - shiftY, TILE_SIZE);
+        int lastRow = Math.floorDiv(device.y + device.height - 1 - shiftY, TILE_SIZE);
+        if (!this.changes.isEmpty())
+        {
+            drawChanges(firstColumn, lastColumn, firstRow, lastRow, screen, shiftX + residualX, shiftY + residualY, painter);
+        }
+        drawMissingTiles(firstColumn, lastColumn, firstRow, lastRow, screen, shiftX + residualX, shiftY + residualY, painter);
+        Graphics2D copyGraphics = (Graphics2D) g2.create();
+        try
+        {
+            // In device pixels; the clip stays the one of the editor
+            copyGraphics.setTransform(new AffineTransform());
+            for (int row = firstRow; row <= lastRow; row++)
+            {
+                for (int column = firstColumn; column <= lastColumn; column++)
+                {
+                    BufferedImage tile = this.tiles.get(getTileKey(column, row));
+                    if (tile != null)
+                    {
+                        copyGraphics.drawImage(tile, column * TILE_SIZE + shiftX, row * TILE_SIZE + shiftY, null);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            copyGraphics.dispose();
+        }
+        Rectangle visibleOnDevice = screen.createTransformedShape(visible).getBounds();
+        int visibleTiles = (visibleOnDevice.width / TILE_SIZE + 2) * (visibleOnDevice.height / TILE_SIZE + 2);
+        forgetOldest(Math.max(MIN_KEPT_TILES, visibleTiles * KEPT_VIEWS_PERCENT / 100));
+        return true;
+    }
+
+    /**
+     * Takes the tiles drawn for a content as those of another one that differs only in some places: at the next paint, these places
+     * are drawn again on the tiles in view (a few elements to draw instead of the whole view), and the other tiles touching them
+     * are forgotten. Nothing happens if the tiles are not those of the first content.
+     *
+     * @param fromContentKey the content the tiles show
+     * @param toContentKey the content they show once these places are drawn again
+     * @param changes where both contents may differ, in pixels of the diagram (zoomed graph coordinates)
+     */
+    void reuse(List<Object> fromContentKey, List<Object> toContentKey, List<Rectangle2D> changes)
+    {
+        if (this.key == null || !this.key.get(2).equals(fromContentKey))
+        {
+            return;
+        }
+        this.key = Arrays.asList(this.key.get(0), this.key.get(1), toContentKey);
+        this.changes.addAll(changes);
+    }
+
+    /**
+     * Forgets every tile
+     */
+    void clear()
+    {
+        this.tiles.clear();
+        this.changes.clear();
+        this.key = null;
+    }
+
+    /**
+     * @return the number of tiles kept, for the tests
+     */
+    int getTileCount()
+    {
+        return this.tiles.size();
+    }
+
+    /**
+     * Draws again the places told by {@link #reuse(List, List, List)} on the tiles of these columns and rows: on each tile, the
+     * rectangle around the places it holds; the other tiles touching them are forgotten, and so are all of them if that would be
+     * nearly as long as drawing them whole
+     */
+    private void drawChanges(int firstColumn, int lastColumn, int firstRow, int lastRow, AffineTransform screen, double shiftX,
+            double shiftY, Painter painter)
+    {
+        double scaleX = (Double) this.key.get(0);
+        double scaleY = (Double) this.key.get(1);
+        Map<Long, Rectangle> parts = new HashMap<Long, Rectangle>();
+        for (Rectangle2D aChange : this.changes)
+        {
+            // In pixels of the tiles, with some more for the antialiasing and the rounding of a fractional screen scale
+            int left = (int) Math.floor(aChange.getMinX() * scaleX + this.fractionX) - CHANGE_MARGIN;
+            int top = (int) Math.floor(aChange.getMinY() * scaleY + this.fractionY) - CHANGE_MARGIN;
+            int right = (int) Math.ceil(aChange.getMaxX() * scaleX + this.fractionX) + CHANGE_MARGIN;
+            int bottom = (int) Math.ceil(aChange.getMaxY() * scaleY + this.fractionY) + CHANGE_MARGIN;
+            Rectangle change = new Rectangle(left, top, right - left, bottom - top);
+            for (int row = Math.floorDiv(top, TILE_SIZE); row <= Math.floorDiv(bottom - 1, TILE_SIZE); row++)
+            {
+                for (int column = Math.floorDiv(left, TILE_SIZE); column <= Math.floorDiv(right - 1, TILE_SIZE); column++)
+                {
+                    long tileKey = getTileKey(column, row);
+                    if (this.tiles.containsKey(tileKey))
+                    {
+                        Rectangle part = change.intersection(new Rectangle(column * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE));
+                        parts.merge(tileKey, part, Rectangle::union);
+                    }
+                }
+            }
+        }
+        this.changes.clear();
+        long changedArea = 0;
+        for (Rectangle aPart : parts.values())
+        {
+            changedArea += (long) aPart.width * aPart.height;
+        }
+        long viewArea = (long) (lastColumn - firstColumn + 1) * (lastRow - firstRow + 1) * TILE_SIZE * TILE_SIZE;
+        boolean isDrawnOnTiles = changedArea * 2 < viewArea;
+        for (Map.Entry<Long, Rectangle> anEntry : parts.entrySet())
+        {
+            long tileKey = anEntry.getKey();
+            int column = (int) (tileKey >> 32);
+            int row = (int) tileKey;
+            if (!isDrawnOnTiles || column < firstColumn || column > lastColumn || row < firstRow || row > lastRow)
+            {
+                this.tiles.remove(tileKey);
+                continue;
+            }
+            Rectangle part = anEntry.getValue();
+            Graphics2D tileGraphics = this.tiles.get(tileKey).createGraphics();
+            try
+            {
+                // Background, grid and elements again in this part: the same pixels as the whole tile drawn again
+                tileGraphics.setClip(part.x - column * TILE_SIZE, part.y - row * TILE_SIZE, part.width, part.height);
+                tileGraphics.translate(-(column * TILE_SIZE + shiftX), -(row * TILE_SIZE + shiftY));
+                tileGraphics.transform(screen);
+                painter.paint(tileGraphics);
+            }
+            finally
+            {
+                tileGraphics.dispose();
+            }
+        }
+    }
+
+    /**
+     * Draws the tiles missing in these columns and rows, together: in one pass over the diagram when they form a rectangle (the
+     * whole view, or a band coming into view), else in a few passes, each on a part of them that nearly forms one
+     */
+    private void drawMissingTiles(int firstColumn, int lastColumn, int firstRow, int lastRow, AffineTransform screen, double shiftX,
+            double shiftY, Painter painter)
+    {
+        int left = Integer.MAX_VALUE;
+        int right = Integer.MIN_VALUE;
+        int top = Integer.MAX_VALUE;
+        int bottom = Integer.MIN_VALUE;
+        int missing = 0;
+        for (int row = firstRow; row <= lastRow; row++)
+        {
+            for (int column = firstColumn; column <= lastColumn; column++)
+            {
+                if (!this.tiles.containsKey(getTileKey(column, row)))
+                {
+                    left = Math.min(left, column);
+                    right = Math.max(right, column);
+                    top = Math.min(top, row);
+                    bottom = Math.max(bottom, row);
+                    missing++;
+                }
+            }
+        }
+        if (missing == 0)
+        {
+            return;
+        }
+        int columns = right - left + 1;
+        int rows = bottom - top + 1;
+        if (missing * 4 >= columns * rows * 3 || columns * rows <= 2)
+        {
+            drawTiles(left, top, columns, rows, screen, shiftX, shiftY, painter);
+            return;
+        }
+        // An L when the view moves diagonally: its two arms apart
+        if (columns >= rows)
+        {
+            int middle = left + columns / 2;
+            drawMissingTiles(left, middle - 1, top, bottom, screen, shiftX, shiftY, painter);
+            drawMissingTiles(middle, right, top, bottom, screen, shiftX, shiftY, painter);
+        }
+        else
+        {
+            int middle = top + rows / 2;
+            drawMissingTiles(left, right, top, middle - 1, screen, shiftX, shiftY, painter);
+            drawMissingTiles(left, right, middle, bottom, screen, shiftX, shiftY, painter);
+        }
+    }
+
+    /**
+     * Draws a rectangle of tiles in one image, which they then share
+     */
+    private void drawTiles(int left, int top, int columns, int rows, AffineTransform screen, double shiftX, double shiftY,
+            Painter painter)
+    {
+        int width = columns * TILE_SIZE;
+        int height = rows * TILE_SIZE;
+        // Opaque: the background covers what is shown of it, and an opaque image is copied faster
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D imageGraphics = image.createGraphics();
+        try
+        {
+            // Clip first, in pixels of the image: the elements out of it are skipped
+            imageGraphics.setClip(0, 0, width, height);
+            imageGraphics.translate(-(left * TILE_SIZE + shiftX), -(top * TILE_SIZE + shiftY));
+            imageGraphics.transform(screen);
+            painter.paint(imageGraphics);
+        }
+        finally
+        {
+            imageGraphics.dispose();
+        }
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                BufferedImage tile = image.getSubimage(column * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+                this.tiles.put(getTileKey(left + column, top + row), tile);
+            }
+        }
+    }
+
+    /**
+     * Forgets the tiles used the longest time ago beyond this number
+     */
+    private void forgetOldest(int maxTiles)
+    {
+        Iterator<Map.Entry<Long, BufferedImage>> iterator = this.tiles.entrySet().iterator();
+        int excess = this.tiles.size() - maxTiles;
+        while (excess > 0 && iterator.hasNext())
+        {
+            iterator.next();
+            iterator.remove();
+            excess--;
+        }
+    }
+
+    /**
+     * @return this difference, or 0 if it only comes from the rounding of the computations
+     */
+    private static double getResidual(double difference)
+    {
+        return Math.abs(difference) < 1e-6 ? 0 : difference;
+    }
+
+    private static long getTileKey(int column, int row)
+    {
+        return ((long) column << 32) | (row & 0xffffffffL);
+    }
+
+    /** Side of a tile, in device pixels */
+    static final int TILE_SIZE = 256;
+
+    /** Tiles kept, as a part of the view: what was just left stays at hand when the view comes back */
+    private static final int KEPT_VIEWS_PERCENT = 150;
+
+    private static final int MIN_KEPT_TILES = 32;
+
+    /** Pixels drawn again around a changed place: antialiasing, rounding of a fractional screen scale */
+    private static final int CHANGE_MARGIN = 2;
+
+    /** What the tiles were drawn for: screen scale, then the content key */
+    private List<Object> key;
+
+    /** The fraction of pixel of the diagram on the tiles, that of the screen when they were started */
+    private double fractionX;
+
+    private double fractionY;
+
+    /** Places to draw again on the tiles at the next paint, see {@link #reuse(List, List, List)} */
+    private final List<Rectangle2D> changes = new ArrayList<Rectangle2D>();
+
+    /** By place, the tile used the longest time ago first */
+    private final LinkedHashMap<Long, BufferedImage> tiles = new LinkedHashMap<Long, BufferedImage>(64, 0.75f, true);
+}

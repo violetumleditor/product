@@ -29,6 +29,7 @@ import com.horstmann.violet.framework.swingextension.DragScrollSupport;
 import com.horstmann.violet.framework.swingextension.ScrollFadeLayerUI;
 import com.horstmann.violet.framework.theme.ITheme;
 import com.horstmann.violet.framework.theme.ThemeManager;
+import com.horstmann.violet.workspace.editorpart.EditorPart;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
 import com.horstmann.violet.workspace.sidebar.ISideBar;
 import com.horstmann.violet.workspace.sidebar.SideBarHandle;
@@ -277,26 +278,24 @@ public class WorkspacePanel extends JPanel
             this.scrollableEditorPart.getViewport().setView(panel);
             // No copy of the screen: the view also moves when the drawing area grows on its left or top, with nothing to scroll
             this.scrollableEditorPart.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
-            this.scrollableEditorPart.getVerticalScrollBar().addAdjustmentListener(new AdjustmentListener()
+            // A scroll changes nothing in the graph: the editor keeps its drawing and only draws what comes into view
+            AdjustmentListener repaintOnScroll = new AdjustmentListener()
             {
 
                 @Override
                 public void adjustmentValueChanged(AdjustmentEvent e)
                 {
-                	editorPart.getSwingComponent().invalidate();
-                    editorPart.getSwingComponent().repaint();
+                    if (panel instanceof EditorPart)
+                    {
+                        ((EditorPart) panel).repaintView();
+                        return;
+                    }
+                    panel.invalidate();
+                    panel.repaint();
                 }
-            });
-            this.scrollableEditorPart.getHorizontalScrollBar().addAdjustmentListener(new AdjustmentListener()
-            {
-
-                @Override
-                public void adjustmentValueChanged(AdjustmentEvent e)
-                {
-                    editorPart.getSwingComponent().invalidate();
-                    editorPart.getSwingComponent().repaint();
-                }
-            });
+            };
+            this.scrollableEditorPart.getVerticalScrollBar().addAdjustmentListener(repaintOnScroll);
+            this.scrollableEditorPart.getHorizontalScrollBar().addAdjustmentListener(repaintOnScroll);
             this.scrollableEditorPart.setBackground(ThemeManager.getInstance().getTheme().getDiagramBackgroundColor());
             this.scrollableEditorPart.setBorder(new EmptyBorder(0, 0, 0, 0));
             this.scrollableEditorPart.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);

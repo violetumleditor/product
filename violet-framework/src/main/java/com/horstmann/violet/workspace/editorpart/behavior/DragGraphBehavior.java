@@ -11,6 +11,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
 import java.util.ArrayDeque;
+import java.util.Collections;
 import java.util.Deque;
 
 import javax.swing.JScrollBar;
@@ -23,6 +24,7 @@ import com.horstmann.violet.framework.swingextension.HandCursors;
 import com.horstmann.violet.framework.userpreferences.LaunchingPreferences;
 import com.horstmann.violet.framework.util.KeyModifierUtil;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
+import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.common.ContainerNode;
 import com.horstmann.violet.workspace.Workspace;
@@ -298,6 +300,8 @@ public class DragGraphBehavior extends AbstractEditorPartBehavior
         {
             return;
         }
+        // Nothing changes in the graph: the editor keeps its drawing and only draws what comes into view
+        this.editorPart.startMoving(Collections.<INode> emptyList(), Collections.<IEdge> emptyList());
         // On screen: the view moves under the finger, so the point stays still in the editor's coordinates
         Point point = event.getLocationOnScreen();
         JScrollPane scrollPane = getScrollPane();
