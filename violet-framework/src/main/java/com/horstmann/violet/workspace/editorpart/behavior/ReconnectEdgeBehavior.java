@@ -265,6 +265,7 @@ public class ReconnectEdgeBehavior extends AbstractEditorPartBehavior
         Point2D startPoint = isStart ? point : formerEdge.getStartLocationOnGraph();
         Point2D endPoint = isStart ? formerEdge.getEndLocationOnGraph() : point;
         boolean isReplaced = false;
+        this.replacingEdge = newEdge;
         // Both inside the events of the edge: the undo history captures the former edge with the new one, as one step
         this.behaviorManager.fireBeforeAddingEdgeAtPoints(newEdge, startPoint, endPoint);
         try
@@ -279,12 +280,22 @@ public class ReconnectEdgeBehavior extends AbstractEditorPartBehavior
         finally
         {
             this.behaviorManager.fireAfterAddingEdgeAtPoints(newEdge, startPoint, endPoint);
+            this.replacingEdge = null;
         }
         if (isReplaced)
         {
             this.selectionHandler.setSelectedElement(newEdge);
         }
         repaint();
+    }
+
+    /**
+     * @param edge an edge being added
+     * @return true if it is the copy of an existing edge, linking one of its ends elsewhere: it keeps the style of that edge
+     */
+    public boolean isReplacing(IEdge edge)
+    {
+        return edge != null && edge == this.replacingEdge;
     }
 
     /**
@@ -415,4 +426,7 @@ public class ReconnectEdgeBehavior extends AbstractEditorPartBehavior
 
     /** True if the node under the dragged end accepts it */
     private boolean isTargetAccepted;
+
+    /** The copy of the edge added in place of the former one, while it is added */
+    private IEdge replacingEdge;
 }

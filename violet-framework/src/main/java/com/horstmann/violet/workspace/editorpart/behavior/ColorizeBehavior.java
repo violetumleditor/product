@@ -1,15 +1,20 @@
 package com.horstmann.violet.workspace.editorpart.behavior;
 
+import java.awt.geom.Point2D;
 import java.util.List;
 
 import com.horstmann.violet.product.diagram.abstracts.IColorable;
 import com.horstmann.violet.product.diagram.abstracts.ISelectable;
+import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.workspace.IWorkspace;
 import com.horstmann.violet.workspace.editorpart.IEditorPartBehaviorManager;
 import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
 import com.horstmann.violet.workspace.sidebar.colortools.IColorChoiceBar;
 import com.horstmann.violet.workspace.sidebar.colortools.IColorChoiceChangeListener;
 
+/**
+ * Applies the color chosen in the palette to the selected elements, and to the links created afterwards
+ */
 public class ColorizeBehavior extends AbstractEditorPartBehavior
 {
 
@@ -22,6 +27,7 @@ public class ColorizeBehavior extends AbstractEditorPartBehavior
             @Override
             public void onColorChoiceChange(ColorChoice newColorChoice)
             {
+                chosenColorChoice = ColorChoice.DEFAULT.equals(newColorChoice) ? null : newColorChoice;
                 List<ISelectable> selectedElements = workspace.getEditorPart().getSelectionHandler().getSelectedElements();
             	for (ISelectable element : selectedElements) {
             		if (element != null && IColorable.class.isInstance(element)) {
@@ -33,8 +39,39 @@ public class ColorizeBehavior extends AbstractEditorPartBehavior
             }
         });
     }
-    
-    
+
+    /**
+     * A new link takes the color chosen last in the palette, before it is added, so that adding it and its color are one step to
+     * undo. The default color, or no choice yet, leaves it with its own default colors. A link whose end is moved keeps its colors.
+     */
+    @Override
+    public void beforeAddingEdgeAtPoints(IEdge edge, Point2D startPoint, Point2D endPoint)
+    {
+        if (this.chosenColorChoice == null || !(edge instanceof IColorable) || isReplacedEdge(edge))
+        {
+            return;
+        }
+        IColorable colorableEdge = (IColorable) edge;
+        colorableEdge.setBackgroundColor(this.chosenColorChoice.getBackgroundColor());
+        colorableEdge.setBorderColor(this.chosenColorChoice.getBorderColor());
+    }
+
+    /**
+     * @param edge an edge being added
+     * @return true if it replaces an existing edge whose end was moved
+     */
+    private boolean isReplacedEdge(IEdge edge)
+    {
+        for (IEditorPartBehavior aBehavior : this.behaviorManager.getBehaviors())
+        {
+            if (aBehavior instanceof ReconnectEdgeBehavior && ((ReconnectEdgeBehavior) aBehavior).isReplacing(edge))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void updateElementColor(IColorable colorableElement, ColorChoice currentColorChoice) {
     	this.behaviorManager.fireBeforeChangingColorOnElement(colorableElement);
         colorableElement.setBackgroundColor(currentColorChoice.getBackgroundColor());
@@ -45,5 +82,8 @@ public class ColorizeBehavior extends AbstractEditorPartBehavior
 
 
     private IEditorPartBehaviorManager behaviorManager;
+
+    /** The color chosen last in the palette, null if none or the default one */
+    private ColorChoice chosenColorChoice;
 
 }
