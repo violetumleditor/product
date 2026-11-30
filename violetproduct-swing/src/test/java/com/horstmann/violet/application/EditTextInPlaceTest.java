@@ -371,6 +371,33 @@ class EditTextInPlaceTest
     }
 
     /**
+     * A hovered text that can be dragged shows the line tying it to its edge, as while dragged; the texts of a class can't move
+     */
+    @Test
+    void shouldTieTheHoveredMovableTextToItsElement()
+    {
+        paint();
+        hover(center(this.edge.getMiddleLabelBounds()));
+        java.awt.geom.Line2D tie = this.behavior.getHoveredTextTie();
+        assertNotNull(tie);
+        assertEquals(this.edge.getLabelAnchor("middleLabel"), tie.getP1());
+        // Up to the frame of the text
+        Rectangle2D frame = this.behavior.getHoveredTextFrame().getBounds2D();
+        frame.setRect(frame.getX() - 0.01, frame.getY() - 0.01, frame.getWidth() + 0.02, frame.getHeight() + 0.02);
+        assertTrue(frame.contains(tie.getP2()));
+
+        hover(center(drawnArea(this.start.getName())));
+        assertNotNull(this.behavior.getHoveredTextFrame());
+        assertNull(this.behavior.getHoveredTextTie());
+    }
+
+    private void hover(Point2D point)
+    {
+        this.editorPart.getBehaviorManager().fireOnMouseMoved(
+                mouse(this.editorPart, MouseEvent.MOUSE_MOVED, this.editorPart.toComponentPoint(point), 0));
+    }
+
+    /**
      * The name of a participant is drawn bottom to top
      */
     @Test

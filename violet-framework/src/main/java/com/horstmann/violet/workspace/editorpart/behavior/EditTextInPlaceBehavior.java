@@ -5,6 +5,7 @@ import java.awt.Color;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.Stroke;
+import java.awt.geom.Line2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.event.ComponentListener;
 import java.awt.event.ComponentEvent;
@@ -55,6 +56,7 @@ import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.IMovableLabelElement;
 import com.horstmann.violet.product.diagram.abstracts.ISelectable;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
+import com.horstmann.violet.product.diagram.abstracts.node.IMovableLabelNode;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
@@ -160,6 +162,11 @@ public class EditTextInPlaceBehavior extends AbstractEditorPartBehavior
         g2.setStroke(new BasicStroke((float) (1 / zoom), BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10,
                 new float[] { (float) (3 / zoom), (float) (3 / zoom) }, 0));
         g2.draw(frame);
+        Line2D tie = getHoveredTextTie();
+        if (tie != null)
+        {
+            g2.draw(tie);
+        }
         g2.setStroke(oldStroke);
         g2.setColor(oldColor);
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, oldAntialiasing);
@@ -195,6 +202,31 @@ public class EditTextInPlaceBehavior extends AbstractEditorPartBehavior
     public Shape getHoveredTextFrame()
     {
         return this.hoveredText == null || isEditing() ? null : this.hoveredText.getHoverFrame(this.editorPart.getZoomFactor());
+    }
+
+    /**
+     * A text that can be dragged (MoveLabelBehavior) shows, while hovered, the line tying it to its element, as while dragged
+     *
+     * @return on the graph, from the anchor of the text to the closest point of its frame, or null (text not movable, or the
+     *         anchor inside the frame)
+     */
+    public Line2D getHoveredTextTie()
+    {
+        Shape frame = getHoveredTextFrame();
+        String labelName = frame == null ? null : this.hoveredText.getMovableLabelName();
+        if (labelName == null)
+        {
+            return null;
+        }
+        Point2D anchor = ((IMovableLabelElement) this.hoveredText.element).getLabelAnchor(labelName);
+        Rectangle2D bounds = frame.getBounds2D();
+        if (anchor == null || bounds.contains(anchor))
+        {
+            return null;
+        }
+        Point2D closest = new Point2D.Double(Math.max(bounds.getMinX(), Math.min(anchor.getX(), bounds.getMaxX())),
+                Math.max(bounds.getMinY(), Math.min(anchor.getY(), bounds.getMaxY())));
+        return new Line2D.Double(anchor, closest);
     }
 
     /**
@@ -868,6 +900,23 @@ public class EditTextInPlaceBehavior extends AbstractEditorPartBehavior
             Shape box = new RoundRectangle2D.Double(x - BOX_MARGIN, area.getY() - BOX_MARGIN, width + 2 * BOX_MARGIN,
                     area.getHeight() + 2 * BOX_MARGIN, arc, arc);
             return this.textToGraph.createTransformedShape(box);
+        }
+
+        /**
+         * @return the name the element gives this text if it can be dragged (IMovableLabelElement: the texts of an edge, the name a
+         *         node draws outside), else null
+         */
+        String getMovableLabelName()
+        {
+            if (this.element instanceof IEdge && this.element instanceof IMovableLabelElement)
+            {
+                return this.property.getName(); // found by its label name
+            }
+            if (this.element instanceof IMovableLabelNode && IMovableLabelNode.NAME.equals(this.property.getName()))
+            {
+                return IMovableLabelNode.NAME;
+            }
+            return null;
         }
 
         @Override
