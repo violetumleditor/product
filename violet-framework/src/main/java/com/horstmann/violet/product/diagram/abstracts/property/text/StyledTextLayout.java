@@ -137,7 +137,8 @@ public class StyledTextLayout
             double runStart = x;
             for (GlyphVector glyphs : getFonts().createGlyphs(style.font(), style.bold() || this.isBold, style.italic(), size, run.text()))
             {
-                pieces.add(new Piece(glyphs.getOutline((float) x, 0), style.color()));
+                // Marked, so that the screen may keep the drawing of these characters (see GlyphOutline)
+                pieces.add(new Piece(new GlyphOutline(glyphs.getOutline((float) x, 0)), style.color()));
                 x += getFonts().getWidth(glyphs);
             }
             if (style.underlined() || this.isUnderlined)
