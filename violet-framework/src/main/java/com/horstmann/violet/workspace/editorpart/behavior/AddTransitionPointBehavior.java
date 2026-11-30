@@ -148,6 +148,10 @@ public class AddTransitionPointBehavior extends AbstractEditorPartBehavior
         if (getSelectedEdge() == null) {
         	return false;
         }
+        if (isEditedByPointsBehavior(getSelectedEdge()))
+        {
+            return false; // its points are added by their "+" handles
+        }
         if (getSelectedEdge() instanceof SegmentedLineEdge && ((SegmentedLineEdge) getSelectedEdge()).isSegmentsMovable())
         {
             return false; // its segments are dragged instead (see MoveSegmentBehavior)
@@ -155,6 +159,22 @@ public class AddTransitionPointBehavior extends AbstractEditorPartBehavior
         if (getSelectedEdge().isTransitionPointsSupported())
         {
             return true;
+        }
+        return false;
+    }
+
+    /**
+     * @return true if EditPointsBehavior shows and edits the points of this edge (a direct link): its handles replace this
+     *         behavior
+     */
+    private boolean isEditedByPointsBehavior(IEdge edge)
+    {
+        for (EditPointsBehavior aBehavior : this.behaviorManager.getBehaviors(EditPointsBehavior.class))
+        {
+            if (aBehavior.isShowingPointsOf(edge))
+            {
+                return true;
+            }
         }
         return false;
     }

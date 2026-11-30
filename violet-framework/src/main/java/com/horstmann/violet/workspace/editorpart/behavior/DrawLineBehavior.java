@@ -23,10 +23,11 @@ import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBarListener;
 /**
  * With the line tool, a press and drag anywhere, even upon the other elements, draws a straight line on the grid, at 45° steps
  * with Shift; a click lays a line of 8 grid steps, as a drop of the tool on the diagram does (AddNodeBehavior). Nothing outlines
- * the elements under it: a line is linked to nothing. The new line is selected and the tool goes back to the selection tool, as after a new link; the line is then changed like any element
- * (style tools and properties dialog), and bent by its handles ({@link EditLinePointsBehavior}).
+ * the elements under it: a line is linked to nothing. The new line is selected and the tool goes back to the selection tool, as
+ * after a new link; the line is then changed like any element (style tools and properties dialog), and bent by its handles
+ * ({@link EditPointsBehavior}).
  * <p>
- * Comes right after EditLinePointsBehavior, as it consumes its gestures, and after the pencil button. Ctrl + drag still moves the
+ * Comes right after EditPointsBehavior, as it consumes its gestures, and after the pencil button. Ctrl + drag still moves the
  * view (see DragGraphBehavior).
  * </p>
  */

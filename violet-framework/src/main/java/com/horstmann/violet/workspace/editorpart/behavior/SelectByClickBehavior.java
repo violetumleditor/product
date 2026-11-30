@@ -244,6 +244,9 @@ public class SelectByClickBehavior extends AbstractEditorPartBehavior
         double zoom = editorPart.getZoomFactor();
         // Draw child selection points: round handles for the transition points of the edges, gray squares for the child nodes
     	for (ISelectable element : selectionHandler.getSelectedElements()) {
+    		if (element instanceof IEdge && isEditedByPointsBehavior((IEdge) element)) {
+    			continue; // EditPointsBehavior draws its points
+    		}
     		List<ISelectable> selectableChildren = element.getSelectableChildren();
     		for (ISelectable child : selectableChildren) {
     			if (child instanceof ITransitionPoint) {
@@ -319,6 +322,22 @@ public class SelectByClickBehavior extends AbstractEditorPartBehavior
     private ITransitionPoint hoveredTransitionPoint = null;
 
     /**
+     * @return true if EditPointsBehavior shows and edits the points of this edge (a direct link): its handles replace this
+     *         behavior
+     */
+    private boolean isEditedByPointsBehavior(IEdge edge)
+    {
+        for (EditPointsBehavior aBehavior : this.editorPart.getBehaviorManager().getBehaviors(EditPointsBehavior.class))
+        {
+            if (aBehavior.isShowingPointsOf(edge))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Detects whether the mouse is hovering over a transition point (of a selected edge first, else of the edge a click would
      * select) and triggers a repaint so it is drawn larger.
      */
@@ -337,7 +356,7 @@ public class SelectByClickBehavior extends AbstractEditorPartBehavior
         ITransitionPoint found = null;
         for (ISelectable element : selectionHandler.getSelectedElements())
         {
-            if (element instanceof IEdge)
+            if (element instanceof IEdge && !isEditedByPointsBehavior((IEdge) element))
             {
                 IEdge edge = (IEdge) element;
                 found = edge.findTransitionPoint(mousePoint);
@@ -345,7 +364,7 @@ public class SelectByClickBehavior extends AbstractEditorPartBehavior
             }
         }
         IEdge edgeUnderMouse = found == null ? this.graph.findEdge(mousePoint) : null;
-        if (edgeUnderMouse != null)
+        if (edgeUnderMouse != null && !isEditedByPointsBehavior(edgeUnderMouse))
         {
             found = edgeUnderMouse.findTransitionPoint(mousePoint);
         }

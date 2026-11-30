@@ -137,9 +137,29 @@ public class DragTransitionPointBehavior extends AbstractEditorPartBehavior
         {
             return false;
         }
+        if (isEditedByPointsBehavior(getSelectedEdge()))
+        {
+            return false; // its points are dragged by their handles
+        }
         if (getSelectedEdge().isTransitionPointsSupported())
         {
             return true;
+        }
+        return false;
+    }
+
+    /**
+     * @return true if EditPointsBehavior shows and edits the points of this edge (a direct link): its handles replace this
+     *         behavior
+     */
+    private boolean isEditedByPointsBehavior(IEdge edge)
+    {
+        for (EditPointsBehavior aBehavior : this.behaviorManager.getBehaviors(EditPointsBehavior.class))
+        {
+            if (aBehavior.isShowingPointsOf(edge))
+            {
+                return true;
+            }
         }
         return false;
     }

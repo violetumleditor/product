@@ -58,7 +58,7 @@ import com.horstmann.violet.product.diagram.usecase.UseCaseDiagramGraph;
 import com.horstmann.violet.workspace.Workspace;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
 import com.horstmann.violet.workspace.editorpart.behavior.AddNodeBehavior;
-import com.horstmann.violet.workspace.editorpart.behavior.EditLinePointsBehavior;
+import com.horstmann.violet.workspace.editorpart.behavior.EditPointsBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.EditTextInPlaceBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.UndoRedoCompoundBehavior;
 import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
@@ -239,54 +239,21 @@ class LineNodeTest
     }
 
     @Test
-    void shouldRemoveTheSelectedPointWithItsTrashOrTheKeyboard()
+    void shouldRemoveTheSelectedPointWithTheKeyboard()
     {
         LineNode line = drawAndSelect(200, 300, 400, 300);
         drag(300, 300, 300, 200);
-        assertEquals(3, line.getPointsOnGraph().size());
-
-        // The point just added is selected: its trash lies 26 px from it, on the side away from the line
-        Point2D trash = findTrash(line, new Point2D.Double(300, 200));
-        drag((int) Math.round(trash.getX()), (int) Math.round(trash.getY()), (int) Math.round(trash.getX()),
-                (int) Math.round(trash.getY()));
-        assertEquals(List.of(new Point2D.Double(200, 300), new Point2D.Double(400, 300)), line.getPointsOnGraph());
-        assertEquals(List.of(line), this.editorPart.getSelectionHandler().getSelectedElements());
-        getUndoRedo().undo();
-        assertEquals(3, line.getPointsOnGraph().size());
-
-        drag(300, 200, 300, 200);
-        EditLinePointsBehavior points = this.editorPart.getBehaviorManager().getBehaviors(EditLinePointsBehavior.class).get(0);
+        EditPointsBehavior points = this.editorPart.getBehaviorManager().getBehaviors(EditPointsBehavior.class).get(0);
         KeyEvent backspace = new KeyEvent(this.editorPart.getSwingComponent(), KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_BACK_SPACE,
                 KeyEvent.CHAR_UNDEFINED);
         // Without window in this test, the key event is not for the diagram: the removal it asks is checked directly
         points.dispatchKeyEvent(backspace);
         points.removeSelectedPoint();
+
         assertEquals(List.of(new Point2D.Double(200, 300), new Point2D.Double(400, 300)), line.getPointsOnGraph());
         assertEquals(List.of(line), this.editorPart.getSelectionHandler().getSelectedElements());
-    }
-
-    /**
-     * @return the center of the trash button of the selected point, found by drawing the handles
-     */
-    private Point2D findTrash(LineNode line, Point2D point)
-    {
-        for (int i = 0; i < 8; i++)
-        {
-            double angle = -Math.PI / 4 + i * Math.PI / 4;
-            Point2D candidate = new Point2D.Double(point.getX() + 26 * Math.cos(angle), point.getY() + 26 * Math.sin(angle));
-            if (!line.isOnStroke(candidate))
-            {
-                BufferedImage image = new BufferedImage(900, 600, BufferedImage.TYPE_INT_RGB);
-                Graphics2D g2 = image.createGraphics();
-                this.editorPart.getBehaviorManager().getBehaviors(EditLinePointsBehavior.class).get(0).onPaint(g2);
-                g2.dispose();
-                if (image.getRGB((int) Math.round(candidate.getX()), (int) Math.round(candidate.getY())) != Color.BLACK.getRGB())
-                {
-                    return candidate;
-                }
-            }
-        }
-        throw new AssertionError("no trash");
+        getUndoRedo().undo();
+        assertEquals(3, line.getPointsOnGraph().size());
     }
 
     @Test

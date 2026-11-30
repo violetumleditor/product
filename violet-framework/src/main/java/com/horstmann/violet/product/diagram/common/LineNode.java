@@ -337,7 +337,7 @@ public class LineNode extends RectangularNode implements IStrokeNode
     }
 
     /**
-     * Its points are its handles (see EditLinePointsBehavior): no selection square at its corners
+     * Its points are its handles (see EditPointsBehavior): no selection square at its corners
      */
     @Override
     public List<Point2D> getSelectionPoints()
