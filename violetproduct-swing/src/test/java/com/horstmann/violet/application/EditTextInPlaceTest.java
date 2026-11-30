@@ -3,11 +3,13 @@ package com.horstmann.violet.application;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
@@ -325,6 +327,47 @@ class EditTextInPlaceTest
             }
             this.editorPart.changeZoom(-zoomSteps);
         }
+    }
+
+    /**
+     * Hovering a text frames it, discreetly, with the size of the box a double click would open, at any zoom; nothing elsewhere
+     */
+    @Test
+    void shouldFrameTheHoveredTextWithTheSizeOfTheEditingBox() throws Exception
+    {
+        this.start.getName().setText("Customer order");
+        this.start.getAttributes().setText("identifier\ntotal");
+        this.edge.getMiddleLabel().setText("calls\nsometimes");
+        for (int zoomSteps : new int[] { -3, 0, 2 })
+        {
+            this.editorPart.changeZoom(zoomSteps);
+            for (Point2D point : new Point2D[] { center(this.edge.getMiddleLabelBounds()), center(this.edge.getStartLabelBounds()),
+                    center(drawnArea(this.start.getName())), center(drawnArea(this.start.getAttributes())) })
+            {
+                paint();
+                Point2D onComponent = this.editorPart.toComponentPoint(point);
+                this.editorPart.getBehaviorManager().fireOnMouseMoved(mouse(this.editorPart, MouseEvent.MOUSE_MOVED, onComponent, 0));
+                java.awt.Shape frame = this.behavior.getHoveredTextFrame();
+                assertNotNull(frame, "zoom " + zoomSteps + ", " + point);
+                Rectangle2D onGraph = frame.getBounds2D();
+                Point2D topLeft = this.editorPart.toComponentPoint(new Point2D.Double(onGraph.getMinX(), onGraph.getMinY()));
+                Point2D bottomRight = this.editorPart.toComponentPoint(new Point2D.Double(onGraph.getMaxX(), onGraph.getMaxY()));
+
+                assertTrue(this.behavior.startEditing(point));
+                assertNull(this.behavior.getHoveredTextFrame()); // the box replaces it
+                Rectangle box = getTextComponent().getParent().getBounds();
+                String message = "zoom " + zoomSteps + ", " + getTextComponent().getText();
+                assertEquals(box.getMinX(), topLeft.getX(), 2, message);
+                assertEquals(box.getMinY(), topLeft.getY(), 2, message);
+                assertEquals(box.getMaxX(), bottomRight.getX(), 2, message);
+                assertEquals(box.getMaxY(), bottomRight.getY(), 2, message);
+                this.behavior.cancel();
+            }
+            this.editorPart.changeZoom(-zoomSteps);
+        }
+        this.editorPart.getBehaviorManager().fireOnMouseMoved(
+                mouse(this.editorPart, MouseEvent.MOUSE_MOVED, this.editorPart.toComponentPoint(new Point2D.Double(800, 500)), 0));
+        assertNull(this.behavior.getHoveredTextFrame());
     }
 
     /**

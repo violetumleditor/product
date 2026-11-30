@@ -1,6 +1,11 @@
 package com.horstmann.violet.workspace.editorpart.behavior;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.RenderingHints;
+import java.awt.Shape;
+import java.awt.Stroke;
+import java.awt.geom.RoundRectangle2D;
 import java.awt.event.ComponentListener;
 import java.awt.event.ComponentEvent;
 import java.awt.event.ComponentAdapter;
@@ -40,6 +45,9 @@ import javax.swing.event.DocumentListener;
 import javax.swing.text.JTextComponent;
 import javax.swing.undo.UndoManager;
 
+import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjector;
+import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
+import com.horstmann.violet.framework.userpreferences.LaunchingPreferences;
 import com.horstmann.violet.framework.propertyeditor.customeditor.MultiLineStringEditor;
 import com.horstmann.violet.framework.propertyeditor.customeditor.ZoomedTextBox;
 import com.horstmann.violet.product.diagram.abstracts.IColorable;
@@ -74,8 +82,18 @@ public class EditTextInPlaceBehavior extends AbstractEditorPartBehavior
 
     public EditTextInPlaceBehavior(IEditorPart editorPart, IGraphToolsBar graphToolsBar)
     {
+        BeanInjector.getInjector().inject(this);
         this.editorPart = editorPart;
         this.graphToolsBar = graphToolsBar;
+        // No mouse exit event for the behaviors: listen to the component itself
+        editorPart.getSwingComponent().addMouseListener(new MouseAdapter()
+        {
+            @Override
+            public void mouseExited(MouseEvent event)
+            {
+                setHoveredText(null);
+            }
+        });
     }
 
     @Override
@@ -95,12 +113,14 @@ public class EditTextInPlaceBehavior extends AbstractEditorPartBehavior
     @Override
     public void onMousePressed(MouseEvent event)
     {
+        setHoveredText(null);
         commit();
     }
 
     @Override
     public void onToolSelected(GraphTool selectedTool)
     {
+        setHoveredText(null);
         commit();
     }
 
@@ -108,6 +128,41 @@ public class EditTextInPlaceBehavior extends AbstractEditorPartBehavior
     public void beforeRemovingSelectedElements()
     {
         commit();
+    }
+
+    @Override
+    public void onMouseMoved(MouseEvent event)
+    {
+        setHoveredText(findHoveredText(event));
+    }
+
+    @Override
+    public void onMouseDragged(MouseEvent event)
+    {
+        setHoveredText(null);
+    }
+
+    @Override
+    public void onPaint(Graphics2D g2)
+    {
+        if (this.hoveredText == null || isEditing())
+        {
+            return;
+        }
+        double zoom = this.editorPart.getZoomFactor();
+        Shape frame = getHoveredTextFrame();
+        Color oldColor = g2.getColor();
+        Stroke oldStroke = g2.getStroke();
+        Object oldAntialiasing = g2.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setColor(HOVER_FRAME_COLOR);
+        // Thin and dashed on screen, whatever the zoom
+        g2.setStroke(new BasicStroke((float) (1 / zoom), BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10,
+                new float[] { (float) (3 / zoom), (float) (3 / zoom) }, 0));
+        g2.draw(frame);
+        g2.setStroke(oldStroke);
+        g2.setColor(oldColor);
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, oldAntialiasing);
     }
 
     /**
@@ -119,11 +174,64 @@ public class EditTextInPlaceBehavior extends AbstractEditorPartBehavior
     public boolean startEditing(Point2D point)
     {
         commit();
-        if (startEditingEdgeText(point))
+        setHoveredText(null);
+        TextTarget target = findText(point, false);
+        if (target == null)
         {
-            return true;
+            return false;
         }
-        return startEditingNodeText(point);
+        startEditingText(target.element, target.property, target.text);
+        return true;
+    }
+
+    // ------------------------------------------------------------------
+    // Hovered text
+    // ------------------------------------------------------------------
+
+    /**
+     * @return on the graph, the dashed frame shown around the text under the mouse (the size of the box a double click would
+     *         open), or null
+     */
+    public Shape getHoveredTextFrame()
+    {
+        return this.hoveredText == null || isEditing() ? null : this.hoveredText.getHoverFrame(this.editorPart.getZoomFactor());
+    }
+
+    /**
+     * @return the text a double click at the mouse location would edit, or null
+     */
+    private TextTarget findHoveredText(MouseEvent event)
+    {
+        if (isEditing() || this.launchingPreferences.isTouchScreen() || !isSelectionTool())
+        {
+            return null;
+        }
+        return findText(this.editorPart.toGraphPoint(event.getPoint()), true);
+    }
+
+    private void setHoveredText(TextTarget target)
+    {
+        if (Objects.equals(target, this.hoveredText))
+        {
+            return;
+        }
+        this.hoveredText = target;
+        JComponent diagram = this.editorPart.getSwingComponent();
+        diagram.invalidate();
+        diagram.repaint();
+    }
+
+    /**
+     * @param point on the graph
+     * @param isAroundPointOnly true to draw only the elements near the point to find where the texts are (a mouse move: much
+     *            faster on a large diagram)
+     * @return the text at this point, and where it was drawn, or null
+     */
+    private TextTarget findText(Point2D point, boolean isAroundPointOnly)
+    {
+        Point2D around = isAroundPointOnly ? point : null;
+        TextTarget target = findEdgeText(point, around);
+        return target != null ? target : findNodeText(point, around);
     }
 
     public boolean isEditing()
@@ -184,7 +292,7 @@ public class EditTextInPlaceBehavior extends AbstractEditorPartBehavior
      * The texts of the edges are drawn beside their lines, over the nodes: they are looked for first. Each one is a MultiLineString
      * property named after the text (startLabel, middleLabel, endLabel, label), drawn on the graph where the edge places it.
      */
-    private boolean startEditingEdgeText(Point2D point)
+    private TextTarget findEdgeText(Point2D point, Point2D around)
     {
         for (IEdge edge : getGraph().getAllEdges())
         {
@@ -201,14 +309,13 @@ public class EditTextInPlaceBehavior extends AbstractEditorPartBehavior
             }
             MultiLineString label = (MultiLineString) text;
             label.forgetDrawnArea();
-            drawOffScreen();
+            drawOffScreen(around);
             if (label.getDrawnTextArea() != null)
             {
-                startEditingText(edge, property, label);
-                return true;
+                return new TextTarget(edge, property, label);
             }
         }
-        return false;
+        return null;
     }
 
     // ------------------------------------------------------------------
@@ -219,12 +326,12 @@ public class EditTextInPlaceBehavior extends AbstractEditorPartBehavior
      * The text of the node under the point is found by drawing the graph again on an image: each MultiLineString remembers where
      * it was drawn, on the graph since the image has no transform
      */
-    private boolean startEditingNodeText(Point2D point)
+    private TextTarget findNodeText(Point2D point, Point2D around)
     {
         INode node = getGraph().findNodeUnderMarkers(point);
         if (node == null)
         {
-            return false;
+            return null;
         }
         PropertyDescriptor[] properties = getMultiLineStringProperties(node);
         for (PropertyDescriptor property : properties)
@@ -235,7 +342,7 @@ public class EditTextInPlaceBehavior extends AbstractEditorPartBehavior
                 ((MultiLineString) text).forgetDrawnArea();
             }
         }
-        drawOffScreen();
+        drawOffScreen(around);
         // The smallest area holding the point: a text drawn inside the area of another one is the one aimed at
         PropertyDescriptor found = null;
         Rectangle2D foundArea = null;
@@ -255,10 +362,9 @@ public class EditTextInPlaceBehavior extends AbstractEditorPartBehavior
         }
         if (found == null)
         {
-            return false;
+            return null;
         }
-        startEditingText(node, found, (MultiLineString) readProperty(node, found));
-        return true;
+        return new TextTarget(node, found, (MultiLineString) readProperty(node, found));
     }
 
     /**
@@ -327,10 +433,22 @@ public class EditTextInPlaceBehavior extends AbstractEditorPartBehavior
      */
     private void drawOffScreen()
     {
+        drawOffScreen(null);
+    }
+
+    /**
+     * @param around null to draw the whole graph, else only the elements near this point (the graph skips those out of the clip)
+     */
+    private void drawOffScreen(Point2D around)
+    {
         BufferedImage image = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g2 = image.createGraphics();
         try
         {
+            if (around != null)
+            {
+                g2.clip(new Rectangle2D.Double(around.getX() - 1, around.getY() - 1, 2, 2));
+            }
             getGraph().draw(g2);
         }
         finally
@@ -711,13 +829,107 @@ public class EditTextInPlaceBehavior extends AbstractEditorPartBehavior
         boolean isModified;
     }
 
+    /**
+     * A text that a double click would edit, and where it was found: the frame shown while the mouse is over it has the size of the
+     * box that would open
+     */
+    private static final class TextTarget
+    {
+        TextTarget(ISelectable element, PropertyDescriptor property, MultiLineString text)
+        {
+            this.element = element;
+            this.property = property;
+            this.text = text;
+            this.textArea = text.getDrawnTextArea() == null ? null : (Rectangle2D) text.getDrawnTextArea().clone();
+            this.textToGraph = text.getDrawnTransform() == null ? new AffineTransform()
+                    : new AffineTransform(text.getDrawnTransform());
+            this.textWidth = text.getBounds().getWidth();
+            this.justification = text.getJustification();
+        }
+
+        /**
+         * @param zoom of the diagram
+         * @return on the graph, the outline of the box placed as EditTextInPlaceBehavior.placeBox and ZoomedTextBox.place do
+         */
+        Shape getHoverFrame(double zoom)
+        {
+            Rectangle2D area = this.textArea;
+            double width = Math.ceil(Math.max(this.textWidth + BOX_CARET_ROOM, area.getWidth()));
+            double x = area.getX();
+            if (this.justification == MultiLineString.Justification.CENTER)
+            {
+                x = area.getCenterX() - width / 2.0;
+            }
+            else if (this.justification == MultiLineString.Justification.RIGHT)
+            {
+                x = area.getMaxX() - width;
+            }
+            double arc = BOX_ARC / zoom;
+            Shape box = new RoundRectangle2D.Double(x - BOX_MARGIN, area.getY() - BOX_MARGIN, width + 2 * BOX_MARGIN,
+                    area.getHeight() + 2 * BOX_MARGIN, arc, arc);
+            return this.textToGraph.createTransformedShape(box);
+        }
+
+        @Override
+        public boolean equals(Object other)
+        {
+            if (!(other instanceof TextTarget))
+            {
+                return false;
+            }
+            TextTarget target = (TextTarget) other;
+            return this.element == target.element && this.text == target.text && Objects.equals(this.textArea, target.textArea)
+                    && Objects.equals(this.textToGraph, target.textToGraph) && this.textWidth == target.textWidth
+                    && this.justification == target.justification;
+        }
+
+        @Override
+        public int hashCode()
+        {
+            return Objects.hash(System.identityHashCode(this.element), this.textArea);
+        }
+
+        final ISelectable element;
+
+        final PropertyDescriptor property;
+
+        final MultiLineString text;
+
+        /** Where its lines were drawn, before textToGraph */
+        private final Rectangle2D textArea;
+
+        private final AffineTransform textToGraph;
+
+        private final double textWidth;
+
+        private final int justification;
+    }
+
     private final IEditorPart editorPart;
 
     private final IGraphToolsBar graphToolsBar;
 
+    @InjectedBean
+    private LaunchingPreferences launchingPreferences;
+
     /** The text being edited, or null */
     private Session session;
 
+    /** The text under the mouse, framed, or null */
+    private TextTarget hoveredText;
+
     /** Between a node and the toolbar, on screen */
     private static final int TOOLBAR_GAP = 8;
+
+    /** As ZoomedTextBox: around the text, on the graph */
+    private static final double BOX_MARGIN = 3;
+
+    /** As ZoomedTextBox: room for the caret after the text */
+    private static final double BOX_CARET_ROOM = 2;
+
+    /** As ZoomedTextBox: arc of its corners, on screen */
+    private static final double BOX_ARC = 4;
+
+    /** The outline of ZoomedTextBox, translucent: discreet */
+    private static final Color HOVER_FRAME_COLOR = new Color(124, 92, 220, 130);
 }
