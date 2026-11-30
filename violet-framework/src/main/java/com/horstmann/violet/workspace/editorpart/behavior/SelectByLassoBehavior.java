@@ -4,6 +4,7 @@ import java.util.Collections;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.event.MouseEvent;
+import javax.swing.SwingUtilities;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.Iterator;
@@ -22,6 +23,13 @@ import com.horstmann.violet.workspace.editorpart.IEditorPartSelectionHandler;
 import com.horstmann.violet.workspace.sidebar.graphtools.GraphTool;
 import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
 
+/**
+ * Selects the elements inside a rectangle drawn by the mouse. With the selection tool, from an empty spot only (and not on a
+ * touch screen, where the finger moves the view). With the lasso tool ({@link GraphTool#LASSO_TOOL}), wherever the drag starts,
+ * upon an element or inside a grouping area too, touch screens included: it then consumes its gestures, so that the behaviors
+ * after it (selection by click, drag of the selection...) don't get them, and the behaviors before it all ignore this tool; once
+ * a lasso is drawn, it goes back to the selection tool, so that the next drag moves what it selected.
+ */
 public class SelectByLassoBehavior extends AbstractEditorPartBehavior
 {
 
@@ -37,6 +45,12 @@ public class SelectByLassoBehavior extends AbstractEditorPartBehavior
     @Override
     public void onMousePressed(MouseEvent event)
     {
+        this.isGestureConsumed = false;
+        this.isLassoDrawn = false;
+        if (GraphTool.LASSO_TOOL.equals(this.graphToolsBar.getSelectedTool())) {
+            startLassoOfTool(event);
+            return;
+        }
         if (this.launchingPreferences.isTouchScreen()) {
             return; // no lasso on a touch screen: the finger moves the view (DragGraphBehavior)
         }
@@ -61,9 +75,30 @@ public class SelectByLassoBehavior extends AbstractEditorPartBehavior
         }
     }
 
+    /**
+     * With the lasso tool, a press anywhere starts a lasso; Ctrl + drag is left to the move of the view (DragGraphBehavior)
+     */
+    private void startLassoOfTool(MouseEvent event)
+    {
+        if (event.getButton() != MouseEvent.BUTTON1 || KeyModifierUtil.isCtrl(event)) {
+            return;
+        }
+        this.isGestureConsumed = true;
+        event.consume();
+        final Point2D mousePoint = editorPart.toGraphPoint(event.getPoint());
+        resetSelectedElements();
+        mouseDownPoint = mousePoint;
+        lastMousePoint = mousePoint;
+        this.editorPart.getSwingComponent().repaint();
+    }
+
     @Override
     public void onMouseDragged(MouseEvent event)
     {
+        if (this.isGestureConsumed)
+        {
+            event.consume();
+        }
         if (mouseDownPoint == null)
         {
             return;
@@ -80,6 +115,7 @@ public class SelectByLassoBehavior extends AbstractEditorPartBehavior
         if (snappedMousePoint.equals(lastMousePoint)) {
             return;
         }
+        this.isLassoDrawn = true;
         double x1 = mouseDownPoint.getX();
         double y1 = mouseDownPoint.getY();
         double x2 = mousePoint.getX();
@@ -124,10 +160,28 @@ public class SelectByLassoBehavior extends AbstractEditorPartBehavior
     @Override
     public void onMouseReleased(MouseEvent event)
     {
+        if (this.isGestureConsumed)
+        {
+            event.consume();
+            if (this.isLassoDrawn)
+            {
+                // After the current event, as for a new link: the next drag moves what the lasso selected
+                SwingUtilities.invokeLater(() -> this.graphToolsBar.reset());
+            }
+        }
         mouseDownPoint = null;
         lastMousePoint = null;
         this.editorPart.getSwingComponent().invalidate();
         this.editorPart.getSwingComponent().repaint();
+    }
+
+    @Override
+    public void onMouseClicked(MouseEvent event)
+    {
+        if (this.isGestureConsumed)
+        {
+            event.consume(); // nothing else opens or selects under a lasso
+        }
     }
 
     /**
@@ -205,6 +259,12 @@ public class SelectByLassoBehavior extends AbstractEditorPartBehavior
     private IEditorPart editorPart;
     
     private IGraphToolsBar graphToolsBar;
+
+    /** True while the gesture belongs to the lasso tool: nothing else gets it */
+    private boolean isGestureConsumed = false;
+
+    /** True once the lasso of the current gesture has been drawn beyond its press point */
+    private boolean isLassoDrawn = false;
 
     @InjectedBean
     private LaunchingPreferences launchingPreferences;

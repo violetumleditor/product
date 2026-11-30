@@ -96,7 +96,8 @@ class NavigationToolTest
     {
         List<GraphTool> tools = getToolsBar().getNodeTools();
         assertSame(GraphTool.SELECTION_TOOL, tools.get(0));
-        assertSame(GraphTool.NAVIGATION_TOOL, tools.get(1));
+        assertSame(GraphTool.LASSO_TOOL, tools.get(1));
+        assertSame(GraphTool.NAVIGATION_TOOL, tools.get(2));
     }
 
     @Test

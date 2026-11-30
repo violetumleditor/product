@@ -235,6 +235,26 @@ public class GraphTool
     }
 
     /**
+     * @return dashed frame with a small pointer at its bottom right corner
+     */
+    private static Shape createLasso()
+    {
+        Stroke dashes = new BasicStroke(1.8f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, new float[] { 3.2f, 2.2f }, 0f);
+        Area lasso = new Area(dashes.createStrokedShape(new Rectangle2D.Double(2, 2, 14, 12)));
+        Shape arrow = createArrow();
+        AffineTransform toCorner = new AffineTransform();
+        toCorner.translate(11, 9);
+        toCorner.scale(0.6, 0.6);
+        toCorner.translate(-5, -2);
+        Area pointer = new Area(toCorner.createTransformedShape(arrow));
+        // Room around the pointer, so that it doesn't merge with the dashes
+        lasso.subtract(new Area(new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND).createStrokedShape(pointer)));
+        lasso.subtract(pointer);
+        lasso.add(pointer);
+        return lasso;
+    }
+
+    /**
      * @return open hand
      */
     private static Shape createHand()
@@ -385,6 +405,8 @@ public class GraphTool
     /** Length of the edge drawn in a tool icon, before scaling: arrow heads stay readable */
     private static final int EDGE_ICON_LENGTH = 34;
     public static final GraphTool SELECTION_TOOL = new GraphTool(createArrow(), "grabber.tooltip");
+    /** Selects by lasso wherever the drag starts, upon the elements too (see SelectByLassoBehavior) */
+    public static final GraphTool LASSO_TOOL = new GraphTool(createLasso(), "lasso.tooltip");
     /** Moves the view (see DragGraphBehavior) */
     public static final GraphTool NAVIGATION_TOOL = new GraphTool(createHand(), "navigation.tooltip");
 }

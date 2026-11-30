@@ -79,6 +79,7 @@ public class GraphToolsBar implements IGraphToolsBar
         this.commonPanel = new GraphToolsBarPanel(this);
         List<GraphTool> gridTools = new ArrayList<GraphTool>();
         gridTools.add(GraphTool.SELECTION_TOOL);
+        gridTools.add(GraphTool.LASSO_TOOL);
         gridTools.add(GraphTool.NAVIGATION_TOOL);
         gridTools.addAll(this.commonNodeTools);
         this.commonPanel.addHeader(this.elementsTitle, gridTools);
@@ -205,6 +206,10 @@ public class GraphToolsBar implements IGraphToolsBar
             {
                 labels.add(this.selectShortLabel);
             }
+            else if (GraphTool.LASSO_TOOL.equals(aTool))
+            {
+                labels.add(this.lassoShortLabel);
+            }
             else if (GraphTool.NAVIGATION_TOOL.equals(aTool))
             {
                 labels.add(this.navigateShortLabel);
@@ -287,6 +292,7 @@ public class GraphToolsBar implements IGraphToolsBar
             this.compactPanel = new GraphToolsBarPanel(this);
             List<GraphTool> commonTools = new ArrayList<GraphTool>();
             commonTools.add(GraphTool.SELECTION_TOOL);
+            commonTools.add(GraphTool.LASSO_TOOL);
             commonTools.add(GraphTool.NAVIGATION_TOOL);
             commonTools.addAll(this.commonNodeTools);
             this.compactPanel.addIconTools(commonTools);
@@ -325,6 +331,7 @@ public class GraphToolsBar implements IGraphToolsBar
     {
         List<GraphTool> tools = new ArrayList<GraphTool>();
         tools.add(GraphTool.SELECTION_TOOL);
+        tools.add(GraphTool.LASSO_TOOL);
         tools.add(GraphTool.NAVIGATION_TOOL);
         tools.addAll(this.diagramNodeTools);
         tools.addAll(this.commonNodeTools);
@@ -494,6 +501,9 @@ public class GraphToolsBar implements IGraphToolsBar
 
     @ResourceBundleBean(key = "graphtools.select.short")
     private String selectShortLabel;
+
+    @ResourceBundleBean(key = "graphtools.lasso.short")
+    private String lassoShortLabel;
 
     @ResourceBundleBean(key = "graphtools.navigate.short")
     private String navigateShortLabel;

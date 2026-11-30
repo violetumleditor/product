@@ -204,6 +204,7 @@ public class Workspace implements IWorkspace
             behaviorManager.addBehavior(new AddNodeByTapBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
             // Before the selection behaviors, so that the handles of the selection are painted over its highlight
             behaviorManager.addBehavior(new HighlightHoveredElementBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
+            // Before the selection behaviors and the drag of the selection, as it consumes the gestures of the lasso tool
             behaviorManager.addBehavior(new SelectByLassoBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
             behaviorManager.addBehavior(new SelectByClickBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
             behaviorManager.addBehavior(new SelectByDistanceBehavior(this.graphEditor));
