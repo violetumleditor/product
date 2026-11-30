@@ -29,7 +29,7 @@ import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
  * Its color is the border color, made vivid and translucent, its width follows the thickness.
  * </p>
  */
-public class MarkerNode extends RectangularNode
+public class MarkerNode extends RectangularNode implements IStrokeNode
 {
     public MarkerNode()
     {

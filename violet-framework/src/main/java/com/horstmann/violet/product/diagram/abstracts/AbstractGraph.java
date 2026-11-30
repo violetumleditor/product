@@ -50,6 +50,8 @@ import com.horstmann.violet.product.diagram.common.FreeTextNode;
 import com.horstmann.violet.product.diagram.common.GenericEdge;
 import com.horstmann.violet.product.diagram.common.ImageNode;
 import com.horstmann.violet.product.diagram.common.NoteNode;
+import com.horstmann.violet.product.diagram.common.IStrokeNode;
+import com.horstmann.violet.product.diagram.common.LineNode;
 import com.horstmann.violet.product.diagram.common.MarkerNode;
 
 /**
@@ -72,7 +74,7 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
         GeometryCache.begin();
         try
         {
-            MarkerNode marker = findMarker(p);
+            INode marker = findMarker(p);
             return marker != null ? marker : findNodeUnderMarkers(p);
         }
         finally
@@ -82,15 +84,15 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
     }
 
     /**
-     * @return the most recent marker stroke passing at this point, or null
+     * @return the most recent marker stroke or line passing at this point, or null
      */
-    private MarkerNode findMarker(Point2D p)
+    private INode findMarker(Point2D p)
     {
         for (INode n : getAllNodes())
         {
-            if (n instanceof MarkerNode && ((MarkerNode) n).isOnStroke(p))
+            if (n instanceof IStrokeNode && ((IStrokeNode) n).isOnStroke(p))
             {
-                return (MarkerNode) n;
+                return n;
             }
         }
         return null;
@@ -120,7 +122,7 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
         ContainerNode smallestContainer = null;
         for (INode n : getAllNodes())
         {
-            if (n instanceof MarkerNode)
+            if (n instanceof IStrokeNode)
             {
                 continue;
             }
@@ -348,7 +350,7 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
         // Drawn upon the edges: they must stay upon the changing ones
         for (INode aNode : getAllNodes())
         {
-            if (aNode instanceof NoteNode || aNode instanceof FreeTextNode || aNode instanceof MarkerNode)
+            if (aNode instanceof NoteNode || aNode instanceof FreeTextNode || aNode instanceof IStrokeNode)
             {
                 changing.add(aNode);
             }
@@ -507,7 +509,7 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
             {
                 // Already drawn
             }
-            else if (n instanceof NoteNode || n instanceof FreeTextNode || n instanceof MarkerNode)
+            else if (n instanceof NoteNode || n instanceof FreeTextNode || n instanceof IStrokeNode)
             {
                 specialNodes.add(n);
             }
@@ -680,7 +682,7 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
 
         // Case 1 : Note, container, free text, image and marker nodes always attached to the graph
         if (newNode instanceof NoteNode || newNode instanceof ContainerNode || newNode instanceof FreeTextNode
-                || newNode instanceof ImageNode || newNode instanceof MarkerNode)
+                || newNode instanceof ImageNode || newNode instanceof IStrokeNode)
         {
             newNode.setLocation(adjustedPoint);
             nodes.add(newNode);
@@ -712,7 +714,7 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
     public boolean canAddNode(INode newNode, Point2D p)
     {
         if (newNode instanceof NoteNode || newNode instanceof ContainerNode || newNode instanceof FreeTextNode
-                || newNode instanceof ImageNode || newNode instanceof MarkerNode)
+                || newNode instanceof ImageNode || newNode instanceof IStrokeNode)
         {
             return true;
         }
@@ -853,8 +855,8 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
     @Override
     public boolean connect(IEdge e, INode start, Point2D startLocation, INode end, Point2D endLocation)
     {
-        // Step 0 : markers are never linked, containers and free texts only accept generic edges
-        if (start instanceof MarkerNode || end instanceof MarkerNode)
+        // Step 0 : markers and lines are never linked, containers and free texts only accept generic edges
+        if (start instanceof IStrokeNode || end instanceof IStrokeNode)
         {
             return false;
         }
@@ -903,7 +905,7 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
     @Override
     public boolean isEdgeAllowed(IEdge edge, INode start, INode end)
     {
-        if (start == null || end == null || start instanceof MarkerNode || end instanceof MarkerNode)
+        if (start == null || end == null || start instanceof IStrokeNode || end instanceof IStrokeNode)
         {
             return false;
         }
@@ -918,7 +920,7 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
     @Override
     public boolean canStartEdge(IEdge edge, INode start)
     {
-        if (start == null || start instanceof MarkerNode)
+        if (start == null || start instanceof IStrokeNode)
         {
             return false;
         }
@@ -1055,7 +1057,7 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
 
     public static final List<Class<? extends INode>> COMMON_NODE_CLASSES = Collections.unmodifiableList(
             Arrays.<Class<? extends INode>> asList(NoteNode.class, FreeTextNode.class, ImageNode.class, ContainerNode.class,
-                    MarkerNode.class));
+                    MarkerNode.class, LineNode.class));
 
     private ArrayList<INode> nodes;
     private ArrayList<IEdge> edges;

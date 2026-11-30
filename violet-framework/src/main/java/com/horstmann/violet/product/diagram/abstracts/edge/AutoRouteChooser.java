@@ -14,7 +14,7 @@ import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.abstracts.property.BentStyle;
 import com.horstmann.violet.product.diagram.common.ContainerNode;
-import com.horstmann.violet.product.diagram.common.MarkerNode;
+import com.horstmann.violet.product.diagram.common.IStrokeNode;
 
 /**
  * Chooses how an automatic edge ({@link BentStyle#AUTO}) goes from its start node to its end node, preferring a single bend
@@ -656,7 +656,7 @@ public abstract class AutoRouteChooser
         for (INode aNode : graph.getAllNodes())
         {
             if (aNode.equals(start) || aNode.equals(end) || aNode instanceof ContainerNode
-                    || aNode instanceof MarkerNode || isAncestor(aNode, start) || isAncestor(aNode, end))
+                    || aNode instanceof IStrokeNode || isAncestor(aNode, start) || isAncestor(aNode, end))
             {
                 continue;
             }

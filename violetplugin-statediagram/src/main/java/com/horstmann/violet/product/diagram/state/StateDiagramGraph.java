@@ -32,6 +32,7 @@ import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.common.ContainerNode;
 import com.horstmann.violet.product.diagram.common.FreeTextNode;
+import com.horstmann.violet.product.diagram.common.LineNode;
 import com.horstmann.violet.product.diagram.common.MarkerNode;
 import com.horstmann.violet.product.diagram.common.ImageNode;
 import com.horstmann.violet.product.diagram.common.GenericEdge;
@@ -117,6 +118,7 @@ public class StateDiagramGraph extends AbstractGraph
         NODE_PROTOTYPES.add(freeTextNode);
 
         NODE_PROTOTYPES.add(MarkerNode.createToolPrototype());
+        NODE_PROTOTYPES.add(LineNode.createToolPrototype());
 
         StateTransitionEdge stateTransitionEdge = new StateTransitionEdge();
         stateTransitionEdge.setToolTip(rs.getString("edge0.tooltip"));

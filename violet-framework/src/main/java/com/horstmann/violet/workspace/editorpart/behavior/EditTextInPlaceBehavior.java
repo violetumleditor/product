@@ -59,6 +59,7 @@ import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.IMovableLabelNode;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
+import com.horstmann.violet.product.diagram.common.LineNode;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
 import com.horstmann.violet.workspace.editorpart.IEditorPartBehaviorManager;
 import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
@@ -261,6 +262,10 @@ public class EditTextInPlaceBehavior extends AbstractEditorPartBehavior
      */
     private TextTarget findText(Point2D point, boolean isAroundPointOnly)
     {
+        if (getGraph().findNode(point) instanceof LineNode)
+        {
+            return null; // a line lies upon the texts there: a double click opens its properties
+        }
         Point2D around = isAroundPointOnly ? point : null;
         TextTarget target = findEdgeText(point, around);
         return target != null ? target : findNodeText(point, around);

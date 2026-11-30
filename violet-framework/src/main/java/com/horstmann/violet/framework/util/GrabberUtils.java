@@ -356,6 +356,85 @@ public class GrabberUtils
         g2.setColor(oldColor);
     }
 
+    /**
+     * Draws the handle that adds a point in the middle of a segment of a line: a "+" in a small white circle with a dashed violet
+     * border; solid, larger and in a halo under the mouse. Its size is the same on screen whatever the zoom.
+     *
+     * @param g2 the diagram graphics (graph coordinates, scaled by the zoom)
+     * @param p the middle of the segment
+     * @param zoom the zoom factor of the editor
+     * @param hovered true if the mouse is on it
+     */
+    public static void drawAddPointHandle(Graphics2D g2, Point2D p, double zoom, boolean hovered)
+    {
+        Color oldColor = g2.getColor();
+        Stroke oldStroke = g2.getStroke();
+        if (hovered)
+        {
+            drawHalo(g2, p, HANDLE_HALO_DIAMETER / zoom, PURPLE_HALO);
+        }
+        double diameter = (hovered ? ADD_POINT_HANDLE_SIZE + 3 : ADD_POINT_HANDLE_SIZE) / zoom;
+        Ellipse2D circle = new Ellipse2D.Double(p.getX() - diameter / 2, p.getY() - diameter / 2, diameter, diameter);
+        g2.setColor(Color.WHITE);
+        g2.fill(circle);
+        g2.setColor(PURPLE);
+        float border = (float) (HANDLE_BORDER / zoom);
+        g2.setStroke(hovered ? new BasicStroke(border)
+                : new BasicStroke(border, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10, new float[] { 2 / (float) zoom }, 0));
+        g2.draw(circle);
+        double arm = diameter / 4;
+        g2.setStroke(new BasicStroke((float) (1.6 / zoom), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g2.draw(new Line2D.Double(p.getX() - arm, p.getY(), p.getX() + arm, p.getY()));
+        g2.draw(new Line2D.Double(p.getX(), p.getY() - arm, p.getX(), p.getY() + arm));
+        g2.setStroke(oldStroke);
+        g2.setColor(oldColor);
+    }
+
+    /**
+     * Draws the small button that removes the selected point of a line: a violet disc, as the pencil button, with a white trash
+     * can; a little lighter and larger under the mouse. Its size is the same on screen whatever the zoom.
+     *
+     * @param g2 the diagram graphics (graph coordinates, scaled by the zoom)
+     * @param p the center of the button
+     * @param zoom the zoom factor of the editor
+     * @param hovered true if the mouse is on it
+     */
+    public static void drawTrashButton(Graphics2D g2, Point2D p, double zoom, boolean hovered)
+    {
+        Color oldColor = g2.getColor();
+        Stroke oldStroke = g2.getStroke();
+        double u = 1 / zoom;
+        double r = (hovered ? TRASH_BUTTON_RADIUS + 1.5 : TRASH_BUTTON_RADIUS) * u;
+        double x = p.getX();
+        double y = p.getY();
+        g2.setColor(BUTTON_SHADOW);
+        g2.fill(new Ellipse2D.Double(x - r, y - r + u, 2 * r, 2 * r));
+        g2.setColor(hovered ? HOVERED_BUTTON_COLOR : BUTTON_COLOR);
+        g2.fill(new Ellipse2D.Double(x - r, y - r, 2 * r, 2 * r));
+        g2.setColor(Color.WHITE);
+        g2.setStroke(new BasicStroke((float) (1.4 * u), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        // Lid and its handle
+        g2.draw(new Line2D.Double(x - 4.5 * u, y - 3.5 * u, x + 4.5 * u, y - 3.5 * u));
+        Path2D handle = new Path2D.Double();
+        handle.moveTo(x - 1.6 * u, y - 3.5 * u);
+        handle.lineTo(x - 1.6 * u, y - 5 * u);
+        handle.lineTo(x + 1.6 * u, y - 5 * u);
+        handle.lineTo(x + 1.6 * u, y - 3.5 * u);
+        g2.draw(handle);
+        // Can, narrower at its bottom, with two grooves
+        Path2D can = new Path2D.Double();
+        can.moveTo(x - 3.5 * u, y - 2 * u);
+        can.lineTo(x - 2.8 * u, y + 5 * u);
+        can.lineTo(x + 2.8 * u, y + 5 * u);
+        can.lineTo(x + 3.5 * u, y - 2 * u);
+        can.closePath();
+        g2.draw(can);
+        g2.draw(new Line2D.Double(x - 1.1 * u, y - 0.5 * u, x - 1 * u, y + 3.5 * u));
+        g2.draw(new Line2D.Double(x + 1.1 * u, y - 0.5 * u, x + 1 * u, y + 3.5 * u));
+        g2.setStroke(oldStroke);
+        g2.setColor(oldColor);
+    }
+
     private static void drawHalo(Graphics2D g2, Point2D p, double diameter, Color color)
     {
         g2.setColor(color);
@@ -370,6 +449,18 @@ public class GrabberUtils
 
     /** Diameter on screen of the halo of a handle under the mouse */
     private static final double HANDLE_HALO_DIAMETER = 26;
+
+    private static final double ADD_POINT_HANDLE_SIZE = 12;
+
+    /** Radius on screen of the trash button of a selected point */
+    public static final double TRASH_BUTTON_RADIUS = 11;
+
+    /** The color of the pencil button (EditButtonBehavior) */
+    private static final Color BUTTON_COLOR = new Color(123, 79, 214);
+
+    private static final Color HOVERED_BUTTON_COLOR = new Color(143, 103, 228);
+
+    private static final Color BUTTON_SHADOW = new Color(0, 0, 0, 70);
 
     private static final double HANDLE_BORDER = 1.5;
 

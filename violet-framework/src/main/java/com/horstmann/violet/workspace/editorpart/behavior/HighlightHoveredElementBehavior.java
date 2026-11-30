@@ -24,6 +24,7 @@ import com.horstmann.violet.product.diagram.abstracts.edge.ITransitionPoint;
 import com.horstmann.violet.product.diagram.abstracts.edge.ShapeEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.abstracts.node.IRotatableNode;
+import com.horstmann.violet.product.diagram.common.LineNode;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
 import com.horstmann.violet.workspace.editorpart.IEditorPartSelectionHandler;
 import com.horstmann.violet.workspace.sidebar.graphtools.GraphTool;
@@ -156,10 +157,21 @@ public class HighlightHoveredElementBehavior extends AbstractEditorPartBehavior
     }
 
     /**
-     * Draws a rounded violet frame with a soft halo around the node
+     * Draws a rounded violet frame with a soft halo around the node; a line gets the halo of a link, along its path
      */
     private void drawNodeHighlight(Graphics2D g2, INode node)
     {
+        if (node instanceof LineNode)
+        {
+            Color oldColor = g2.getColor();
+            Stroke oldStroke = g2.getStroke();
+            g2.setColor(HALO_COLOR);
+            g2.setStroke(EDGE_HALO_STROKE);
+            g2.draw(((LineNode) node).getLinePath());
+            g2.setStroke(oldStroke);
+            g2.setColor(oldColor);
+            return;
+        }
         Point2D locationOnGraph = node.getLocationOnGraph();
         Rectangle2D bounds = node.getBounds();
         if (node instanceof IRotatableNode && ((IRotatableNode) node).getRotationDegrees() != 0)

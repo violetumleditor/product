@@ -6,6 +6,8 @@ import java.util.List;
 import com.horstmann.violet.product.diagram.abstracts.IColorable;
 import com.horstmann.violet.product.diagram.abstracts.ISelectable;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
+import com.horstmann.violet.product.diagram.abstracts.node.INode;
+import com.horstmann.violet.product.diagram.common.LineNode;
 import com.horstmann.violet.workspace.IWorkspace;
 import com.horstmann.violet.workspace.editorpart.IEditorPartBehaviorManager;
 import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
@@ -13,7 +15,7 @@ import com.horstmann.violet.workspace.sidebar.colortools.IColorChoiceBar;
 import com.horstmann.violet.workspace.sidebar.colortools.IColorChoiceChangeListener;
 
 /**
- * Applies the color chosen in the palette to the selected elements, and to the links created afterwards
+ * Applies the color chosen in the palette to the selected elements, and to the links and lines created afterwards
  */
 public class ColorizeBehavior extends AbstractEditorPartBehavior
 {
@@ -54,6 +56,21 @@ public class ColorizeBehavior extends AbstractEditorPartBehavior
         IColorable colorableEdge = (IColorable) edge;
         colorableEdge.setBackgroundColor(this.chosenColorChoice.getBackgroundColor());
         colorableEdge.setBorderColor(this.chosenColorChoice.getBorderColor());
+    }
+
+    /**
+     * A new line takes the color chosen last too, as a link does
+     */
+    @Override
+    public void beforeAddingNodeAtPoint(INode node, Point2D location)
+    {
+        if (this.chosenColorChoice == null || !(node instanceof LineNode))
+        {
+            return;
+        }
+        LineNode line = (LineNode) node;
+        line.setBackgroundColor(this.chosenColorChoice.getBackgroundColor());
+        line.setBorderColor(this.chosenColorChoice.getBorderColor());
     }
 
     /**

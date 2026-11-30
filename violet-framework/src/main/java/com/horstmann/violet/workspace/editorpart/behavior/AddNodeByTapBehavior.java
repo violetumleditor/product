@@ -295,7 +295,8 @@ public class AddNodeByTapBehavior extends AbstractEditorPartBehavior
         List<GraphTool> nodeTools = new ArrayList<GraphTool>();
         for (GraphTool aTool : this.graphToolsBar.getNodeTools())
         {
-            if (!(aTool.getNodeOrEdge() instanceof INode) || DrawMarkerBehavior.isMarkerTool(aTool))
+            if (!(aTool.getNodeOrEdge() instanceof INode) || DrawMarkerBehavior.isMarkerTool(aTool)
+                    || DrawLineBehavior.isLineTool(aTool))
             {
                 continue; // the selection tool, and the marker, which is only drawn freehand
             }

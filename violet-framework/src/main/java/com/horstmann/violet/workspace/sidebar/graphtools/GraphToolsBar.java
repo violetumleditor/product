@@ -43,6 +43,7 @@ import com.horstmann.violet.product.diagram.common.ContainerNode;
 import com.horstmann.violet.product.diagram.common.FreeTextNode;
 import com.horstmann.violet.product.diagram.common.ImageNode;
 import com.horstmann.violet.product.diagram.common.GenericEdge;
+import com.horstmann.violet.product.diagram.common.LineNode;
 import com.horstmann.violet.product.diagram.common.MarkerNode;
 import com.horstmann.violet.product.diagram.common.NoteNode;
 import com.horstmann.violet.workspace.IWorkspace;
@@ -233,6 +234,10 @@ public class GraphToolsBar implements IGraphToolsBar
             else if (prototype instanceof MarkerNode)
             {
                 labels.add(this.markerShortLabel);
+            }
+            else if (prototype instanceof LineNode)
+            {
+                labels.add(this.lineShortLabel);
             }
             else if (prototype instanceof GenericEdge && ((GenericEdge) prototype).getShortToolLabel() != null)
             {
@@ -498,6 +503,9 @@ public class GraphToolsBar implements IGraphToolsBar
 
     @ResourceBundleBean(key = "graphtools.marker.short")
     private String markerShortLabel;
+
+    @ResourceBundleBean(key = "graphtools.line.short")
+    private String lineShortLabel;
 
     @ResourceBundleBean(key = "graphtools.select.short")
     private String selectShortLabel;

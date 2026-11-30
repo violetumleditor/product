@@ -59,7 +59,9 @@ import com.horstmann.violet.workspace.editorpart.behavior.CutCopyPasteBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.DragGraphBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.DragSelectedBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.DragTransitionPointBehavior;
+import com.horstmann.violet.workspace.editorpart.behavior.DrawLineBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.DrawMarkerBehavior;
+import com.horstmann.violet.workspace.editorpart.behavior.EditLinePointsBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.EditButtonBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.AddEdgeByDragBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.AddNodeByTapBehavior;
@@ -198,6 +200,11 @@ public class Workspace implements IWorkspace
                     this.getGraphFile()));
             // Then, as the next behaviors don't get the drag of a segment of an edge
             behaviorManager.addBehavior(new MoveSegmentBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
+            // Then, for the same reason: it consumes the gestures started on a handle of the selected line or on its trash
+            behaviorManager.addBehavior(new EditLinePointsBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar(),
+                    this.getGraphFile()));
+            // Then, as it consumes the gestures of the line tool, upon any element, but not those on the pencil nor on a point
+            behaviorManager.addBehavior(new DrawLineBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
             // Before the "+", which consumes the second press of a double tap: double tap and drag moves the view
             behaviorManager.addBehavior(new DragGraphBehavior(this));
             // Then, for the same reason: it consumes the gestures started on its "+"

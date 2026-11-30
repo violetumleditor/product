@@ -24,6 +24,7 @@ import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.common.DiagramLinkNode;
+import com.horstmann.violet.product.diagram.common.MarkerNode;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
 import com.horstmann.violet.workspace.editorpart.IEditorPartBehaviorManager;
 import com.horstmann.violet.workspace.editorpart.IEditorPartSelectionHandler;
@@ -61,7 +62,12 @@ public class EditSelectedBehavior extends AbstractEditorPartBehavior
     private void processSelection(Point2D mouseLocation)
     {
     	this.selectionHandler.clearSelection();
-    	INode node = this.graph.findNodeUnderMarkers(mouseLocation);
+    	// A line has properties, a marker stroke none: the double click goes to what lies under it
+    	INode node = this.graph.findNode(mouseLocation);
+    	if (node instanceof MarkerNode)
+    	{
+    	    node = this.graph.findNodeUnderMarkers(mouseLocation);
+    	}
         IEdge edge = this.graph.findEdge(mouseLocation);
         if (edge != null)
         {

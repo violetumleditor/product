@@ -63,6 +63,7 @@ import com.horstmann.violet.product.diagram.abstracts.ISelectable;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.edge.ITransitionPoint;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
+import com.horstmann.violet.workspace.editorpart.behavior.EditLinePointsBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.IEditorPartBehavior;
 
 /**
@@ -214,6 +215,14 @@ public class EditorPart extends JPanel implements IEditorPart
      */
     public void removeSelected()
     {
+        // A point selected on a line goes, instead of the whole line
+        for (EditLinePointsBehavior aBehavior : this.behaviorManager.getBehaviors(EditLinePointsBehavior.class))
+        {
+            if (aBehavior.removeSelectedPoint())
+            {
+                return;
+            }
+        }
         this.behaviorManager.fireBeforeRemovingSelectedElements();
         try
         {

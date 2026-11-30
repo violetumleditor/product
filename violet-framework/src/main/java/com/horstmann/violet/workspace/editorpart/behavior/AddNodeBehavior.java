@@ -6,12 +6,14 @@ import java.awt.Point;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
+import java.util.Arrays;
 
 import javax.swing.SwingUtilities;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.IGridSticker;
 import com.horstmann.violet.product.diagram.abstracts.Id;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
+import com.horstmann.violet.product.diagram.common.LineNode;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
 import com.horstmann.violet.workspace.editorpart.IEditorPartBehaviorManager;
 import com.horstmann.violet.workspace.editorpart.IEditorPartSelectionHandler;
@@ -70,9 +72,9 @@ public class AddNodeBehavior extends AbstractEditorPartBehavior implements IGrap
         {
             return;
         }
-        if (DrawMarkerBehavior.isMarkerTool(selectedTool))
+        if (DrawMarkerBehavior.isMarkerTool(selectedTool) || DrawLineBehavior.isLineTool(selectedTool))
         {
-            return; // only drawn freehand
+            return; // only drawn freehand, or with the line tool's gestures
         }
         if (AddContainerByFrameBehavior.isContainerTool(selectedTool) && BehaviorUtils.isCursorOnSelectedNode(editorPart, event))
         {
@@ -152,6 +154,10 @@ public class AddNodeBehavior extends AbstractEditorPartBehavior implements IGrap
 	        INode prototype = (INode) selectedTool.getNodeOrEdge();
 	        this.draggedNodeFromTools = (INode) prototype.clone();
 	        this.draggedNodeFromTools.setId(new Id());
+	        if (this.draggedNodeFromTools instanceof LineNode)
+	        {
+	            giveDefaultPoints((LineNode) this.draggedNodeFromTools);
+	        }
 	        
 	        
 			double zoom = editorPart.getZoomFactor();
@@ -229,6 +235,17 @@ public class AddNodeBehavior extends AbstractEditorPartBehavior implements IGrap
 		}
 	}
 	
+	/**
+	 * A line dropped from the tools has the length of a line laid by a click of its tool: a horizontal segment of
+	 * {@value DrawLineBehavior#CLICK_LENGTH_IN_GRID_STEPS} grid steps
+	 */
+	private void giveDefaultPoints(LineNode line) {
+		double gridStep = editorPart.getGrid().getSnappingWidth();
+		double length = DrawLineBehavior.CLICK_LENGTH_IN_GRID_STEPS * (gridStep > 0 ? gridStep : DrawLineBehavior.DEFAULT_GRID_STEP);
+		line.setGraph(graph);
+		line.setPointsOnGraph(Arrays.asList(new Point2D.Double(0, 0), new Point2D.Double(length, 0)));
+	}
+
 	/**
 	 * @param event released on a tool button
 	 * @return true if the mouse is over the diagram itself, not over a component in front of it (the side bar opened over the

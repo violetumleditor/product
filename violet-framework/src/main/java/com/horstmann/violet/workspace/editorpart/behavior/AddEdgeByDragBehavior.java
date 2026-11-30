@@ -31,7 +31,8 @@ import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.common.ContainerNode;
 import com.horstmann.violet.product.diagram.common.GenericEdge;
-import com.horstmann.violet.product.diagram.common.MarkerNode;
+import com.horstmann.violet.product.diagram.common.IStrokeNode;
+import com.horstmann.violet.product.diagram.common.LineNode;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
 import com.horstmann.violet.workspace.editorpart.IEditorPartBehaviorManager;
 import com.horstmann.violet.workspace.editorpart.IEditorPartSelectionHandler;
@@ -340,7 +341,7 @@ public class AddEdgeByDragBehavior extends AbstractEditorPartBehavior
         for (GraphTool aTool : this.graphToolsBar.getNodeTools())
         {
             Object prototype = aTool.getNodeOrEdge();
-            if (!(prototype instanceof INode) || prototype instanceof ContainerNode || prototype instanceof MarkerNode)
+            if (!(prototype instanceof INode) || prototype instanceof ContainerNode || prototype instanceof IStrokeNode)
             {
                 continue; // the selection tool
             }
@@ -482,9 +483,10 @@ public class AddEdgeByDragBehavior extends AbstractEditorPartBehavior
     private Point2D getHandleCenter()
     {
         List<ISelectable> selectedElements = this.selectionHandler.getSelectedElements();
-        if (selectedElements.size() != 1 || !(selectedElements.get(0) instanceof INode))
+        if (selectedElements.size() != 1 || !(selectedElements.get(0) instanceof INode)
+                || selectedElements.get(0) instanceof LineNode)
         {
-            return null;
+            return null; // a line is never linked
         }
         EditButtonBehavior editButton = getEditButtonBehavior();
         Point2D editButtonCenter = editButton == null ? null : editButton.getButtonCenter();

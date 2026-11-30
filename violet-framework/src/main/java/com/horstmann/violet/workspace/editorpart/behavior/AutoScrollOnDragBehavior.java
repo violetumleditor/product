@@ -14,7 +14,7 @@ import javax.swing.Timer;
 
 import com.horstmann.violet.product.diagram.abstracts.ISelectable;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
-import com.horstmann.violet.product.diagram.common.MarkerNode;
+import com.horstmann.violet.product.diagram.common.IStrokeNode;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
 import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
 
@@ -39,7 +39,8 @@ public class AutoScrollOnDragBehavior extends AbstractEditorPartBehavior
     {
         stop();
         if (getViewport() == null || event.getButton() != MouseEvent.BUTTON1
-                || DrawMarkerBehavior.isMarkerTool(this.graphToolsBar.getSelectedTool()))
+                || DrawMarkerBehavior.isMarkerTool(this.graphToolsBar.getSelectedTool())
+                || DrawLineBehavior.isLineTool(this.graphToolsBar.getSelectedTool()))
         {
             return;
         }
@@ -81,7 +82,7 @@ public class AutoScrollOnDragBehavior extends AbstractEditorPartBehavior
     @Override
     public void afterAddingNodeAtPoint(INode node, Point2D location)
     {
-        if (!(node instanceof MarkerNode))
+        if (!(node instanceof IStrokeNode))
         {
             // Later: the node may still be moved by what adds it
             SwingUtilities.invokeLater(() -> show(node));
@@ -93,7 +94,7 @@ public class AutoScrollOnDragBehavior extends AbstractEditorPartBehavior
         Rectangle2D bounds = null;
         for (ISelectable element : this.editorPart.getSelectionHandler().getSelectedElements())
         {
-            if (element instanceof INode && !(element instanceof MarkerNode) && isOnDiagram((INode) element))
+            if (element instanceof INode && !(element instanceof IStrokeNode) && isOnDiagram((INode) element))
             {
                 Rectangle2D nodeBounds = BehaviorUtils.getBoundsOnGraph((INode) element);
                 bounds = bounds == null ? nodeBounds : bounds.createUnion(nodeBounds);

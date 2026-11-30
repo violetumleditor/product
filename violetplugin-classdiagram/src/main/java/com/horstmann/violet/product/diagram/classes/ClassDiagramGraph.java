@@ -20,6 +20,7 @@ import com.horstmann.violet.product.diagram.classes.nodes.InterfaceNode;
 import com.horstmann.violet.product.diagram.classes.nodes.PackageNode;
 import com.horstmann.violet.product.diagram.common.ContainerNode;
 import com.horstmann.violet.product.diagram.common.FreeTextNode;
+import com.horstmann.violet.product.diagram.common.LineNode;
 import com.horstmann.violet.product.diagram.common.MarkerNode;
 import com.horstmann.violet.product.diagram.common.ImageNode;
 import com.horstmann.violet.product.diagram.common.GenericEdge;
@@ -124,6 +125,7 @@ public class ClassDiagramGraph extends AbstractGraph
         NODE_PROTOTYPES.add(freeTextNode);
 
         NODE_PROTOTYPES.add(MarkerNode.createToolPrototype());
+        NODE_PROTOTYPES.add(LineNode.createToolPrototype());
 
         DependencyEdge dependency = new DependencyEdge();
         dependency.setToolTip(rs.getString("edge0.tooltip"));

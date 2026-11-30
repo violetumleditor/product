@@ -35,6 +35,7 @@ import com.horstmann.violet.product.diagram.abstracts.property.BentStyle;
 import com.horstmann.violet.product.diagram.abstracts.property.LineStyle;
 import com.horstmann.violet.product.diagram.common.ContainerNode;
 import com.horstmann.violet.product.diagram.common.FreeTextNode;
+import com.horstmann.violet.product.diagram.common.LineNode;
 import com.horstmann.violet.product.diagram.common.MarkerNode;
 import com.horstmann.violet.product.diagram.common.ImageNode;
 import com.horstmann.violet.product.diagram.common.GenericEdge;
@@ -153,6 +154,7 @@ public class UseCaseDiagramGraph extends AbstractGraph
         NODE_PROTOTYPES.add(freeTextNode);
 
         NODE_PROTOTYPES.add(MarkerNode.createToolPrototype());
+        NODE_PROTOTYPES.add(LineNode.createToolPrototype());
 
         UseCaseRelationshipEdge communication = COMMUNICATION;
         communication.setBentStyle(BentStyle.STRAIGHT);
