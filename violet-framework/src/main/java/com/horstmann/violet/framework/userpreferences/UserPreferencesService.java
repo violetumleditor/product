@@ -237,6 +237,22 @@ public class UserPreferencesService
     }
 
     /**
+     * @return true if the getting started guide shows at startup (yes until the user checks "Don't show at startup")
+     */
+    public boolean isGettingStartedShownAtStartup()
+    {
+        return !"false".equals(this.dao.get(PreferencesConstant.SHOW_GETTING_STARTED, "true"));
+    }
+
+    /**
+     * @param isShown false once the user asked not to see the getting started guide at startup
+     */
+    public void setGettingStartedShownAtStartup(boolean isShown)
+    {
+        this.dao.put(PreferencesConstant.SHOW_GETTING_STARTED, Boolean.toString(isShown));
+    }
+
+    /**
      * Clear user preferences
      */
     public void reset()

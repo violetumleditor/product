@@ -61,6 +61,11 @@ public class PreferencesConstant
     public static final PreferencesConstant LOOK_AND_FEEL = new PreferencesConstant("look_and_feel");
 
     /**
+     * Key to store whether the getting started guide shows at startup ("false" once the user asked not to)
+     */
+    public static final PreferencesConstant SHOW_GETTING_STARTED = new PreferencesConstant("show_getting_started");
+
+    /**
      * Key to store recently opened files
      */
     public static final PreferencesConstant RECENT_FILES = new PreferencesConstant("recent");

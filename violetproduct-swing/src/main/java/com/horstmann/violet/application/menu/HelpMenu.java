@@ -30,6 +30,7 @@ import javax.swing.JMenuItem;
 
 import com.horstmann.violet.application.gui.MainFrame;
 import com.horstmann.violet.application.help.AboutDialog;
+import com.horstmann.violet.application.help.GettingStartedDialog;
 import com.horstmann.violet.application.help.HelpManager;
 import com.horstmann.violet.application.help.ShortcutDialog;
 import com.horstmann.violet.framework.injection.resources.ResourceBundleInjector;
@@ -64,6 +65,15 @@ public class HelpMenu extends JMenu
      */
     private void createMenu()
     {
+        gettingStartedItem.addActionListener(new ActionListener()
+        {
+            public void actionPerformed(ActionEvent e)
+            {
+                GettingStartedDialog.showGuide(mainFrame);
+            }
+        });
+        this.add(gettingStartedItem);
+
 
         userGuideItem.addActionListener(new ActionListener()
         {
@@ -116,6 +126,9 @@ public class HelpMenu extends JMenu
      */
     private JFrame mainFrame;
     
+    @ResourceBundleBean(key = "help.gettingstarted")
+    private JMenuItem gettingStartedItem;
+
     @ResourceBundleBean(key = "help.userguide")
     private JMenuItem userGuideItem;
     
