@@ -772,27 +772,29 @@ class GettingStartedScenes extends JComponent
         drawCursor(scene, cursor, isPressed, t - lastClick(t, press, drop, tapPlus, tapChoice, choose));
         scene.dispose();
     }
-
     /**
-     * Step 3: the diagram's own links: the link handle of an element dragged onto another gives the flow BPMN allows
+     * Step 4: the diagram's own links, two ways: its link tool, then a drag from an element to a compatible one; or straight
+     * from the link handle of an element
      */
     private void drawLinksScene(Graphics2D g, double time)
     {
-        double loop = 8.4;
+        double loop = 9.4;
         double t = time % loop;
         Graphics2D scene = alpha(g, loopAlpha(t, loop, time));
+        double clickTool = 1.1;
+        double press1 = 1.85;
+        double release1 = 2.9;
+        double press2 = 4.75;
+        double release2 = 5.8;
         drawWindow(scene, getString("scene.window.diagram"));
-        drawSideBar(scene, CANVAS_Y, REGION_DIAGRAM_LINKS, seg(t, 0.2, 0.5), -1);
+        drawSideBar(scene, CANVAS_Y, REGION_DIAGRAM_LINKS, seg(t, 0.2, 0.5), t > clickTool && t < release1 + 0.1 ? TOOL_SEQUENCE
+                : -1);
         Rectangle2D canvas = getCanvas();
         drawGrid(scene, canvas);
         double startX = 262;
-        double y = 158;
-        Rectangle2D task = new Rectangle2D.Double(332, 133, 96, 50);
+        double y = 168;
+        Rectangle2D task = new Rectangle2D.Double(332, 143, 96, 50);
         double endX = 528;
-        double press1 = 1.55;
-        double release1 = 2.75;
-        double press2 = 4.15;
-        double release2 = 5.25;
         drawStartEvent(scene, startX, y);
         drawTask(scene, task.getX(), task.getY(), task.getWidth(), task.getHeight(), getString("scene.name.receive"), false);
         drawEndEvent(scene, endX, y);
@@ -812,43 +814,49 @@ class GettingStartedScenes extends JComponent
                     { task.getMaxX(), y }, { task.getMaxX() + (endX - EVENT_RADIUS - task.getMaxX()) * second, y }
             }, second > 0.95);
         }
-        if (t > 2.3 && t < release1)
+        Rectangle2D startBounds = new Rectangle2D.Double(startX - EVENT_RADIUS, y - EVENT_RADIUS, 2 * EVENT_RADIUS,
+                2 * EVENT_RADIUS);
+        // With the tool: the element under the mouse is outlined when the link may start or end there
+        if (t > 1.55 && t < release1)
+        {
+            drawTargetOutline(scene, startBounds, this.p.accent);
+        }
+        if (t > 2.45 && t < release1)
         {
             drawTargetOutline(scene, task, this.p.accent);
         }
-        if (t > 4.9 && t < release2)
+        if (t > 5.4 && t < release2)
         {
             drawTargetOutline(scene, new Rectangle2D.Double(endX - EVENT_RADIUS, y - EVENT_RADIUS, 2 * EVENT_RADIUS,
                     2 * EVENT_RADIUS), this.p.accent);
         }
-        // Selection, pencil and link handle: on the start event, then on the task
-        Rectangle2D startBounds = new Rectangle2D.Double(startX - EVENT_RADIUS, y - EVENT_RADIUS, 2 * EVENT_RADIUS,
-                2 * EVENT_RADIUS);
-        double startSelected = easeBack(seg(t, 0.3, 0.6)) * (1 - seg(t, release1, release1 + 0.15));
-        Point2D handle1 = drawSelectedButtons(scene, startBounds, startSelected, isPressed(t, press1));
-        double taskSelected = easeBack(seg(t, 3.3, 3.6)) * (1 - seg(t, release2, release2 + 0.15));
-        Point2D handle2 = drawSelectedButtons(scene, task, taskSelected, isPressed(t, press2));
+        // From the link handle of the selected task
+        double taskSelected = easeBack(seg(t, 3.8, 4.1)) * (1 - seg(t, release2, release2 + 0.15));
+        Point2D handle = drawSelectedButtons(scene, task, taskSelected, isPressed(t, press2));
+        Point2D tool = getToolCenter(TOOL_SEQUENCE);
         double[][] path =
         {
-                { 0, 540, 270 }, { 0.6, 540, 270 }, { 1.4, handle1.getX() + 2, handle1.getY() + 2 },
-                { 1.6, handle1.getX() + 2, handle1.getY() + 2 }, { 2.65, task.getCenterX() + 4, y + 4 },
-                { 3.2, task.getCenterX() + 4, y + 4 }, { 4.0, handle2.getX() + 2, handle2.getY() + 2 },
-                { 4.2, handle2.getX() + 2, handle2.getY() + 2 }, { 5.15, endX + 2, y + 3 }, { 5.6, endX + 2, y + 3 },
-                { 6.4, 540, 270 }
+                { 0, 540, 270 }, { 0.4, 540, 270 }, { 1.0, tool.getX(), tool.getY() }, { 1.2, tool.getX(), tool.getY() },
+                { 1.75, startX + 2, y + 2 }, { 1.9, startX + 2, y + 2 }, { 2.8, task.getCenterX() + 4, y + 4 },
+                { 3.3, task.getCenterX() + 4, y + 4 }, { 4.6, handle.getX() + 2, handle.getY() + 2 },
+                { 4.8, handle.getX() + 2, handle.getY() + 2 }, { 5.7, endX + 2, y + 3 }, { 6.2, endX + 2, y + 3 },
+                { 7.2, 540, 270 }
         };
         Point2D cursor = path(t, path);
         if (t > press1 && t < release1)
         {
-            drawLinkBeingDrawn(scene, handle1, cursor, this.p.accent, t);
+            drawLinkBeingDrawn(scene, new Point2D.Double(startX, y), cursor, this.p.accent, t);
         }
         if (t > press2 && t < release2)
         {
-            drawLinkBeingDrawn(scene, handle2, cursor, this.p.accent, t);
+            drawLinkBeingDrawn(scene, handle, cursor, this.p.accent, t);
         }
-        drawChip(scene, canvas.getCenterX(), canvas.getY() + 10, getString("scene.chip.diagramlinks"),
-                easeOut(seg(t, release1 + 0.3, release1 + 0.6)), this.p.brand);
-        boolean isPressed = (t > press1 && t < release1) || (t > press2 && t < release2);
-        drawCursor(scene, cursor, isPressed, t - lastClick(t, press1, release1, press2, release2));
+        drawChip(scene, canvas.getCenterX(), canvas.getY() + 10, getString("scene.chip.linktool"),
+                easeOut(seg(t, release1 + 0.1, release1 + 0.4)) * (1 - seg(t, 3.6, 3.9)), this.p.brand);
+        drawChip(scene, canvas.getCenterX(), canvas.getY() + 10, getString("scene.chip.linkhandle"),
+                easeOut(seg(t, release2 + 0.1, release2 + 0.4)), this.p.brand);
+        boolean isPressed = isPressed(t, clickTool) || (t > press1 && t < release1) || (t > press2 && t < release2);
+        drawCursor(scene, cursor, isPressed, t - lastClick(t, clickTool, press1, release1, press2, release2));
         scene.dispose();
     }
 
@@ -1006,44 +1014,43 @@ class GettingStartedScenes extends JComponent
         drawCenteredText(g, "OK", ok.getCenterX(), ok.getCenterY() + 3.5, getBaseFont().deriveFont(Font.BOLD, 10f), Color.WHITE,
                 40);
     }
-
     /**
-     * Step 5: a segment of a selected flow dragged, then its automatic path back with the button beside the pencil
+     * Step 6: the path of a selected flow reshaped by dragging its segments, far and in every direction, then the automatic
+     * path back with the button beside the pencil
      */
     private void drawPathScene(Graphics2D g, double time)
     {
-        double loop = 8.8;
+        double loop = 10.8;
         double t = time % loop;
         Graphics2D scene = alpha(g, loopAlpha(t, loop, time));
         drawWindow(scene, getString("scene.window.diagram"));
         drawSideBar(scene, CANVAS_Y, REGION_NONE, 0, -1);
         Rectangle2D canvas = getCanvas();
         drawGrid(scene, canvas);
-        Rectangle2D first = new Rectangle2D.Double(236, 100, 96, 50);
-        Rectangle2D second = new Rectangle2D.Double(470, 200, 96, 50);
+        Rectangle2D first = new Rectangle2D.Double(232, 92, 96, 66);
+        Rectangle2D second = new Rectangle2D.Double(474, 190, 96, 66);
         drawTask(scene, first.getX(), first.getY(), first.getWidth(), first.getHeight(), getString("scene.name.receive"), false);
         drawTask(scene, second.getX(), second.getY(), second.getWidth(), second.getHeight(), getString("scene.name.ship"), false);
-        double press = 1.55;
-        double release = 2.6;
-        double back = 4.6;
-        double automatic = (first.getMaxX() + second.getX()) / 2;
-        // Toward the first task, the segment staying between both
-        double moved = first.getMaxX() + 28;
-        double segmentX;
-        if (t < press)
+        double automaticX = (first.getMaxX() + second.getX()) / 2;
+        double automaticY1 = first.getCenterY();
+        double automaticY2 = second.getCenterY();
+        // Three drags: the middle segment far right, the first segment down, the last one up
+        double[] presses =
         {
-            segmentX = automatic;
-        }
-        else if (t < release)
+                1.4, 3.1, 4.8
+        };
+        double[] releases =
         {
-            segmentX = automatic + (moved - automatic) * easeInOut(seg(t, press + 0.05, release - 0.1));
-        }
-        else
-        {
-            segmentX = moved + (automatic - moved) * easeInOut(seg(t, back + 0.05, back + 0.4));
-        }
-        double y1 = first.getCenterY();
-        double y2 = second.getCenterY();
+                2.5, 4.1, 5.8
+        };
+        double back = 7.2;
+        double movedX = second.getX() - 26;
+        double movedY1 = first.getMaxY() - 10;
+        double movedY2 = second.getY() + 10;
+        double restore = easeInOut(seg(t, back + 0.05, back + 0.45));
+        double segmentX = mixValue(automaticX, movedX, easeInOut(seg(t, presses[0] + 0.05, releases[0] - 0.1)) * (1 - restore));
+        double y1 = mixValue(automaticY1, movedY1, easeInOut(seg(t, presses[1] + 0.05, releases[1] - 0.1)) * (1 - restore));
+        double y2 = mixValue(automaticY2, movedY2, easeInOut(seg(t, presses[2] + 0.05, releases[2] - 0.1)) * (1 - restore));
         drawFlow(scene, new double[][]
         {
                 { first.getMaxX(), y1 }, { segmentX, y1 }, { segmentX, y2 }, { second.getX(), y2 }
@@ -1052,29 +1059,61 @@ class GettingStartedScenes extends JComponent
         double middleY = (y1 + y2) / 2;
         if (selected > 0)
         {
-            // Bar handles on the segments, the pencil beside the middle one, then the button going back to the automatic path
-            if (segmentX - first.getMaxX() > 36)
-            {
-                drawSegmentHandle(scene, (first.getMaxX() + segmentX) / 2, y1, false, selected);
-            }
+            drawSegmentHandle(scene, (first.getMaxX() + segmentX) / 2, y1, false, selected);
             drawSegmentHandle(scene, segmentX, middleY, true, selected);
-            drawSegmentHandle(scene, (segmentX + second.getX()) / 2, y2, false, selected);
-            drawRoundButton(scene, segmentX + 24, middleY, 10 * selected, BUTTON_PENCIL);
-            double backAppear = easeBack(seg(t, release + 0.1, release + 0.4)) * (1 - seg(t, back + 0.1, back + 0.3));
-            drawRoundButton(scene, segmentX + 24, middleY + 26, 10 * backAppear, BUTTON_BACK);
+            if (second.getX() - segmentX > 22)
+            {
+                drawSegmentHandle(scene, (segmentX + second.getX()) / 2, y2, false, selected);
+            }
+            drawRoundButton(scene, segmentX - 24, middleY, 10 * selected, BUTTON_PENCIL);
+            double backAppear = easeBack(seg(t, releases[0] + 0.1, releases[0] + 0.4)) * (1 - seg(t, back + 0.1, back + 0.3));
+            drawRoundButton(scene, segmentX - 24, middleY + 26, 10 * backAppear, BUTTON_BACK);
         }
-        drawChip(scene, canvas.getCenterX() + 20, canvas.getY() + 10, getString("scene.chip.segment"),
+        // Attraction: a dashed pink line when a segment lines up with the middle of a side
+        for (int i = 1; i < presses.length; i++)
+        {
+            if (t > releases[i] - 0.35 && t < releases[i])
+            {
+                double guideY = i == 1 ? y1 : y2;
+                scene.setColor(new Color(0xE0569A));
+                scene.setStroke(new BasicStroke(1.1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1, new float[]
+                {
+                        4f, 3f
+                }, 0));
+                scene.draw(new Line2D.Double(canvas.getX() + 6, guideY, canvas.getMaxX() - 6, guideY));
+            }
+        }
+        drawChip(scene, canvas.getCenterX(), canvas.getY() + 8, getString("scene.chip.segment"),
                 easeOut(seg(t, 0.5, 0.8)) * (1 - seg(t, back, back + 0.3)), this.p.brand);
-        drawChip(scene, canvas.getCenterX() + 20, canvas.getY() + 10, getString("scene.chip.automatic"),
+        drawChip(scene, canvas.getCenterX(), canvas.getY() + 8, getString("scene.chip.automatic"),
                 easeOut(seg(t, back + 0.3, back + 0.6)), this.p.brand);
+        double firstHandleX = (first.getMaxX() + movedX) / 2;
+        double lastHandleX = (movedX + second.getX()) / 2;
         double[][] path =
         {
-                { 0, 540, 270 }, { 0.6, 540, 270 }, { 1.4, automatic + 2, middleY + 4 }, { 1.6, automatic + 2, middleY + 4 },
-                { 2.5, moved + 2, middleY + 4 }, { 3.6, moved + 2, middleY + 4 }, { 4.4, moved + 26, middleY + 29 },
-                { 4.9, moved + 26, middleY + 29 }, { 5.8, 540, 270 }
+                { 0, 540, 270 }, { 0.6, 540, 270 }, { 1.3, automaticX + 2, (automaticY1 + automaticY2) / 2 + 4 },
+                { 1.45, automaticX + 2, (automaticY1 + automaticY2) / 2 + 4 },
+                { 2.45, movedX + 2, (automaticY1 + automaticY2) / 2 + 4 }, { 2.6, movedX + 2, (automaticY1 + automaticY2) / 2 + 4 },
+                { 3.0, firstHandleX + 2, automaticY1 + 3 }, { 3.15, firstHandleX + 2, automaticY1 + 3 },
+                { 4.05, firstHandleX + 2, movedY1 + 3 }, { 4.3, firstHandleX + 2, movedY1 + 3 },
+                { 4.7, lastHandleX + 2, automaticY2 + 3 }, { 4.85, lastHandleX + 2, automaticY2 + 3 },
+                { 5.75, lastHandleX + 2, movedY2 + 3 }, { 6.3, lastHandleX + 2, movedY2 + 3 },
+                { 7.0, movedX - 22, (movedY1 + movedY2) / 2 + 29 }, { 7.4, movedX - 22, (movedY1 + movedY2) / 2 + 29 },
+                { 8.3, 540, 270 }
         };
-        drawCursor(scene, path(t, path), (t > press && t < release) || isPressed(t, back), t - lastClick(t, press, release, back));
+        boolean isPressed = isPressed(t, back);
+        for (int i = 0; i < presses.length; i++)
+        {
+            isPressed |= t > presses[i] && t < releases[i];
+        }
+        drawCursor(scene, path(t, path), isPressed, t - lastClick(t, presses[0], releases[0], presses[1], releases[1],
+                presses[2], releases[2], back));
         scene.dispose();
+    }
+
+    private static double mixValue(double from, double to, double ratio)
+    {
+        return from + (to - from) * ratio;
     }
 
     /**
