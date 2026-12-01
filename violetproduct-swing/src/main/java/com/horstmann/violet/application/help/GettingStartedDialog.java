@@ -44,9 +44,9 @@ import com.horstmann.violet.framework.userpreferences.UserPreferencesService;
 
 /**
  * Getting started guide, shown at startup until "Don't show at startup" is checked, and from the Help menu: an express course
- * on a BPMN process diagram. A welcome page telling the diagram's own tools from the common ones, seven steps whose gestures a
- * cursor mimes (create, the diagram's elements, its links, typing texts, adjusting a path, the common elements, the common
- * links), then a last page closed by "Let's go!". Sober on purpose: only the demonstrations move.
+ * on a BPMN process diagram. An introduction telling what Violet is good for, nine steps whose gestures a cursor mimes
+ * (create, the tools, the diagram's elements, its links, texts and properties, paths, the common elements, the common links,
+ * saving and sharing), then a last page closed by "Let's go!". Sober on purpose: only the demonstrations move.
  * <p>
  * It is a page on a phone (see {@link FullPageDialogSupport}): the illustration takes the room left by the text and the
  * buttons, which go on two rows when narrow; a swipe or the arrow keys change the page.
@@ -871,8 +871,8 @@ public class GettingStartedDialog extends JDialog
         private UserPreferencesService preferences;
     }
 
-    /** Welcome, seven steps, then the end */
-    static final int PAGE_COUNT = 9;
+    /** Introduction, nine steps, then the end */
+    static final int PAGE_COUNT = 11;
 
     private static final int PREFERRED_WIDTH = 640;
     private static final int MAX_TEXT_WIDTH = 520;

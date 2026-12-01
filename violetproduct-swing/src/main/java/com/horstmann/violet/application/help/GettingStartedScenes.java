@@ -163,35 +163,235 @@ class GettingStartedScenes extends JComponent
         switch (scene)
         {
         case 0:
-            drawLogo(g, STAGE_WIDTH / 2.0, STAGE_HEIGHT / 2.0 + 6, 104);
+            drawIntroScene(g);
             break;
         case 1:
             drawCreateScene(g, t);
             break;
         case 2:
-            drawElementsScene(g, t);
+            drawToolsScene(g, t);
             break;
         case 3:
-            drawLinksScene(g, t);
+            drawElementsScene(g, t);
             break;
         case 4:
-            drawTextScene(g, t);
+            drawLinksScene(g, t);
             break;
         case 5:
-            drawPathScene(g, t);
+            drawTextScene(g, t);
             break;
         case 6:
-            drawCommonToolsScene(g, t);
+            drawPathScene(g, t);
             break;
         case 7:
-            drawCommonLinksScene(g, t);
+            drawCommonToolsScene(g, t);
             break;
         case 8:
+            drawCommonLinksScene(g, t);
+            break;
+        case 9:
+            drawSaveScene(g, t);
+            break;
+        case 10:
             drawFinishScene(g);
             break;
         default:
             break;
         }
+    }
+
+    /**
+     * Introduction, still: three kinds of diagrams fanned out, the application icon on them, and what makes Violet worth it
+     */
+    private void drawIntroScene(Graphics2D g)
+    {
+        drawMiniDiagramCard(g, 190, 128, -9, 0);
+        drawMiniDiagramCard(g, 242, 146, 7, 1);
+        drawMiniDiagramCard(g, 214, 178, 0, 2);
+        drawLogo(g, 136, 128, 42);
+        String[][] values =
+        {
+                { "scene.value.privacy.title", "scene.value.privacy.text" },
+                { "scene.value.devices.title", "scene.value.devices.text" },
+                { "scene.value.free.title", "scene.value.free.text" }
+        };
+        for (int i = 0; i < values.length; i++)
+        {
+            double y = 94 + i * 60;
+            Color color = i == 0 ? this.p.common : this.p.accent;
+            g.setColor(GettingStartedPalette.alpha(color, 0.16));
+            g.fill(new Ellipse2D.Double(372 - 17, y - 17, 34, 34));
+            Graphics2D icon = (Graphics2D) g.create();
+            icon.translate(372, y);
+            icon.setColor(color);
+            icon.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            drawValueIcon(icon, i);
+            icon.dispose();
+            g.setColor(this.p.text);
+            drawFittedString(g, getString(values[i][0]), 400, y - 2, getBaseFont().deriveFont(Font.BOLD, 13f), 190);
+            g.setColor(this.p.textMuted);
+            drawFittedString(g, getString(values[i][1]), 400, y + 14, getBaseFont().deriveFont(Font.PLAIN, 11f), 190);
+        }
+    }
+
+    private void drawValueIcon(Graphics2D g, int kind)
+    {
+        if (kind == 0)
+        {
+            // Lock
+            g.draw(new Arc2D.Double(-4.5, -9, 9, 10, 0, 180, Arc2D.OPEN));
+            g.draw(new Line2D.Double(-4.5, -4, -4.5, -2));
+            g.draw(new Line2D.Double(4.5, -4, 4.5, -2));
+            g.fill(new RoundRectangle2D.Double(-7, -2, 14, 10, 3, 3));
+        }
+        else if (kind == 1)
+        {
+            // Computer and phone
+            g.draw(new RoundRectangle2D.Double(-9, -7, 13, 10, 2, 2));
+            g.draw(new Line2D.Double(-5, 6, 0, 6));
+            g.draw(new RoundRectangle2D.Double(4, -3, 6, 11, 2, 2));
+        }
+        else
+        {
+            // Heart
+            Path2D heart = new Path2D.Double();
+            heart.moveTo(0, 7);
+            heart.curveTo(-10, 0, -7, -9, 0, -4);
+            heart.curveTo(7, -9, 10, 0, 0, 7);
+            g.fill(heart);
+        }
+    }
+
+    /**
+     * A small card holding a class diagram (0), a sequence diagram (1) or a BPMN process (2), centered and turned
+     */
+    private void drawMiniDiagramCard(Graphics2D g, double cx, double cy, double angle, int kind)
+    {
+        Graphics2D c = (Graphics2D) g.create();
+        c.translate(cx, cy);
+        c.rotate(Math.toRadians(angle));
+        double w = 184;
+        double h = 112;
+        drawShadow(c, -w / 2, -h / 2, w, h, 12);
+        c.setColor(this.p.card);
+        c.fill(new RoundRectangle2D.Double(-w / 2, -h / 2, w, h, 12, 12));
+        c.setColor(this.p.cardBorder);
+        c.setStroke(new BasicStroke(1f));
+        c.draw(new RoundRectangle2D.Double(-w / 2, -h / 2, w, h, 12, 12));
+        c.setColor(this.p.gridDot);
+        for (double gx = -w / 2 + 10; gx < w / 2; gx += 12)
+        {
+            for (double gy = -h / 2 + 10; gy < h / 2; gy += 12)
+            {
+                c.fill(new Rectangle2D.Double(gx - 0.6, gy - 0.6, 1.2, 1.2));
+            }
+        }
+        c.setStroke(new BasicStroke(1.1f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        if (kind == 0)
+        {
+            drawMiniClass(c, -70, -40, 52, 34);
+            drawMiniClass(c, 18, -40, 52, 34);
+            drawMiniClass(c, -26, 12, 52, 34);
+            c.setColor(this.p.elementBorder);
+            c.setColor(this.p.elementBorder);
+            c.draw(new Line2D.Double(-18, -23, 18, -23));
+            c.draw(new Line2D.Double(-26, 29, -44, 29));
+            c.draw(new Line2D.Double(-44, 29, -44, 1));
+            drawHollowTriangle(c, -44, -6, -Math.PI / 2, 7);
+        }
+        else if (kind == 1)
+        {
+            double[] lifelines =
+            {
+                    -54, 0, 54
+            };
+            for (double x : lifelines)
+            {
+                c.setColor(this.p.elementFill);
+                c.fill(new Rectangle2D.Double(x - 18, -44, 36, 14));
+                c.setColor(this.p.elementBorder);
+                c.draw(new Rectangle2D.Double(x - 18, -44, 36, 14));
+                c.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1, new float[]
+                {
+                        2f, 2f
+                }, 0));
+                c.draw(new Line2D.Double(x, -30, x, 46));
+                c.setStroke(new BasicStroke(1.1f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            }
+            c.setColor(this.p.elementFill);
+            c.fill(new Rectangle2D.Double(-3, -14, 6, 40));
+            c.fill(new Rectangle2D.Double(51, 0, 6, 18));
+            c.setColor(this.p.elementBorder);
+            c.draw(new Rectangle2D.Double(-3, -14, 6, 40));
+            c.draw(new Rectangle2D.Double(51, 0, 6, 18));
+            c.draw(new Line2D.Double(-54, -12, -4, -12));
+            drawArrowHead(c, -3, -12, 0, 6, true);
+            c.draw(new Line2D.Double(3, 2, 50, 2));
+            drawArrowHead(c, 51, 2, 0, 6, true);
+            c.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1, new float[]
+            {
+                    3f, 2f
+            }, 0));
+            c.draw(new Line2D.Double(51, 16, 4, 16));
+            c.setStroke(new BasicStroke(1.1f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            arrowV(c, 4, 16, Math.PI, 5);
+        }
+        else
+        {
+            drawEventShape(c, -68, 0, 8, 1.1f);
+            c.setColor(this.p.elementFill);
+            c.fill(new RoundRectangle2D.Double(-46, -15, 44, 30, 10, 10));
+            c.setColor(this.p.elementBorder);
+            c.setStroke(new BasicStroke(1.1f));
+            c.draw(new RoundRectangle2D.Double(-46, -15, 44, 30, 10, 10));
+            c.setColor(this.p.placeholder);
+            c.fill(new RoundRectangle2D.Double(-38, -2, 28, 3.5, 3, 3));
+            drawGatewayShape(c, 22, 0, 11);
+            drawEventShape(c, 62, 0, 8, 2.6f);
+            drawFlow(c, new double[][]
+            {
+                    { -60, 0 }, { -46, 0 }
+            }, true);
+            drawFlow(c, new double[][]
+            {
+                    { -2, 0 }, { 11, 0 }
+            }, true);
+            drawFlow(c, new double[][]
+            {
+                    { 33, 0 }, { 54, 0 }
+            }, true);
+        }
+        c.dispose();
+    }
+
+    private void drawMiniClass(Graphics2D g, double x, double y, double w, double h)
+    {
+        g.setColor(this.p.elementFill);
+        g.fill(new Rectangle2D.Double(x, y, w, h));
+        g.setColor(this.p.elementBorder);
+        g.setStroke(new BasicStroke(1.1f));
+        g.draw(new Rectangle2D.Double(x, y, w, h));
+        g.draw(new Line2D.Double(x, y + 12, x + w, y + 12));
+        g.draw(new Line2D.Double(x, y + 23, x + w, y + 23));
+        g.setColor(this.p.placeholder);
+        g.fill(new RoundRectangle2D.Double(x + 10, y + 4.5, w - 20, 3.5, 3, 3));
+        g.fill(new RoundRectangle2D.Double(x + 5, y + 16, w * 0.5, 3, 3, 3));
+    }
+
+    private void drawHollowTriangle(Graphics2D g, double tipX, double tipY, double angle, double size)
+    {
+        Path2D head = new Path2D.Double();
+        head.moveTo(0, 0);
+        head.lineTo(-size, -size / 2);
+        head.lineTo(-size, size / 2);
+        head.closePath();
+        AffineTransform transform = AffineTransform.getTranslateInstance(tipX, tipY);
+        transform.rotate(angle);
+        Shape shape = transform.createTransformedShape(head);
+        g.setColor(this.p.elementFill);
+        g.fill(shape);
+        g.setColor(this.p.elementBorder);
+        g.draw(shape);
     }
 
     // ------------------------------------------------------------------ Steps
@@ -333,6 +533,170 @@ class GettingStartedScenes extends JComponent
                 { 4.2, targets[2][0], targets[2][1] }, { 5.2, 430, 240 }
         };
         drawCursor(scene, path(t, path), isPressed(t, clickFile) || isPressed(t, chosen), t - lastClick(t, clickFile, chosen));
+        scene.dispose();
+    }
+
+    /**
+     * Step 2: a tour of the side bar: search, common tools, the diagram's own tools, style
+     */
+    private void drawToolsScene(Graphics2D g, double time)
+    {
+        double loop = 9.2;
+        double t = time % loop;
+        Graphics2D scene = alpha(g, loopAlpha(t, loop, time));
+        drawWindow(scene, getString("scene.window.diagram"));
+        double x0 = SIDE_BAR_X;
+        double width = 168;
+        double top = CANVAS_Y;
+        double bottom = WINDOW_Y + WINDOW_HEIGHT - 1;
+        Rectangle2D canvas = new Rectangle2D.Double(x0 + width + 1, top, WINDOW_X + WINDOW_WIDTH - 2 - x0 - width, bottom - top);
+        drawGrid(scene, canvas);
+        scene.setColor(GettingStartedPalette.alpha(this.p.tileHover, 0.55));
+        scene.fill(new Rectangle2D.Double(x0, top, width, bottom - top));
+        scene.setColor(this.p.separator);
+        scene.fill(new Rectangle2D.Double(x0 + width, top, 1, bottom - top));
+        Rectangle2D[] regions =
+        {
+                new Rectangle2D.Double(x0 + 4, top + 3, width - 8, 27), new Rectangle2D.Double(x0 + 4, top + 33, width - 8, 85),
+                new Rectangle2D.Double(x0 + 4, top + 121, width - 8, 42), new Rectangle2D.Double(x0 + 4, top + 166, width - 8, 44)
+        };
+        Color[] colors =
+        {
+                this.p.textMuted, this.p.common, this.p.accent, new Color(0xD27A2C)
+        };
+        String[] chips =
+        {
+                "scene.tools.search", "scene.tools.common", "scene.tools.diagram", "scene.tools.style"
+        };
+        double[] starts =
+        {
+                0.9, 2.3, 3.7, 5.5
+        };
+        double clickSwatch = 5.3;
+        // The region looked at now is highlighted
+        for (int i = 0; i < regions.length; i++)
+        {
+            double next = i + 1 < starts.length ? starts[i + 1] : loop;
+            double highlight = seg(t, starts[i] - 0.1, starts[i] + 0.2) * (1 - seg(t, next - 0.2, next));
+            if (highlight > 0)
+            {
+                Graphics2D h = alpha(scene, highlight);
+                h.setColor(GettingStartedPalette.alpha(colors[i], 0.12));
+                h.fill(new RoundRectangle2D.Double(regions[i].getX(), regions[i].getY(), regions[i].getWidth(),
+                        regions[i].getHeight(), 10, 10));
+                h.setColor(colors[i]);
+                h.setStroke(new BasicStroke(1.6f));
+                h.draw(new RoundRectangle2D.Double(regions[i].getX(), regions[i].getY(), regions[i].getWidth(),
+                        regions[i].getHeight(), 10, 10));
+                h.dispose();
+            }
+        }
+        // Search field
+        RoundRectangle2D field = new RoundRectangle2D.Double(x0 + 9, top + 7, width - 18, 19, 10, 10);
+        scene.setColor(this.p.card);
+        scene.fill(field);
+        scene.setColor(this.p.cardBorder);
+        scene.setStroke(new BasicStroke(1f));
+        scene.draw(field);
+        scene.setColor(this.p.textMuted);
+        scene.setStroke(new BasicStroke(1.2f));
+        scene.draw(new Ellipse2D.Double(x0 + 16, top + 12, 7, 7));
+        scene.draw(new Line2D.Double(x0 + 22, top + 18.5, x0 + 25, top + 21.5));
+        drawFittedString(scene, getString("scene.search.placeholder"), x0 + 30, top + 20, getBaseFont().deriveFont(Font.PLAIN,
+                9.5f), width - 46);
+        // Common tools
+        Font header = getBaseFont().deriveFont(Font.BOLD, 8.5f);
+        scene.setColor(this.p.textMuted);
+        drawFittedString(scene, getString("scene.sidebar.common").toUpperCase(), x0 + 10, top + 45, header, width - 16);
+        for (int aTool = 0; aTool <= TOOL_BENT; aTool++)
+        {
+            double cellX = aTool <= TOOL_LINE_NODE ? x0 + 10 + (aTool % 5) * 30 : x0 + 10 + (aTool - TOOL_LINE) * 30;
+            double cellY = aTool <= TOOL_LINE_NODE ? top + 50 + (aTool / 5) * 22 : top + 96;
+            Graphics2D icon = (Graphics2D) scene.create();
+            icon.translate(cellX + 13, cellY + 10);
+            drawToolIcon(icon, aTool);
+            icon.dispose();
+        }
+        // The diagram's own tools
+        scene.setColor(this.p.textMuted);
+        drawFittedString(scene, getString("scene.menu.processdiagram").toUpperCase(), x0 + 10, top + 133, header, width - 16);
+        int[] own =
+        {
+                TOOL_START, TOOL_TASK, TOOL_GATEWAY, TOOL_END, TOOL_POOL, TOOL_SEQUENCE, TOOL_SEQUENCE + 1
+        };
+        for (int i = 0; i < own.length; i++)
+        {
+            Graphics2D icon = (Graphics2D) scene.create();
+            icon.translate(x0 + 18 + i * 22, top + 149);
+            icon.scale(0.72, 0.72);
+            drawToolIcon(icon, own[i]);
+            icon.dispose();
+        }
+        // Style: palette and thickness
+        scene.setColor(this.p.textMuted);
+        drawFittedString(scene, getString("scene.sidebar.style").toUpperCase(), x0 + 10, top + 178, header, width - 16);
+        Color[] swatches =
+        {
+                Color.WHITE, new Color(0xFFF2B3), new Color(0xD3F2DD), new Color(0xD4E6FB), new Color(0xFADAE8),
+                new Color(0xE6DEFA), new Color(0xFDE3CC), new Color(0xCDF0EC)
+        };
+        for (int i = 0; i < swatches.length; i++)
+        {
+            double sx = x0 + 12 + i * 19;
+            double sy = top + 183;
+            scene.setColor(swatches[i]);
+            scene.fill(new Ellipse2D.Double(sx, sy, 13, 13));
+            scene.setColor(GettingStartedPalette.alpha(this.p.elementBorder, 0.6));
+            scene.setStroke(new BasicStroke(1f));
+            scene.draw(new Ellipse2D.Double(sx, sy, 13, 13));
+            boolean isChosen = t > clickSwatch ? i == 2 : i == 0;
+            if (isChosen)
+            {
+                scene.setColor(this.p.accent);
+                scene.setStroke(new BasicStroke(1.6f));
+                scene.draw(new Ellipse2D.Double(sx - 2.5, sy - 2.5, 18, 18));
+            }
+        }
+        scene.setColor(this.p.track);
+        scene.setStroke(new BasicStroke(3.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        scene.draw(new Line2D.Double(x0 + 14, top + 204, x0 + width - 16, top + 204));
+        scene.setColor(this.p.accent);
+        scene.draw(new Line2D.Double(x0 + 14, top + 204, x0 + 52, top + 204));
+        scene.setColor(this.p.card);
+        scene.fill(new Ellipse2D.Double(x0 + 46, top + 198, 12, 12));
+        scene.setColor(this.p.accent);
+        scene.setStroke(new BasicStroke(1.6f));
+        scene.draw(new Ellipse2D.Double(x0 + 46, top + 198, 12, 12));
+        // Chips telling each part, tied to it, kept as a legend
+        for (int i = 0; i < regions.length; i++)
+        {
+            double appear = easeOut(seg(t, starts[i] + 0.1, starts[i] + 0.4));
+            if (appear <= 0)
+            {
+                continue;
+            }
+            double chipY = regions[i].getCenterY() - 11;
+            String text = getString(chips[i]);
+            double chipWidth = scene.getFontMetrics(getBaseFont().deriveFont(Font.BOLD, 10.5f)).stringWidth(text) + 24;
+            double chipX = canvas.getX() + 26;
+            Graphics2D tie = alpha(scene, appear);
+            tie.setColor(GettingStartedPalette.alpha(colors[i], 0.8));
+            tie.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1, new float[]
+            {
+                    2f, 3f
+            }, 0));
+            tie.draw(new Line2D.Double(regions[i].getMaxX() + 2, regions[i].getCenterY(), chipX, regions[i].getCenterY()));
+            tie.dispose();
+            drawChip(scene, chipX + chipWidth / 2, chipY, text, appear, colors[i]);
+        }
+        double[][] path =
+        {
+                { 0, 540, 270 }, { 0.3, 540, 270 }, { 0.85, x0 + 92, top + 18 }, { 1.9, x0 + 92, top + 18 },
+                { 2.25, x0 + 76, top + 76 }, { 3.3, x0 + 76, top + 76 }, { 3.65, x0 + 84, top + 152 },
+                { 4.9, x0 + 84, top + 152 }, { 5.25, x0 + 12 + 2 * 19 + 7, top + 190 }, { 6.6, x0 + 12 + 2 * 19 + 7, top + 190 },
+                { 7.6, 540, 270 }
+        };
+        drawCursor(scene, path(t, path), isPressed(t, clickSwatch), t - lastClick(t, clickSwatch));
         scene.dispose();
     }
 
@@ -489,11 +853,12 @@ class GettingStartedScenes extends JComponent
     }
 
     /**
-     * Step 4: a name typed on the selected task, then a double click edits it in place, and bold is set
+     * Step 4: a name typed on the selected task, then a double click edits it in place, and bold is set; the pencil then opens
+     * all its properties
      */
     private void drawTextScene(Graphics2D g, double time)
     {
-        double loop = 9;
+        double loop = 10.6;
         double t = time % loop;
         Graphics2D scene = alpha(g, loopAlpha(t, loop, time));
         drawWindow(scene, getString("scene.window.diagram"));
@@ -550,20 +915,96 @@ class GettingStartedScenes extends JComponent
         }
         drawChip(scene, task.getCenterX(), canvas.getMaxY() - 34, getString("scene.chip.type"),
                 easeOut(seg(t, 0.6, 0.9)) * (1 - seg(t, doubleClick, doubleClick + 0.3)), this.p.brand);
+        double pencilClick = 6.3;
         drawChip(scene, task.getCenterX(), canvas.getMaxY() - 34, getString("scene.chip.edit"),
-                easeOut(seg(t, doubleClick + 0.3, doubleClick + 0.6)), this.p.brand);
+                easeOut(seg(t, doubleClick + 0.3, doubleClick + 0.6)) * (1 - seg(t, pencilClick - 0.3, pencilClick)),
+                this.p.brand);
+        // The pencil opens the dialog of all the properties
+        double okClick = 9.0;
+        double card = easeBack(seg(t, pencilClick + 0.1, pencilClick + 0.4)) * (1 - seg(t, okClick + 0.05, okClick + 0.25));
+        Rectangle2D cardBounds = new Rectangle2D.Double(canvas.getCenterX() - 118, task.getY() - 46, 236, 140);
+        if (card > 0)
+        {
+            Graphics2D c = scaled(scene, cardBounds.getCenterX(), cardBounds.getCenterY(), card);
+            drawPropertiesCard(c, cardBounds, name, isBold);
+            c.dispose();
+        }
+        drawChip(scene, task.getCenterX(), canvas.getMaxY() - 34, getString("scene.chip.pencil"),
+                easeOut(seg(t, pencilClick + 0.2, pencilClick + 0.5)), this.p.brand);
         double boldX = task.getCenterX() - 62 + 4 + 11;
         double boldY = task.getY() - 36 + 13;
+        double pencilX = task.getMaxX() + 15;
+        double pencilY = task.getY() + 3;
+        double okX = cardBounds.getMaxX() - 36;
+        double okY = cardBounds.getMaxY() - 19;
         double[][] path =
         {
                 { 0, 540, 270 }, { 2.4, 540, 270 }, { 3.0, task.getCenterX() + 6, task.getCenterY() + 2 },
                 { 3.7, task.getCenterX() + 6, task.getCenterY() + 2 }, { 4.1, boldX + 2, boldY + 2 }, { 4.8, boldX + 2, boldY + 2 },
-                { 5.3, 300, 244 }, { 5.6, 300, 244 }, { 6.6, 540, 270 }
+                { 5.3, 300, 244 }, { 5.6, 300, 244 }, { 6.15, pencilX + 2, pencilY + 2 }, { 6.6, pencilX + 2, pencilY + 2 },
+                { 8.7, okX + 2, okY + 2 }, { 9.2, okX + 2, okY + 2 }, { 9.9, 540, 270 }
         };
         boolean isPressed = isPressed(t, doubleClick) || isPressed(t, secondClick) || isPressed(t, clickBold)
-                || isPressed(t, validate);
-        drawCursor(scene, path(t, path), isPressed, t - lastClick(t, doubleClick, secondClick, clickBold, validate));
+                || isPressed(t, validate) || isPressed(t, pencilClick) || isPressed(t, okClick);
+        drawCursor(scene, path(t, path), isPressed, t - lastClick(t, doubleClick, secondClick, clickBold, validate, pencilClick,
+                okClick));
         scene.dispose();
+    }
+
+    /**
+     * The properties dialog of a task, as opened by the pencil: its name, its type as chips, OK
+     */
+    private void drawPropertiesCard(Graphics2D g, Rectangle2D r, String name, boolean isBold)
+    {
+        drawShadow(g, r.getX(), r.getY(), r.getWidth(), r.getHeight(), 12);
+        g.setColor(this.p.card);
+        g.fill(new RoundRectangle2D.Double(r.getX(), r.getY(), r.getWidth(), r.getHeight(), 12, 12));
+        g.setColor(this.p.cardBorder);
+        g.setStroke(new BasicStroke(1f));
+        g.draw(new RoundRectangle2D.Double(r.getX(), r.getY(), r.getWidth(), r.getHeight(), 12, 12));
+        double x = r.getX() + 14;
+        g.setColor(this.p.text);
+        drawFittedString(g, getString("scene.tool.task"), x, r.getY() + 20, getBaseFont().deriveFont(Font.BOLD, 11.5f), 150);
+        g.setColor(this.p.separator);
+        g.fill(new Rectangle2D.Double(r.getX(), r.getY() + 28, r.getWidth(), 1));
+        Font label = getBaseFont().deriveFont(Font.PLAIN, 9.5f);
+        g.setColor(this.p.textMuted);
+        drawFittedString(g, getString("scene.props.name"), x, r.getY() + 46, label, 200);
+        RoundRectangle2D field = new RoundRectangle2D.Double(x, r.getY() + 51, r.getWidth() - 28, 20, 6, 6);
+        g.setColor(this.p.canvas);
+        g.fill(field);
+        g.setColor(this.p.cardBorder);
+        g.draw(field);
+        g.setColor(this.p.text);
+        drawFittedString(g, name, x + 7, r.getY() + 65, getBaseFont().deriveFont(isBold ? Font.BOLD : Font.PLAIN, 10f),
+                r.getWidth() - 42);
+        g.setColor(this.p.textMuted);
+        drawFittedString(g, getString("scene.props.tasktype"), x, r.getY() + 87, label, 200);
+        String[] types =
+        {
+                getString("scene.tasktype.standard"), getString("scene.tasktype.user"), getString("scene.tasktype.service")
+        };
+        Font chipFont = getBaseFont().deriveFont(Font.PLAIN, 9f);
+        FontMetrics metrics = g.getFontMetrics(chipFont);
+        double chipX = x;
+        for (int i = 0; i < types.length; i++)
+        {
+            double width = metrics.stringWidth(types[i]) + 16;
+            RoundRectangle2D chip = new RoundRectangle2D.Double(chipX, r.getY() + 93, width, 18, 18, 18);
+            g.setColor(i == 0 ? GettingStartedPalette.alpha(this.p.brand, 0.14) : this.p.card);
+            g.fill(chip);
+            g.setColor(i == 0 ? this.p.accent : this.p.cardBorder);
+            g.draw(chip);
+            g.setFont(chipFont);
+            g.setColor(i == 0 ? this.p.accent : this.p.text);
+            g.drawString(types[i], (float) (chipX + 8), (float) (r.getY() + 105.5));
+            chipX += width + 6;
+        }
+        RoundRectangle2D ok = new RoundRectangle2D.Double(r.getMaxX() - 62, r.getMaxY() - 30, 50, 22, 22, 22);
+        g.setColor(this.p.brand);
+        g.fill(ok);
+        drawCenteredText(g, "OK", ok.getCenterX(), ok.getCenterY() + 3.5, getBaseFont().deriveFont(Font.BOLD, 10f), Color.WHITE,
+                40);
     }
 
     /**
@@ -859,6 +1300,260 @@ class GettingStartedScenes extends JComponent
         }
         drawCursor(scene, cursor, (t > press && t < release) || isPressed(t, choose), t - lastClick(t, press, release, choose));
         scene.dispose();
+    }
+
+    /**
+     * Step 9: saved by itself, then the diagram file, an HTML page, opened in a browser with its viewer, without Violet
+     */
+    private void drawSaveScene(Graphics2D g, double time)
+    {
+        double loop = 10.4;
+        double t = time % loop;
+        Graphics2D scene = alpha(g, loopAlpha(t, loop, time));
+        double editorEnd = 3.9;
+        Rectangle2D canvas = new Rectangle2D.Double(WINDOW_X + 1, CANVAS_Y, WINDOW_WIDTH - 2, WINDOW_Y + WINDOW_HEIGHT - 1
+                - CANVAS_Y);
+        double y = 170;
+        if (t < editorEnd + 0.4)
+        {
+            // In the editor: a task is moved, the diagram is saved by itself
+            Graphics2D e = alpha(scene, 1 - seg(t, editorEnd, editorEnd + 0.4));
+            drawWindow(e, getString("scene.window.diagram"));
+            drawGrid(e, canvas);
+            double press = 0.7;
+            double release = 1.5;
+            double taskX = 260 + 40 * easeInOut(seg(t, press + 0.05, release));
+            Rectangle2D task = new Rectangle2D.Double(taskX, y - 25, 96, 50);
+            drawFlow(e, new double[][]
+            {
+                    { 150 + EVENT_RADIUS, y }, { task.getX(), y }
+            }, true);
+            drawFlow(e, new double[][]
+            {
+                    { task.getMaxX(), y }, { 500 - EVENT_RADIUS, y }
+            }, true);
+            drawStartEvent(e, 150, y);
+            drawTask(e, task.getX(), task.getY(), task.getWidth(), task.getHeight(), getString("scene.name.receive"), false);
+            drawEndEvent(e, 500, y);
+            drawChip(e, canvas.getCenterX(), canvas.getY() + 14, getString("scene.chip.saved"), easeOut(seg(t, 2.0, 2.3)),
+                    this.p.common);
+            double[][] path =
+            {
+                    { 0, 540, 270 }, { 0.6, 308, y + 4 }, { 0.7, 308, y + 4 }, { 1.5, 348, y + 4 }, { 2.5, 348, y + 4 },
+                    { 3.6, 540, 270 }
+            };
+            drawCursor(e, path(t, path), t > press && t < release, t - lastClick(t, press));
+            e.dispose();
+            scene.dispose();
+            return;
+        }
+        // The file, then the browser showing it with its viewer
+        double appear = seg(t, editorEnd + 0.4, editorEnd + 0.8);
+        Graphics2D b = alpha(scene, appear);
+        double press = 5.1;
+        double drop = 6.1;
+        Rectangle2D browser = new Rectangle2D.Double(204, 40, 380, 236);
+        drawShadow(b, browser.getX(), browser.getY(), browser.getWidth(), browser.getHeight(), 14);
+        b.setColor(this.p.card);
+        b.fill(new RoundRectangle2D.Double(browser.getX(), browser.getY(), browser.getWidth(), browser.getHeight(), 14, 14));
+        b.setColor(this.p.cardBorder);
+        b.setStroke(new BasicStroke(1f));
+        b.draw(new RoundRectangle2D.Double(browser.getX(), browser.getY(), browser.getWidth(), browser.getHeight(), 14, 14));
+        b.setColor(this.p.separator);
+        for (int i = 0; i < 3; i++)
+        {
+            b.fill(new Ellipse2D.Double(browser.getX() + 10 + i * 11, browser.getY() + 9, 6, 6));
+        }
+        RoundRectangle2D address = new RoundRectangle2D.Double(browser.getX() + 48, browser.getY() + 5, browser.getWidth() - 60,
+                15, 15, 15);
+        b.setColor(this.p.canvas);
+        b.fill(address);
+        b.setColor(this.p.cardBorder);
+        b.draw(address);
+        b.setColor(this.p.textMuted);
+        if (t > drop)
+        {
+            drawFittedString(b, getString("scene.file.name"), address.getX() + 10, address.getY() + 11,
+                    getBaseFont().deriveFont(Font.PLAIN, 8.5f), address.getWidth() - 20);
+        }
+        b.setColor(this.p.separator);
+        b.fill(new Rectangle2D.Double(browser.getX(), browser.getY() + 25, browser.getWidth(), 1));
+        Rectangle2D page = new Rectangle2D.Double(browser.getX() + 1, browser.getY() + 26, browser.getWidth() - 2,
+                browser.getHeight() - 27);
+        drawGrid(b, page);
+        double viewer = seg(t, drop, drop + 0.3);
+        if (viewer > 0)
+        {
+            Graphics2D v = alpha(b, viewer);
+            drawViewer(v, page);
+            v.dispose();
+        }
+        else if (t > press)
+        {
+            drawTargetOutline(b, new Rectangle2D.Double(page.getX() + 8, page.getY() + 8, page.getWidth() - 16,
+                    page.getHeight() - 16), this.p.common);
+        }
+        // The file, picked up and dropped into the browser
+        double[][] path =
+        {
+                { 0, 560, 270 }, { editorEnd + 0.6, 560, 270 }, { 4.95, 112, 158 }, { press + 0.05, 112, 158 },
+                { drop - 0.05, 396, 168 }, { drop + 0.6, 396, 168 }, { 7.6, 560, 270 }
+        };
+        Point2D cursor = path(t, path);
+        if (t < press)
+        {
+            drawFileIcon(b, 112, 150);
+        }
+        else if (t < drop)
+        {
+            Graphics2D ghost = alpha(b, 0.7);
+            drawFileIcon(ghost, cursor.getX(), cursor.getY() - 8);
+            ghost.dispose();
+        }
+        drawChip(b, browser.getCenterX(), browser.getMaxY() - 26, getString("scene.chip.viewer"),
+                easeOut(seg(t, drop + 0.3, drop + 0.6)), this.p.brand);
+        drawCursor(b, cursor, t > press && t < drop, t - lastClick(t, press, drop));
+        b.dispose();
+        scene.dispose();
+    }
+
+    /**
+     * The icon of a diagram file, with its name below
+     */
+    private void drawFileIcon(Graphics2D g, double cx, double cy)
+    {
+        double w = 46;
+        double h = 58;
+        double x = cx - w / 2;
+        double y = cy - h / 2;
+        Path2D sheet = new Path2D.Double();
+        sheet.moveTo(x, y);
+        sheet.lineTo(x + w - 12, y);
+        sheet.lineTo(x + w, y + 12);
+        sheet.lineTo(x + w, y + h);
+        sheet.lineTo(x, y + h);
+        sheet.closePath();
+        drawShadow(g, x, y, w, h, 4);
+        g.setColor(this.p.card);
+        g.fill(sheet);
+        g.setColor(this.p.elementBorder);
+        g.setStroke(new BasicStroke(1.2f));
+        g.draw(sheet);
+        g.draw(new Line2D.Double(x + w - 12, y, x + w - 12, y + 12));
+        g.draw(new Line2D.Double(x + w - 12, y + 12, x + w, y + 12));
+        g.setColor(this.p.brand);
+        g.fill(new RoundRectangle2D.Double(x + 6, y + h - 22, w - 12, 14, 4, 4));
+        drawCenteredText(g, "HTML", cx, y + h - 11.5, getBaseFont().deriveFont(Font.BOLD, 8.5f), Color.WHITE, w - 14);
+        Graphics2D icon = (Graphics2D) g.create();
+        icon.translate(cx - 9, y + 12);
+        icon.scale(18 / 24.0, 18 / 24.0);
+        icon.setColor(this.p.accent);
+        icon.fill(MainFrame.createFlower());
+        icon.dispose();
+        Font font = getBaseFont().deriveFont(Font.PLAIN, 8.5f);
+        // The name, then its extension below
+        String file = getString("scene.file.name");
+        int dot = file.indexOf('.');
+        String[] lines = dot > 0 ? new String[]
+        {
+                file.substring(0, dot), file.substring(dot)
+        } : new String[]
+        {
+                file
+        };
+        for (int i = 0; i < lines.length; i++)
+        {
+            drawCenteredText(g, lines[i], cx, y + h + 14 + i * 11, font, i == 0 ? this.p.text : this.p.textMuted, 120);
+        }
+    }
+
+    /**
+     * The viewer of a saved diagram, as it shows in a browser: its floating bar, the diagram, the credit at the bottom
+     */
+    private void drawViewer(Graphics2D g, Rectangle2D page)
+    {
+        double y = page.getCenterY() + 8;
+        double startX = page.getX() + 70;
+        Rectangle2D task = new Rectangle2D.Double(page.getX() + 104, y - 22, 86, 44);
+        double gatewayX = page.getX() + 240;
+        double endX = page.getX() + 300;
+        drawFlow(g, new double[][]
+        {
+                { startX + 11, y }, { task.getX(), y }
+        }, true);
+        drawFlow(g, new double[][]
+        {
+                { task.getMaxX(), y }, { gatewayX - 15, y }
+        }, true);
+        drawFlow(g, new double[][]
+        {
+                { gatewayX + 15, y }, { endX - 11, y }
+        }, true);
+        drawEventShape(g, startX, y, 11, 1.2f);
+        drawTask(g, task.getX(), task.getY(), task.getWidth(), task.getHeight(), getString("scene.name.receive"), false);
+        drawGatewayShape(g, gatewayX, y, 15);
+        drawEventShape(g, endX, y, 11, 2.8f);
+        // Floating bar
+        Font name = getBaseFont().deriveFont(Font.BOLD, 9f);
+        Font small = getBaseFont().deriveFont(Font.BOLD, 8f);
+        FontMetrics nameMetrics = g.getFontMetrics(name);
+        FontMetrics smallMetrics = g.getFontMetrics(small);
+        String title = getString("scene.window.diagram");
+        String get = "Get Violet. It's free!";
+        String edit = "Edit online";
+        double getWidth = smallMetrics.stringWidth(get) + 14;
+        double editWidth = smallMetrics.stringWidth(edit) + 14;
+        double chipWidth = smallMetrics.stringWidth("BPMN") + 10;
+        double barWidth = 10 + 16 + 6 + nameMetrics.stringWidth(title) + 6 + chipWidth + 10 + getWidth + 5 + editWidth + 6;
+        double barX = page.getCenterX() - barWidth / 2;
+        double barY = page.getY() + 10;
+        RoundRectangle2D bar = new RoundRectangle2D.Double(barX, barY, barWidth, 26, 26, 26);
+        drawShadow(g, barX, barY, barWidth, 26, 26);
+        g.setColor(this.p.card);
+        g.fill(bar);
+        g.setColor(this.p.cardBorder);
+        g.draw(bar);
+        double x = barX + 10;
+        g.setColor(this.p.brand);
+        g.fill(new RoundRectangle2D.Double(x, barY + 5, 16, 16, 7, 7));
+        Graphics2D icon = (Graphics2D) g.create();
+        icon.translate(x + 2, barY + 7);
+        icon.scale(12 / 24.0, 12 / 24.0);
+        icon.setColor(Color.WHITE);
+        icon.fill(MainFrame.createFlower());
+        icon.dispose();
+        x += 22;
+        g.setFont(name);
+        g.setColor(this.p.text);
+        g.drawString(title, (float) x, (float) (barY + 16.5));
+        x += nameMetrics.stringWidth(title) + 6;
+        g.setColor(this.p.textMuted);
+        g.draw(new RoundRectangle2D.Double(x, barY + 6, chipWidth, 14, 14, 14));
+        g.setFont(small);
+        g.drawString("BPMN", (float) (x + 5), (float) (barY + 16));
+        x += chipWidth + 10;
+        g.setColor(this.p.isDark ? new Color(0xEEEBFA) : new Color(0x1F1B2E));
+        g.fill(new RoundRectangle2D.Double(x, barY + 4, getWidth, 18, 18, 18));
+        g.setColor(this.p.isDark ? new Color(0x1F1B2E) : Color.WHITE);
+        g.drawString(get, (float) (x + 7), (float) (barY + 16));
+        x += getWidth + 5;
+        g.setColor(this.p.brand);
+        g.fill(new RoundRectangle2D.Double(x, barY + 4, editWidth, 18, 18, 18));
+        g.setColor(Color.WHITE);
+        g.drawString(edit, (float) (x + 7), (float) (barY + 16));
+        // Credit
+        String credit = "This diagram was made with ";
+        String product = "Violet UML Editor";
+        Font creditFont = getBaseFont().deriveFont(Font.PLAIN, 7.5f);
+        FontMetrics creditMetrics = g.getFontMetrics(creditFont);
+        double creditWidth = creditMetrics.stringWidth(credit + product);
+        double creditX = page.getCenterX() - creditWidth / 2;
+        double creditY = page.getMaxY() - 50;
+        g.setFont(creditFont);
+        g.setColor(this.p.textMuted);
+        g.drawString(credit, (float) creditX, (float) creditY);
+        g.setColor(this.p.accent);
+        g.drawString(product, (float) (creditX + creditMetrics.stringWidth(credit)), (float) creditY);
     }
 
     /**
@@ -1681,7 +2376,8 @@ class GettingStartedScenes extends JComponent
         c.fill(new RoundRectangle2D.Double(x, y + 2, width, height, height, height));
         c.setColor(color);
         c.fill(new RoundRectangle2D.Double(x, y, width, height, height, height));
-        c.setColor(this.p.isDark && color == this.p.common ? new Color(0x0E2E2A) : Color.WHITE);
+        double luminance = (0.299 * color.getRed() + 0.587 * color.getGreen() + 0.114 * color.getBlue()) / 255;
+        c.setColor(luminance > 0.62 ? new Color(0x14121F) : Color.WHITE);
         c.drawString(text, (float) (x + 12), (float) (y + height / 2 + metrics.getAscent() / 2.0 - 1.5));
         c.dispose();
     }
