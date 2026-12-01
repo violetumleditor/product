@@ -9,9 +9,7 @@ import java.awt.FontMetrics;
 import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.RadialGradientPaint;
 import java.awt.RenderingHints;
-import java.awt.Shape;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.AffineTransform;
@@ -21,7 +19,6 @@ import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
-import java.awt.image.BufferedImage;
 import java.util.ResourceBundle;
 import java.util.function.IntConsumer;
 
@@ -32,9 +29,8 @@ import com.horstmann.violet.application.gui.MainFrame;
 
 /**
  * The animated illustrations of the getting started guide, one per page, drawn on a virtual 640 x 290 stage scaled to the
- * component (so the same on a phone and a desktop). Each step is mimed by a cursor, as in the tutorial of a video game: the
- * scenes loop, and a page change slides the former scene out while the new one comes in. A horizontal swipe asks for the
- * next or the previous page.
+ * component (so the same on a phone and a desktop). Only the steps move: a cursor mimes the gestures on the diagram, in a
+ * loop; the first and last pages are still pictures. A horizontal swipe asks for the next or the previous page.
  */
 class GettingStartedScenes extends JComponent
 {
@@ -65,25 +61,13 @@ class GettingStartedScenes extends JComponent
         };
         addMouseListener(swipe);
     }
-
     /**
-     * Shows a page, sliding from the former one
-     *
-     * @param page index
-     * @param isForward true when going to a next page (the scene comes from the right)
+     * Shows a page, its demonstration from the start
      */
-    void showPage(int page, boolean isForward)
+    void showPage(int page)
     {
-        long now = System.nanoTime();
-        if (this.page >= 0 && page != this.page)
-        {
-            this.previousPage = this.page;
-            this.previousPageStart = this.pageStart;
-            this.transitionStart = now;
-            this.isForward = isForward;
-        }
         this.page = page;
-        this.pageStart = now;
+        this.pageStart = System.nanoTime();
         repaint();
     }
 
@@ -111,99 +95,39 @@ class GettingStartedScenes extends JComponent
         g2.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
         int width = getWidth();
         int height = getHeight();
-        g2.drawImage(getBackgroundImage(width, height), 0, 0, null);
+        g2.setPaint(new GradientPaint(0, 0, palette.bandTop, 0, height, palette.bandBottom));
+        g2.fillRect(0, 0, width, height);
+        g2.setColor(palette.separator);
+        g2.fillRect(0, height - 1, width, 1);
         // Every scene keeps its content within the middle of the stage: on a narrow screen (a phone held upright), its empty
         // sides are cut rather than the whole scene made smaller
         double scale = Math.min(width / (double) CONTENT_WIDTH, height / (double) STAGE_HEIGHT);
-        double offsetX = (width - STAGE_WIDTH * scale) / 2;
-        double offsetY = (height - STAGE_HEIGHT * scale) / 2;
-        long now = System.nanoTime();
-        double transition = this.previousPage < 0 ? 1 : clamp01((now - this.transitionStart) / 1e9 / TRANSITION_DURATION);
-        double eased = easeInOut(transition);
-        double direction = this.isForward ? 1 : -1;
         Graphics2D stage = (Graphics2D) g2.create();
-        stage.translate(offsetX, offsetY);
+        stage.translate((width - STAGE_WIDTH * scale) / 2, (height - STAGE_HEIGHT * scale) / 2);
         stage.scale(scale, scale);
-        if (transition < 1)
-        {
-            Graphics2D out = alpha(stage, 1 - eased);
-            out.translate(-direction * SLIDE_DISTANCE * eased, 0);
-            drawScene(out, this.previousPage, (now - this.previousPageStart) / 1e9);
-            out.dispose();
-        }
-        else
-        {
-            this.previousPage = -1;
-        }
-        Graphics2D in = alpha(stage, eased);
-        in.translate(direction * SLIDE_DISTANCE * (1 - eased), 0);
-        drawScene(in, this.page, (now - this.pageStart) / 1e9);
-        in.dispose();
+        drawScene(stage, this.page, (System.nanoTime() - this.pageStart) / 1e9);
         stage.dispose();
         drawBadge(g2, Math.max(1, Math.min(1.15, scale)));
         g2.dispose();
     }
-
     /**
-     * @return true while something moves: the dialog keeps repainting while it is shown, as every scene loops
+     * @return true for the pages whose demonstration moves (the steps)
      */
-    boolean isAnimated()
+    static boolean isAnimated(int page)
     {
-        return isShowing() && getHeight() > 0;
+        return page > 0 && page < GettingStartedDialog.PAGE_COUNT - 1;
     }
 
     // ------------------------------------------------------------------ Background and badge
 
-    private BufferedImage getBackgroundImage(int width, int height)
-    {
-        if (this.backgroundImage == null || this.backgroundImage.getWidth() != Math.max(1, width)
-                || this.backgroundImage.getHeight() != Math.max(1, height) || this.isBackgroundDark != this.p.isDark)
-        {
-            BufferedImage image = new BufferedImage(Math.max(1, width), Math.max(1, height), BufferedImage.TYPE_INT_RGB);
-            Graphics2D g2 = image.createGraphics();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setPaint(new GradientPaint(0, 0, this.p.bandTop, 0, height, this.p.bandBottom));
-            g2.fillRect(0, 0, width, height);
-            // Two soft glows, as a light behind the scene
-            paintGlow(g2, width * 0.18, height * 0.15, Math.max(width, height) * 0.45, this.p.glow, 0.35);
-            paintGlow(g2, width * 0.88, height * 0.95, Math.max(width, height) * 0.5, this.p.glow, 0.28);
-            g2.setColor(this.p.separator);
-            g2.fillRect(0, height - 1, width, 1);
-            g2.dispose();
-            this.backgroundImage = image;
-            this.isBackgroundDark = this.p.isDark;
-        }
-        return this.backgroundImage;
-    }
-
-    private void paintGlow(Graphics2D g2, double x, double y, double radius, Color color, double alpha)
-    {
-        if (radius <= 1)
-        {
-            return;
-        }
-        g2.setPaint(new RadialGradientPaint(new Point2D.Double(x, y), (float) radius, new float[]
-        {
-                0f, 1f
-        }, new Color[]
-        {
-                GettingStartedPalette.alpha(color, alpha), GettingStartedPalette.alpha(color, 0)
-        }));
-        g2.fill(new Ellipse2D.Double(x - radius, y - radius, 2 * radius, 2 * radius));
-    }
-
-    /**
-     * Pill at the top left telling it is the getting started guide, and where we are
-     */
     private void drawBadge(Graphics2D g2, double scale)
     {
         String text;
-        boolean isDone = this.page == GettingStartedDialog.PAGE_COUNT - 1;
         if (this.page == 0)
         {
             text = getString("badge.welcome");
         }
-        else if (isDone)
+        else if (this.page == GettingStartedDialog.PAGE_COUNT - 1)
         {
             text = getString("badge.done");
         }
@@ -215,37 +139,16 @@ class GettingStartedScenes extends JComponent
         Graphics2D g = (Graphics2D) g2.create();
         g.translate(14, 14);
         g.scale(scale, scale);
-        Font font = getBaseFont().deriveFont(Font.BOLD, 10.5f);
-        g.setFont(font);
+        g.setFont(getBaseFont().deriveFont(Font.BOLD, 10.5f));
         FontMetrics metrics = g.getFontMetrics();
-        double iconWidth = 14;
-        double width = metrics.stringWidth(text) + 22 + iconWidth;
+        double width = metrics.stringWidth(text) + 22;
         double height = 22;
         g.setColor(GettingStartedPalette.alpha(this.p.card, this.p.isDark ? 0.75 : 0.85));
         g.fill(new RoundRectangle2D.Double(0, 0, width, height, height, height));
-        g.setColor(GettingStartedPalette.alpha(this.p.accent, 0.35));
+        g.setColor(GettingStartedPalette.alpha(this.p.accent, 0.3));
         g.draw(new RoundRectangle2D.Double(0.5, 0.5, width - 1, height - 1, height - 1, height - 1));
-        double cx = 11 + 5;
-        double cy = height / 2;
-        if (isDone)
-        {
-            g.setColor(this.p.brand);
-            g.fill(new Ellipse2D.Double(cx - 6, cy - 6, 12, 12));
-            g.setColor(Color.WHITE);
-            g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            Path2D check = new Path2D.Double();
-            check.moveTo(cx - 3, cy);
-            check.lineTo(cx - 0.8, cy + 2.4);
-            check.lineTo(cx + 3.2, cy - 2.4);
-            g.draw(check);
-        }
-        else
-        {
-            g.setColor(this.p.accent);
-            g.fill(createSparkle(cx, cy, 6, 0));
-        }
         g.setColor(this.p.accent);
-        g.drawString(text, (float) (11 + iconWidth), (float) (cy + metrics.getAscent() / 2.0 - 1.5));
+        g.drawString(text, 11f, (float) (height / 2 + metrics.getAscent() / 2.0 - 1.5));
         g.dispose();
     }
 
@@ -256,7 +159,7 @@ class GettingStartedScenes extends JComponent
         switch (scene)
         {
         case 0:
-            drawWelcomeScene(g, t);
+            drawWelcomeScene(g);
             break;
         case 1:
             drawCreateScene(g, t);
@@ -271,324 +174,192 @@ class GettingStartedScenes extends JComponent
             drawStyleScene(g, t);
             break;
         case 5:
-            drawFinishScene(g, t);
+            drawFinishScene(g);
             break;
         default:
             break;
         }
     }
-
     /**
-     * The flower blooms petal after petal in its rounded square, among sparkles and floating diagram elements
+     * Welcome: the application icon, still
      */
-    private void drawWelcomeScene(Graphics2D g, double t)
+    private void drawWelcomeScene(Graphics2D g)
     {
-        double cx = STAGE_WIDTH / 2.0;
-        double cy = 148;
-        // Light rays turning slowly behind the logo
-        double raysAlpha = easeOut(seg(t, 0.2, 1.2));
-        drawRays(g, cx, cy, 175, t * 6, raysAlpha * (this.p.isDark ? 0.10 : 0.16));
-        double pulse = 0.5 + 0.5 * Math.sin(t * 2.2);
-        paintGlow(g, cx, cy, 120 + 8 * pulse, this.p.glow, 0.55 * easeOut(seg(t, 0, 0.8)));
-        // Floating elements around
-        double[][] floating =
-        {
-                { 128, 78 }, { 512, 84 }, { 150, 218 }, { 492, 214 }
-        };
-        for (int i = 0; i < floating.length; i++)
-        {
-            double appear = easeBack(seg(t, 0.9 + 0.14 * i, 1.4 + 0.14 * i));
-            if (appear <= 0)
-            {
-                continue;
-            }
-            double bob = Math.sin(t * 1.3 + i * 1.7) * 5;
-            Graphics2D e = alpha(g, seg(t, 0.9 + 0.14 * i, 1.2 + 0.14 * i));
-            e.translate(floating[i][0], floating[i][1] + bob);
-            e.scale(appear, appear);
-            e.rotate(Math.toRadians(Math.sin(t * 0.9 + i) * 3));
-            switch (i)
-            {
-            case 0:
-                drawClass(e, -44, -32, 88, 64, getString("scene.name.customer"), this.p.elementFill, this.p.elementBorder, 1.2f);
-                break;
-            case 1:
-                drawUseCase(e, -56, -22, 112, 44, getString("scene.name.order"));
-                break;
-            case 2:
-                drawDiamond(e, 0, 0, 26);
-                break;
-            default:
-                drawNote(e, -42, -30, 84, 60, null);
-                break;
-            }
-            e.dispose();
-        }
-        // Dotted ties from the logo to the elements, drawn once they are there
-        Graphics2D ties = alpha(g, 0.5 * easeOut(seg(t, 1.6, 2.4)));
-        ties.setColor(this.p.accent);
-        ties.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1, new float[]
-        {
-                1.5f, 5f
-        }, phase(-t * 6, 6.5)));
-        for (double[] aPoint : floating)
-        {
-            double dx = aPoint[0] - cx;
-            double dy = aPoint[1] - cy;
-            double length = Math.hypot(dx, dy);
-            ties.draw(new Line2D.Double(cx + dx / length * 70, cy + dy / length * 70, aPoint[0] - dx / length * 52,
-                    aPoint[1] - dy / length * 40));
-        }
-        ties.dispose();
-        // Sparkles twinkling around
-        for (int i = 0; i < 12; i++)
-        {
-            double angle = Math.toRadians(i * 30 + t * 9 + (i % 2) * 14);
-            double radius = 92 + (i % 3) * 16;
-            double twinkle = 0.5 + 0.5 * Math.sin(t * 3.1 + i * 1.3);
-            double appear = seg(t, 1.0 + i * 0.05, 1.5 + i * 0.05);
-            if (appear <= 0)
-            {
-                continue;
-            }
-            Graphics2D s = alpha(g, appear * (0.35 + 0.65 * twinkle));
-            s.setColor(i % 4 == 0 ? this.p.gold : this.p.accent);
-            s.fill(createSparkle(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius * 0.82, 2.5 + 3 * twinkle,
-                    t * 0.8 + i));
-            s.dispose();
-        }
-        // The logo, then its petals one after the other
-        drawLogo(g, cx, cy, 104, t);
+        drawLogo(g, STAGE_WIDTH / 2.0, STAGE_HEIGHT / 2.0 + 4, 104);
     }
 
-    private void drawLogo(Graphics2D g, double cx, double cy, double size, double t)
+    private void drawLogo(Graphics2D g, double cx, double cy, double size)
     {
-        double appear = easeBack(seg(t, 0, 0.6));
-        if (appear <= 0)
-        {
-            return;
-        }
         Graphics2D l = (Graphics2D) g.create();
         l.translate(cx, cy);
-        l.scale(appear, appear);
         double half = size / 2;
-        // Shadow, then the rounded square
-        l.setColor(GettingStartedPalette.alpha(this.p.brandDark, 0.25));
-        l.fill(new RoundRectangle2D.Double(-half + 2, -half + 7, size - 4, size, size * 0.45, size * 0.45));
-        l.setPaint(new GradientPaint(0, (float) -half, this.p.brandLight, 0, (float) half, this.p.brandDark));
-        l.fill(new RoundRectangle2D.Double(-half, -half, size, size, size * 0.45, size * 0.45));
-        l.setColor(new Color(255, 255, 255, 40));
-        l.setStroke(new BasicStroke(1.5f));
-        l.draw(new RoundRectangle2D.Double(-half + 1, -half + 1, size - 2, size - 2, size * 0.43, size * 0.43));
-        // Shine crossing the logo from time to time
-        double shine = (t - 1.6) % 4.5;
-        if (t > 1.6 && shine < 0.9)
-        {
-            Graphics2D s = (Graphics2D) l.create();
-            s.clip(new RoundRectangle2D.Double(-half, -half, size, size, size * 0.45, size * 0.45));
-            double x = -size + shine / 0.9 * size * 2.2;
-            s.setPaint(new GradientPaint((float) x, 0, new Color(255, 255, 255, 0), (float) (x + 30), 0, new Color(255, 255,
-                    255, 70), true));
-            s.rotate(Math.toRadians(20));
-            s.fill(new Rectangle2D.Double(x, -size, 30, size * 2));
-            s.dispose();
-        }
+        double arc = size * 0.45;
+        l.setColor(GettingStartedPalette.alpha(this.p.shadow, 0.9));
+        l.fill(new RoundRectangle2D.Double(-half + 2, -half + 5, size - 4, size, arc, arc));
+        l.setColor(this.p.brand);
+        l.fill(new RoundRectangle2D.Double(-half, -half, size, size, arc, arc));
         double scale = size * 0.72 / 24;
         l.scale(scale, scale);
         l.translate(-12, -12.5);
-        Shape[] petals = MainFrame.createFlowerPetals();
         l.setColor(Color.WHITE);
-        for (int i = 0; i < petals.length; i++)
-        {
-            double bloom = easeBack(seg(t, 0.35 + 0.11 * i, 0.75 + 0.11 * i));
-            if (bloom <= 0)
-            {
-                continue;
-            }
-            Graphics2D petal = (Graphics2D) l.create();
-            petal.translate(12, 12.5);
-            petal.scale(bloom, bloom);
-            petal.translate(-12, -12.5);
-            petal.fill(petals[i]);
-            petal.dispose();
-        }
+        l.fill(MainFrame.createFlower());
         l.dispose();
     }
-
     /**
-     * Step 1: a diagram type is chosen among the cards of the new diagram window
+     * Step 1: File > New > UML > Static view > Class diagram, then the new diagram with its tools
      */
     private void drawCreateScene(Graphics2D g, double time)
     {
-        double loop = 5.8;
+        double loop = 7;
         double t = time % loop;
         Graphics2D scene = alpha(g, loopAlpha(t, loop, time));
-        double x = 150;
+        double x = 60;
         double y = 40;
-        double w = 340;
-        double h = 222;
-        drawWindow(scene, x, y, w, h, getString("scene.newdiagram"));
-        String[] labels =
+        double w = 520;
+        double h = 224;
+        double chosen = 3.6;
+        boolean isCreated = t > chosen + 0.1;
+        drawWindow(scene, x, y, w, h, isCreated ? getString("scene.menu.classdiagram") : "Violet");
+        // Menu bar
+        Font menuFont = getBaseFont().deriveFont(Font.PLAIN, 10.5f);
+        FontMetrics metrics = scene.getFontMetrics(menuFont);
+        String[] menus =
         {
-                getString("scene.type.class"), getString("scene.type.sequence"), getString("scene.type.activity"),
-                getString("scene.type.state"), getString("scene.type.usecase"), getString("scene.type.bpmn")
+                getString("scene.menu.file"), getString("scene.menu.edit"), getString("scene.menu.view"),
+                getString("scene.menu.document"), getString("scene.menu.help")
         };
-        double clickTime = 2.1;
-        for (int i = 0; i < 6; i++)
+        double barY = y + 23;
+        double barHeight = 22;
+        scene.setColor(GettingStartedPalette.alpha(this.p.tileHover, 0.5));
+        scene.fill(new Rectangle2D.Double(x + 1, barY, w - 2, barHeight));
+        scene.setColor(this.p.separator);
+        scene.fill(new Rectangle2D.Double(x + 1, barY + barHeight, w - 2, 1));
+        double menuX = x + 10;
+        double fileX = menuX;
+        double fileWidth = 0;
+        double clickFile = 1.1;
+        boolean isMenuOpen = t > clickFile && t < chosen + 0.1;
+        for (int i = 0; i < menus.length; i++)
         {
-            double cardX = x + 16 + (i % 3) * 106;
-            double cardY = y + 36 + (i / 3) * 88;
-            double appear = easeBack(seg(t, 0.1 + 0.08 * i, 0.5 + 0.08 * i));
-            if (appear <= 0)
+            double itemWidth = metrics.stringWidth(menus[i]) + 16;
+            if (i == 0)
             {
-                continue;
+                fileWidth = itemWidth;
+                if (isMenuOpen)
+                {
+                    scene.setColor(this.p.tileHover);
+                    scene.fill(new RoundRectangle2D.Double(menuX, barY + 2, itemWidth, barHeight - 4, 6, 6));
+                }
             }
-            boolean isChosen = i == 0;
-            double hover = isChosen ? easeOut(seg(t, 1.6, 1.8)) : 0;
-            double press = isChosen ? pressScale(t, clickTime) : 1;
-            Graphics2D c = (Graphics2D) scene.create();
-            c.translate(cardX + 48, cardY + 38);
-            c.scale(appear * press, appear * press);
-            c.translate(-48, -38);
-            drawDiagramCard(c, i, labels[i], hover);
-            c.dispose();
+            scene.setFont(menuFont);
+            scene.setColor(i == 0 && isMenuOpen ? this.p.accent : this.p.text);
+            scene.drawString(menus[i], (float) (menuX + 8), (float) (barY + barHeight / 2 + metrics.getAscent() / 2.0 - 1));
+            menuX += itemWidth;
         }
-        // Chosen: a check pops on the card, with a burst of sparkles
-        double chosen = easeBack(seg(t, clickTime + 0.15, clickTime + 0.5));
-        if (chosen > 0)
+        Rectangle2D canvas = new Rectangle2D.Double(x + 1, barY + barHeight + 1, w - 2, h - 24 - barHeight - 1);
+        if (isCreated)
         {
-            double cx = x + 16 + 96 - 4;
-            double cy = y + 36 + 4;
-            drawCheckBadge(scene, cx, cy, 9 * chosen);
+            // The new diagram, its tools on the left
+            Graphics2D created = alpha(scene, seg(t, chosen + 0.1, chosen + 0.4));
+            double sideWidth = 136;
+            created.setColor(GettingStartedPalette.alpha(this.p.tileHover, 0.6));
+            created.fill(new Rectangle2D.Double(canvas.getX(), canvas.getY(), sideWidth, canvas.getHeight()));
+            created.setColor(this.p.separator);
+            created.fill(new Rectangle2D.Double(canvas.getX() + sideWidth, canvas.getY(), 1, canvas.getHeight()));
+            drawGrid(created, new Rectangle2D.Double(canvas.getX() + sideWidth + 1, canvas.getY(), canvas.getWidth()
+                    - sideWidth - 1, canvas.getHeight()));
+            String[] tiles =
+            {
+                    getString("scene.tile.class"), getString("scene.tile.interface"), getString("scene.tile.package"),
+                    getString("scene.tile.note")
+            };
+            for (int i = 0; i < 4; i++)
+            {
+                drawTile(created, canvas.getX() + 10 + (i % 2) * 62, canvas.getY() + 12 + (i / 2) * 64, i, tiles[i], 0);
+            }
+            created.dispose();
         }
-        drawBurst(scene, x + 16 + 48, y + 36 + 38, t - clickTime);
+        else
+        {
+            scene.setColor(this.p.canvas);
+            scene.fill(canvas);
+        }
+        // Cascading menus
+        String[][] items =
+        {
+                { getString("scene.menu.new"), getString("scene.menu.open"), getString("scene.menu.close"),
+                        getString("scene.menu.save") },
+                { getString("scene.menu.uml"), getString("scene.menu.bpmn") },
+                { getString("scene.menu.static"), getString("scene.menu.dynamic") },
+                { getString("scene.menu.classdiagram"), getString("scene.menu.objectdiagram") }
+        };
+        boolean[][] isSubmenu =
+        {
+                { true, false, false, false }, { true, true }, { true, true }, { false, false }
+        };
+        double[] opening =
+        {
+                clickFile + 0.05, 1.75, 2.35, 2.95
+        };
+        double itemHeight = 22;
+        double menuLeft = fileX;
+        double menuTop = barY + barHeight;
+        double[][] cursorTargets = new double[4][2];
+        for (int level = 0; level < items.length; level++)
+        {
+            double menuWidth = 0;
+            for (String anItem : items[level])
+            {
+                menuWidth = Math.max(menuWidth, metrics.stringWidth(anItem) + 36);
+            }
+            menuWidth = Math.max(menuWidth, level == 0 ? fileWidth + 50 : 80);
+            cursorTargets[level][0] = menuLeft + Math.min(menuWidth - 30, 46);
+            cursorTargets[level][1] = menuTop + 4 + itemHeight / 2 + 2;
+            if (isMenuOpen && t > opening[level])
+            {
+                double menuHeight = items[level].length * itemHeight + 8;
+                drawShadow(scene, menuLeft, menuTop, menuWidth, menuHeight, 8);
+                scene.setColor(this.p.card);
+                scene.fill(new RoundRectangle2D.Double(menuLeft, menuTop, menuWidth, menuHeight, 8, 8));
+                scene.setColor(this.p.cardBorder);
+                scene.setStroke(new BasicStroke(1f));
+                scene.draw(new RoundRectangle2D.Double(menuLeft, menuTop, menuWidth, menuHeight, 8, 8));
+                boolean isFirstHovered = level < 3 ? t > opening[level + 1] - 0.15 : t > chosen - 0.3;
+                for (int i = 0; i < items[level].length; i++)
+                {
+                    double itemTop = menuTop + 4 + i * itemHeight;
+                    if (i == 0 && isFirstHovered)
+                    {
+                        scene.setColor(this.p.tileHover);
+                        scene.fill(new RoundRectangle2D.Double(menuLeft + 4, itemTop, menuWidth - 8, itemHeight, 6, 6));
+                    }
+                    scene.setFont(menuFont);
+                    scene.setColor(i == 0 && isFirstHovered ? this.p.accent : this.p.text);
+                    float baseline = (float) (itemTop + itemHeight / 2 + metrics.getAscent() / 2.0 - 1);
+                    scene.drawString(items[level][i], (float) (menuLeft + 12), baseline);
+                    if (isSubmenu[level][i])
+                    {
+                        Graphics2D chevron = (Graphics2D) scene.create();
+                        chevron.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                        arrowV(chevron, menuLeft + menuWidth - 10, itemTop + itemHeight / 2, 0, 4);
+                        chevron.dispose();
+                    }
+                }
+            }
+            menuLeft += menuWidth - 2;
+        }
         double[][] path =
         {
-                { 0, 560, 300 }, { 0.9, 560, 300 }, { 1.8, 222, 118 }, { 4.4, 222, 118 }, { 5.2, 300, 300 }
+                { 0, 400, 250 }, { 0.4, 400, 250 }, { 1.0, fileX + fileWidth / 2, barY + barHeight / 2 + 2 },
+                { 1.2, fileX + fileWidth / 2, barY + barHeight / 2 + 2 }, { 1.6, cursorTargets[0][0], cursorTargets[0][1] },
+                { 2.2, cursorTargets[1][0], cursorTargets[1][1] }, { 2.8, cursorTargets[2][0], cursorTargets[2][1] },
+                { 3.4, cursorTargets[3][0], cursorTargets[3][1] }, { 4.6, cursorTargets[3][0], cursorTargets[3][1] },
+                { 5.6, 420, 240 }
         };
         Point2D cursor = path(t, path);
-        drawCursor(scene, cursor.getX(), cursor.getY(), isPressed(t, clickTime), t - clickTime);
+        drawCursor(scene, cursor.getX(), cursor.getY(), isPressed(t, clickFile) || isPressed(t, chosen),
+                t - lastClick(t, clickFile, chosen));
         scene.dispose();
-    }
-
-    private void drawDiagramCard(Graphics2D g, int type, String label, double hover)
-    {
-        RoundRectangle2D card = new RoundRectangle2D.Double(0, 0, 96, 76, 12, 12);
-        g.setColor(GettingStartedPalette.mix(this.p.canvas, GettingStartedPalette.alpha(this.p.tileHover, 1), 0));
-        g.fill(card);
-        if (hover > 0)
-        {
-            g.setColor(GettingStartedPalette.alpha(this.p.tileHover, hover * 2));
-            g.fill(card);
-        }
-        g.setColor(GettingStartedPalette.mix(this.p.cardBorder, this.p.accent, hover));
-        g.setStroke(new BasicStroke(hover > 0 ? 1.6f : 1f));
-        g.draw(card);
-        Graphics2D icon = (Graphics2D) g.create();
-        icon.translate(48, 30);
-        drawDiagramIcon(icon, type);
-        icon.dispose();
-        Font font = getBaseFont().deriveFont(Font.PLAIN, 10.5f);
-        drawCenteredText(g, label, 48, 63, font, GettingStartedPalette.mix(this.p.textMuted, this.p.accent, hover), 88);
-    }
-
-    /**
-     * A small drawing of each diagram type, centered on (0, 0), about 46 x 28
-     */
-    private void drawDiagramIcon(Graphics2D g, int type)
-    {
-        g.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        Color line = this.p.elementBorder;
-        Color fill = this.p.elementFill;
-        switch (type)
-        {
-        case 0:
-        {
-            boxed(g, -22, -14, 20, 26, fill, line);
-            g.draw(new Line2D.Double(-22, -7, -2, -7));
-            g.draw(new Line2D.Double(-22, 2, -2, 2));
-            boxed(g, 4, -14, 20, 26, fill, line);
-            g.draw(new Line2D.Double(4, -7, 24, -7));
-            g.draw(new Line2D.Double(4, 2, 24, 2));
-            g.setColor(this.p.accent);
-            g.draw(new Line2D.Double(-2, 0, 4, 0));
-            break;
-        }
-        case 1:
-        {
-            boxed(g, -22, -15, 14, 8, fill, line);
-            boxed(g, 8, -15, 14, 8, fill, line);
-            dashed(g, -15, -7, -15, 15, line);
-            dashed(g, 15, -7, 15, 15, line);
-            g.setColor(this.p.accent);
-            g.draw(new Line2D.Double(-15, 2, 14, 2));
-            arrowV(g, 15, 2, 0, 4.5);
-            break;
-        }
-        case 2:
-        {
-            g.setColor(line);
-            g.fill(new Ellipse2D.Double(-24, -3, 6, 6));
-            boxedRound(g, -13, -7, 18, 14, fill, line);
-            g.setColor(this.p.accent);
-            g.draw(new Line2D.Double(-18, 0, -13, 0));
-            g.draw(new Line2D.Double(5, 0, 11, 0));
-            Path2D diamond = new Path2D.Double();
-            diamond.moveTo(17, -6);
-            diamond.lineTo(23, 0);
-            diamond.lineTo(17, 6);
-            diamond.lineTo(11, 0);
-            diamond.closePath();
-            g.setColor(fill);
-            g.fill(diamond);
-            g.setColor(line);
-            g.draw(diamond);
-            break;
-        }
-        case 3:
-        {
-            boxedRound(g, -22, -8, 18, 16, fill, line);
-            boxedRound(g, 6, -8, 18, 16, fill, line);
-            g.setColor(this.p.accent);
-            g.draw(new Line2D.Double(-4, 0, 6, 0));
-            arrowV(g, 6, 0, 0, 4);
-            break;
-        }
-        case 4:
-        {
-            g.setColor(line);
-            g.draw(new Ellipse2D.Double(-20, -14, 6, 6));
-            g.draw(new Line2D.Double(-17, -8, -17, 2));
-            g.draw(new Line2D.Double(-22, -4, -12, -4));
-            g.draw(new Line2D.Double(-17, 2, -21, 9));
-            g.draw(new Line2D.Double(-17, 2, -13, 9));
-            g.setColor(fill);
-            g.fill(new Ellipse2D.Double(-4, -8, 28, 16));
-            g.setColor(line);
-            g.draw(new Ellipse2D.Double(-4, -8, 28, 16));
-            g.setColor(this.p.accent);
-            g.draw(new Line2D.Double(-11, -2, -4, 0));
-            break;
-        }
-        default:
-        {
-            g.setColor(fill);
-            g.fill(new Ellipse2D.Double(-24, -5, 10, 10));
-            g.setColor(line);
-            g.draw(new Ellipse2D.Double(-24, -5, 10, 10));
-            boxedRound(g, -8, -7, 16, 14, fill, line);
-            g.setColor(fill);
-            g.fill(new Ellipse2D.Double(14, -5, 10, 10));
-            g.setColor(line);
-            g.setStroke(new BasicStroke(2.4f));
-            g.draw(new Ellipse2D.Double(14, -5, 10, 10));
-            g.setStroke(new BasicStroke(1.3f));
-            g.setColor(this.p.accent);
-            g.draw(new Line2D.Double(-14, 0, -8, 0));
-            g.draw(new Line2D.Double(8, 0, 14, 0));
-            break;
-        }
-        }
     }
 
     /**
@@ -638,7 +409,6 @@ class GettingStartedScenes extends JComponent
         {
             drawPopped(onCanvas, 330, 120, 108, 70, firstAppear, getString("scene.name.customer"));
         }
-        drawBurst(onCanvas, 330, 120, t - drop);
         // "+" left by a tap on the void, then the choice it offers
         double tapPlus = 3.55;
         double tapChoice = 4.15;
@@ -660,7 +430,6 @@ class GettingStartedScenes extends JComponent
         {
             drawPopped(onCanvas, plusX, plusY, 108, 64, secondAppear, getString("scene.name.order"));
         }
-        drawBurst(onCanvas, plusX, plusY, t - choose - 0.1);
         onCanvas.dispose();
         // Dragged element following the cursor
         double[][] path =
@@ -871,12 +640,11 @@ class GettingStartedScenes extends JComponent
                 drawHollowTriangle(scene, dog.getCenterX(), toY, -Math.PI / 2, 11, easeBack(seg(t, release + 0.25, release + 0.5)));
             }
         }
-        drawBurst(scene, animal.getCenterX(), animal.getMaxY(), t - release - 0.3);
         double umlChip = easeOut(seg(t, release + 0.35, release + 0.7));
         if (umlChip > 0)
         {
             String label = getString("scene.chip.uml");
-            double chipWidth = scene.getFontMetrics(getBaseFont().deriveFont(Font.BOLD, 10.5f)).stringWidth(label) + 30;
+            double chipWidth = scene.getFontMetrics(getBaseFont().deriveFont(Font.BOLD, 10.5f)).stringWidth(label) + 24;
             drawChip(scene, animal.getCenterX() + 14 + chipWidth / 2, 147, label, umlChip, false);
         }
         // A common link, which ties anything
@@ -1007,8 +775,7 @@ class GettingStartedScenes extends JComponent
         if (selected > 0)
         {
             drawSelection(scene, element, selected);
-            double pulse = seg(t, pencilPress, pencilPress + 0.6);
-            drawRoundButton(scene, pencilX, pencilY, 11 * selected, BUTTON_PENCIL, pulse > 0 && pulse < 1 ? 1 - pulse : 0);
+            drawRoundButton(scene, pencilX, pencilY, 11 * selected, BUTTON_PENCIL, 0);
             drawRoundButton(scene, pencilX, pencilY + 28, 11 * selected, BUTTON_LINK, 0);
         }
         // Chips telling the gestures
@@ -1027,7 +794,6 @@ class GettingStartedScenes extends JComponent
         {
             drawChip(scene, element.getCenterX() + 10, 76, getString("scene.chip.pencil"), pencilChip, true);
         }
-        drawBurst(scene, element.getCenterX(), element.getCenterY(), t - chooseColor - 0.1);
         double swatchX = panelX + 16 + 2 * 28 + swatchSize / 2;
         double swatchY = y + 58 + swatchSize / 2;
         double[][] path =
@@ -1043,167 +809,36 @@ class GettingStartedScenes extends JComponent
         drawCursor(scene, cursor.getX(), cursor.getY(), isPressed, t - lastClick(t, chooseColor, dragStart, dragEnd, pencilPress));
         scene.dispose();
     }
-
     /**
-     * End: a medal with the flower, three stars lighting up one after the other, and confetti
+     * End: a finished little diagram, still
      */
-    private void drawFinishScene(Graphics2D g, double t)
+    private void drawFinishScene(Graphics2D g)
     {
-        double cx = STAGE_WIDTH / 2.0;
-        double cy = 150;
-        drawRays(g, cx, cy, 200, t * 8, easeOut(seg(t, 0.1, 0.9)) * (this.p.isDark ? 0.12 : 0.2));
-        paintGlow(g, cx, cy, 130 + 6 * Math.sin(t * 2), this.p.glow, 0.6 * easeOut(seg(t, 0, 0.6)));
-        drawConfetti(g, t, false);
-        // Medal
-        double appear = easeBack(seg(t, 0.05, 0.65));
-        if (appear > 0)
+        double x = 150;
+        double y = 40;
+        double w = 340;
+        double h = 224;
+        drawWindow(g, x, y, w, h, getString("scene.window.diagram"));
+        drawGrid(g, new Rectangle2D.Double(x + 1, y + 23, w - 2, h - 24));
+        Rectangle2D animal = new Rectangle2D.Double(190, 78, 112, 56);
+        Rectangle2D dog = new Rectangle2D.Double(190, 186, 112, 56);
+        Rectangle2D note = new Rectangle2D.Double(350, 190, 112, 48);
+        g.setColor(this.p.elementBorder);
+        g.setStroke(new BasicStroke(1.4f));
+        g.draw(new Line2D.Double(dog.getCenterX(), dog.getY(), dog.getCenterX(), animal.getMaxY() + 11));
+        drawHollowTriangle(g, dog.getCenterX(), animal.getMaxY(), -Math.PI / 2, 11, 1);
+        g.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1, new float[]
         {
-            Graphics2D m = (Graphics2D) g.create();
-            m.translate(cx, cy + 6);
-            m.scale(appear, appear);
-            m.rotate(Math.toRadians(Math.sin(t * 1.6) * 2.5));
-            // Ribbons
-            m.setColor(this.p.brandDark);
-            m.fill(ribbon(-1));
-            m.setColor(this.p.brand);
-            m.fill(ribbon(1));
-            double radius = 50;
-            m.setColor(GettingStartedPalette.alpha(this.p.brandDark, 0.3));
-            m.fill(new Ellipse2D.Double(-radius + 2, -radius + 6, 2 * radius - 4, 2 * radius));
-            m.setPaint(new GradientPaint(0, (float) -radius, this.p.gold, 0, (float) radius, new Color(0xE08A00)));
-            m.fill(new Ellipse2D.Double(-radius, -radius, 2 * radius, 2 * radius));
-            double inner = radius - 7;
-            m.setPaint(new GradientPaint(0, (float) -inner, this.p.brandLight, 0, (float) inner, this.p.brandDark));
-            m.fill(new Ellipse2D.Double(-inner, -inner, 2 * inner, 2 * inner));
-            m.setColor(new Color(255, 255, 255, 60));
-            m.setStroke(new BasicStroke(1.5f));
-            m.draw(new Ellipse2D.Double(-inner + 3, -inner + 3, 2 * inner - 6, 2 * inner - 6));
-            double scale = inner * 1.25 / 24;
-            Graphics2D flower = (Graphics2D) m.create();
-            flower.scale(scale, scale);
-            flower.translate(-12, -12.5);
-            flower.setColor(Color.WHITE);
-            flower.fill(MainFrame.createFlower());
-            flower.dispose();
-            m.dispose();
-        }
-        // Three stars, as at the end of a level
-        double[][] stars =
-        {
-                { cx - 92, cy - 52, 15 }, { cx, cy - 92, 19 }, { cx + 92, cy - 52, 15 }
-        };
-        for (int i = 0; i < stars.length; i++)
-        {
-            double start = 0.7 + 0.28 * i;
-            double pop = easeBack(seg(t, start, start + 0.35));
-            double sx = stars[i][0];
-            double sy = stars[i][1];
-            double size = stars[i][2];
-            g.setColor(this.p.track);
-            g.fill(createStar(sx, sy, size, size * 0.48));
-            if (pop > 0)
-            {
-                Graphics2D s = (Graphics2D) g.create();
-                s.translate(sx, sy);
-                s.scale(pop, pop);
-                s.rotate(Math.toRadians((1 - pop) * -40));
-                s.setPaint(new GradientPaint(0, (float) -size, new Color(0xFFE27A), 0, (float) size, new Color(0xF5A400)));
-                s.fill(createStar(0, 0, size, size * 0.48));
-                s.setColor(new Color(255, 255, 255, 120));
-                s.setStroke(new BasicStroke(1.2f));
-                s.draw(createStar(0, 0, size * 0.62, size * 0.3));
-                s.dispose();
-                drawBurst(g, sx, sy, t - start - 0.15);
-            }
-        }
-        drawConfetti(g, t, true);
-    }
-
-    private Shape ribbon(int side)
-    {
-        Path2D ribbon = new Path2D.Double();
-        ribbon.moveTo(side * 10, 20);
-        ribbon.lineTo(side * 38, 30);
-        ribbon.lineTo(side * 30, 88);
-        ribbon.lineTo(side * 20, 76);
-        ribbon.lineTo(side * 8, 86);
-        ribbon.closePath();
-        return ribbon;
-    }
-
-    /**
-     * Confetti: a burst from the top at the start, then a light rain. The front ones are drawn over the medal.
-     */
-    private void drawConfetti(Graphics2D g, double t, boolean isFront)
-    {
-        Color[] colors =
-        {
-                this.p.brand, this.p.brandLight, this.p.gold, new Color(0xFF7AA8), new Color(0x3CC8B4), new Color(0x7BD36A),
-                new Color(0x5AA9FF)
-        };
-        int count = 90;
-        for (int i = 0; i < count; i++)
-        {
-            if ((i % 3 == 0) != isFront)
-            {
-                continue;
-            }
-            double r1 = random(i, 1);
-            double r2 = random(i, 2);
-            double r3 = random(i, 3);
-            double r4 = random(i, 4);
-            double x;
-            double y;
-            double alpha;
-            double burstTime = t - 0.35 - r4 * 0.15;
-            if (i < 60)
-            {
-                // Burst: thrown up from two cannons at the bottom corners, then falling
-                if (burstTime < 0)
-                {
-                    continue;
-                }
-                double side = i % 2 == 0 ? -1 : 1;
-                double startX = STAGE_WIDTH / 2.0 + side * (STAGE_WIDTH / 2.0 + 10);
-                double vx = -side * (140 + r1 * 260);
-                double vy = -(260 + r2 * 200);
-                double drag = Math.exp(-burstTime * 1.2);
-                x = startX + vx * (1 - drag) / 1.2 + Math.sin(burstTime * 4 + i) * 6;
-                y = STAGE_HEIGHT + 10 + vy * (1 - drag) / 1.2 + 120 * burstTime * burstTime;
-                alpha = 1 - seg(burstTime, 2.6, 3.4);
-            }
-            else
-            {
-                // Rain: falls from the top, again and again
-                double period = 4.5 + r1 * 3;
-                double phase = ((t - 1.2) + r2 * period) % period;
-                if (t < 1.2)
-                {
-                    continue;
-                }
-                x = 20 + r3 * (STAGE_WIDTH - 40) + Math.sin(t * 1.5 + i) * 12;
-                y = -10 + phase / period * (STAGE_HEIGHT + 20);
-                alpha = 0.75 * seg(t, 1.2, 2.0);
-            }
-            if (alpha <= 0)
-            {
-                continue;
-            }
-            Graphics2D c = alpha(g, alpha);
-            c.translate(x, y);
-            c.rotate(t * (2 + r3 * 4) + i);
-            c.setColor(colors[i % colors.length]);
-            double flip = Math.abs(Math.cos(t * (3 + r2 * 3) + i));
-            if (i % 4 == 0)
-            {
-                c.fill(new Ellipse2D.Double(-3, -3 * flip, 6, 6 * flip));
-            }
-            else
-            {
-                c.fill(new Rectangle2D.Double(-4, -2.2 * flip, 8, 4.4 * flip));
-            }
-            c.dispose();
-        }
+                2f, 4f
+        }, 0));
+        g.draw(new Line2D.Double(note.getX(), note.getCenterY(), dog.getMaxX(), note.getCenterY()));
+        g.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        arrowV(g, dog.getMaxX(), note.getCenterY(), Math.PI, 8);
+        drawClass(g, animal.getX(), animal.getY(), animal.getWidth(), animal.getHeight(), getString("scene.name.animal"),
+                this.p.elementFill, this.p.elementBorder, 1.2f);
+        drawClass(g, dog.getX(), dog.getY(), dog.getWidth(), dog.getHeight(), getString("scene.name.dog"), this.p.elementFill,
+                this.p.elementBorder, 1.2f);
+        drawNote(g, note.getX(), note.getY(), note.getWidth(), note.getHeight(), getString("scene.note"));
     }
 
     // ------------------------------------------------------------------ Shared drawings
@@ -1292,34 +927,6 @@ class GettingStartedScenes extends JComponent
         g.fill(new RoundRectangle2D.Double(x + 9, attributesTop, w * 0.5, barHeight, 4, 4));
         double methodsTop = secondLine + ((y + h - secondLine) - barHeight) / 2;
         g.fill(new RoundRectangle2D.Double(x + 9, methodsTop, w * 0.38, barHeight, 4, 4));
-    }
-
-    private void drawUseCase(Graphics2D g, double x, double y, double w, double h, String name)
-    {
-        Ellipse2D ellipse = new Ellipse2D.Double(x, y, w, h);
-        g.setColor(GettingStartedPalette.alpha(this.p.shadow, 0.6));
-        g.fill(new Ellipse2D.Double(x + 1, y + 3, w, h));
-        g.setColor(this.p.elementFill);
-        g.fill(ellipse);
-        g.setColor(this.p.elementBorder);
-        g.setStroke(new BasicStroke(1.2f));
-        g.draw(ellipse);
-        drawCenteredText(g, name, x + w / 2, y + h / 2 + 4, getBaseFont().deriveFont(Font.PLAIN, 11f), this.p.text, w - 16);
-    }
-
-    private void drawDiamond(Graphics2D g, double cx, double cy, double r)
-    {
-        Path2D diamond = new Path2D.Double();
-        diamond.moveTo(cx, cy - r);
-        diamond.lineTo(cx + r, cy);
-        diamond.lineTo(cx, cy + r);
-        diamond.lineTo(cx - r, cy);
-        diamond.closePath();
-        g.setColor(this.p.elementFill);
-        g.fill(diamond);
-        g.setColor(this.p.elementBorder);
-        g.setStroke(new BasicStroke(1.2f));
-        g.draw(diamond);
     }
 
     private void drawNote(Graphics2D g, double x, double y, double w, double h, String text)
@@ -1437,7 +1044,7 @@ class GettingStartedScenes extends JComponent
     }
 
     /**
-     * A pill tied to an explanation, with a dot (violet for a UML relation or a style, dotted line for a common gesture)
+     * A pill telling the gesture shown: filled violet for a UML relation or a style, outlined otherwise
      */
     private void drawChip(Graphics2D g, double cx, double y, String text, double appear, boolean isOutlined)
     {
@@ -1449,7 +1056,7 @@ class GettingStartedScenes extends JComponent
         Font font = getBaseFont().deriveFont(Font.BOLD, 10.5f);
         c.setFont(font);
         FontMetrics metrics = c.getFontMetrics();
-        double width = metrics.stringWidth(text) + 30;
+        double width = metrics.stringWidth(text) + 24;
         double height = 22;
         double x = cx - width / 2;
         double dy = (1 - appear) * 6;
@@ -1465,75 +1072,8 @@ class GettingStartedScenes extends JComponent
             c.draw(new RoundRectangle2D.Double(x + 0.5, y + 0.5, width - 1, height - 1, height - 1, height - 1));
         }
         c.setColor(isOutlined ? this.p.accent : Color.WHITE);
-        c.fill(createSparkle(x + 12, y + height / 2, 4.5, 0));
-        c.drawString(text, (float) (x + 21), (float) (y + height / 2 + metrics.getAscent() / 2.0 - 1.5));
+        c.drawString(text, (float) (x + 12), (float) (y + height / 2 + metrics.getAscent() / 2.0 - 1.5));
         c.dispose();
-    }
-
-    private void drawCheckBadge(Graphics2D g, double cx, double cy, double r)
-    {
-        g.setColor(this.p.brand);
-        g.fill(new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r));
-        g.setColor(Color.WHITE);
-        g.setStroke(new BasicStroke((float) (r / 4.5), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        Path2D check = new Path2D.Double();
-        check.moveTo(cx - r * 0.45, cy);
-        check.lineTo(cx - r * 0.1, cy + r * 0.38);
-        check.lineTo(cx + r * 0.5, cy - r * 0.35);
-        g.draw(check);
-    }
-
-    /**
-     * Small burst of sparkles, as when a game rewards a move
-     *
-     * @param age seconds since the burst, nothing drawn outside 0..0.7
-     */
-    private void drawBurst(Graphics2D g, double cx, double cy, double age)
-    {
-        if (age < 0 || age > 0.7)
-        {
-            return;
-        }
-        double e = easeOut(age / 0.7);
-        for (int i = 0; i < 8; i++)
-        {
-            double angle = Math.toRadians(i * 45 + 22);
-            double distance = 16 + 30 * e;
-            Graphics2D s = alpha(g, 1 - e);
-            s.setColor(i % 2 == 0 ? this.p.gold : this.p.accent);
-            s.fill(createSparkle(cx + Math.cos(angle) * distance, cy + Math.sin(angle) * distance, 4 * (1 - e * 0.5), angle));
-            s.dispose();
-        }
-    }
-
-    private void drawRays(Graphics2D g, double cx, double cy, double radius, double angle, double alpha)
-    {
-        if (alpha <= 0)
-        {
-            return;
-        }
-        Graphics2D r = (Graphics2D) g.create();
-        r.translate(cx, cy);
-        r.rotate(Math.toRadians(angle));
-        r.setPaint(new RadialGradientPaint(new Point2D.Double(0, 0), (float) radius, new float[]
-        {
-                0f, 1f
-        }, new Color[]
-        {
-                GettingStartedPalette.alpha(this.p.glow, alpha * 2.5), GettingStartedPalette.alpha(this.p.glow, 0)
-        }));
-        for (int i = 0; i < 12; i++)
-        {
-            Path2D ray = new Path2D.Double();
-            double a1 = Math.toRadians(i * 30 - 5);
-            double a2 = Math.toRadians(i * 30 + 5);
-            ray.moveTo(0, 0);
-            ray.lineTo(Math.cos(a1) * radius, Math.sin(a1) * radius);
-            ray.lineTo(Math.cos(a2) * radius, Math.sin(a2) * radius);
-            ray.closePath();
-            r.fill(ray);
-        }
-        r.dispose();
     }
 
     /**
@@ -1678,57 +1218,6 @@ class GettingStartedScenes extends JComponent
     // ------------------------------------------------------------------ Shapes and timing
 
     /**
-     * Four pointed sparkle
-     */
-    static Shape createSparkle(double cx, double cy, double r, double angle)
-    {
-        Path2D sparkle = new Path2D.Double();
-        double inner = r * 0.28;
-        for (int i = 0; i < 8; i++)
-        {
-            double a = angle + i * Math.PI / 4;
-            double radius = i % 2 == 0 ? r : inner;
-            double px = cx + Math.cos(a) * radius;
-            double py = cy + Math.sin(a) * radius;
-            if (i == 0)
-            {
-                sparkle.moveTo(px, py);
-            }
-            else
-            {
-                sparkle.lineTo(px, py);
-            }
-        }
-        sparkle.closePath();
-        return sparkle;
-    }
-
-    /**
-     * Five pointed star, point up
-     */
-    static Shape createStar(double cx, double cy, double outer, double inner)
-    {
-        Path2D star = new Path2D.Double();
-        for (int i = 0; i < 10; i++)
-        {
-            double a = -Math.PI / 2 + i * Math.PI / 5;
-            double radius = i % 2 == 0 ? outer : inner;
-            double px = cx + Math.cos(a) * radius;
-            double py = cy + Math.sin(a) * radius;
-            if (i == 0)
-            {
-                star.moveTo(px, py);
-            }
-            else
-            {
-                star.lineTo(px, py);
-            }
-        }
-        star.closePath();
-        return star;
-    }
-
-    /**
      * @return the opacity of a looping scene: it fades out at the end of a loop and in at the start of the next ones
      */
     private static double loopAlpha(double t, double loop, double time)
@@ -1740,16 +1229,6 @@ class GettingStartedScenes extends JComponent
     private static boolean isPressed(double t, double clickTime)
     {
         return t >= clickTime && t < clickTime + 0.16;
-    }
-
-    private static double pressScale(double t, double clickTime)
-    {
-        double age = t - clickTime;
-        if (age < 0 || age > 0.35)
-        {
-            return 1;
-        }
-        return 1 - 0.06 * Math.sin(age / 0.35 * Math.PI);
     }
 
     private static double lastClick(double t, double... clicks)
@@ -1787,14 +1266,6 @@ class GettingStartedScenes extends JComponent
         }
         double[] last = keyframes[keyframes.length - 1];
         return new Point2D.Double(last[1], last[2]);
-    }
-
-    private static double random(int index, int salt)
-    {
-        long seed = index * 7919L + salt * 104729L;
-        seed = (seed ^ (seed >>> 13)) * 0x5DEECE66DL + 11;
-        seed ^= seed >>> 17;
-        return ((seed & 0xFFFFFF) / (double) 0xFFFFFF);
     }
 
     /**
@@ -1868,22 +1339,14 @@ class GettingStartedScenes extends JComponent
     static final int STAGE_HEIGHT = 290;
     /** Width of the middle of the stage, where every scene draws what matters */
     private static final int CONTENT_WIDTH = 536;
-    private static final double TRANSITION_DURATION = 0.45;
-    private static final double SLIDE_DISTANCE = 90;
     private static final int SWIPE_DISTANCE = 40;
     private static final int BUTTON_PENCIL = 0;
     private static final int BUTTON_LINK = 1;
 
     private final ResourceBundle bundle;
     private GettingStartedPalette p = GettingStartedPalette.current();
-    private int page = -1;
+    private int page;
     private long pageStart = System.nanoTime();
-    private int previousPage = -1;
-    private long previousPageStart;
-    private long transitionStart;
-    private boolean isForward = true;
-    private BufferedImage backgroundImage;
-    private boolean isBackgroundDark;
     private int pressX;
     private int pressY;
 }

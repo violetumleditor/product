@@ -8,7 +8,6 @@ import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
-import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
@@ -20,7 +19,6 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import java.awt.geom.Ellipse2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,9 +43,9 @@ import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBea
 import com.horstmann.violet.framework.userpreferences.UserPreferencesService;
 
 /**
- * Getting started guide, shown at startup until "Don't show at startup" is checked, and from the Help menu. Like the intro of a
- * game: a welcome screen where the flower blooms, four steps mimed by a cursor (create a diagram, add elements, link them, name
- * and style them) with a progress bar, then a "You're ready!" screen with a medal, stars and confetti, closed by "Let's go!".
+ * Getting started guide, shown at startup until "Don't show at startup" is checked, and from the Help menu: a welcome page,
+ * four steps whose gestures a cursor mimes on a diagram (create a diagram, add elements, link them, name and style them), then
+ * a last page closed by "Let's go!". Sober on purpose: only the demonstrations move.
  * <p>
  * It is a page on a phone (see {@link FullPageDialogSupport}): the illustration takes the room left by the text and the
  * buttons, which go on two rows when narrow; a swipe or the arrow keys change the page.
@@ -155,19 +153,15 @@ public class GettingStartedDialog extends JDialog
         setContentPane(content);
         installKeys(content);
         getRootPane().setDefaultButton(this.nextButton);
-        this.timer = new Timer(FRAME_DELAY, e -> {
-            this.scenes.repaint();
-            this.text.repaint();
-            this.progress.repaint();
-            this.nextButton.repaint();
-        });
-        showPage(0, true);
+        // Repaints the demonstrations only, the other pages being still
+        this.timer = new Timer(FRAME_DELAY, e -> this.scenes.repaint());
+        showPage(0);
+        updateTimer();
         pack();
         if (!new FullPageDialogSupport(this, owner).install())
         {
             setLocationRelativeTo(owner);
         }
-        this.timer.start();
         SwingUtilities.invokeLater(() -> this.nextButton.requestFocusInWindow());
     }
 
@@ -199,19 +193,22 @@ public class GettingStartedDialog extends JDialog
         int target = this.page + delta;
         if (target >= 0 && target < PAGE_COUNT)
         {
-            showPage(target, delta > 0);
+            showPage(target);
         }
     }
 
-    private void showPage(int page, boolean isForward)
+    private void showPage(int page)
     {
         this.page = page;
-        this.scenes.showPage(page, isForward);
+        this.scenes.showPage(page);
         this.text.showPage(page);
-        this.progress.showPage(page);
+        this.progress.repaint();
         boolean isLast = page == PAGE_COUNT - 1;
         this.nextButton.setText(this.bundle.getString(page == 0 ? "button.begin" : isLast ? "button.start" : "button.next"));
-        this.nextButton.setCelebrating(isLast);
+        if (this.timer != null)
+        {
+            updateTimer();
+        }
         this.previousButton.setVisible(page > 0);
         this.skipButton.setVisible(!isLast);
         Container parent = this.nextButton.getParent();
@@ -219,6 +216,18 @@ public class GettingStartedDialog extends JDialog
         {
             parent.revalidate();
             parent.repaint();
+        }
+    }
+
+    private void updateTimer()
+    {
+        if (GettingStartedScenes.isAnimated(this.page))
+        {
+            this.timer.start();
+        }
+        else
+        {
+            this.timer.stop();
         }
     }
 
@@ -333,7 +342,7 @@ public class GettingStartedDialog extends JDialog
     }
 
     /**
-     * Title and text of the page, centered, the words coming one after the other. Words between ** are in bold.
+     * Title and text of the page, centered. Words between ** are in bold.
      */
     private class PageText extends JComponent
     {
@@ -341,7 +350,6 @@ public class GettingStartedDialog extends JDialog
         void showPage(int page)
         {
             this.shownPage = page;
-            this.start = System.nanoTime();
             repaint();
         }
 
@@ -375,8 +383,6 @@ public class GettingStartedDialog extends JDialog
             g2.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
             int textWidth = Math.max(120, Math.min(MAX_TEXT_WIDTH, getWidth() - 2 * SIDE_MARGIN));
             Layout layout = layOut(this.shownPage, textWidth);
-            double age = (System.nanoTime() - this.start) / 1e9;
-            int index = 0;
             // Centered in the room kept for the tallest page
             double y = TOP_MARGIN + Math.max(0, (getHeight() - TOP_MARGIN - BOTTOM_MARGIN - layout.height) / 2.0);
             for (Line aLine : layout.lines)
@@ -384,21 +390,10 @@ public class GettingStartedDialog extends JDialog
                 double x = (getWidth() - aLine.width) / 2.0;
                 for (Word aWord : aLine.words)
                 {
-                    // Title words come one by one, then the text as a whole
-                    double delay = aLine.isTitle ? index * 0.06 : 0.25 + (aLine.isTip ? 0.25 : 0);
-                    double appear = GettingStartedScenes.easeOut(GettingStartedScenes.seg(age, delay, delay + 0.4));
-                    if (appear > 0)
-                    {
-                        Graphics2D w = GettingStartedScenes.alpha(g2, appear);
-                        w.translate(0, (1 - appear) * 10);
-                        w.setFont(aWord.font);
-                        w.setColor(aLine.isTitle ? palette.text : aLine.isTip ? palette.textMuted
-                                : aWord.isBold ? palette.text : GettingStartedPalette.mix(palette.textMuted, palette.text,
-                                        0.25));
-                        w.drawString(aWord.text, (float) (x + aWord.x), (float) (y + aLine.ascent));
-                        w.dispose();
-                    }
-                    index++;
+                    g2.setFont(aWord.font);
+                    g2.setColor(aLine.isTitle ? palette.text : aLine.isTip ? palette.textMuted
+                            : aWord.isBold ? palette.text : GettingStartedPalette.mix(palette.textMuted, palette.text, 0.25));
+                    g2.drawString(aWord.text, (float) (x + aWord.x), (float) (y + aLine.ascent));
                 }
                 y += aLine.height + aLine.spaceAfter;
             }
@@ -438,21 +433,19 @@ public class GettingStartedDialog extends JDialog
                 boolean isTip, int spaceAfter)
         {
             FontMetrics plainMetrics = getFontMetrics(plain);
-            FontMetrics boldMetrics = getFontMetrics(bold);
             String[] parts = text.split("\\*\\*", -1);
             Line line = newLine(plainMetrics, isTitle, isTip);
-            double spaceWidth = plainMetrics.charWidth(' ');
+            double spaceWidth = measure(plain, " ");
             for (int i = 0; i < parts.length; i++)
             {
                 boolean isBold = i % 2 == 1;
-                FontMetrics metrics = isBold ? boldMetrics : plainMetrics;
                 for (String aToken : parts[i].split(" "))
                 {
                     if (aToken.isEmpty())
                     {
                         continue;
                     }
-                    double wordWidth = metrics.stringWidth(aToken);
+                    double wordWidth = measure(isBold ? bold : plain, aToken);
                     double x = line.words.isEmpty() ? 0 : line.width + spaceWidth;
                     if (!line.words.isEmpty() && x + wordWidth > width && !isGlued(aToken))
                     {
@@ -484,6 +477,14 @@ public class GettingStartedDialog extends JDialog
         }
 
         /**
+         * @return the width of this text as painted, antialiased with fractional metrics
+         */
+        private double measure(Font font, String text)
+        {
+            return font.getStringBounds(text, TEXT_RENDER_CONTEXT).getWidth();
+        }
+
+        /**
          * @return true for a punctuation glued to the previous word (after a bold part, "**word**," gives a token ",")
          */
         private boolean isGlued(String token)
@@ -505,7 +506,6 @@ public class GettingStartedDialog extends JDialog
         }
 
         private int shownPage;
-        private long start = System.nanoTime();
     }
 
     private static class Layout
@@ -534,8 +534,7 @@ public class GettingStartedDialog extends JDialog
     }
 
     /**
-     * Progress as in a game: a track filling up to the current step, a node per page, a star at the end lit once finished. A
-     * click on a node goes to its page.
+     * One dot per page, the current one longer; a click on a dot goes to its page
      */
     private class ProgressBar extends JComponent
     {
@@ -547,53 +546,43 @@ public class GettingStartedDialog extends JDialog
                 @Override
                 public void mouseClicked(MouseEvent e)
                 {
-                    int target = findNode(e.getX());
+                    int target = findDot(e.getX());
                     if (target >= 0 && target != page)
                     {
-                        GettingStartedDialog.this.showPage(target, target > page);
+                        GettingStartedDialog.this.showPage(target);
                     }
                 }
             });
         }
 
-        void showPage(int target)
-        {
-            this.from = getShownProgress();
-            this.target = target;
-            this.start = System.nanoTime();
-        }
-
-        private double getShownProgress()
-        {
-            double age = (System.nanoTime() - this.start) / 1e9;
-            return this.from + (this.target - this.from) * GettingStartedScenes.easeInOut(age / 0.5);
-        }
-
         @Override
         public Dimension getPreferredSize()
         {
-            return new Dimension(PREFERRED_WIDTH, 34);
+            return new Dimension(PREFERRED_WIDTH, 30);
         }
 
-        private double getTrackStart()
+        private double getRowStart()
         {
-            return (getWidth() - getTrackWidth()) / 2.0;
+            return (getWidth() - (PAGE_COUNT - 1) * DOT_STEP - CURRENT_WIDTH) / 2.0;
         }
 
-        private double getTrackWidth()
+        private double getDotX(int index)
         {
-            return Math.max(140, Math.min(300, getWidth() - 96));
+            return getRowStart() + index * DOT_STEP + (index > page ? CURRENT_WIDTH - DOT_SIZE : 0);
         }
 
-        private int findNode(int x)
+        private int findDot(int x)
         {
-            double step = getTrackWidth() / (PAGE_COUNT - 1);
-            int index = (int) Math.round((x - getTrackStart()) / step);
-            if (index < 0 || index >= PAGE_COUNT || Math.abs(x - (getTrackStart() + index * step)) > step / 2)
+            for (int i = 0; i < PAGE_COUNT; i++)
             {
-                return -1;
+                double width = i == page ? CURRENT_WIDTH : DOT_SIZE;
+                double center = getDotX(i) + width / 2;
+                if (Math.abs(x - center) <= DOT_STEP / 2.0)
+                {
+                    return i;
+                }
             }
-            return index;
+            return -1;
         }
 
         @Override
@@ -603,72 +592,22 @@ public class GettingStartedDialog extends JDialog
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             double cy = getHeight() / 2.0 - 2;
-            double start = getTrackStart();
-            double width = getTrackWidth();
-            double step = width / (PAGE_COUNT - 1);
-            double shown = getShownProgress();
-            g2.setColor(palette.track);
-            g2.fill(new RoundRectangle2D.Double(start, cy - 2.5, width, 5, 5, 5));
-            double fillWidth = step * shown;
-            if (fillWidth > 0)
-            {
-                g2.setPaint(new GradientPaint((float) start, 0, palette.brandLight, (float) (start + width), 0, palette.brand));
-                g2.fill(new RoundRectangle2D.Double(start, cy - 2.5, fillWidth, 5, 5, 5));
-                // A light runs along the filled part
-                double age = (System.nanoTime() / 1e9) % 2.4;
-                double shineX = start + fillWidth * (age / 2.4);
-                Graphics2D shine = GettingStartedScenes.alpha(g2, 0.7 * Math.sin(Math.PI * age / 2.4));
-                shine.setColor(Color.WHITE);
-                shine.fill(new Ellipse2D.Double(shineX - 6, cy - 1.5, 12, 3));
-                shine.dispose();
-            }
-            double time = System.nanoTime() / 1e9;
             for (int i = 0; i < PAGE_COUNT; i++)
             {
-                double x = start + i * step;
-                double reached = GettingStartedScenes.clamp01(shown - i + 1);
-                boolean isCurrent = i == page;
-                if (i == PAGE_COUNT - 1)
-                {
-                    // Final star, lit once reached
-                    double size = 9 + 3 * reached + (isCurrent ? Math.sin(time * 4) * 0.8 : 0);
-                    if (reached > 0.99)
-                    {
-                        g2.setColor(GettingStartedPalette.alpha(palette.gold, 0.25));
-                        g2.fill(new Ellipse2D.Double(x - size - 5, cy - size - 5, 2 * size + 10, 2 * size + 10));
-                    }
-                    g2.setColor(GettingStartedPalette.mix(palette.track, palette.gold, reached > 0.99 ? 1 : 0));
-                    if (reached <= 0.99)
-                    {
-                        g2.setColor(palette.isDark ? new Color(0x4A4566) : new Color(0xD9D3EC));
-                    }
-                    g2.fill(GettingStartedScenes.createStar(x, cy, size, size * 0.48));
-                    continue;
-                }
-                double r = isCurrent ? 7 : 5;
-                if (isCurrent)
-                {
-                    g2.setColor(GettingStartedPalette.alpha(palette.brand, 0.2 + 0.08 * Math.sin(time * 4)));
-                    g2.fill(new Ellipse2D.Double(x - r - 5, cy - r - 5, 2 * r + 10, 2 * r + 10));
-                }
-                g2.setColor(reached > 0.99 ? palette.brand : palette.isDark ? new Color(0x4A4566) : new Color(0xD9D3EC));
-                g2.fill(new Ellipse2D.Double(x - r, cy - r, 2 * r, 2 * r));
-                if (isCurrent)
-                {
-                    g2.setColor(Color.WHITE);
-                    g2.fill(new Ellipse2D.Double(x - 2.5, cy - 2.5, 5, 5));
-                }
+                double width = i == page ? CURRENT_WIDTH : DOT_SIZE;
+                g2.setColor(i == page ? palette.brand : palette.track);
+                g2.fill(new RoundRectangle2D.Double(getDotX(i), cy - DOT_SIZE / 2.0, width, DOT_SIZE, DOT_SIZE, DOT_SIZE));
             }
             g2.dispose();
         }
 
-        private double from;
-        private int target;
-        private long start = System.nanoTime();
+        private static final int DOT_SIZE = 8;
+        private static final int CURRENT_WIDTH = 22;
+        private static final int DOT_STEP = 16;
     }
 
     /**
-     * Rounded button: filled violet (primary, glowing on the last page), outlined (secondary) or a plain text (link)
+     * Rounded button: filled violet (primary), outlined (secondary) or a plain text (link)
      */
     private static class PillButton extends JButton
     {
@@ -683,12 +622,6 @@ public class GettingStartedDialog extends JDialog
             setRolloverEnabled(true);
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             setFocusable(kind == PRIMARY);
-        }
-
-        void setCelebrating(boolean isCelebrating)
-        {
-            this.isCelebrating = isCelebrating;
-            repaint();
         }
 
         @Override
@@ -731,15 +664,7 @@ public class GettingStartedDialog extends JDialog
             Color textColor;
             if (this.kind == PRIMARY)
             {
-                if (this.isCelebrating)
-                {
-                    double pulse = 0.5 + 0.5 * Math.sin(System.nanoTime() / 1e9 * 3.2);
-                    g2.setColor(GettingStartedPalette.alpha(palette.brand, 0.18 + 0.2 * pulse));
-                    g2.fill(new RoundRectangle2D.Double(0, 0, w, h, h, h));
-                }
-                Color top = isPressed ? palette.brandDark : isOver ? palette.brandLight : new Color(0x7B5DD6);
-                Color bottom = isPressed ? palette.brandDark : palette.brand;
-                g2.setPaint(new GradientPaint(0, (float) inset, top, 0, (float) (h - inset), bottom));
+                g2.setColor(isPressed ? palette.brandDark : isOver ? palette.brandLight : palette.brand);
                 g2.fill(shape);
                 if (isFocusOwner())
                 {
@@ -781,7 +706,6 @@ public class GettingStartedDialog extends JDialog
         private static final int HEIGHT = 44;
 
         private final int kind;
-        private boolean isCelebrating;
     }
 
     /**
@@ -959,6 +883,8 @@ public class GettingStartedDialog extends JDialog
     private static final float BODY_SIZE = 14.5f;
     private static final float TIP_SIZE = 12f;
     private static final int FRAME_DELAY = 33;
+    private static final java.awt.font.FontRenderContext TEXT_RENDER_CONTEXT = new java.awt.font.FontRenderContext(null, true,
+            true);
 
     @InjectedBean
     private UserPreferencesService preferences;
