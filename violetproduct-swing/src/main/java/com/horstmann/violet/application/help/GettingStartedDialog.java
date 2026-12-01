@@ -43,9 +43,10 @@ import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBea
 import com.horstmann.violet.framework.userpreferences.UserPreferencesService;
 
 /**
- * Getting started guide, shown at startup until "Don't show at startup" is checked, and from the Help menu: a welcome page,
- * four steps whose gestures a cursor mimes on a diagram (create a diagram, add elements, link them, name and style them), then
- * a last page closed by "Let's go!". Sober on purpose: only the demonstrations move.
+ * Getting started guide, shown at startup until "Don't show at startup" is checked, and from the Help menu: an express course
+ * on a BPMN process diagram. A welcome page telling the diagram's own tools from the common ones, seven steps whose gestures a
+ * cursor mimes (create, the diagram's elements, its links, typing texts, adjusting a path, the common elements, the common
+ * links), then a last page closed by "Let's go!". Sober on purpose: only the demonstrations move.
  * <p>
  * It is a page on a phone (see {@link FullPageDialogSupport}): the illustration takes the room left by the text and the
  * buttons, which go on two rows when narrow; a swipe or the arrow keys change the page.
@@ -870,8 +871,8 @@ public class GettingStartedDialog extends JDialog
         private UserPreferencesService preferences;
     }
 
-    /** Welcome, four steps, then the end */
-    static final int PAGE_COUNT = 6;
+    /** Welcome, seven steps, then the end */
+    static final int PAGE_COUNT = 9;
 
     private static final int PREFERRED_WIDTH = 640;
     private static final int MAX_TEXT_WIDTH = 520;

@@ -38,6 +38,7 @@ final class GettingStartedPalette
             this.separator = new Color(255, 255, 255, 24);
             this.track = new Color(255, 255, 255, 30);
             this.gold = new Color(0xFFD45C);
+            this.common = new Color(0x5ED0C4);
         }
         else
         {
@@ -62,6 +63,7 @@ final class GettingStartedPalette
             this.separator = new Color(40, 20, 90, 22);
             this.track = new Color(40, 20, 90, 26);
             this.gold = new Color(0xFFB800);
+            this.common = new Color(0x13857B);
         }
     }
 
@@ -124,4 +126,6 @@ final class GettingStartedPalette
     final Color separator;
     final Color track;
     final Color gold;
+    /** Teal of the common tools, the same in every diagram, while the diagram's own tools are violet */
+    final Color common;
 }
