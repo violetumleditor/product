@@ -32,6 +32,7 @@ import javax.swing.JFrame;
 import com.horstmann.violet.application.cheerpj.CheerpJFileChooserService;
 import com.horstmann.violet.application.cheerpj.CheerpJInterfaceService;
 import com.horstmann.violet.application.gui.MainFrame;
+import com.horstmann.violet.application.help.GettingStartedDialog;
 import com.horstmann.violet.application.gui.SplashScreen;
 import com.horstmann.violet.framework.file.GraphFile;
 import com.horstmann.violet.framework.file.IFile;
@@ -173,6 +174,8 @@ public class UMLEditorApplication
             this.mainFrame.setActiveWorkspace(toDisplay);
         }
         this.mainFrame.setVisible(true);
+        // The getting started guide, after the splash screen (none in kiosk mode, as in the browser)
+        GettingStartedDialog.showAtStartupIfWanted(this.mainFrame, this.launchingPreferences.isKioskMode() ? 300 : 1300);
     }
 
     

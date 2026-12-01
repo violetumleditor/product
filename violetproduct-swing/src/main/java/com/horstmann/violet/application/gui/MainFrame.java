@@ -190,17 +190,28 @@ public class MainFrame extends JFrame
     }
 
     /**
-     * @return the violet flower, on a 24x24 grid
+     * @return the violet flower, on a 24x24 grid (also drawn by the getting started guide)
      */
-    private Shape createFlower()
+    public static Shape createFlower()
     {
         Path2D flower = new Path2D.Double();
-        flower.append(createFlowerPetal(-84, 11.4, 3.1), false);
-        flower.append(createFlowerPetal(-8, 11.2, 2.8), false);
-        flower.append(createFlowerPetal(58, 9.0, 2.7), false);
-        flower.append(createFlowerPetal(124, 9.0, 2.7), false);
-        flower.append(createFlowerPetal(188, 11.2, 2.8), false);
+        for (Shape aPetal : createFlowerPetals())
+        {
+            flower.append(aPetal, false);
+        }
         return flower;
+    }
+
+    /**
+     * @return the five petals of the violet flower, on a 24x24 grid, its center at (12, 12.5)
+     */
+    public static Shape[] createFlowerPetals()
+    {
+        return new Shape[]
+        {
+                createFlowerPetal(-84, 11.4, 3.1), createFlowerPetal(-8, 11.2, 2.8), createFlowerPetal(58, 9.0, 2.7),
+                createFlowerPetal(124, 9.0, 2.7), createFlowerPetal(188, 11.2, 2.8)
+        };
     }
 
     /**
@@ -209,7 +220,7 @@ public class MainFrame extends JFrame
      * @param width
      * @return a petal, separated from the center of the flower
      */
-    private Shape createFlowerPetal(double angle, double length, double width)
+    private static Shape createFlowerPetal(double angle, double length, double width)
     {
         double start = 2.2;
         Path2D petal = new Path2D.Double();
