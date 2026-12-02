@@ -182,14 +182,15 @@ public class DropLinkToolBehavior extends AbstractEditorPartBehavior implements 
     {
         if (isLinking())
         {
-            BehaviorUtils.drawDropTarget(g2, this.startNode);
-            paintLine(g2, this.startPoint, this.currentPoint);
+            BehaviorUtils.drawDropTarget(g2, this.startNode, this.startPoint, this.editorPart.getZoomFactor());
+            paintLine(g2, BehaviorUtils.snapToPin(this.startNode, this.startPoint),
+                    BehaviorUtils.snapToPin(this.targetNode, this.currentPoint));
         }
         if (this.targetNode != null && this.targetNode != this.startNode)
         {
             if (this.isTargetAccepted)
             {
-                BehaviorUtils.drawDropTarget(g2, this.targetNode);
+                BehaviorUtils.drawDropTarget(g2, this.targetNode, this.currentPoint, this.editorPart.getZoomFactor());
             }
             else
             {

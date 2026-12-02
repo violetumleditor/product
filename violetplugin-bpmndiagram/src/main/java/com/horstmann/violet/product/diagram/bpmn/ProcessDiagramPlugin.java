@@ -1,5 +1,6 @@
 package com.horstmann.violet.product.diagram.bpmn;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
@@ -40,18 +41,9 @@ public class ProcessDiagramPlugin implements IDiagramPlugin
      * File &gt; New &gt; BPMN &gt; Process diagram (user's choice), beside the UML menu
      */
     @Override
-    public String getNotation()
+    public List<String> getPath()
     {
-        return "2.BPMN";
-    }
-
-    /**
-     * None: the process diagram is listed right in the BPMN menu
-     */
-    @Override
-    public String getCategory()
-    {
-        return "";
+        return List.of("2.BPMN");
     }
 
     @Override

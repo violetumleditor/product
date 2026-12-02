@@ -1,0 +1,47 @@
+package com.horstmann.violet.product.diagram.mockup;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import com.horstmann.violet.framework.shape.ShapeLibraryFactory;
+import com.horstmann.violet.product.diagram.abstracts.AbstractGraph;
+import com.horstmann.violet.product.diagram.abstracts.ToolCategory;
+import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
+import com.horstmann.violet.product.diagram.abstracts.node.INode;
+import com.horstmann.violet.product.diagram.common.GenericEdge;
+import com.horstmann.violet.product.diagram.common.ShapeNode;
+
+/**
+ * A screen mockup: wireframe windows and controls, drawn in ASCII in the library files below (see {@link ShapeNode}), linked by the generic edges
+ */
+public class MockupDiagramGraph extends AbstractGraph
+{
+
+    @Override
+    public List<INode> getNodePrototypes()
+    {
+        return NODE_PROTOTYPES;
+    }
+
+    @Override
+    public List<IEdge> getEdgePrototypes()
+    {
+        return EDGE_PROTOTYPES;
+    }
+
+    @Override
+    public List<ToolCategory> getToolCategories()
+    {
+        return TOOL_CATEGORIES;
+    }
+
+    /** The libraries of shapes, loaded in this order: one section of the side bar each */
+    private static final List<ToolCategory> TOOL_CATEGORIES = ShapeLibraryFactory.createToolCategories(
+            MockupDiagramGraph.class.getResource("/shapes/mockup/fenetres.shapes.txt"),
+            MockupDiagramGraph.class.getResource("/shapes/mockup/controles.shapes.txt"));
+
+    private static final List<INode> NODE_PROTOTYPES = ShapeLibraryFactory.createNodePrototypes(TOOL_CATEGORIES);
+
+    private static final List<IEdge> EDGE_PROTOTYPES = new ArrayList<IEdge>(GenericEdge.createToolPrototypes());
+
+}

@@ -1,0 +1,47 @@
+package com.horstmann.violet.product.diagram.infrastructure;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import com.horstmann.violet.framework.shape.ShapeLibraryFactory;
+import com.horstmann.violet.product.diagram.abstracts.AbstractGraph;
+import com.horstmann.violet.product.diagram.abstracts.ToolCategory;
+import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
+import com.horstmann.violet.product.diagram.abstracts.node.INode;
+import com.horstmann.violet.product.diagram.common.GenericEdge;
+import com.horstmann.violet.product.diagram.common.ShapeNode;
+
+/**
+ * An infrastructure diagram: servers, workstations and network equipment, drawn in ASCII in the library files below (see {@link ShapeNode}), linked by the generic edges
+ */
+public class InfrastructureDiagramGraph extends AbstractGraph
+{
+
+    @Override
+    public List<INode> getNodePrototypes()
+    {
+        return NODE_PROTOTYPES;
+    }
+
+    @Override
+    public List<IEdge> getEdgePrototypes()
+    {
+        return EDGE_PROTOTYPES;
+    }
+
+    @Override
+    public List<ToolCategory> getToolCategories()
+    {
+        return TOOL_CATEGORIES;
+    }
+
+    /** The libraries of shapes, loaded in this order: one section of the side bar each */
+    private static final List<ToolCategory> TOOL_CATEGORIES = ShapeLibraryFactory.createToolCategories(
+            InfrastructureDiagramGraph.class.getResource("/shapes/infrastructure/serveurs.shapes.txt"),
+            InfrastructureDiagramGraph.class.getResource("/shapes/infrastructure/reseau.shapes.txt"));
+
+    private static final List<INode> NODE_PROTOTYPES = ShapeLibraryFactory.createNodePrototypes(TOOL_CATEGORIES);
+
+    private static final List<IEdge> EDGE_PROTOTYPES = new ArrayList<IEdge>(GenericEdge.createToolPrototypes());
+
+}

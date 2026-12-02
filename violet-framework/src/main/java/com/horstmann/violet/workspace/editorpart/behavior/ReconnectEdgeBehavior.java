@@ -81,6 +81,7 @@ public class ReconnectEdgeBehavior extends AbstractEditorPartBehavior
         this.fixedPoint = this.isStartMoved ? ends.getP2() : ends.getP1();
         this.formerPoint = this.isStartMoved ? ends.getP1() : ends.getP2();
         this.currentPoint = this.formerPoint;
+        this.formerPointOfGesture = this.formerPoint;
         this.isDragged = false;
         this.targetNode = null;
         repaint();
@@ -97,9 +98,10 @@ public class ReconnectEdgeBehavior extends AbstractEditorPartBehavior
         this.isDragged = true;
         // Only the line is drawn again at each step, over an image of the diagram
         this.editorPart.startMoving(Collections.<INode> emptyList(), Collections.<IEdge> emptyList());
-        this.currentPoint = this.editorPart.toGraphPoint(event.getPoint());
-        this.targetNode = this.graph.findNodeUnderMarkers(this.currentPoint);
+        Point2D mouse = this.editorPart.toGraphPoint(event.getPoint());
+        this.targetNode = this.graph.findNodeUnderMarkers(mouse);
         this.isTargetAccepted = isAccepted(this.targetNode);
+        this.currentPoint = BehaviorUtils.snapToPin(this.targetNode, mouse);
         repaint();
     }
 
@@ -119,9 +121,12 @@ public class ReconnectEdgeBehavior extends AbstractEditorPartBehavior
         boolean isAccepted = isAccepted(node);
         reset();
         setHoveredEnd(null, null);
-        if (node != null && node != formerNode && isAccepted)
+        // Another node, or another pin of the same node (an electronic component): the pin is where the link attaches
+        Point2D pin = BehaviorUtils.findPin(node, point);
+        boolean isOtherPin = pin != null && pin.distance(this.formerPointOfGesture) > 1;
+        if (node != null && (node != formerNode || isOtherPin) && isAccepted)
         {
-            reconnect(movedEdge, isStart, node, point);
+            reconnect(movedEdge, isStart, node, pin != null ? pin : point);
         }
     }
 
@@ -217,7 +222,7 @@ public class ReconnectEdgeBehavior extends AbstractEditorPartBehavior
         {
             if (this.isTargetAccepted)
             {
-                BehaviorUtils.drawDropTarget(g2, this.targetNode);
+                BehaviorUtils.drawDropTarget(g2, this.targetNode, this.currentPoint, this.editorPart.getZoomFactor());
             }
             else
             {
@@ -429,4 +434,7 @@ public class ReconnectEdgeBehavior extends AbstractEditorPartBehavior
 
     /** The copy of the edge added in place of the former one, while it is added */
     private IEdge replacingEdge;
+
+    /** Where the moved end was attached when the gesture started (kept after reset, for the release) */
+    private Point2D formerPointOfGesture;
 }

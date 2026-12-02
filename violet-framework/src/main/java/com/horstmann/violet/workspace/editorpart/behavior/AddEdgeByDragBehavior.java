@@ -205,8 +205,9 @@ public class AddEdgeByDragBehavior extends AbstractEditorPartBehavior
         if (this.targetNode != null)
         {
             paintTarget(g2, this.targetNode);
+            BehaviorUtils.drawPins(g2, this.targetNode, this.currentPoint, this.editorPart.getZoomFactor());
         }
-        paintLine(g2, this.handleCenter, this.currentPoint);
+        paintLine(g2, this.handleCenter, BehaviorUtils.snapToPin(this.targetNode, this.currentPoint));
         paintHandle(g2, this.handleCenter, PRESSED_BUTTON_COLOR);
     }
 

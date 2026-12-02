@@ -1,0 +1,139 @@
+# Formes simples, chargées dans tout diagramme libre.
+# Sans * sur le dessin, un lien s'attache n'importe où sur le bord.
+# Un O dans un tracé fermé en fait une ellipse.
+bibliothèque: Formes de base
+
+=== Rectangle ===
+taille: 120 x 60
++----------------+
+|                |
+| [    nom     ] |
+|                |
++----------------+
+
+=== Rectangle arrondi ===
+taille: 120 x 60
+.----------------.
+|                |
+| [    nom     ] |
+|                |
+'----------------'
+
+=== Ellipse ===
+taille: 120 x 70
+    .--------.
+  .'          '.
+ (O [  nom   ]  )
+  '.          .'
+    '--------'
+
+=== Cercle ===
+taille: 60 x 60
+  .----.
+ /      \
+(O[nom ] )
+ \      /
+  '----'
+
+=== Losange ===
+taille: 100 x 70
+     +
+    / \
+   /   \
+  +[nom]+
+   \   /
+    \ /
+     +
+
+=== Triangle ===
+taille: 80 x 70
+    +
+   / \
+  /   \
+ /[nom]\
++-------+
+
+=== Hexagone ===
+taille: 120 x 60
+poignée a: 0%..45%
+~ ...a.........a..
+     +---------+
+    /           \
+   + [  nom    ] +
+    \           /
+     +---------+
+
+=== Parallélogramme ===
+taille: 120 x 60
+poignée a: 0%..40%
+~ ....a..........a....
+      +--------------+
+     /              /
+    / [   nom    ] /
+   /              /
+  +--------------+
+
+=== Trapèze ===
+taille: 120 x 60
+poignée a: 0%..45%
+~ ....a..........a....
+      +----------+
+     /            \
+    /  [  nom   ]  \
+   /                \
+  +------------------+
+
+=== Flèche ===
+taille: 120 x 60
+poignée a: 30%..90%
+poignée b: 5%..45%
+~ ..........a...
+            +
+            |\
+b +---------+ \
+  | [  nom   ] +
+b +---------+ /
+            |/
+            +
+
+=== Cylindre ===
+taille: 60 x 80
+lissage: oui
+  .-----------.
+ /             \
++               +
+|\             /|
+| '-----------' |
+|               |
+|               |
+|               |
+|               |
+|   [  nom  ]   |
+|               |
+|               |
+|               |
+|               |
++               +
+ \             /
+  '-----------'
+
+=== Nuage ===
+taille: 120 x 70
+lissage: oui
+            .----.
+     .-----'      '-.
+   .'                '---.
+  (   [     nom     ]     )
+   '.                   .'
+     '-----------------'
+
+=== Bulle ===
+# La poignée a déplace la pointe.
+taille: 140 x 70
+poignée a: 8%..92%
+~ ......a.........
+  .--------------.
+  | [    nom   ] |
+  '---+   +------'
+       \ /
+        +

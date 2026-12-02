@@ -1,5 +1,6 @@
 package com.horstmann.violet.product.diagram.activity;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
@@ -35,8 +36,8 @@ public class ActivityDiagramPlugin implements IDiagramPlugin {
     }
 
     @Override
-    public String getCategory() {
-	return this.rs.getString("menu.activity_diagram.category");
+    public List<String> getPath() {
+	return List.of("1.UML", this.rs.getString("menu.activity_diagram.category"));
     }
 
     @Override

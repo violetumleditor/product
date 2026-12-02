@@ -1,0 +1,119 @@
+# Sources, masse et récepteurs. Chaque * est une broche : les liens
+# ne s'attachent que là et gardent leur broche. Un O dans un tracé
+# fermé en fait un cercle.
+bibliothèque: Sources
+liens: broches
+# Les textes restent droits quand on fait pivoter ces composants.
+textes: droits
+
+=== Pile ===
+taille: 40 x 20
+      [ nom ]
+,               ,
+       |
+       |
+ "+"   | #
+*------+ #------*
+       | #
+       |
+       |
+,
+      [valeur]
+
+=== Source de tension ===
+taille: 40 x 40
+,       *       ,
+        |
+     .--+--.
+    /       \
+   /         \
+  .    "+"    .
+  |           |
+  |           |
+  |  O        |    [ nom ]
+  |           |
+  |           |
+  '    "−"    '
+   \         /
+    \       /
+     '--+--'
+        |
+        *
+
+=== Source alternative ===
+taille: 40 x 40
+lissage: oui
+,       *       ,
+        |
+     .--+--.
+    /       \
+   /    O    \
+  .           .
+  |           |
+  |  .-.      |
+  | /   \   / |    [ nom ]
+  |      '-'  |
+  |           |
+  '           '
+   \         /
+    \       /
+     '--+--'
+        |
+        *
+
+=== Masse ===
+taille: 20 x 20
+    *
+    |
+    |
+    |
++---+---+
+,
+  -----
+,
+   ---
+
+=== Alimentation ===
+taille: 20 x 20
+     [ nom ]
+,   ,   ,
+  --+--
+    |
+    |
+    |
+    |
+    |
+    |
+    *
+
+=== Lampe ===
+taille: 40 x 20
+       [ nom ]
+      .---.
+     /  O  \
+    . \   / .
+    |  \ /  |
+*---+   +   +---*
+    |  / \  |
+    ' /   \ '
+     \     /
+      '---'
+
+=== Moteur ===
+taille: 40 x 20
+       [ nom ]
+      .---.
+     /  O  \
+    .       .
+    |       |
+*---+  "M"  +---*
+    |       |
+    '       '
+     \     /
+      '---'
+
+=== Jonction ===
+# Une forme réduite à un * est un point de raccord.
+taille: 8 x 8
+liens: contour
+*

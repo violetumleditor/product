@@ -34,8 +34,8 @@ import com.horstmann.violet.product.diagram.abstracts.IGridSticker;
 import com.horstmann.violet.product.diagram.abstracts.edge.EdgeTransitionPoint;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.edge.ITransitionPoint;
+import com.horstmann.violet.product.diagram.abstracts.node.IContainingNode;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
-import com.horstmann.violet.product.diagram.common.ContainerNode;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
 import com.horstmann.violet.workspace.editorpart.IEditorPartSelectionHandler;
 import com.horstmann.violet.workspace.editorpart.PlainGrid;
@@ -191,9 +191,9 @@ public class MoveSelectedByKeyboardBehavior extends AbstractEditorPartBehavior i
         Set<INode> nodesToMove = new LinkedHashSet<>();
         for (Object element : this.selectionHandler.getSelectedElements())
         {
-            if (element instanceof ContainerNode)
+            if (element instanceof INode && IContainingNode.isContaining((INode) element))
             {
-                nodesToMove.addAll(((ContainerNode) element).getContainedNodes());
+                nodesToMove.addAll(((IContainingNode) element).getContainedNodes());
             }
             if (element instanceof INode)
             {

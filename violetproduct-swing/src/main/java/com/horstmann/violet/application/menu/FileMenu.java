@@ -32,12 +32,9 @@ import java.nio.file.FileAlreadyExistsException;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.SortedMap;
-import java.util.SortedSet;
-import java.util.TreeMap;
-import java.util.TreeSet;
 
 import javax.swing.ImageIcon;
 import javax.swing.JMenu;
@@ -105,15 +102,6 @@ public class FileMenu extends JMenu
     public JMenu getFileNewMenu()
     {
         return this.fileNewMenu;
-    }
-
-    /**
-     * @return File &gt; New &gt; UML menu (one sub menu per diagram category); the other notations are its siblings in
-     *         {@link #getFileNewMenu()}
-     */
-    public JMenu getFileNewUmlDiagramMenu()
-    {
-        return this.fileNewUmlDiagramMenu;
     }
 
     /**
@@ -645,59 +633,53 @@ public class FileMenu extends JMenu
     }
 
     /**
-     * Init new menu entry: File &gt; New &gt; notation (UML, BPMN...) &gt; category, if any &gt; diagram
+     * Init new menu entry: File &gt; New lists each diagram at the end of its path of menus (UML &gt; Static view &gt; Class
+     * diagram); a diagram with an empty path is right in File &gt; New. At each level, menus and diagrams are sorted by name, order
+     * prefixes included ("1.UML", "2.BPMN"), then shown without them.
      */
     public void initFileNewMenu()
     {
-        // Step 1 : sort diagram plugins by notations, categories and names
-        SortedMap<String, SortedMap<String, SortedSet<IDiagramPlugin>>> pluginsByNotation = new TreeMap<String, SortedMap<String, SortedSet<IDiagramPlugin>>>();
-        for (IDiagramPlugin aDiagramPlugin : this.pluginRegistry.getDiagramPlugins())
+        List<IDiagramPlugin> plugins = new ArrayList<IDiagramPlugin>(this.pluginRegistry.getDiagramPlugins());
+        plugins.sort(Comparator.comparing(aPlugin -> String.join("\0", aPlugin.getPath()) + "\0" + aPlugin.getName()));
+        Map<List<String>, JMenu> menus = new HashMap<List<String>, JMenu>();
+        for (IDiagramPlugin aPlugin : plugins)
         {
-            SortedMap<String, SortedSet<IDiagramPlugin>> pluginsByCategory = pluginsByNotation.computeIfAbsent(
-                    aDiagramPlugin.getNotation(), key -> new TreeMap<String, SortedSet<IDiagramPlugin>>());
-            pluginsByCategory.computeIfAbsent(aDiagramPlugin.getCategory(),
-                    key -> new TreeSet<IDiagramPlugin>(Comparator.comparing(IDiagramPlugin::getName))).add(aDiagramPlugin);
-        }
-        // Step 2 : populate menu entry
-        for (Map.Entry<String, SortedMap<String, SortedSet<IDiagramPlugin>>> aNotation : pluginsByNotation.entrySet())
-        {
-            JMenu notationMenu = IDiagramPlugin.UML_NOTATION.equals(aNotation.getKey()) ? this.fileNewUmlDiagramMenu
-                    : new JMenu(withoutOrderPrefix(aNotation.getKey()));
-            this.fileNewMenu.add(notationMenu);
-            for (Map.Entry<String, SortedSet<IDiagramPlugin>> aCategory : aNotation.getValue().entrySet())
+            List<String> path = aPlugin.getPath();
+            JMenu parent = this.fileNewMenu;
+            for (int i = 1; i <= path.size(); i++)
             {
-                JMenu parentMenu = notationMenu;
-                if (!aCategory.getKey().isEmpty())
+                JMenu menu = menus.get(path.subList(0, i));
+                if (menu == null)
                 {
-                    JMenu categorySubMenu = new JMenu(withoutOrderPrefix(aCategory.getKey()));
-                    Dimension preferredSize = categorySubMenu.getPreferredSize();
-                    preferredSize = new Dimension((int) preferredSize.getWidth() + 30, (int) preferredSize.getHeight());
-                    categorySubMenu.setPreferredSize(preferredSize);
-                    notationMenu.add(categorySubMenu);
-                    parentMenu = categorySubMenu;
+                    menu = new JMenu(withoutOrderPrefix(path.get(i - 1)));
+                    if (i > 1)
+                    {
+                        Dimension preferredSize = menu.getPreferredSize();
+                        menu.setPreferredSize(new Dimension((int) preferredSize.getWidth() + 30, (int) preferredSize.getHeight()));
+                    }
+                    parent.add(menu);
+                    menus.put(List.copyOf(path.subList(0, i)), menu);
                 }
-                for (IDiagramPlugin aDiagramPlugin : aCategory.getValue())
-                {
-                    parentMenu.add(createNewDiagramItem(aDiagramPlugin));
-                }
+                parent = menu;
             }
+            parent.add(createNewDiagramItem(aPlugin));
         }
     }
 
     /**
      * @return a menu item creating a new diagram of the plugin
      */
-    private JMenuItem createNewDiagramItem(final IDiagramPlugin aDiagramPlugin)
+    private JMenuItem createNewDiagramItem(final IDiagramPlugin plugin)
     {
-        JMenuItem item = new JMenuItem(withoutOrderPrefix(aDiagramPlugin.getName()));
+        final String label = withoutOrderPrefix(plugin.getName());
+        JMenuItem item = new JMenuItem(label);
         item.addActionListener(new ActionListener()
         {
             public void actionPerformed(ActionEvent event)
             {
-                Class<? extends IGraph> graphClass = aDiagramPlugin.getGraphClass();
-                IGraphFile graphFile = new GraphFile(graphClass);
+                IGraphFile graphFile = new GraphFile(plugin.getGraphClass());
                 IWorkspace diagramPanel = new Workspace(graphFile);
-                String name = unsavedPrefix + " " + withoutOrderPrefix(aDiagramPlugin.getName()).toLowerCase();
+                String name = unsavedPrefix + " " + label.toLowerCase();
                 diagramPanel.setTitle(name);
                 mainFrame.addWorkspace(diagramPanel);
             }
@@ -839,8 +821,6 @@ public class FileMenu extends JMenu
     @ResourceBundleBean(key = "file.new")
     private JMenu fileNewMenu;
 
-    @ResourceBundleBean(key = "file.new_uml_diagram")
-    private JMenu fileNewUmlDiagramMenu;
 
     @ResourceBundleBean(key = "file.open")
     private JMenuItem fileOpenItem;

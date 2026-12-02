@@ -17,8 +17,8 @@ import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.IGridSticker;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.edge.ITransitionPoint;
+import com.horstmann.violet.product.diagram.abstracts.node.IContainingNode;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
-import com.horstmann.violet.product.diagram.common.ContainerNode;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
 import com.horstmann.violet.workspace.editorpart.IEditorPartSelectionHandler;
 import com.horstmann.violet.workspace.sidebar.graphtools.GraphTool;
@@ -205,8 +205,8 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
         Set<INode> nodesToDrag = new LinkedHashSet<>();
         List<INode> selectedNodes = this.selectionHandler.getSelectedElements().stream().filter(e -> INode.class.isInstance(e)).map(n -> (INode) n).toList();
         for (INode aNode : selectedNodes) {
-            if (aNode instanceof ContainerNode) {
-                nodesToDrag.addAll(((ContainerNode) aNode).getContainedNodes());
+            if (IContainingNode.isContaining(aNode)) {
+                nodesToDrag.addAll(((IContainingNode) aNode).getContainedNodes());
             }
             nodesToDrag.add(aNode);
         }

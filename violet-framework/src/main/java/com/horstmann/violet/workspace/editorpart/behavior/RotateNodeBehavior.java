@@ -13,9 +13,12 @@ import java.awt.geom.AffineTransform;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import javax.swing.JComponent;
 import javax.swing.undo.AbstractUndoableEdit;
@@ -29,6 +32,8 @@ import com.horstmann.violet.framework.injection.resources.annotation.ResourceBun
 import com.horstmann.violet.framework.util.GrabberUtils;
 import com.horstmann.violet.product.diagram.abstracts.ISelectable;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
+import com.horstmann.violet.product.diagram.abstracts.edge.ITransitionPoint;
+import com.horstmann.violet.product.diagram.abstracts.node.IContainingNode;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.abstracts.node.IRotatableNode;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
@@ -40,7 +45,9 @@ import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
  * Turns a node ({@link IRotatableNode}, a free text) around its center: while it alone is selected, a small circular arrow, tied to it by a thin dashed line, lies off
  * its top (off its bottom once its top faces the right, where the pencil and the link handle stand), and dragging it turns the node
  * by steps of 15 degrees, any angle with Shift. The angle is shown beside the handle while it turns. One drag is one undoable
- * edit.
+ * edit. A node lying in background that carries what it surrounds ({@link IContainingNode}, a window of a screen mockup) turns it
+ * too, as one whole: each node it contains turns around its center by the same angle (its own angle grows by as much if it can
+ * turn), and so do the transition points of the edges between them.
  * <p>
  * Its size on screen doesn't depend on the zoom. It consumes the events of its gesture, so it comes before the selection, the
  * lasso and the drag.
@@ -73,7 +80,99 @@ public class RotateNodeBehavior extends AbstractEditorPartBehavior
         this.center = aNode.getRotationCenter();
         this.isHandleBelow = isHandleBelow(aNode.getRotationDegrees());
         this.pressAngle = getMouseAngle(event);
+        this.carried = getCarriedElements(aNode);
         event.consume();
+    }
+
+    /**
+     * @return the nodes a containing node carries (a window and its controls), and the transition points of the edges between
+     *         them, as they are at the press: they turn with it around its center, so that the whole turns as one
+     */
+    private Carried getCarriedElements(IRotatableNode aNode)
+    {
+        Carried result = new Carried();
+        if (!IContainingNode.isContaining(aNode))
+        {
+            return result;
+        }
+        Set<INode> moved = new HashSet<INode>();
+        moved.add(aNode);
+        for (INode aContained : ((IContainingNode) aNode).getContainedNodes())
+        {
+            Rectangle2D bounds = aContained.getBounds();
+            Point2D location = aContained.getLocationOnGraph();
+            Double rotation = aContained instanceof IRotatableNode ? ((IRotatableNode) aContained).getRotation() : null;
+            result.nodes.add(new CarriedNode(aContained, aContained.getLocation(), rotation,
+                    new Point2D.Double(location.getX() + bounds.getWidth() / 2, location.getY() + bounds.getHeight() / 2)));
+            moved.add(aContained);
+        }
+        for (ITransitionPoint aPoint : BehaviorUtils.getTransitionPointsToMove(this.editorPart.getGraph(), moved, List.of()))
+        {
+            result.points.add(new CarriedPoint(aPoint, new Point2D.Double(aPoint.getX(), aPoint.getY())));
+        }
+        return result;
+    }
+
+    /**
+     * Turns the carried elements by the angle the containing node turned since the press, around its center
+     */
+    private void turnCarriedElements(double delta)
+    {
+        AffineTransform turn = AffineTransform.getRotateInstance(Math.toRadians(delta), this.center.getX(), this.center.getY());
+        for (CarriedNode aCarried : this.carried.nodes)
+        {
+            if (aCarried.node instanceof IRotatableNode)
+            {
+                double before = aCarried.rotation == null ? 0 : aCarried.rotation;
+                ((IRotatableNode) aCarried.node).setRotation(before + delta);
+            }
+            Point2D newCenter = turn.transform(aCarried.center, null);
+            Rectangle2D bounds = aCarried.node.getBounds();
+            Point2D locationOnGraph = aCarried.node.getLocationOnGraph();
+            Point2D location = aCarried.node.getLocation();
+            // Location relative to its parent: the offset between both stays the same
+            aCarried.node.setLocation(new Point2D.Double(newCenter.getX() - bounds.getWidth() / 2 - (locationOnGraph.getX() - location.getX()),
+                    newCenter.getY() - bounds.getHeight() / 2 - (locationOnGraph.getY() - location.getY())));
+        }
+        for (CarriedPoint aCarried : this.carried.points)
+        {
+            Point2D turned = turn.transform(aCarried.location, null);
+            aCarried.point.setX(turned.getX());
+            aCarried.point.setY(turned.getY());
+        }
+    }
+
+    /**
+     * The nodes and transition points carried by a containing node during one gesture
+     */
+    private static class Carried
+    {
+        final List<CarriedNode> nodes = new ArrayList<CarriedNode>();
+        final List<CarriedPoint> points = new ArrayList<CarriedPoint>();
+
+        List<INode> getNodes()
+        {
+            List<INode> result = new ArrayList<INode>();
+            for (CarriedNode aCarried : this.nodes)
+            {
+                result.add(aCarried.node);
+            }
+            return result;
+        }
+    }
+
+    /**
+     * A carried node as it was at the press
+     */
+    private record CarriedNode(INode node, Point2D location, Double rotation, Point2D center)
+    {
+    }
+
+    /**
+     * A carried transition point and where it was at the press
+     */
+    private record CarriedPoint(ITransitionPoint point, Point2D location)
+    {
     }
 
     @Override
@@ -96,8 +195,12 @@ public class RotateNodeBehavior extends AbstractEditorPartBehavior
             degrees = Math.round(degrees / STEP) * STEP;
         }
         // The editor draws the rest of the diagram once, not at each step
-        this.editorPart.startMoving(Collections.<INode> singletonList(this.node), Collections.<IEdge> emptyList());
+        List<INode> movingNodes = new ArrayList<INode>();
+        movingNodes.add(this.node);
+        movingNodes.addAll(this.carried.getNodes());
+        this.editorPart.startMoving(movingNodes, Collections.<IEdge> emptyList());
         this.node.setRotation(degrees);
+        turnCarriedElements(this.node.getRotationDegrees() - before);
         this.editorPart.getSwingComponent().setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         repaint();
     }
@@ -120,7 +223,22 @@ public class RotateNodeBehavior extends AbstractEditorPartBehavior
         Point2D locationAfter = turnedNode.getLocation();
         Double before = this.rotationBefore;
         Point2D locationBefore = this.locationBefore;
+        // The carried elements, as they were at the press and as they are now, exactly
+        final List<CarriedNode> carriedBefore = new ArrayList<CarriedNode>(this.carried.nodes);
+        final List<CarriedNode> carriedAfter = new ArrayList<CarriedNode>();
+        for (CarriedNode aCarried : carriedBefore)
+        {
+            Double rotation = aCarried.node instanceof IRotatableNode ? ((IRotatableNode) aCarried.node).getRotation() : null;
+            carriedAfter.add(new CarriedNode(aCarried.node, aCarried.node.getLocation(), rotation, null));
+        }
+        final List<CarriedPoint> pointsBefore = new ArrayList<CarriedPoint>(this.carried.points);
+        final List<CarriedPoint> pointsAfter = new ArrayList<CarriedPoint>();
+        for (CarriedPoint aCarried : pointsBefore)
+        {
+            pointsAfter.add(new CarriedPoint(aCarried.point, new Point2D.Double(aCarried.point.getX(), aCarried.point.getY())));
+        }
         this.node = null;
+        this.carried = new Carried();
         repaint();
         if (Objects.equals(before, rotationAfter))
         {
@@ -144,6 +262,7 @@ public class RotateNodeBehavior extends AbstractEditorPartBehavior
                 super.undo();
                 turnedNode.setRotation(before);
                 turnedNode.setLocation(locationBefore); // exactly where it was, whatever the rounding of the center
+                restore(carriedBefore, pointsBefore);
             }
 
             @Override
@@ -152,9 +271,30 @@ public class RotateNodeBehavior extends AbstractEditorPartBehavior
                 super.redo();
                 turnedNode.setRotation(rotationAfter);
                 turnedNode.setLocation(locationAfter);
+                restore(carriedAfter, pointsAfter);
             }
         });
         undoRedoBehavior.stopHistoryCapture();
+    }
+
+    /**
+     * Puts carried elements back exactly as recorded
+     */
+    private static void restore(List<CarriedNode> nodes, List<CarriedPoint> points)
+    {
+        for (CarriedNode aCarried : nodes)
+        {
+            if (aCarried.node instanceof IRotatableNode)
+            {
+                ((IRotatableNode) aCarried.node).setRotation(aCarried.rotation);
+            }
+            aCarried.node.setLocation(aCarried.location);
+        }
+        for (CarriedPoint aCarried : points)
+        {
+            aCarried.point.setX(aCarried.location.getX());
+            aCarried.point.setY(aCarried.location.getY());
+        }
     }
 
     @Override
@@ -355,6 +495,9 @@ public class RotateNodeBehavior extends AbstractEditorPartBehavior
 
     /** Center of the node at the press, which doesn't move while it turns */
     private Point2D center;
+
+    /** What a containing node carries while it turns */
+    private Carried carried = new Carried();
 
     /** Where the handle stood at the press: it stays on that side during the gesture */
     private boolean isHandleBelow;

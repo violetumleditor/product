@@ -1,41 +1,30 @@
 package com.horstmann.violet.framework.plugin;
 
+import java.util.List;
+
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 
 /**
- * Describes a Violet's plugin embedding a new kind of diagram.
- * 
+ * Describes a Violet's plugin embedding a new kind of diagram. File &gt; New lists each diagram by its name, at the end of its path
+ * of menus (UML &gt; Static view &gt; Class diagram).
+ *
  * @author Alexandre de Pellegrin
- * 
+ *
  */
 public interface IDiagramPlugin extends AbstractPlugin
 {
 
     /**
-     * @return graph type name (ex : Class Diagram)
+     * @return graph type name, after an optional order prefix that sorts it in its menu (ex : 1.Class Diagram)
      */
     public abstract String getName();
-    
-    /**
-     * @return the notation of this diagram, the first level of File &gt; New, after an optional order prefix ("1.UML",
-     *         "2.BPMN"); UML by default
-     */
-    public default String getNotation()
-    {
-        return UML_NOTATION;
-    }
 
     /**
-     * @return the category of this diagram inside its notation (ex : Static diagram), the second level of File &gt; New, or an
-     *         empty string to list the diagram right in its notation's menu
+     * @return the menus of File &gt; New this diagram lies in, from the outermost (ex : "1.UML", "1.Static view"), each name after an
+     *         optional order prefix that sorts it; empty to list the diagram right in File &gt; New
      */
-    public abstract String getCategory();
+    public abstract List<String> getPath();
 
-    /**
-     * The notation of the UML diagrams
-     */
-    public static final String UML_NOTATION = "1.UML";
-    
     /**
      * @return file extension associated to this graph (ex : .class.violet)
      */
@@ -45,7 +34,7 @@ public interface IDiagramPlugin extends AbstractPlugin
      * @return file extension textual name (ex : Class Diagram Files)
      */
     public abstract String getFileExtensionName();
-    
+
     /**
      * @return corresponding graph class
      */

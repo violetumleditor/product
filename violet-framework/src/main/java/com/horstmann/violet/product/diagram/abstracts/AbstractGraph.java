@@ -43,13 +43,16 @@ import java.util.function.Predicate;
 
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.AbstractNode;
+import com.horstmann.violet.product.diagram.abstracts.node.IContainingNode;
 import com.horstmann.violet.product.diagram.abstracts.node.IMovableLabelNode;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
+import com.horstmann.violet.product.diagram.abstracts.node.IRotatableNode;
 import com.horstmann.violet.product.diagram.common.ContainerNode;
 import com.horstmann.violet.product.diagram.common.FreeTextNode;
 import com.horstmann.violet.product.diagram.common.GenericEdge;
 import com.horstmann.violet.product.diagram.common.ImageNode;
 import com.horstmann.violet.product.diagram.common.NoteNode;
+import com.horstmann.violet.product.diagram.common.ShapeNode;
 import com.horstmann.violet.product.diagram.common.IStrokeNode;
 import com.horstmann.violet.product.diagram.common.LineNode;
 import com.horstmann.violet.product.diagram.common.MarkerNode;
@@ -119,7 +122,7 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
         // The text a node draws outside its bounds comes between both
         INode foundNode = null;
         INode foundByLabel = null;
-        ContainerNode smallestContainer = null;
+        IContainingNode smallestContainer = null;
         for (INode n : getAllNodes())
         {
             if (n instanceof IStrokeNode)
@@ -137,6 +140,11 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
                 {
                     foundByLabel = n;
                 }
+                // A pin lies on the border, at the end of a leg: it catches the mouse all around it
+                if (foundByLabel == null && n.findPin(p) != null)
+                {
+                    foundByLabel = n;
+                }
                 continue;
             }
             if (n instanceof FreeTextNode)
@@ -148,12 +156,16 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
                 }
                 continue;
             }
-            if (!(n instanceof ContainerNode))
+            if (n instanceof IRotatableNode && ((IRotatableNode) n).getRotationDegrees() != 0 && !n.contains(p))
+            {
+                continue; // a turned node only catches the mouse on itself, not in the corners of its bounds
+            }
+            if (!IContainingNode.isContaining(n))
             {
                 foundNode = foundNode == null ? n : foundNode;
                 continue;
             }
-            ContainerNode aContainer = (ContainerNode) n;
+            IContainingNode aContainer = (IContainingNode) n;
             if (smallestContainer == null || aContainer.getArea() < smallestContainer.getArea())
             {
                 smallestContainer = aContainer;
@@ -483,16 +495,16 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
         Collection<INode> nodes = getNodesFromBottomToTop();
 
         // Containers are always drawn in background, the smallest ones upon the largest ones
-        List<ContainerNode> containerNodes = new ArrayList<ContainerNode>();
+        List<IContainingNode> containerNodes = new ArrayList<IContainingNode>();
         for (INode n : nodes)
         {
-            if (n instanceof ContainerNode)
+            if (IContainingNode.isContaining(n))
             {
-                containerNodes.add((ContainerNode) n);
+                containerNodes.add((IContainingNode) n);
             }
         }
-        containerNodes.sort(Comparator.comparingDouble(ContainerNode::getArea).reversed());
-        for (ContainerNode aContainer : containerNodes)
+        containerNodes.sort(Comparator.comparingDouble(IContainingNode::getArea).reversed());
+        for (IContainingNode aContainer : containerNodes)
         {
             if ((isDrawn == null || isDrawn.test(aContainer)) && isInArea(aContainer, area))
             {
@@ -505,7 +517,7 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
         nodesByZ.sort(Comparator.comparingInt(INode::getZ));
         for (INode n : nodesByZ)
         {
-            if (n instanceof ContainerNode)
+            if (IContainingNode.isContaining(n))
             {
                 // Already drawn
             }
@@ -680,9 +692,8 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
         double offsetY = locationOnGraph.getY() - rawLocation.getY();
         Point2D adjustedPoint = new Point2D.Double(p.getX() - offsetX, p.getY() - offsetY);
 
-        // Case 1 : Note, container, free text, image and marker nodes always attached to the graph
-        if (newNode instanceof NoteNode || newNode instanceof ContainerNode || newNode instanceof FreeTextNode
-                || newNode instanceof ImageNode || newNode instanceof IStrokeNode)
+        // Case 1 : Note, container, free text, image, marker nodes and shapes always attached to the graph
+        if (isAlwaysOnGraph(newNode))
         {
             newNode.setLocation(adjustedPoint);
             nodes.add(newNode);
@@ -690,7 +701,7 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
         }
         // Case 2 : attached to an existing node (containers and free texts never have children)
         INode potentialParentNode = findNodeUnderMarkers(p);
-        if (potentialParentNode != null && !(potentialParentNode instanceof ContainerNode)
+        if (potentialParentNode != null && !IContainingNode.isContaining(potentialParentNode)
                 && !(potentialParentNode instanceof FreeTextNode))
         {
             Point2D parentLocationOnGraph = potentialParentNode.getLocationOnGraph();
@@ -706,6 +717,16 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
     }
 
     /**
+     * @return true for a common element, which always goes on the graph itself, never into the node under it: note, grouping area,
+     *         free text, image, marker or line, shape (shapes may overlap)
+     */
+    private boolean isAlwaysOnGraph(INode node)
+    {
+        return node instanceof NoteNode || node instanceof ContainerNode || node instanceof FreeTextNode || node instanceof ImageNode
+                || node instanceof IStrokeNode || node instanceof ShapeNode;
+    }
+
+    /**
      * Same cases as {@link #addNode(INode, Point2D)}: a common element always goes on the graph, another node into the node found
      * there if it accepts it as a child ({@link INode#canAddChild(INode)}), else on the graph when nothing (or a grouping area, or a
      * free text) is there. A diagram refusing some nodes on the graph itself overrides both methods.
@@ -713,13 +734,12 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
     @Override
     public boolean canAddNode(INode newNode, Point2D p)
     {
-        if (newNode instanceof NoteNode || newNode instanceof ContainerNode || newNode instanceof FreeTextNode
-                || newNode instanceof ImageNode || newNode instanceof IStrokeNode)
+        if (isAlwaysOnGraph(newNode))
         {
             return true;
         }
         INode potentialParentNode = findNodeUnderMarkers(p);
-        if (potentialParentNode != null && !(potentialParentNode instanceof ContainerNode)
+        if (potentialParentNode != null && !IContainingNode.isContaining(potentialParentNode)
                 && !(potentialParentNode instanceof FreeTextNode))
         {
             return potentialParentNode.canAddChild(newNode);
@@ -886,6 +906,12 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
         {
             e.setId(new Id());
             edges.add(e);
+            // Step 3 : on a component, the ends go on their pins (a sequence call creates its end node later)
+            if (start != null && end != null && start != end)
+            {
+                start.attachToPin(e);
+                end.attachToPin(e);
+            }
             return true;
         }
         return false;

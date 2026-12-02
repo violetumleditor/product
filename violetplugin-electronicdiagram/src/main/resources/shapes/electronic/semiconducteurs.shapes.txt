@@ -1,0 +1,89 @@
+# Semi-conducteurs (symboles CEI). Chaque * est une broche : les
+# liens ne s'attachent que là et gardent leur broche.
+bibliothèque: Semi-conducteurs
+liens: broches
+# Les textes restent droits quand on fait pivoter ces composants.
+textes: droits
+
+=== Diode ===
+taille: 60 x 20
+      [ nom  ]
+,
+    +  +
+    |\ |
+    | \|
+*---+@ +----*
+    | /|
+    |/ |
+    +  +
+,
+
+=== Diode Zener ===
+taille: 60 x 20
+      [ nom  ]
+        /
+    +  +
+    |\ |
+    | \|
+*---+@ +----*
+    | /|
+    |/ |
+    +  +
+      /
+
+=== LED ===
+taille: 60 x 30
+      [ nom  ]
+,
+          ^ ^
+         / /
+        / /
+,
+    +  +
+    |\ |
+    | \|
+*---+@ +----*
+    | /|
+    |/ |
+    +  +
+,
+
+=== Transistor NPN ===
+taille: 40 x 40
+            *
+            +
+           +
+          /
+      #  /
+      # /
+      #/
+      #
+*-----#       [ nom ]
+      #
+      #\
+      # \
+      #  \
+          v
+           +
+            +
+            *
+
+=== Transistor PNP ===
+taille: 40 x 40
+            *
+            +
+           +
+          /
+      #  /
+      # /
+      #/
+      #
+*-----#       [ nom ]
+      #
+      #^
+      # \
+      #  \
+          \
+           +
+            +
+            *

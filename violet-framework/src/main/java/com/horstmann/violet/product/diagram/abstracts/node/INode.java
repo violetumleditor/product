@@ -27,6 +27,7 @@ import java.awt.geom.Rectangle2D;
 import java.io.Serializable;
 import java.util.List;
 
+import com.horstmann.violet.product.diagram.abstracts.Direction;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.IIdentifiable;
 import com.horstmann.violet.product.diagram.abstracts.ISelectable;
@@ -161,7 +162,65 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
     Point2D getConnectionPoint(IEdge e);
 
     /**
-     * Set or change node location 
+     * Gets the direction in which an edge must leave its connection point: a pin of an electronic component is only reached along
+     * its leg. An automatic path (BentStyle.AUTO) then starts this way.
+     *
+     * @param e an edge connected to this node
+     * @return the direction outwards from this node, or null to let the edge choose (toward its other end)
+     */
+    default Direction getConnectionDirection(IEdge e)
+    {
+        return null;
+    }
+
+    /**
+     * Gets the pins of this node: the only points where its edges attach (electronic components). An edge keeps its pin; it
+     * takes the pin it is dropped on (within PIN_HIT_DISTANCE), and its end dragged onto another pin of the node changes it. The
+     * link gestures show them.
+     *
+     * @return the pins on the graph, empty for a node whose edges attach anywhere on its border
+     */
+    default List<Point2D> getConnectionPins()
+    {
+        return java.util.Collections.emptyList();
+    }
+
+    /**
+     * @return the pin under the point (within PIN_HIT_DISTANCE), the closest one; null if none
+     */
+    default Point2D findPin(Point2D point)
+    {
+        Point2D best = null;
+        double bestDistance = PIN_HIT_DISTANCE;
+        for (Point2D aPin : getConnectionPins())
+        {
+            double distance = aPin.distance(point);
+            if (distance <= bestDistance)
+            {
+                best = aPin;
+                bestDistance = distance;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Called by IGraph.connect once the edge links this node: a node with pins puts the end of the edge on the pin it takes (the
+     * pin it was dropped on, else the one facing its other end). The end location of the edge is then the only record of its pin,
+     * kept by copies and files. Nothing by default.
+     *
+     * @param e an edge just connected to this node
+     */
+    default void attachToPin(IEdge e)
+    {
+        // Edges attach anywhere on the border
+    }
+
+    /** A point this close to a pin (graph units) is on it */
+    double PIN_HIT_DISTANCE = 10;
+
+    /**
+     * Set or change node location
      * @param aPoint
      */
     void setLocation(Point2D aPoint);

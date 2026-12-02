@@ -148,10 +148,15 @@ public class CustomPropertyEditor implements ICustomPropertyEditor
                     // Shown in the color the diagram gives the characters that have none of their own
                     ((MultiLineStringEditor) editor).setDefaultTextColor(((IColorable) bean).getTextColor());
                 }
+                String name = descriptors[i].getName();
+                if (bean instanceof IDynamicPropertyBean && !((IDynamicPropertyBean) bean).isPropertyShown(name))
+                {
+                    continue;
+                }
                 if (editor != null)
                 {
-                    String name = descriptors[i].getName();
-                    properties.add(new Property(name, getTitle(name), editor, getEditorComponent(editor)));
+                    String title = bean instanceof IDynamicPropertyBean ? ((IDynamicPropertyBean) bean).getPropertyTitle(name) : null;
+                    properties.add(new Property(name, title != null ? title : getTitle(name), editor, getEditorComponent(editor)));
                     this.isEditable = true;
                 }
             }
@@ -190,7 +195,7 @@ public class CustomPropertyEditor implements ICustomPropertyEditor
                 String[] group = getGroup(property.name);
                 title = getTitle("group." + group[0]);
                 editorComponent = createGroupComponent(group[0], members);
-                fill = GROUP_LABELS.equals(group[0]);
+                fill = GROUP_LABELS.equals(group[0]) || GROUP_TEXTS.equals(group[0]);
                 for (Property member : members)
                 {
                     laidOut.add(member.name);
@@ -340,7 +345,7 @@ public class CustomPropertyEditor implements ICustomPropertyEditor
      */
     private Component createGroupComponent(String groupKey, List<Property> members)
     {
-        if (GROUP_LABELS.equals(groupKey) && members.get(0).editor instanceof MultiLineStringEditor)
+        if ((GROUP_LABELS.equals(groupKey) || GROUP_TEXTS.equals(groupKey)) && members.get(0).editor instanceof MultiLineStringEditor)
         {
             return createLabelTabs(members);
         }
@@ -872,6 +877,9 @@ public class CustomPropertyEditor implements ICustomPropertyEditor
 
     private static final String GROUP_LABELS = "labels";
 
+    /** The text zones of a shape (ShapeNode), one tab each */
+    private static final String GROUP_TEXTS = "texts";
+
     private static final String MIDDLE_LABEL = "middleLabel";
 
     private static final String GROUP_LINE = "line";
@@ -883,6 +891,7 @@ public class CustomPropertyEditor implements ICustomPropertyEditor
     private static final String[][] GROUPS =
     {
             { GROUP_LABELS, "startLabel", MIDDLE_LABEL, "endLabel" },
+            { GROUP_TEXTS, "text", "text2", "text3", "text4" },
             { "arrows", "startArrowHead", "endArrowHead" },
             { GROUP_LINE, "lineStyle", "angleStyle" }
     };

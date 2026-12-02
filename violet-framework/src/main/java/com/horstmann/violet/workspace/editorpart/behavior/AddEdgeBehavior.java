@@ -97,7 +97,10 @@ public class AddEdgeBehavior extends AbstractEditorPartBehavior
         {
             node = null; // the background of the elements in it, not a target
         }
-        if (node != this.hoveredNode || isAccepted != this.isHoveredNodeAccepted)
+        Point2D formerPin = BehaviorUtils.findPin(this.hoveredNode, this.hoveredPoint);
+        this.hoveredPoint = mousePoint;
+        if (node != this.hoveredNode || isAccepted != this.isHoveredNodeAccepted
+                || !java.util.Objects.equals(formerPin, BehaviorUtils.findPin(node, mousePoint)))
         {
             this.hoveredNode = node;
             this.isHoveredNodeAccepted = isAccepted;
@@ -299,8 +302,11 @@ public class AddEdgeBehavior extends AbstractEditorPartBehavior
         Color oldColor = g2.getColor();
         g2.setColor(PURPLE);
         GeneralPath path = new GeneralPath();
-        path.moveTo(this.firstMousePoint.getX(), this.firstMousePoint.getY());
-        path.lineTo(this.lastMousePoint.getX(), this.lastMousePoint.getY());
+        // From pin to pin when the mouse is on them
+        Point2D from = BehaviorUtils.snapToPin(this.graph.findNodeUnderMarkers(this.firstMousePoint), this.firstMousePoint);
+        Point2D to = BehaviorUtils.snapToPin(this.graph.findNodeUnderMarkers(this.lastMousePoint), this.lastMousePoint);
+        path.moveTo(from.getX(), from.getY());
+        path.lineTo(to.getX(), to.getY());
         g2.draw(path);
         g2.setColor(oldColor);
     }
@@ -322,7 +328,7 @@ public class AddEdgeBehavior extends AbstractEditorPartBehavior
                 return;
             }
         }
-        paintTarget(g2, this.hoveredNode, this.isHoveredNodeAccepted);
+        paintTarget(g2, this.hoveredNode, this.isHoveredNodeAccepted, this.hoveredPoint);
     }
 
     /**
@@ -335,7 +341,7 @@ public class AddEdgeBehavior extends AbstractEditorPartBehavior
         {
             return;
         }
-        BehaviorUtils.drawDropTarget(g2, this.startNode);
+        BehaviorUtils.drawDropTarget(g2, this.startNode, this.firstMousePoint, this.editorPart.getZoomFactor());
         INode endNode = this.graph.findNodeUnderMarkers(this.lastMousePoint);
         if (endNode == null || endNode == this.startNode)
         {
@@ -346,14 +352,14 @@ public class AddEdgeBehavior extends AbstractEditorPartBehavior
         {
             return;
         }
-        paintTarget(g2, endNode, isAccepted);
+        paintTarget(g2, endNode, isAccepted, this.lastMousePoint);
     }
 
-    private void paintTarget(Graphics2D g2, INode node, boolean isAccepted)
+    private void paintTarget(Graphics2D g2, INode node, boolean isAccepted, Point2D mouse)
     {
         if (isAccepted)
         {
-            BehaviorUtils.drawDropTarget(g2, node);
+            BehaviorUtils.drawDropTarget(g2, node, mouse, this.editorPart.getZoomFactor());
         }
         else
         {
@@ -392,6 +398,9 @@ public class AddEdgeBehavior extends AbstractEditorPartBehavior
 
     /** Before the link starts, the node under the mouse */
     private INode hoveredNode = null;
+
+    /** Where the mouse is over the hovered node, for its pin under the mouse */
+    private Point2D hoveredPoint = null;
 
     /** True if the link of the selected tool may leave the node under the mouse */
     private boolean isHoveredNodeAccepted = false;

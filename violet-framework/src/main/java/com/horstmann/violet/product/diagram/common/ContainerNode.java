@@ -35,6 +35,7 @@ import java.util.List;
 
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
+import com.horstmann.violet.product.diagram.abstracts.node.IContainingNode;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.abstracts.node.IResizableNode;
 import com.horstmann.violet.product.diagram.abstracts.node.RectangularNode;
@@ -60,7 +61,7 @@ import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
  *
  * @author Alexandre de Pellegrin
  */
-public class ContainerNode extends RectangularNode implements IResizableNode
+public class ContainerNode extends RectangularNode implements IResizableNode, IContainingNode
 {
 
     /**

@@ -40,7 +40,9 @@ import com.horstmann.violet.workspace.editorpart.EditorPart;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
 import com.horstmann.violet.workspace.editorpart.IEditorPartBehaviorManager;
 import com.horstmann.violet.workspace.editorpart.behavior.AddContainerByFrameBehavior;
+import com.horstmann.violet.workspace.editorpart.behavior.MoveHandleBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.AddEdgeBehavior;
+import com.horstmann.violet.workspace.editorpart.behavior.DragLinkFromPinBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.AddNodeBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.DropLinkToolBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.ReconnectEdgeBehavior;
@@ -192,8 +194,14 @@ public class Workspace implements IWorkspace
             behaviorManager.addBehavior(new DropLinkToolBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
             // Then, for the same reason: it consumes the gestures started on an end of the selected edge
             behaviorManager.addBehavior(new ReconnectEdgeBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
+            // Then, for the same reason: it consumes the gestures started on a pin of a component (a wire drawn from it), after
+            // the end of a selected wire, which lies on a pin
+            behaviorManager.addBehavior(new DragLinkFromPinBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
             // Then, for the same reason: it consumes the gestures started on the handle that turns a free text
             behaviorManager.addBehavior(new RotateNodeBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar(),
+                    this.getGraphFile()));
+            // Then, for the same reason: it consumes the gestures started on the handle of a salient point of a shape
+            behaviorManager.addBehavior(new MoveHandleBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar(),
                     this.getGraphFile()));
             // Then, for the same reason: it consumes the gestures started on a separator (between two lanes...)
             behaviorManager.addBehavior(new MoveSeparatorBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar(),

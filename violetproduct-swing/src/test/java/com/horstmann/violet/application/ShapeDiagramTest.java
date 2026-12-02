@@ -1,0 +1,642 @@
+package com.horstmann.violet.application;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.awt.event.MouseEvent;
+import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.lang.reflect.Proxy;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+
+import com.horstmann.violet.framework.file.GraphFile;
+import com.horstmann.violet.framework.file.persistence.IFilePersistenceService;
+import com.horstmann.violet.framework.file.persistence.XMLPersistenceService;
+import com.horstmann.violet.framework.plugin.IDiagramPlugin;
+import com.horstmann.violet.product.diagram.abstracts.IGraph;
+import com.horstmann.violet.product.diagram.abstracts.ToolCategory;
+import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
+import com.horstmann.violet.product.diagram.abstracts.node.INode;
+import com.horstmann.violet.product.diagram.common.GenericEdge;
+import com.horstmann.violet.product.diagram.free.FreeDiagramGraph;
+import com.horstmann.violet.product.diagram.free.FreeDiagramPlugin;
+import com.horstmann.violet.product.diagram.electronic.ElectronicDiagramGraph;
+import com.horstmann.violet.product.diagram.electronic.ElectronicDiagramPlugin;
+import com.horstmann.violet.product.diagram.flowchart.FlowchartDiagramGraph;
+import com.horstmann.violet.product.diagram.flowchart.FlowchartDiagramPlugin;
+import com.horstmann.violet.product.diagram.infrastructure.InfrastructureDiagramGraph;
+import com.horstmann.violet.product.diagram.infrastructure.InfrastructureDiagramPlugin;
+import com.horstmann.violet.product.diagram.mockup.MockupDiagramGraph;
+import com.horstmann.violet.product.diagram.mockup.MockupDiagramPlugin;
+import com.horstmann.violet.framework.shape.ShapeDefinition;
+import com.horstmann.violet.framework.shape.ShapeGeometry;
+import com.horstmann.violet.framework.shape.ShapeLibrary;
+import com.horstmann.violet.framework.shape.ShapeLibraryFactory;
+import com.horstmann.violet.product.diagram.common.ShapeNode;
+import com.horstmann.violet.workspace.Workspace;
+import com.horstmann.violet.workspace.editorpart.EditorPart;
+import com.horstmann.violet.workspace.editorpart.behavior.DragLinkFromPinBehavior;
+import com.horstmann.violet.workspace.editorpart.behavior.ReconnectEdgeBehavior;
+import com.horstmann.violet.workspace.editorpart.behavior.RotateNodeBehavior;
+import com.horstmann.violet.workspace.editorpart.behavior.UndoRedoCompoundBehavior;
+import com.horstmann.violet.workspace.sidebar.graphtools.GraphTool;
+import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
+
+/**
+ * The shape diagrams (free diagram, infrastructure, mockup, flowchart, electronic schematic): shapes drawn in ASCII in libraries, the libraries a diagram loads, pins and wires
+ */
+@ExtendWith(OnEventDispatchThread.class)
+class ShapeDiagramTest
+{
+    @BeforeAll
+    static void registerBeans()
+    {
+        NavigationToolTest.registerBeans();
+    }
+
+    @Test
+    void shouldReadEveryLibraryOfEachKindOfShapeDiagramWithoutError()
+    {
+        Map<Class<? extends IGraph>, List<String>> expected = Map.of(
+                FreeDiagramGraph.class, List.of("Formes de base"),
+                InfrastructureDiagramGraph.class, List.of("Serveurs et postes", "Réseau"),
+                MockupDiagramGraph.class, List.of("Fenêtres", "Contrôles"),
+                FlowchartDiagramGraph.class, List.of("Logigramme"),
+                ElectronicDiagramGraph.class, List.of("Composants passifs", "Semi-conducteurs", "Circuits intégrés", "Sources"));
+        for (Map.Entry<Class<? extends IGraph>, List<String>> anEntry : expected.entrySet())
+        {
+            IGraph graph = newGraph(anEntry.getKey());
+            List<String> names = graph.getToolCategories().stream().map(ToolCategory::name).collect(Collectors.toList());
+            assertEquals(anEntry.getValue(), names, anEntry.getKey().getSimpleName());
+            for (ToolCategory aCategory : graph.getToolCategories())
+            {
+                assertFalse(aCategory.prototypes().isEmpty(), aCategory.name());
+                assertTrue(graph.getNodePrototypes().containsAll(aCategory.prototypes()), aCategory.name());
+            }
+        }
+        for (URL aResource : RESOURCES)
+        {
+            ShapeLibrary aLibrary = ShapeLibraryFactory.load(aResource).get(0);
+            assertTrue(aLibrary.getErrors().isEmpty(), aResource + ": " + aLibrary.getErrors());
+            assertFalse(aLibrary.getShapes().isEmpty(), aResource.toString());
+        }
+    }
+
+    @Test
+    void shouldNamePinsAfterTheLabelsOfTheDrawing()
+    {
+        ShapeDefinition timer = library("Circuits intégrés").getShape("NE555");
+        List<String> pins = timer.getPins().stream().map(p -> p.name() + "/" + p.role()).collect(Collectors.toList());
+        assertEquals(List.of("1/GND", "8/VCC", "2/TRIG", "7/DIS", "3/OUT", "6/THR", "4/RESET", "5/CV"), pins);
+        // Four pins on the left side, all going out to the left
+        assertEquals(4, timer.getPins().stream().filter(p -> p.dx() == -1).count());
+        ShapeDefinition battery = library("Sources").getShape("Pile");
+        assertEquals("+", battery.getPins().get(0).name());
+        assertTrue(battery.isUprightText());
+    }
+
+    @Test
+    void shouldKeepTheFixedPartsWhenStretched()
+    {
+        ShapeDefinition subprocess = library("Logigramme").getShape("Sous-processus");
+        ShapeGeometry normal = new ShapeGeometry(subprocess, 120, 60, Map.of());
+        ShapeGeometry wide = new ShapeGeometry(subprocess, 300, 60, Map.of());
+        // The side bars keep their width (columns between two "="), the middle gets wider
+        Rectangle2D normalBars = normal.getInnerLines().getBounds2D();
+        Rectangle2D wideBars = wide.getInnerLines().getBounds2D();
+        assertEquals(normalBars.getX(), wideBars.getX(), 0.001);
+        assertEquals(120 - normalBars.getMaxX(), 300 - wideBars.getMaxX(), 0.001);
+        assertTrue(wide.getZones().get(0).getWidth() > normal.getZones().get(0).getWidth() + 100);
+        // The pins stay at the ends of the legs
+        ShapeDefinition resistor = library("Composants passifs").getShape("Résistance");
+        ShapeGeometry resistorGeometry = new ShapeGeometry(resistor, 200, 20, Map.of());
+        assertEquals(0, resistorGeometry.getPins().get(0).location().getX(), 0.001);
+        assertEquals(200, resistorGeometry.getPins().get(1).location().getX(), 0.001);
+        assertEquals(10, resistorGeometry.getPins().get(1).location().getY(), 0.001);
+    }
+
+    @Test
+    void shouldDrawItsNameOutsideWhenTheZoneLiesOutsideTheDrawing()
+    {
+        ShapeDefinition server = library("Serveurs et postes").getShape("Serveur");
+        assertEquals(ShapeDefinition.BELOW, server.getZones().get(0).side());
+        ShapeNode node = shape("Serveurs et postes", "Serveur");
+        FreeDiagramGraph graph = new FreeDiagramGraph();
+        graph.addNode(node, new Point2D.Double(100, 100));
+        // The node is the icon only, its size at creation
+        assertEquals(40, node.getBounds().getWidth(), 0.001);
+        assertEquals(60, node.getBounds().getHeight(), 0.001);
+        assertNull(node.getOutsideLabelBounds());
+        node.getText().setText("Serveur web");
+        Rectangle2D label = node.getOutsideLabelBounds();
+        assertNotNull(label);
+        assertTrue(label.getMinY() >= 160, label.toString());
+        assertEquals(120, label.getCenterX(), 0.5);
+        // The name belongs to the node for the mouse
+        assertSame(node, graph.findNode(new Point2D.Double(label.getCenterX(), label.getCenterY())));
+    }
+
+    @Test
+    void shouldReadFillsDotsArrowsAndEllipses()
+    {
+        ShapeDefinition switchShape = library("Réseau").getShape("Switch");
+        assertEquals(1, switchShape.getFills().size());
+        assertEquals(ShapeDefinition.FillKind.LIGHT, switchShape.getFills().get(0).kind());
+        assertEquals(40, switchShape.getBlocks().size());
+        assertEquals(4, switchShape.getDots().size());
+        ShapeDefinition balancer = library("Réseau").getShape("Répartiteur de charge");
+        assertEquals(3, balancer.getArrows().size());
+        assertTrue(balancer.getArrows().stream().allMatch(a -> a.dx() == 1 && a.dy() == 0));
+        ShapeDefinition lamp = library("Sources").getShape("Lampe");
+        // The circle with its leads: the leads are not part of the contour, which is drawn as an ellipse
+        assertTrue(lamp.isEllipse(lamp.getContour()));
+        ShapeGeometry geometry = new ShapeGeometry(lamp, 40, 20, Map.of());
+        Rectangle2D circle = geometry.getOutline().getBounds2D();
+        assertEquals(10, circle.getX(), 0.01);
+        assertEquals(20, circle.getWidth(), 0.01);
+        assertEquals(20, circle.getHeight(), 0.01);
+    }
+
+    @Test
+    void shouldAttachEachLinkToThePinFacingItsOtherEnd()
+    {
+        // A resistor with a link before and after it: the links must not cross
+        FreeDiagramGraph graph = new FreeDiagramGraph();
+        ShapeNode resistor = shape("Composants passifs", "Résistance");
+        graph.addNode(resistor, new Point2D.Double(300, 200));
+        ShapeNode before = shape("Formes de base", "Rectangle");
+        graph.addNode(before, new Point2D.Double(100, 180));
+        ShapeNode after = shape("Formes de base", "Rectangle");
+        graph.addNode(after, new Point2D.Double(500, 180));
+        // Both dropped on the middle of the resistor, on no pin; the outgoing one first
+        GenericEdge outgoing = new GenericEdge();
+        assertTrue(graph.connect(outgoing, resistor, new Point2D.Double(30, 10), after, new Point2D.Double(60, 30)));
+        GenericEdge incoming = new GenericEdge();
+        assertTrue(graph.connect(incoming, before, new Point2D.Double(60, 30), resistor, new Point2D.Double(30, 10)));
+        assertPoint(360, 210, resistor.getConnectionPoint(outgoing));
+        assertPoint(300, 210, resistor.getConnectionPoint(incoming));
+        // An automatic path leaves a pin along its leg
+        assertEquals(1, resistor.getConnectionDirection(outgoing).getX(), 0.001);
+        assertEquals(-1, resistor.getConnectionDirection(incoming).getX(), 0.001);
+        // A pin is fixed: the link keeps it when the other node moves
+        after.translate(-450, 0);
+        assertPoint(360, 210, resistor.getConnectionPoint(outgoing));
+        // A link dropped on a pin takes it, even if another pin faces its other end better
+        ShapeNode third = shape("Formes de base", "Rectangle");
+        graph.addNode(third, new Point2D.Double(100, 400));
+        GenericEdge dropped = new GenericEdge();
+        assertTrue(graph.connect(dropped, resistor, new Point2D.Double(58, 10), third, new Point2D.Double(60, 30)));
+        assertPoint(360, 210, resistor.getConnectionPoint(dropped));
+    }
+
+    @Test
+    void shouldFindTheComponentAroundAPinLyingOnItsBorder()
+    {
+        FreeDiagramGraph graph = new FreeDiagramGraph();
+        ShapeNode resistor = shape("Composants passifs", "Résistance");
+        graph.addNode(resistor, new Point2D.Double(300, 200));
+        // Right pin at (360, 210), on the right border: just outside the node, it is still the resistor
+        assertEquals(2, resistor.getConnectionPins().size());
+        assertSame(resistor, graph.findNode(new Point2D.Double(365, 212)));
+        assertSame(resistor, graph.findNodeUnderMarkers(new Point2D.Double(360, 210)));
+        assertNull(graph.findNode(new Point2D.Double(380, 210)));
+        // A shape without pin has none
+        assertTrue(shape("Formes de base", "Rectangle").getConnectionPins().isEmpty());
+    }
+
+    @Test
+    void shouldMoveALinkToAnotherPinByDraggingItsEnd()
+    {
+        GraphFile graphFile = new GraphFile(FreeDiagramGraph.class);
+        FreeDiagramGraph graph = (FreeDiagramGraph) graphFile.getGraph();
+        ShapeNode resistor = shape("Composants passifs", "Résistance");
+        graph.addNode(resistor, new Point2D.Double(300, 200));
+        ShapeNode other = shape("Formes de base", "Rectangle");
+        graph.addNode(other, new Point2D.Double(100, 400));
+        IEdge wire = GenericEdge.createToolPrototypes().get(0).clone();
+        assertTrue(graph.connect(wire, other, new Point2D.Double(60, 30), resistor, new Point2D.Double(2, 10)));
+        assertPoint(300, 210, resistor.getConnectionPoint(wire));
+        Point2D otherEnd = other.getConnectionPoint(wire);
+
+        EditorPart editorPart = new EditorPart(graph);
+        editorPart.setSize(1200, 900);
+        editorPart.getSelectionHandler().setSelectedTool(GraphTool.SELECTION_TOOL);
+        IGraphToolsBar toolsBar = (IGraphToolsBar) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[] { IGraphToolsBar.class },
+                (proxy, method, args) -> "getSelectedTool".equals(method.getName()) ? GraphTool.SELECTION_TOOL : null);
+        UndoRedoCompoundBehavior undoRedo = new UndoRedoCompoundBehavior(editorPart);
+        editorPart.getBehaviorManager().addBehavior(new ReconnectEdgeBehavior(editorPart, toolsBar));
+        editorPart.getBehaviorManager().addBehavior(undoRedo);
+        editorPart.getSelectionHandler().setSelectedElement(wire);
+        draw(graph);
+
+        // The end dragged from the left pin and released near the right pin of the same resistor
+        drag(editorPart, new Point2D.Double(300, 210), new Point2D.Double(364, 213));
+
+        assertEquals(1, graph.getAllEdges().size());
+        IEdge moved = graph.getAllEdges().iterator().next();
+        assertTrue(moved != wire);
+        draw(graph);
+        assertPoint(360, 210, resistor.getConnectionPoint(moved));
+        // The other end did not move, and the path ends exactly on the pin
+        assertPoint(otherEnd.getX(), otherEnd.getY(), other.getConnectionPoint(moved));
+        List<Point2D> points = ((com.horstmann.violet.product.diagram.abstracts.edge.SegmentedLineEdge) moved).getPoints();
+        assertPoint(360, 210, points.get(points.size() - 1));
+
+        undoRedo.undo();
+        assertSame(wire, graph.getAllEdges().iterator().next());
+        assertPoint(300, 210, resistor.getConnectionPoint(wire));
+    }
+
+    @Test
+    void shouldKeepTheEndsOfAPathOnThePins()
+    {
+        FreeDiagramGraph graph = new FreeDiagramGraph();
+        ShapeNode first = shape("Composants passifs", "Résistance");
+        graph.addNode(first, new Point2D.Double(100, 200));
+        ShapeNode second = shape("Composants passifs", "Résistance");
+        // Nearly aligned: the bent style would straighten the path by moving its start
+        graph.addNode(second, new Point2D.Double(300, 204));
+        com.horstmann.violet.product.diagram.abstracts.edge.SegmentedLineEdge wire = (com.horstmann.violet.product.diagram.abstracts.edge.SegmentedLineEdge) GenericEdge
+                .createToolPrototypes().get(0).clone();
+        assertTrue(graph.connect(wire, first, new Point2D.Double(60, 10), second, new Point2D.Double(0, 10)));
+        List<Point2D> points = wire.getPoints();
+        assertPoint(160, 210, points.get(0));
+        assertPoint(300, 214, points.get(points.size() - 1));
+        for (int i = 1; i < points.size(); i++)
+        {
+            Point2D a = points.get(i - 1);
+            Point2D b = points.get(i);
+            assertTrue(Math.abs(a.getX() - b.getX()) < 0.01 || Math.abs(a.getY() - b.getY()) < 0.01, points.toString());
+        }
+        // The link remembers its pins as where it was dropped, so a copy takes the same pins
+        assertPoint(60, 10, wire.getStartLocation());
+        assertPoint(0, 10, wire.getEndLocation());
+    }
+
+    @Test
+    void shouldDrawAWireByDraggingFromAPin()
+    {
+        GraphFile graphFile = new GraphFile(FreeDiagramGraph.class);
+        FreeDiagramGraph graph = (FreeDiagramGraph) graphFile.getGraph();
+        ShapeNode first = shape("Composants passifs", "Résistance");
+        graph.addNode(first, new Point2D.Double(100, 200));
+        ShapeNode second = shape("Composants passifs", "Résistance");
+        graph.addNode(second, new Point2D.Double(300, 200));
+        EditorPart editorPart = new EditorPart(graph);
+        editorPart.setSize(1200, 900);
+        editorPart.getSelectionHandler().setSelectedTool(GraphTool.SELECTION_TOOL);
+        IGraphToolsBar toolsBar = (IGraphToolsBar) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[] { IGraphToolsBar.class },
+                (proxy, method, args) -> "getSelectedTool".equals(method.getName()) ? GraphTool.SELECTION_TOOL : null);
+        DragLinkFromPinBehavior pinDrag = new DragLinkFromPinBehavior(editorPart, toolsBar);
+        UndoRedoCompoundBehavior undoRedo = new UndoRedoCompoundBehavior(editorPart);
+        editorPart.getBehaviorManager().addBehavior(pinDrag);
+        editorPart.getBehaviorManager().addBehavior(undoRedo);
+        draw(graph);
+
+        // Over the right pin of the first resistor (just outside it): highlighted
+        pinDrag.onMouseMoved(mouse(editorPart, MouseEvent.MOUSE_MOVED, editorPart.toComponentPoint(new Point2D.Double(163, 211))));
+        assertSame(first, pinDrag.getHoveredNode());
+        // A press and release without a drag selects the component
+        Point2D onPin = editorPart.toComponentPoint(new Point2D.Double(160, 210));
+        editorPart.getBehaviorManager().fireOnMousePressed(mouse(editorPart, MouseEvent.MOUSE_PRESSED, onPin));
+        editorPart.getBehaviorManager().fireOnMouseReleased(mouse(editorPart, MouseEvent.MOUSE_RELEASED, onPin));
+        assertEquals(List.of(first), editorPart.getSelectionHandler().getSelectedElements());
+        assertTrue(graph.getAllEdges().isEmpty());
+
+        // Dragged from that pin to near the left pin of the second resistor: a wire from pin to pin
+        drag(editorPart, new Point2D.Double(160, 210), new Point2D.Double(303, 206));
+
+        assertEquals(1, graph.getAllEdges().size());
+        IEdge wire = graph.getAllEdges().iterator().next();
+        assertSame(first, wire.getStartNode());
+        assertSame(second, wire.getEndNode());
+        assertPoint(160, 210, first.getConnectionPoint(wire));
+        assertPoint(300, 210, second.getConnectionPoint(wire));
+        assertEquals(List.of(wire), editorPart.getSelectionHandler().getSelectedElements());
+        // Neither resistor moved
+        assertPoint(100, 200, first.getLocation());
+
+        // Released on nothing: no wire
+        drag(editorPart, new Point2D.Double(100, 210), new Point2D.Double(100, 500));
+        assertEquals(1, graph.getAllEdges().size());
+
+        undoRedo.undo();
+        assertTrue(graph.getAllEdges().isEmpty());
+    }
+
+    @Test
+    void shouldShowThePinsOfTheComponentUnderTheMouse()
+    {
+        FreeDiagramGraph graph = new FreeDiagramGraph();
+        ShapeNode resistor = shape("Composants passifs", "Résistance");
+        graph.addNode(resistor, new Point2D.Double(300, 200));
+        EditorPart editorPart = new EditorPart(graph);
+        editorPart.setSize(1200, 900);
+        IGraphToolsBar toolsBar = (IGraphToolsBar) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[] { IGraphToolsBar.class },
+                (proxy, method, args) -> "getSelectedTool".equals(method.getName()) ? GraphTool.SELECTION_TOOL : null);
+        DragLinkFromPinBehavior hover = new DragLinkFromPinBehavior(editorPart, toolsBar);
+        Point2D rightPin = new Point2D.Double(360, 210);
+
+        // Away from the resistor: nothing
+        assertEquals(0, countPinPixels(hover, rightPin));
+        // Over the resistor: both pins show (white rings bordered in violet)
+        hover.onMouseMoved(mouse(editorPart, MouseEvent.MOUSE_MOVED, editorPart.toComponentPoint(new Point2D.Double(330, 210))));
+        assertTrue(countPinPixels(hover, rightPin) > 0);
+        assertTrue(countPinPixels(hover, new Point2D.Double(300, 210)) > 0);
+        // Just outside its right pin, on the border: still shown
+        hover.onMouseMoved(mouse(editorPart, MouseEvent.MOUSE_MOVED, editorPart.toComponentPoint(new Point2D.Double(366, 210))));
+        assertTrue(countPinPixels(hover, rightPin) > 0);
+        // A press hides them
+        hover.onMousePressed(mouse(editorPart, MouseEvent.MOUSE_PRESSED, editorPart.toComponentPoint(new Point2D.Double(330, 210))));
+        assertEquals(0, countPinPixels(hover, rightPin));
+    }
+
+    /**
+     * @return the number of violet pixels painted by the behavior around a point (graph coordinates, zoom 1)
+     */
+    private int countPinPixels(DragLinkFromPinBehavior hover, Point2D pin)
+    {
+        BufferedImage image = new BufferedImage(1200, 900, BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D g2 = image.createGraphics();
+        hover.onPaint(g2);
+        g2.dispose();
+        int count = 0;
+        for (int x = (int) pin.getX() - 6; x <= pin.getX() + 6; x++)
+        {
+            for (int y = (int) pin.getY() - 6; y <= pin.getY() + 6; y++)
+            {
+                java.awt.Color c = new java.awt.Color(image.getRGB(x, y), true);
+                if (c.getAlpha() > 100 && c.getRed() > 120 && c.getBlue() > 120 && c.getGreen() < c.getRed() - 30)
+                {
+                    count++;
+                }
+            }
+        }
+        return count;
+    }
+
+    private void assertPoint(double x, double y, Point2D point)
+    {
+        assertEquals(x, point.getX(), 0.01, point.toString());
+        assertEquals(y, point.getY(), 0.01, point.toString());
+    }
+
+    @Test
+    void shouldMoveASalientPointWithItsHandleWithinItsLimits()
+    {
+        ShapeNode parallelogram = shape("Formes de base", "Parallélogramme");
+        Point2D handle = parallelogram.getHandles().get(0);
+        parallelogram.moveHandle(0, new Point2D.Double(handle.getX() + 20, handle.getY()));
+        assertTrue(parallelogram.getHandles().get(0).getX() > handle.getX());
+        // "poignée a: 0%..40%"
+        parallelogram.moveHandle(0, new Point2D.Double(10000, handle.getY()));
+        assertEquals("a=0.4", parallelogram.getHandlePositions());
+    }
+
+    @Test
+    void shouldTurnAroundItsCenterAndCatchTheMouseOnlyOnItself()
+    {
+        FreeDiagramGraph graph = new FreeDiagramGraph();
+        ShapeNode arrow = shape("Formes de base", "Flèche");
+        graph.addNode(arrow, new Point2D.Double(100, 100));
+        Rectangle2D before = arrow.getBounds();
+        arrow.setRotation(90.0);
+        Rectangle2D after = arrow.getBounds();
+        assertEquals(before.getCenterX(), after.getCenterX(), 0.001);
+        assertEquals(before.getCenterY(), after.getCenterY(), 0.001);
+        assertEquals(before.getWidth(), after.getHeight(), 0.001);
+        arrow.setRotation(45.0);
+        Rectangle2D turned = arrow.getBounds();
+        assertNull(graph.findNode(new Point2D.Double(turned.getX() + 2, turned.getY() + 2)));
+        assertSame(arrow, graph.findNode(new Point2D.Double(turned.getCenterX(), turned.getCenterY())));
+    }
+
+    @Test
+    void shouldSaveAndReadItsShapes() throws Exception
+    {
+        ElectronicDiagramGraph graph = new ElectronicDiagramGraph();
+        ShapeNode timer = shape("Circuits intégrés", "NE555");
+        timer.getText().setText("NE555");
+        timer.setRotation(30.0);
+        graph.addNode(timer, new Point2D.Double(200, 100));
+        ShapeNode parallelogram = shape("Formes de base", "Parallélogramme");
+        parallelogram.setHandlePositions("a=0.3");
+        graph.addNode(parallelogram, new Point2D.Double(500, 100));
+
+        ElectronicDiagramGraph reloaded = (ElectronicDiagramGraph) saveAndRead(graph);
+
+        List<ShapeNode> shapes = shapes(reloaded);
+        assertEquals(2, shapes.size());
+        ShapeNode timerAgain = shapes.stream().filter(s -> "NE555".equals(s.getShapeName())).findFirst().get();
+        assertEquals("NE555", timerAgain.getText().getPlainText().trim());
+        assertEquals(30.0, timerAgain.getRotation());
+        assertEquals(8, timerAgain.getShapeDefinition().getPins().size());
+        ShapeNode parallelogramAgain = shapes.stream().filter(s -> "Parallélogramme".equals(s.getShapeName())).findFirst().get();
+        assertEquals("a=0.3", parallelogramAgain.getHandlePositions());
+    }
+
+    @Test
+    void shouldTurnAWindowWithTheControlsItContains()
+    {
+        GraphFile graphFile = new GraphFile(FreeDiagramGraph.class);
+        FreeDiagramGraph graph = (FreeDiagramGraph) graphFile.getGraph();
+        ShapeNode window = shape("Fenêtres", "Fenêtre");
+        graph.addNode(window, new Point2D.Double(100, 100));
+        ShapeNode button = shape("Contrôles", "Bouton");
+        graph.addNode(button, new Point2D.Double(200, 300));
+        assertTrue(window.isContaining());
+        assertEquals(List.of(button), window.getContainedNodes());
+        Rectangle2D windowBounds = window.getBounds();
+        Point2D center = new Point2D.Double(windowBounds.getCenterX(), windowBounds.getCenterY());
+        Rectangle2D buttonBefore = button.getBounds();
+        Point2D buttonCenter = new Point2D.Double(buttonBefore.getCenterX(), buttonBefore.getCenterY());
+
+        EditorPart editorPart = new EditorPart(graph);
+        editorPart.setSize(1200, 900);
+        editorPart.getSelectionHandler().setSelectedTool(GraphTool.SELECTION_TOOL);
+        UndoRedoCompoundBehavior undoRedo = new UndoRedoCompoundBehavior(editorPart);
+        IGraphToolsBar toolsBar = (IGraphToolsBar) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[] { IGraphToolsBar.class },
+                (proxy, method, args) -> "getSelectedTool".equals(method.getName()) ? GraphTool.SELECTION_TOOL : null);
+        editorPart.getBehaviorManager().addBehavior(new RotateNodeBehavior(editorPart, toolsBar, graphFile));
+        editorPart.getBehaviorManager().addBehavior(undoRedo);
+        editorPart.getSelectionHandler().setSelectedElement(window);
+        draw(graph);
+
+        // A quarter turn clockwise with the handle off the top of the window
+        Point2D handle = new Point2D.Double(center.getX(), windowBounds.getMinY() - 26);
+        drag(editorPart, handle, new Point2D.Double(center.getX() + 300, center.getY() + 2));
+
+        assertEquals(90.0, window.getRotation());
+        assertEquals(90.0, button.getRotation());
+        Rectangle2D buttonAfter = button.getBounds();
+        // The center of the button turned around the center of the window: (dx, dy) becomes (-dy, dx)
+        double dx = buttonCenter.getX() - center.getX();
+        double dy = buttonCenter.getY() - center.getY();
+        assertEquals(center.getX() - dy, buttonAfter.getCenterX(), 0.01);
+        assertEquals(center.getY() + dx, buttonAfter.getCenterY(), 0.01);
+        assertEquals(List.of(button), window.getContainedNodes());
+
+        undoRedo.undo();
+        assertNull(window.getRotation());
+        assertNull(button.getRotation());
+        assertEquals(buttonBefore, button.getBounds());
+    }
+
+    @Test
+    void shouldKeepTheLinkOnItsPinWhenTheShapeTurns()
+    {
+        FreeDiagramGraph graph = new FreeDiagramGraph();
+        ShapeNode timer = shape("Circuits intégrés", "NE555");
+        graph.addNode(timer, new Point2D.Double(200, 200));
+        ShapeNode resistor = shape("Composants passifs", "Résistance");
+        graph.addNode(resistor, new Point2D.Double(600, 260));
+        // Dropped on the OUT pin (left side of the timer), the 5th in reading order
+        Point2D outPin = new Point2D.Double(200, 200 + 30);
+        GenericEdge wire = new GenericEdge();
+        assertTrue(graph.connect(wire, timer, new Point2D.Double(0, 30), resistor, new Point2D.Double(0, 10)));
+        Point2D attached = timer.getConnectionPoint(wire);
+        assertEquals(outPin.getX(), attached.getX(), 0.01);
+        assertEquals(outPin.getY(), attached.getY(), 0.01);
+        assertEquals("3 · OUT", timer.getPinLabel(wire));
+
+        timer.setRotation(180.0);
+
+        // Still the OUT pin, now on the right side
+        Rectangle2D bounds = timer.getBounds();
+        Point2D turned = timer.getConnectionPoint(wire);
+        assertEquals(bounds.getMaxX(), turned.getX(), 0.01);
+        assertEquals("3 · OUT", timer.getPinLabel(wire));
+    }
+
+    @Test
+    void shouldGiveEachKindOfShapeDiagramItsPluginInFileNew()
+    {
+        // The free diagram: right in File > New, after UML and BPMN
+        IDiagramPlugin free = new FreeDiagramPlugin();
+        assertEquals(List.of(), free.getPath());
+        assertTrue(free.getName().startsWith("3."), free.getName());
+        // The others: a plugin each, in their category, with their own graph and extension
+        List<IDiagramPlugin> plugins = List.of(new InfrastructureDiagramPlugin(), new MockupDiagramPlugin(), new FlowchartDiagramPlugin(),
+                new ElectronicDiagramPlugin());
+        List<String> extensions = new ArrayList<String>(List.of(free.getFileExtension()));
+        for (IDiagramPlugin aPlugin : plugins)
+        {
+            assertFalse(aPlugin.getPath().isEmpty(), aPlugin.getName());
+            assertFalse(newGraph(aPlugin.getGraphClass()).getToolCategories().isEmpty(), aPlugin.getName());
+            assertFalse(extensions.contains(aPlugin.getFileExtension()), aPlugin.getFileExtension());
+            extensions.add(aPlugin.getFileExtension());
+        }
+        assertEquals(plugins.get(0).getPath(), plugins.get(1).getPath());
+        assertEquals(plugins.get(0).getPath(), plugins.get(2).getPath());
+        assertEquals(1, plugins.get(3).getPath().size());
+        assertFalse(plugins.get(0).getPath().equals(plugins.get(3).getPath()));
+    }
+
+    private ShapeNode shape(String library, String name)
+    {
+        ShapeDefinition definition = library(library).getShape(name);
+        assertNotNull(definition, library + " / " + name);
+        return ShapeNode.createPrototype(definition).clone();
+    }
+
+    /**
+     * @return the library of this name, among the library files of the plugins
+     */
+    private ShapeLibrary library(String name)
+    {
+        for (ShapeLibrary aLibrary : ShapeLibraryFactory.load(RESOURCES))
+        {
+            if (aLibrary.getName().equals(name))
+            {
+                return aLibrary;
+            }
+        }
+        throw new AssertionError("No library " + name);
+    }
+
+    private IGraph newGraph(Class<? extends IGraph> graphClass)
+    {
+        try
+        {
+            return graphClass.getDeclaredConstructor().newInstance();
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new AssertionError(e);
+        }
+    }
+
+    /** Every library file of the plugins and of the framework */
+    private static final URL[] RESOURCES = Stream.of("/shapes/base.shapes.txt", "/shapes/infrastructure/serveurs.shapes.txt",
+            "/shapes/infrastructure/reseau.shapes.txt", "/shapes/mockup/fenetres.shapes.txt", "/shapes/mockup/controles.shapes.txt",
+            "/shapes/flowchart/logigramme.shapes.txt", "/shapes/electronic/passifs.shapes.txt",
+            "/shapes/electronic/semiconducteurs.shapes.txt", "/shapes/electronic/circuits.shapes.txt",
+            "/shapes/electronic/sources.shapes.txt").map(ShapeDiagramTest.class::getResource).toArray(URL[]::new);
+
+    private List<ShapeNode> shapes(IGraph graph)
+    {
+        List<ShapeNode> result = new ArrayList<ShapeNode>();
+        for (INode aNode : graph.getAllNodes())
+        {
+            if (aNode instanceof ShapeNode)
+            {
+                result.add((ShapeNode) aNode);
+            }
+        }
+        return result;
+    }
+
+    private IGraph saveAndRead(IGraph graph) throws Exception
+    {
+        IFilePersistenceService persistence = new XMLPersistenceService();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        persistence.write(graph, out);
+        String written = out.toString(StandardCharsets.UTF_8);
+        assertTrue(written.contains("shapeNode"), written);
+        return persistence.read(new ByteArrayInputStream(out.toByteArray()));
+    }
+
+    private void draw(IGraph graph)
+    {
+        BufferedImage image = new BufferedImage(1200, 900, BufferedImage.TYPE_INT_ARGB);
+        graph.draw(image.createGraphics());
+    }
+
+    private void drag(EditorPart editorPart, Point2D from, Point2D to)
+    {
+        Point2D fromOnScreen = editorPart.toComponentPoint(from);
+        Point2D toOnScreen = editorPart.toComponentPoint(to);
+        editorPart.getBehaviorManager().fireOnMousePressed(mouse(editorPart, MouseEvent.MOUSE_PRESSED, fromOnScreen));
+        editorPart.getBehaviorManager().fireOnMouseDragged(mouse(editorPart, MouseEvent.MOUSE_DRAGGED,
+                new Point2D.Double((fromOnScreen.getX() + toOnScreen.getX()) / 2, (fromOnScreen.getY() + toOnScreen.getY()) / 2)));
+        editorPart.getBehaviorManager().fireOnMouseDragged(mouse(editorPart, MouseEvent.MOUSE_DRAGGED, toOnScreen));
+        editorPart.getBehaviorManager().fireOnMouseReleased(mouse(editorPart, MouseEvent.MOUSE_RELEASED, toOnScreen));
+    }
+
+    private MouseEvent mouse(EditorPart editorPart, int id, Point2D p)
+    {
+        return new MouseEvent(editorPart, id, 0, MouseEvent.BUTTON1_DOWN_MASK, (int) Math.round(p.getX()), (int) Math.round(p.getY()), 1,
+                false, MouseEvent.BUTTON1);
+    }
+}

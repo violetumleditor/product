@@ -23,16 +23,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import com.horstmann.violet.framework.util.GrabberUtils;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.IGridSticker;
 import com.horstmann.violet.product.diagram.abstracts.ISelectable;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.edge.ITransitionPoint;
 import com.horstmann.violet.product.diagram.abstracts.node.ICroppableNode;
+import com.horstmann.violet.product.diagram.abstracts.node.IContainingNode;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.abstracts.node.IResizableNode;
 import com.horstmann.violet.product.diagram.abstracts.node.ResizeDirection;
-import com.horstmann.violet.product.diagram.common.ContainerNode;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
 import com.horstmann.violet.workspace.editorpart.IEditorPartSelectionHandler;
 
@@ -129,7 +130,8 @@ public class BehaviorUtils
         }
         for (ISelectable aSelectedElement : selectionHandler.getSelectedElements())
         {
-            if (aSelectedElement instanceof ContainerNode && ((ContainerNode) aSelectedElement).getBounds().contains(mousePoint))
+            if (aSelectedElement instanceof INode && IContainingNode.isContaining((INode) aSelectedElement)
+                    && ((INode) aSelectedElement).getBounds().contains(mousePoint))
             {
                 return true;
             }
@@ -314,6 +316,51 @@ public class BehaviorUtils
         Rectangle2D bounds = node.getBounds();
         drawDropOutline(g2, new Rectangle2D.Double(locationOnGraph.getX() - DROP_OUTLINE_GAP, locationOnGraph.getY() - DROP_OUTLINE_GAP,
                 bounds.getWidth() + 2 * DROP_OUTLINE_GAP, bounds.getHeight() + 2 * DROP_OUTLINE_GAP));
+    }
+
+    /**
+     * Outlines, in dashed violet, the node a link is about to reach, with its pins if it has some (INode.getConnectionPins), the
+     * one under the mouse highlighted: released there, the link takes it
+     *
+     * @param mouse the mouse point on the graph, or null
+     * @param zoom the zoom factor of the editor
+     */
+    public static void drawDropTarget(Graphics2D g2, INode node, Point2D mouse, double zoom)
+    {
+        drawDropTarget(g2, node);
+        drawPins(g2, node, mouse, zoom);
+    }
+
+    /**
+     * @return the pin of the node under the point (INode.PIN_HIT_DISTANCE), the closest one; null if none
+     */
+    public static Point2D findPin(INode node, Point2D point)
+    {
+        return node == null || point == null ? null : node.findPin(point);
+    }
+
+    /**
+     * @return the pin of the node under the point, or the point itself: a dragged link end snaps onto a pin
+     */
+    public static Point2D snapToPin(INode node, Point2D point)
+    {
+        Point2D pin = findPin(node, point);
+        return pin != null ? pin : point;
+    }
+
+    /**
+     * Draws the pins of a node as the round handles of the transition points, the one under the mouse larger, filled, in a halo
+     *
+     * @param mouse the mouse point on the graph, or null
+     * @param zoom the zoom factor of the editor
+     */
+    public static void drawPins(Graphics2D g2, INode node, Point2D mouse, double zoom)
+    {
+        Point2D hovered = findPin(node, mouse);
+        for (Point2D aPin : node.getConnectionPins())
+        {
+            GrabberUtils.drawTransitionPointHandle(g2, aPin, zoom, false, aPin.equals(hovered));
+        }
     }
 
     /**

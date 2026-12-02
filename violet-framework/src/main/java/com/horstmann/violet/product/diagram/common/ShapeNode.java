@@ -1,0 +1,1228 @@
+package com.horstmann.violet.product.diagram.common;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.Shape;
+import java.awt.Stroke;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Area;
+import java.awt.geom.Line2D;
+import java.awt.geom.Path2D;
+import java.awt.geom.PathIterator;
+import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+import com.horstmann.violet.framework.propertyeditor.IDynamicPropertyBean;
+import com.horstmann.violet.framework.shape.ShapeDefinition;
+import com.horstmann.violet.framework.shape.ShapeGeometry;
+import com.horstmann.violet.framework.shape.ShapeLibrary;
+import com.horstmann.violet.product.diagram.abstracts.Direction;
+import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
+import com.horstmann.violet.product.diagram.abstracts.edge.ITransitionPoint;
+import com.horstmann.violet.product.diagram.abstracts.node.IContainingNode;
+import com.horstmann.violet.product.diagram.abstracts.node.IHandleNode;
+import com.horstmann.violet.product.diagram.abstracts.node.INode;
+import com.horstmann.violet.product.diagram.abstracts.node.IResizableNode;
+import com.horstmann.violet.product.diagram.abstracts.node.IRotatableNode;
+import com.horstmann.violet.product.diagram.abstracts.node.RectangularNode;
+import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
+
+/**
+ * The node of the diagrams of shapes (free diagram, electronic schematic...): it draws whatever shape it is given, read from an
+ * ASCII drawing of a library (see {@link com.horstmann.violet.framework.shape.ShapeLibraryFactory}). It keeps a copy of
+ * that drawing ({@code definition}), so the diagram opens as it was without the library.
+ * <p>
+ * It can be resized, its salient points moved by handles ({@link IHandleNode}), turned around its center like a free text
+ * ({@link IRotatableNode}); a shape lying in background ("fond: oui", a window) carries the nodes it surrounds
+ * ({@link IContainingNode}). Links attach to its pins, else anywhere on its contour; a link keeps the pin it was attached to.
+ * Its text zones are the properties {@code text} (the main one, typed on the node) to {@code text4}.
+ * </p>
+ */
+public class ShapeNode extends RectangularNode implements IRotatableNode, IResizableNode, IHandleNode, IContainingNode,
+        IDynamicPropertyBean
+{
+    /** Most text zones a shape may have */
+    public static final int MAX_ZONES = 4;
+
+    public ShapeNode()
+    {
+        super();
+    }
+
+    /**
+     * @param shape a shape of a library
+     * @return the prototype of the tool of this shape
+     */
+    public static ShapeNode createPrototype(ShapeDefinition shape)
+    {
+        ShapeNode node = new ShapeNode();
+        node.definition = shape.getSource();
+        node.parsedDefinition = node.definition;
+        node.parsedShape = shape;
+        node.setPreferredSize(new Rectangle2D.Double(0, 0, shape.getWidth(), shape.getHeight()));
+        node.setToolTip(shape.getName());
+        return node;
+    }
+
+    /**
+     * @return the shape drawn, read from the copy this node keeps; null if it can't be read
+     */
+    public ShapeDefinition getShapeDefinition()
+    {
+        if (this.parsedShape == null || !Objects.equals(this.parsedDefinition, this.definition))
+        {
+            this.parsedDefinition = this.definition;
+            this.parsedShape = this.definition == null ? null : ShapeLibrary.parseSingleShape(this.definition);
+            this.geometry = null;
+            this.labelTexts = null;
+        }
+        return this.parsedShape;
+    }
+
+    /**
+     * @return the shape at the current size and handles, in the coordinates of the node before it turns; null if unreadable
+     */
+    private ShapeGeometry getGeometry()
+    {
+        ShapeDefinition aShape = getShapeDefinition();
+        if (aShape == null)
+        {
+            return null;
+        }
+        double w = getUnrotatedWidth();
+        double h = getUnrotatedHeight();
+        if (this.geometry == null || w != this.geometryWidth || h != this.geometryHeight
+                || !Objects.equals(this.handles, this.geometryHandles))
+        {
+            this.geometry = new ShapeGeometry(aShape, w, h, getHandleValues());
+            this.geometryWidth = w;
+            this.geometryHeight = h;
+            this.geometryHandles = this.handles;
+        }
+        return this.geometry;
+    }
+
+    @Override
+    public double getUnrotatedWidth()
+    {
+        Rectangle2D size = getPreferredSize();
+        if (size != null && size.getWidth() > 0)
+        {
+            return size.getWidth();
+        }
+        ShapeDefinition aShape = getShapeDefinition();
+        return aShape == null ? DEFAULT_SIZE : aShape.getWidth();
+    }
+
+    @Override
+    public double getUnrotatedHeight()
+    {
+        Rectangle2D size = getPreferredSize();
+        if (size != null && size.getHeight() > 0)
+        {
+            return size.getHeight();
+        }
+        ShapeDefinition aShape = getShapeDefinition();
+        return aShape == null ? DEFAULT_SIZE : aShape.getHeight();
+    }
+
+    /**
+     * Its bounds hold the turned node: they start at its location, and the node is centered in them
+     */
+    @Override
+    public Rectangle2D getBounds()
+    {
+        Point2D location = getLocation();
+        double w = getUnrotatedWidth();
+        double h = getUnrotatedHeight();
+        double radians = Math.toRadians(getRotationDegrees());
+        double cos = Math.abs(Math.cos(radians));
+        double sin = Math.abs(Math.sin(radians));
+        return new Rectangle2D.Double(location.getX(), location.getY(), w * cos + h * sin, w * sin + h * cos);
+    }
+
+    /**
+     * @return from the coordinates of the node before it turns to the graph
+     */
+    private AffineTransform getToGraph()
+    {
+        Point2D locationOnGraph = getLocationOnGraph();
+        Rectangle2D bounds = getBounds();
+        AffineTransform transform = AffineTransform.getTranslateInstance(locationOnGraph.getX() + bounds.getWidth() / 2,
+                locationOnGraph.getY() + bounds.getHeight() / 2);
+        transform.rotate(Math.toRadians(getRotationDegrees()));
+        transform.translate(-getUnrotatedWidth() / 2, -getUnrotatedHeight() / 2);
+        return transform;
+    }
+
+    /**
+     * @return the node's frame, turned, on the graph: what catches the mouse
+     */
+    @Override
+    public Shape getShape()
+    {
+        return getToGraph().createTransformedShape(new Rectangle2D.Double(0, 0, getUnrotatedWidth(), getUnrotatedHeight()));
+    }
+
+    @Override
+    public boolean contains(Point2D p)
+    {
+        return getShape().contains(p);
+    }
+
+    /**
+     * @return the corners of the turned frame, on the graph
+     */
+    @Override
+    public List<Point2D> getSelectionPoints()
+    {
+        if (getRotationDegrees() == 0)
+        {
+            return super.getSelectionPoints();
+        }
+        double w = getUnrotatedWidth();
+        double h = getUnrotatedHeight();
+        double[] corners = { 0, 0, w, 0, 0, h, w, h };
+        getToGraph().transform(corners, 0, corners, 0, 4);
+        List<Point2D> points = new ArrayList<Point2D>();
+        for (int i = 0; i < corners.length; i += 2)
+        {
+            points.add(new Point2D.Double(corners[i], corners[i + 1]));
+        }
+        return points;
+    }
+
+    @Override
+    public void draw(Graphics2D g2)
+    {
+        ShapeGeometry aGeometry = getGeometry();
+        if (aGeometry == null)
+        {
+            return;
+        }
+        ShapeDefinition aShape = aGeometry.getShape();
+        AffineTransform toGraph = getToGraph();
+        Color oldColor = g2.getColor();
+        Stroke oldStroke = g2.getStroke();
+        if (getBorderWidth() > 1)
+        {
+            g2.setStroke(new BasicStroke(getBorderWidth(), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        }
+        Shape outline = toGraph.createTransformedShape(aGeometry.getOutline());
+        if (aShape.isPoint())
+        {
+            g2.setColor(getBorderColor());
+            g2.fill(outline);
+        }
+        else
+        {
+            Color background = getBackgroundColor();
+            Color line = getBorderColor();
+            g2.setColor(background);
+            g2.fill(outline);
+            List<Area> fills = aGeometry.getFills();
+            for (int i = 0; i < fills.size(); i++)
+            {
+                g2.setColor(getFillColor(aGeometry.getFillKinds().get(i), background, line));
+                g2.fill(toGraph.createTransformedShape(fills.get(i)));
+            }
+            g2.setColor(line);
+            g2.fill(toGraph.createTransformedShape(aGeometry.getBlocks()));
+            g2.fill(toGraph.createTransformedShape(aGeometry.getDots()));
+            g2.draw(outline);
+            g2.draw(toGraph.createTransformedShape(aGeometry.getInnerLines()));
+        }
+        g2.setStroke(oldStroke);
+        g2.setColor(getTextColor());
+        List<Rectangle2D> zones = aGeometry.getZones();
+        for (int i = 0; i < zones.size() && i < MAX_ZONES; i++)
+        {
+            ShapeDefinition.Zone zone = aShape.getZones().get(i);
+            if (zone.isOutside())
+            {
+                drawOutsideText(g2, getZoneText(i), aGeometry, i, toGraph);
+                continue;
+            }
+            drawText(g2, getZoneText(i), zones.get(i), toGraph, aShape.isUprightText());
+        }
+        List<Rectangle2D> labelAreas = aGeometry.getLabels();
+        List<MultiLineString> labels = getLabelTexts(aShape);
+        for (int i = 0; i < labelAreas.size(); i++)
+        {
+            drawText(g2, labels.get(i), labelAreas.get(i), toGraph, aShape.isUprightText());
+        }
+        g2.setColor(oldColor);
+    }
+
+    /**
+     * @return the color of an area filled with the line color, or a tint of it
+     */
+    private Color getFillColor(ShapeDefinition.FillKind kind, Color background, Color line)
+    {
+        double ratio = kind == ShapeDefinition.FillKind.SOLID ? 1 : (kind == ShapeDefinition.FillKind.MEDIUM ? MEDIUM_TINT : LIGHT_TINT);
+        return new Color((int) Math.round(background.getRed() + (line.getRed() - background.getRed()) * ratio),
+                (int) Math.round(background.getGreen() + (line.getGreen() - background.getGreen()) * ratio),
+                (int) Math.round(background.getBlue() + (line.getBlue() - background.getBlue()) * ratio));
+    }
+
+    /**
+     * Draws a text of a zone lying outside the drawing (a name below an icon): at the size of the text, just outside the node
+     */
+    private void drawOutsideText(Graphics2D g2, MultiLineString text, ShapeGeometry aGeometry, int index, AffineTransform toGraph)
+    {
+        if (aGeometry.getShape().isUprightText())
+        {
+            text.draw(g2, getUprightOutsideArea(text, aGeometry, index, toGraph));
+            return;
+        }
+        drawText(g2, text, getOutsideArea(text, aGeometry, index), toGraph, false);
+    }
+
+    /**
+     * @return where a zone outside the drawing is drawn, in the coordinates of the node before it turns
+     */
+    private Rectangle2D getOutsideArea(MultiLineString text, ShapeGeometry aGeometry, int index)
+    {
+        ShapeDefinition.Zone zone = aGeometry.getShape().getZones().get(index);
+        Rectangle2D band = aGeometry.getZones().get(index);
+        Rectangle2D textBounds = text.getBounds();
+        double textWidth = Math.max(textBounds.getWidth(), 1);
+        double textHeight = Math.max(textBounds.getHeight(), 1);
+        double w = getUnrotatedWidth();
+        double h = getUnrotatedHeight();
+        switch (zone.side())
+        {
+        case ShapeDefinition.ABOVE:
+        case ShapeDefinition.BELOW:
+            double width = Math.max(band.getWidth(), textWidth);
+            double x = zone.justification() == ShapeDefinition.LEFT ? band.getX()
+                    : (zone.justification() == ShapeDefinition.RIGHT ? band.getMaxX() - width : band.getCenterX() - width / 2);
+            double y = zone.side() == ShapeDefinition.ABOVE ? -OUTSIDE_GAP - textHeight : h + OUTSIDE_GAP;
+            return new Rectangle2D.Double(x, y, width, textHeight);
+        case ShapeDefinition.LEFT_SIDE:
+            return new Rectangle2D.Double(-OUTSIDE_GAP - textWidth, band.getCenterY() - textHeight / 2, textWidth, textHeight);
+        default:
+            return new Rectangle2D.Double(w + OUTSIDE_GAP, band.getCenterY() - textHeight / 2, textWidth, textHeight);
+        }
+    }
+
+    /**
+     * @return where a zone outside the drawing is drawn on the graph when the texts stay upright: beside the side of the turned
+     *         node it faces now
+     */
+    private Rectangle2D getUprightOutsideArea(MultiLineString text, ShapeGeometry aGeometry, int index, AffineTransform toGraph)
+    {
+        ShapeDefinition.Zone zone = aGeometry.getShape().getZones().get(index);
+        Rectangle2D band = aGeometry.getZones().get(index);
+        double w = getUnrotatedWidth();
+        double h = getUnrotatedHeight();
+        Point2D anchor;
+        Point2D outwards;
+        switch (zone.side())
+        {
+        case ShapeDefinition.ABOVE:
+            anchor = new Point2D.Double(band.getCenterX(), 0);
+            outwards = new Point2D.Double(0, -1);
+            break;
+        case ShapeDefinition.BELOW:
+            anchor = new Point2D.Double(band.getCenterX(), h);
+            outwards = new Point2D.Double(0, 1);
+            break;
+        case ShapeDefinition.LEFT_SIDE:
+            anchor = new Point2D.Double(0, band.getCenterY());
+            outwards = new Point2D.Double(-1, 0);
+            break;
+        default:
+            anchor = new Point2D.Double(w, band.getCenterY());
+            outwards = new Point2D.Double(1, 0);
+            break;
+        }
+        if (getRotationDegrees() == 0)
+        {
+            Rectangle2D area = getOutsideArea(text, aGeometry, index);
+            return toGraph.createTransformedShape(area).getBounds2D();
+        }
+        Point2D a = toGraph.transform(anchor, null);
+        Point2D d = toGraph.deltaTransform(outwards, null);
+        Rectangle2D textBounds = text.getBounds();
+        double tw = Math.max(textBounds.getWidth(), 1);
+        double th = Math.max(textBounds.getHeight(), 1);
+        Point2D location = getLocationOnGraph();
+        Rectangle2D bounds = getBounds();
+        Rectangle2D node = new Rectangle2D.Double(location.getX(), location.getY(), bounds.getWidth(), bounds.getHeight());
+        if (Math.abs(d.getX()) > Math.abs(d.getY()))
+        {
+            double x = d.getX() > 0 ? node.getMaxX() + OUTSIDE_GAP : node.getMinX() - OUTSIDE_GAP - tw;
+            return new Rectangle2D.Double(x, a.getY() - th / 2, tw, th);
+        }
+        double y = d.getY() > 0 ? node.getMaxY() + OUTSIDE_GAP : node.getMinY() - OUTSIDE_GAP - th;
+        return new Rectangle2D.Double(a.getX() - tw / 2, y, tw, th);
+    }
+
+    /**
+     * The texts of the zones lying outside the drawing (a name below an icon) belong to the node for the mouse
+     */
+    @Override
+    public Rectangle2D getOutsideLabelBounds()
+    {
+        ShapeGeometry aGeometry = getGeometry();
+        if (aGeometry == null)
+        {
+            return null;
+        }
+        List<ShapeDefinition.Zone> zones = aGeometry.getShape().getZones();
+        AffineTransform toGraph = null;
+        Rectangle2D result = null;
+        for (int i = 0; i < zones.size() && i < MAX_ZONES; i++)
+        {
+            if (!zones.get(i).isOutside() || getZoneText(i).isBlank())
+            {
+                continue;
+            }
+            MultiLineString text = getZoneText(i);
+            toGraph = toGraph == null ? getToGraph() : toGraph;
+            Rectangle2D area = aGeometry.getShape().isUprightText() ? getUprightOutsideArea(text, aGeometry, i, toGraph)
+                    : toGraph.createTransformedShape(getOutsideArea(text, aGeometry, i)).getBounds2D();
+            if (result == null)
+            {
+                result = area;
+            }
+            else
+            {
+                result.add(area);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Draws a text in its area: turned with the node, but never upside down; or upright where the turned area lies, for the
+     * shapes whose texts stay upright
+     */
+    private void drawText(Graphics2D g2, MultiLineString text, Rectangle2D area, AffineTransform toGraph, boolean isUpright)
+    {
+        if (text == null)
+        {
+            return;
+        }
+        if (isUpright)
+        {
+            text.draw(g2, toGraph.createTransformedShape(area).getBounds2D());
+            return;
+        }
+        AffineTransform oldTransform = g2.getTransform();
+        g2.transform(toGraph);
+        double degrees = getRotationDegrees();
+        if (degrees > 90 && degrees <= 270)
+        {
+            g2.rotate(Math.PI, area.getCenterX(), area.getCenterY());
+        }
+        text.draw(g2, area);
+        g2.setTransform(oldTransform);
+    }
+
+    /**
+     * @return the fixed labels of the shape, as small centered texts
+     */
+    private List<MultiLineString> getLabelTexts(ShapeDefinition aShape)
+    {
+        if (this.labelTexts == null)
+        {
+            this.labelTexts = new ArrayList<MultiLineString>();
+            for (ShapeDefinition.Label aLabel : aShape.getLabels())
+            {
+                MultiLineString text = new MultiLineString();
+                text.setSize(MultiLineString.FontSize.SMALL);
+                text.setJustification(MultiLineString.Justification.CENTER);
+                text.setText(aLabel.text().replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"));
+                this.labelTexts.add(text);
+            }
+        }
+        return this.labelTexts;
+    }
+
+    /**
+     * @param index of a text zone of the shape
+     * @return its text, created empty when first needed, with the alignment the drawing gives the zone
+     */
+    private MultiLineString getZoneText(int index)
+    {
+        MultiLineString text;
+        switch (index)
+        {
+        case 0:
+            text = getText();
+            break;
+        case 1:
+            text = getText2();
+            break;
+        case 2:
+            text = getText3();
+            break;
+        default:
+            text = getText4();
+            break;
+        }
+        return text;
+    }
+
+    /**
+     * @return a new empty text, aligned as the zone of this index (centered by default)
+     */
+    private MultiLineString createZoneText(int index)
+    {
+        MultiLineString text = new MultiLineString();
+        ShapeDefinition aShape = getShapeDefinition();
+        if (aShape != null && index < aShape.getZones().size())
+        {
+            text.setJustification(aShape.getZones().get(index).justification());
+        }
+        return text;
+    }
+
+    public MultiLineString getText()
+    {
+        if (this.text == null)
+        {
+            this.text = createZoneText(0);
+        }
+        return this.text;
+    }
+
+    public void setText(MultiLineString newValue)
+    {
+        this.text = newValue;
+    }
+
+    public MultiLineString getText2()
+    {
+        if (this.text2 == null)
+        {
+            this.text2 = createZoneText(1);
+        }
+        return this.text2;
+    }
+
+    public void setText2(MultiLineString newValue)
+    {
+        this.text2 = newValue;
+    }
+
+    public MultiLineString getText3()
+    {
+        if (this.text3 == null)
+        {
+            this.text3 = createZoneText(2);
+        }
+        return this.text3;
+    }
+
+    public void setText3(MultiLineString newValue)
+    {
+        this.text3 = newValue;
+    }
+
+    public MultiLineString getText4()
+    {
+        if (this.text4 == null)
+        {
+            this.text4 = createZoneText(3);
+        }
+        return this.text4;
+    }
+
+    public void setText4(MultiLineString newValue)
+    {
+        this.text4 = newValue;
+    }
+
+    /**
+     * Only the text zones the shape has, each titled with its name
+     */
+    @Override
+    public boolean isPropertyShown(String propertyName)
+    {
+        int index = getZoneIndex(propertyName);
+        if (index < 0)
+        {
+            return true;
+        }
+        ShapeDefinition aShape = getShapeDefinition();
+        return aShape != null && index < aShape.getZones().size();
+    }
+
+    @Override
+    public String getPropertyTitle(String propertyName)
+    {
+        int index = getZoneIndex(propertyName);
+        ShapeDefinition aShape = getShapeDefinition();
+        if (index < 0 || aShape == null || index >= aShape.getZones().size())
+        {
+            return null;
+        }
+        String zoneName = aShape.getZones().get(index).name();
+        return zoneName.substring(0, 1).toUpperCase(Locale.ROOT) + zoneName.substring(1);
+    }
+
+    private int getZoneIndex(String propertyName)
+    {
+        switch (propertyName)
+        {
+        case "text":
+            return 0;
+        case "text2":
+            return 1;
+        case "text3":
+            return 2;
+        case "text4":
+            return 3;
+        default:
+            return -1;
+        }
+    }
+
+    // ---------- Rotation ----------
+
+    @Override
+    public Double getRotation()
+    {
+        return this.rotation;
+    }
+
+    /**
+     * Turns the node around its center, which stays where it is (its location, the top left corner of its bounds, moves)
+     */
+    @Override
+    public void setRotation(Double degrees)
+    {
+        Double newValue = normalizeRotation(degrees);
+        if (Objects.equals(newValue, this.rotation))
+        {
+            return;
+        }
+        keepLinksOnPins(() -> {
+            Rectangle2D before = getBounds();
+            this.rotation = newValue;
+            Rectangle2D after = getBounds();
+            setLocation(new Point2D.Double(before.getCenterX() - after.getWidth() / 2, before.getCenterY() - after.getHeight() / 2));
+        });
+    }
+
+    /**
+     * @return the angle from 0 included to 360 excluded, rounded to the hundredth; null for 0 (not written in files)
+     */
+    private Double normalizeRotation(Double degrees)
+    {
+        if (degrees == null || degrees.isNaN() || degrees.isInfinite())
+        {
+            return null;
+        }
+        double normalized = Math.round((((degrees % 360) + 360) % 360) * 100) / 100.0;
+        return normalized == 0 || normalized == 360 ? null : normalized;
+    }
+
+    // ---------- Size ----------
+
+    /**
+     * The size wished by a resize, which gives the bounds: once turned by about a quarter, width and height are exchanged
+     */
+    @Override
+    public void setPreferredSize(Rectangle2D size)
+    {
+        Rectangle2D unturned = size;
+        if (size != null && this.rotation != null)
+        {
+            double radians = Math.toRadians(this.rotation);
+            boolean isAcross = Math.abs(Math.sin(radians)) > Math.abs(Math.cos(radians));
+            unturned = isAcross ? new Rectangle2D.Double(0, 0, size.getHeight(), size.getWidth()) : size;
+        }
+        Rectangle2D newSize = unturned;
+        keepLinksOnPins(() -> super.setPreferredSize(newSize));
+    }
+
+    // ---------- Handles ----------
+
+    private Map<Character, Double> getHandleValues()
+    {
+        Map<Character, Double> values = new HashMap<Character, Double>();
+        if (this.handles == null)
+        {
+            return values;
+        }
+        for (String anItem : this.handles.split(";"))
+        {
+            String[] parts = anItem.split("=");
+            if (parts.length == 2 && parts[0].length() == 1)
+            {
+                try
+                {
+                    values.put(parts[0].charAt(0), Double.parseDouble(parts[1]));
+                }
+                catch (NumberFormatException e)
+                {
+                    // ignored: the handle stays at its default place
+                }
+            }
+        }
+        return values;
+    }
+
+    @Override
+    public List<Point2D> getHandles()
+    {
+        List<Point2D> result = new ArrayList<Point2D>();
+        ShapeGeometry aGeometry = getGeometry();
+        if (aGeometry == null)
+        {
+            return result;
+        }
+        AffineTransform toGraph = getToGraph();
+        for (Point2D aHandle : aGeometry.getHandles())
+        {
+            result.add(toGraph.transform(aHandle, null));
+        }
+        return result;
+    }
+
+    @Override
+    public void moveHandle(int index, Point2D location)
+    {
+        ShapeDefinition aShape = getShapeDefinition();
+        if (aShape == null || index < 0 || index >= aShape.getGuides().size())
+        {
+            return;
+        }
+        ShapeDefinition.Guide guide = aShape.getGuides().get(index);
+        Point2D local;
+        try
+        {
+            local = getToGraph().inverseTransform(location, null);
+        }
+        catch (java.awt.geom.NoninvertibleTransformException e)
+        {
+            return;
+        }
+        double value = guide.horizontal() ? local.getX() / getUnrotatedWidth() : local.getY() / getUnrotatedHeight();
+        value = Math.max(guide.min(), Math.min(guide.max(), value));
+        Map<Character, Double> values = new LinkedHashMap<Character, Double>(getHandleValues());
+        values.put(guide.letter(), Math.round(value * 1000) / 1000.0);
+        StringBuilder positions = new StringBuilder();
+        for (Map.Entry<Character, Double> anEntry : values.entrySet())
+        {
+            positions.append(positions.length() == 0 ? "" : ";").append(anEntry.getKey()).append('=').append(anEntry.getValue());
+        }
+        setHandlePositions(positions.toString());
+    }
+
+    @Override
+    public String getHandlePositions()
+    {
+        return this.handles;
+    }
+
+    @Override
+    public void setHandlePositions(String handlePositions)
+    {
+        keepLinksOnPins(() -> this.handles = handlePositions);
+    }
+
+    // ---------- Containing ----------
+
+    @Override
+    public boolean isContaining()
+    {
+        ShapeDefinition aShape = getShapeDefinition();
+        return aShape != null && aShape.isBackground();
+    }
+
+    @Override
+    public List<INode> getContainedNodes()
+    {
+        List<INode> result = new ArrayList<INode>();
+        if (!isContaining() || getGraph() == null)
+        {
+            return result;
+        }
+        Shape frame = getShape();
+        for (INode aNode : getGraph().getAllNodes())
+        {
+            if (aNode == this || aNode.getParent() != null)
+            {
+                continue;
+            }
+            Point2D location = aNode.getLocationOnGraph();
+            Rectangle2D bounds = aNode.getBounds();
+            if (frame.contains(new Rectangle2D.Double(location.getX(), location.getY(), bounds.getWidth(), bounds.getHeight())))
+            {
+                result.add(aNode);
+            }
+        }
+        return result;
+    }
+
+    @Override
+    public double getArea()
+    {
+        return getUnrotatedWidth() * getUnrotatedHeight();
+    }
+
+    /**
+     * Drawn in background when it carries what it surrounds, else with the other nodes
+     */
+    @Override
+    public int getZ()
+    {
+        return isContaining() ? BACKGROUND_Z_LEVEL : super.getZ();
+    }
+
+    // ---------- Links ----------
+
+    /**
+     * Its pins never slide along its sides to make room for other links
+     */
+    @Override
+    public boolean isConnectionPointFixed()
+    {
+        ShapeDefinition aShape = getShapeDefinition();
+        return aShape != null && !aShape.isContourLinked();
+    }
+
+    /**
+     * The pin the link is attached to, else the point of the contour toward the other end of the link
+     */
+    @Override
+    public Point2D getConnectionPoint(IEdge e)
+    {
+        ShapeGeometry aGeometry = getGeometry();
+        if (aGeometry == null)
+        {
+            return super.getConnectionPoint(e);
+        }
+        AffineTransform toGraph = getToGraph();
+        if (!aGeometry.getShape().isContourLinked() && !aGeometry.getPins().isEmpty())
+        {
+            int pin = getPinIndex(e, aGeometry, toGraph);
+            return toGraph.transform(aGeometry.getPins().get(pin).location(), null);
+        }
+        Point2D center = toGraph.transform(new Point2D.Double(getUnrotatedWidth() / 2, getUnrotatedHeight() / 2), null);
+        Point2D target = getOtherEnd(e);
+        Point2D onContour = intersect(toGraph.createTransformedShape(aGeometry.getOutline()), center, target);
+        return onContour != null ? onContour : center;
+    }
+
+    /**
+     * @return the pin of the link: the one at the end location of the link on this node (put there by {@link #attachToPin},
+     *         following its pin whatever this node does); the pin facing its other end while it has no location
+     */
+    private int getPinIndex(IEdge e, ShapeGeometry aGeometry, AffineTransform toGraph)
+    {
+        Point2D end = getEndLocationOnGraph(e);
+        if (end == null)
+        {
+            return getFacingPin(e, aGeometry, toGraph, Set.of());
+        }
+        int best = 0;
+        double bestDistance = Double.MAX_VALUE;
+        List<ShapeGeometry.PlacedPin> pins = aGeometry.getPins();
+        for (int i = 0; i < pins.size(); i++)
+        {
+            double distance = toGraph.transform(pins.get(i).location(), null).distance(end);
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Puts the end of a link just connected on a pin: the pin it was dropped on, else the free pin facing its other end
+     */
+    @Override
+    public void attachToPin(IEdge e)
+    {
+        ShapeGeometry aGeometry = getGeometry();
+        if (aGeometry == null || aGeometry.getShape().isContourLinked() || aGeometry.getPins().isEmpty())
+        {
+            return;
+        }
+        Point2D dropped = getEndLocationOnGraph(e);
+        Point2D pin = dropped == null ? null : findPin(dropped);
+        if (pin == null)
+        {
+            AffineTransform toGraph = getToGraph();
+            int index = getFacingPin(e, aGeometry, toGraph, getUsedPins(e, aGeometry, toGraph));
+            pin = toGraph.transform(aGeometry.getPins().get(index).location(), null);
+        }
+        setEndLocation(e, pin);
+    }
+
+    /**
+     * Changes what places the pins (turn, size, handles), the links following their pins
+     */
+    private void keepLinksOnPins(Runnable change)
+    {
+        ShapeGeometry before = getGeometry();
+        Map<IEdge, Integer> pins = new HashMap<IEdge, Integer>();
+        if (getGraph() != null && before != null && !before.getShape().isContourLinked() && !before.getPins().isEmpty())
+        {
+            AffineTransform toGraph = getToGraph();
+            for (IEdge anEdge : getGraph().getAllEdges())
+            {
+                if ((anEdge.getStartNode() == this) != (anEdge.getEndNode() == this) && getEndLocationOnGraph(anEdge) != null)
+                {
+                    pins.put(anEdge, getPinIndex(anEdge, before, toGraph));
+                }
+            }
+        }
+        change.run();
+        if (pins.isEmpty())
+        {
+            return;
+        }
+        ShapeGeometry after = getGeometry();
+        AffineTransform toGraph = getToGraph();
+        for (Map.Entry<IEdge, Integer> anEntry : pins.entrySet())
+        {
+            setEndLocation(anEntry.getKey(), toGraph.transform(after.getPins().get(anEntry.getValue()).location(), null));
+        }
+    }
+
+    /**
+     * @return where the link ends on this node, on the graph, or null if it has no end location
+     */
+    private Point2D getEndLocationOnGraph(IEdge e)
+    {
+        return e.getStartNode() == this ? e.getStartLocationOnGraph() : e.getEndLocationOnGraph();
+    }
+
+    /**
+     * Puts the end of the link on this node at this point of the graph
+     */
+    private void setEndLocation(IEdge e, Point2D pointOnGraph)
+    {
+        Point2D location = getLocationOnGraph();
+        Point2D relative = new Point2D.Double(pointOnGraph.getX() - location.getX(), pointOnGraph.getY() - location.getY());
+        if (e.getStartNode() == this)
+        {
+            e.setStartLocation(relative);
+        }
+        else
+        {
+            e.setEndLocation(relative);
+        }
+    }
+
+    /**
+     * Links attach only to its pins, if its shape has some
+     */
+    @Override
+    public List<Point2D> getConnectionPins()
+    {
+        List<Point2D> result = new ArrayList<Point2D>();
+        ShapeGeometry aGeometry = getGeometry();
+        if (aGeometry == null || aGeometry.getShape().isContourLinked())
+        {
+            return result;
+        }
+        AffineTransform toGraph = getToGraph();
+        for (ShapeGeometry.PlacedPin aPin : aGeometry.getPins())
+        {
+            result.add(toGraph.transform(aPin.location(), null));
+        }
+        return result;
+    }
+
+    /**
+     * Nothing to look for far from its bounds (asked for every node at each mouse move)
+     */
+    @Override
+    public Point2D findPin(Point2D point)
+    {
+        Point2D location = getLocationOnGraph();
+        Rectangle2D bounds = getBounds();
+        double margin = PIN_HIT_DISTANCE;
+        if (point.getX() < location.getX() - margin || point.getY() < location.getY() - margin
+                || point.getX() > location.getX() + bounds.getWidth() + margin
+                || point.getY() > location.getY() + bounds.getHeight() + margin)
+        {
+            return null;
+        }
+        return IContainingNode.super.findPin(point);
+    }
+
+    /**
+     * @return the pins taken by the other links of this node
+     */
+    private Set<Integer> getUsedPins(IEdge e, ShapeGeometry aGeometry, AffineTransform toGraph)
+    {
+        Set<Integer> used = new HashSet<Integer>();
+        if (getGraph() == null)
+        {
+            return used;
+        }
+        for (IEdge anEdge : getGraph().getAllEdges())
+        {
+            if (anEdge != e && (anEdge.getStartNode() == this || anEdge.getEndNode() == this) && getEndLocationOnGraph(anEdge) != null)
+            {
+                used.add(getPinIndex(anEdge, aGeometry, toGraph));
+            }
+        }
+        return used;
+    }
+
+    /**
+     * @return the free pin closest to the other end of the link, each pin taken a little out along its leg so that the pins
+     *         turned toward it win (a link coming from the left takes the left pin of a resistor); a taken pin only if all are
+     */
+    private int getFacingPin(IEdge e, ShapeGeometry aGeometry, AffineTransform toGraph, Set<Integer> used)
+    {
+        Point2D target = getOtherEnd(e);
+        int best = 0;
+        double bestScore = Double.MAX_VALUE;
+        List<ShapeGeometry.PlacedPin> pins = aGeometry.getPins();
+        for (int i = 0; i < pins.size(); i++)
+        {
+            ShapeGeometry.PlacedPin aPin = pins.get(i);
+            Point2D p = toGraph.transform(aPin.location(), null);
+            Point2D out = toGraph.deltaTransform(new Point2D.Double(aPin.dx(), aPin.dy()), null);
+            double length = Math.hypot(out.getX(), out.getY());
+            double reach = length == 0 ? 0 : PIN_REACH / length;
+            double score = Point2D.distance(p.getX() + out.getX() * reach, p.getY() + out.getY() * reach, target.getX(), target.getY());
+            if (used.contains(i))
+            {
+                score += USED_PIN_PENALTY;
+            }
+            if (score < bestScore)
+            {
+                bestScore = score;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * An automatic link leaves a pin along its leg
+     */
+    @Override
+    public Direction getConnectionDirection(IEdge e)
+    {
+        ShapeGeometry aGeometry = getGeometry();
+        if (aGeometry == null || aGeometry.getShape().isContourLinked() || aGeometry.getPins().isEmpty())
+        {
+            return null;
+        }
+        AffineTransform toGraph = getToGraph();
+        ShapeGeometry.PlacedPin aPin = aGeometry.getPins().get(getPinIndex(e, aGeometry, toGraph));
+        if (aPin.dx() == 0 && aPin.dy() == 0)
+        {
+            return null;
+        }
+        Point2D out = toGraph.deltaTransform(new Point2D.Double(aPin.dx(), aPin.dy()), null);
+        return new Direction(out.getX(), out.getY());
+    }
+
+    /**
+     * @return toward what the link goes from this node: its nearest transition point, else the center of its other node
+     */
+    private Point2D getOtherEnd(IEdge e)
+    {
+        boolean isStart = e.getStartNode() == this;
+        ITransitionPoint[] points = e.getTransitionPoints();
+        if (points != null && points.length > 0)
+        {
+            return (isStart ? points[0] : points[points.length - 1]).toPoint2D();
+        }
+        INode other = isStart ? e.getEndNode() : e.getStartNode();
+        if (other == null || other == this)
+        {
+            Rectangle2D bounds = getBounds();
+            Point2D location = getLocationOnGraph();
+            return new Point2D.Double(location.getX() + bounds.getWidth(), location.getY() + bounds.getHeight() / 2);
+        }
+        Point2D location = other.getLocationOnGraph();
+        Rectangle2D bounds = other.getBounds();
+        return new Point2D.Double(location.getX() + bounds.getWidth() / 2, location.getY() + bounds.getHeight() / 2);
+    }
+
+    /**
+     * @return the last point where the segment from the center toward the target leaves the outline, or null
+     */
+    private Point2D intersect(Shape outline, Point2D center, Point2D target)
+    {
+        double dx = target.getX() - center.getX();
+        double dy = target.getY() - center.getY();
+        if (dx == 0 && dy == 0)
+        {
+            return null;
+        }
+        // Far enough to cross the whole shape
+        double length = Math.hypot(dx, dy);
+        Rectangle2D outlineBounds = outline.getBounds2D();
+        double reach = Math.max(length, outlineBounds.getWidth() + outlineBounds.getHeight());
+        double ex = center.getX() + dx / length * reach;
+        double ey = center.getY() + dy / length * reach;
+        Line2D ray = new Line2D.Double(center.getX(), center.getY(), ex, ey);
+        double bestT = -1;
+        Point2D best = null;
+        PathIterator it = new Path2D.Double(outline).getPathIterator(null, 0.5);
+        double[] coords = new double[6];
+        double startX = 0;
+        double startY = 0;
+        double lastX = 0;
+        double lastY = 0;
+        while (!it.isDone())
+        {
+            int type = it.currentSegment(coords);
+            if (type == PathIterator.SEG_MOVETO)
+            {
+                startX = lastX = coords[0];
+                startY = lastY = coords[1];
+            }
+            else
+            {
+                double x = type == PathIterator.SEG_CLOSE ? startX : coords[0];
+                double y = type == PathIterator.SEG_CLOSE ? startY : coords[1];
+                Point2D p = segmentIntersection(ray, lastX, lastY, x, y);
+                if (p != null)
+                {
+                    double t = p.distance(center);
+                    if (t > bestT)
+                    {
+                        bestT = t;
+                        best = p;
+                    }
+                }
+                lastX = x;
+                lastY = y;
+            }
+            it.next();
+        }
+        return best;
+    }
+
+    private Point2D segmentIntersection(Line2D ray, double x1, double y1, double x2, double y2)
+    {
+        double rx = ray.getX2() - ray.getX1();
+        double ry = ray.getY2() - ray.getY1();
+        double sx = x2 - x1;
+        double sy = y2 - y1;
+        double den = rx * sy - ry * sx;
+        if (Math.abs(den) < 1e-9)
+        {
+            return null;
+        }
+        double t = ((x1 - ray.getX1()) * sy - (y1 - ray.getY1()) * sx) / den;
+        double u = ((x1 - ray.getX1()) * ry - (y1 - ray.getY1()) * rx) / den;
+        if (t < 0 || t > 1 || u < 0 || u > 1)
+        {
+            return null;
+        }
+        return new Point2D.Double(ray.getX1() + rx * t, ray.getY1() + ry * t);
+    }
+
+    /**
+     * @return the name of the pin of a link and its role ("8 · VCC"), or null if the link isn't on a named pin
+     */
+    public String getPinLabel(IEdge e)
+    {
+        ShapeGeometry aGeometry = getGeometry();
+        if (aGeometry == null || aGeometry.getShape().isContourLinked() || aGeometry.getPins().isEmpty())
+        {
+            return null;
+        }
+        ShapeGeometry.PlacedPin pin = aGeometry.getPins().get(getPinIndex(e, aGeometry, getToGraph()));
+        if (pin.name() == null)
+        {
+            return null;
+        }
+        return pin.role() == null ? pin.name() : pin.name() + " · " + pin.role();
+    }
+
+    // ---------- Identity ----------
+
+    /**
+     * @return the name of its shape, from the copy it keeps; null if it can't be read
+     */
+    public String getShapeName()
+    {
+        ShapeDefinition aShape = getShapeDefinition();
+        return aShape == null ? null : aShape.getName();
+    }
+
+    @Override
+    public ShapeNode clone()
+    {
+        ShapeNode cloned = (ShapeNode) super.clone();
+        cloned.text = this.text == null ? null : this.text.clone();
+        cloned.text2 = this.text2 == null ? null : this.text2.clone();
+        cloned.text3 = this.text3 == null ? null : this.text3.clone();
+        cloned.text4 = this.text4 == null ? null : this.text4.clone();
+        // The shape read is shared (it never changes), its geometry isn't
+        cloned.geometry = null;
+        cloned.labelTexts = null;
+        if (getPreferredSize() != null)
+        {
+            Rectangle2D size = getPreferredSize();
+            cloned.setPreferredSizeUnturned(new Rectangle2D.Double(0, 0, size.getWidth(), size.getHeight()));
+        }
+        return cloned;
+    }
+
+    private void setPreferredSizeUnturned(Rectangle2D size)
+    {
+        super.setPreferredSize(size);
+    }
+
+    /** Copy of its shape, a library of one shape */
+    private String definition;
+
+    /** Angle in degrees, clockwise on screen, from 0 excluded to 360 excluded; null for none (not written in files) */
+    private Double rotation;
+
+    /** Positions of the handles moved by the user, "a=0.7;b=0.3"; null when none moved */
+    private String handles;
+
+    private MultiLineString text;
+    private MultiLineString text2;
+    private MultiLineString text3;
+    private MultiLineString text4;
+
+    private transient String parsedDefinition;
+    private transient ShapeDefinition parsedShape;
+    private transient ShapeGeometry geometry;
+    private transient double geometryWidth;
+    private transient double geometryHeight;
+    private transient String geometryHandles;
+    private transient List<MultiLineString> labelTexts;
+
+    private static final double DEFAULT_SIZE = 60;
+
+    /** Space between a node and a text it draws outside */
+    private static final double OUTSIDE_GAP = 3;
+
+    /** Share of the line color in the tints of the fills ( % and : ) */
+    private static final double MEDIUM_TINT = 0.45;
+    private static final double LIGHT_TINT = 0.16;
+
+    /** How far out along its leg a pin is taken to find the one facing a link */
+    private static final double PIN_REACH = 20;
+
+    /** Added to the distance of a pin already taken by another link */
+    private static final double USED_PIN_PENALTY = 100000;
+
+    /** Below the other nodes */
+    private static final int BACKGROUND_Z_LEVEL = -1;
+}

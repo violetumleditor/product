@@ -1,6 +1,7 @@
 package com.horstmann.violet.product.diagram.object;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
@@ -43,9 +44,9 @@ public class ObjectDiagramPlugin implements IDiagramPlugin, Violet016FileFilterE
     }
 
     @Override
-    public String getCategory()
+    public List<String> getPath()
     {
-        return this.rs.getString("menu.object_diagram.category");
+        return List.of("1.UML", this.rs.getString("menu.object_diagram.category"));
     }
 
     @Override

@@ -788,6 +788,8 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
         if (cachedPoints == null)
         {
             cachedPoints = computePoints();
+            keepOnPin(cachedPoints, true);
+            keepOnPin(cachedPoints, false);
             if (!GeometryCache.isActive())
             {
                 return cachedPoints;
@@ -796,6 +798,176 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
             return cachedPoints;
         }
         return copyPoints(cachedPoints);
+    }
+
+    /**
+     * The automatic path of a wire with an end on a pin: horizontal and vertical segments, leaving each pin along its leg for a
+     * short stub, never going back over it; the shortest of the paths with one or two bends that respect this, fewer bends first
+     *
+     * @param startOutwards direction of the start pin, or null (an end anywhere on its node)
+     * @param endOutwards direction of the end pin, or null
+     */
+    private ArrayList<Point2D> getPinRoute(Point2D start, Direction startOutwards, Point2D end, Direction endOutwards)
+    {
+        Point2D startStub = stub(start, startOutwards);
+        Point2D endStub = stub(end, endOutwards);
+        double midX = (startStub.getX() + endStub.getX()) / 2;
+        double midY = (startStub.getY() + endStub.getY()) / 2;
+        List<List<Point2D>> middles = new ArrayList<List<Point2D>>();
+        middles.add(List.of(new Point2D.Double(endStub.getX(), startStub.getY())));
+        middles.add(List.of(new Point2D.Double(startStub.getX(), endStub.getY())));
+        middles.add(List.of(new Point2D.Double(midX, startStub.getY()), new Point2D.Double(midX, endStub.getY())));
+        middles.add(List.of(new Point2D.Double(startStub.getX(), midY), new Point2D.Double(endStub.getX(), midY)));
+        ArrayList<Point2D> best = null;
+        double bestScore = Double.MAX_VALUE;
+        for (List<Point2D> aMiddle : middles)
+        {
+            ArrayList<Point2D> path = new ArrayList<Point2D>();
+            path.add(start);
+            path.add(startStub);
+            path.addAll(aMiddle);
+            path.add(endStub);
+            path.add(end);
+            path = withoutUselessPoints(path);
+            double score = 0;
+            for (int i = 1; i < path.size(); i++)
+            {
+                score += path.get(i).distance(path.get(i - 1));
+            }
+            score += PIN_ROUTE_BEND_COST * (path.size() - 2);
+            for (int i = 1; i < path.size() - 1; i++)
+            {
+                // Going back over itself (a stub run over again)
+                Point2D a = path.get(i - 1);
+                Point2D b = path.get(i);
+                Point2D c = path.get(i + 1);
+                if ((b.getX() - a.getX()) * (c.getX() - b.getX()) + (b.getY() - a.getY()) * (c.getY() - b.getY()) < 0)
+                {
+                    score += PIN_ROUTE_BACKWARDS_COST;
+                }
+            }
+            if (startOutwards != null && isAgainst(path.get(0), path.get(1), startOutwards))
+            {
+                score += PIN_ROUTE_BACKWARDS_COST;
+            }
+            if (endOutwards != null && isAgainst(path.get(path.size() - 1), path.get(path.size() - 2), endOutwards))
+            {
+                score += PIN_ROUTE_BACKWARDS_COST;
+            }
+            if (score < bestScore)
+            {
+                bestScore = score;
+                best = path;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * @return the point a little out of a pin along its leg (the pin itself for an end that has no direction)
+     */
+    private Point2D stub(Point2D pin, Direction outwards)
+    {
+        if (outwards == null)
+        {
+            return pin;
+        }
+        Direction cardinal = outwards.getNearestCardinalDirection();
+        return new Point2D.Double(pin.getX() + cardinal.getX() * PIN_STUB, pin.getY() + cardinal.getY() * PIN_STUB);
+    }
+
+    /**
+     * @return true if the path, leaving the pin at "from" toward "to", goes back into its component instead of out along its leg
+     */
+    private boolean isAgainst(Point2D from, Point2D to, Direction outwards)
+    {
+        double dx = to.getX() - from.getX();
+        double dy = to.getY() - from.getY();
+        double length = Math.hypot(dx, dy);
+        return length > STRAIGHTNESS && (dx * outwards.getX() + dy * outwards.getY()) / length < 0.5;
+    }
+
+    /**
+     * @return the path without its repeated points nor the points in the middle of a straight line
+     */
+    private ArrayList<Point2D> withoutUselessPoints(ArrayList<Point2D> path)
+    {
+        ArrayList<Point2D> result = new ArrayList<Point2D>();
+        for (Point2D aPoint : path)
+        {
+            if (!result.isEmpty() && result.get(result.size() - 1).distance(aPoint) < 0.01)
+            {
+                continue;
+            }
+            if (result.size() >= 2)
+            {
+                Point2D a = result.get(result.size() - 2);
+                Point2D b = result.get(result.size() - 1);
+                boolean isCollinear = Math.abs((b.getX() - a.getX()) * (aPoint.getY() - b.getY())
+                        - (b.getY() - a.getY()) * (aPoint.getX() - b.getX())) < 0.01;
+                boolean isForward = (b.getX() - a.getX()) * (aPoint.getX() - b.getX()) + (b.getY() - a.getY()) * (aPoint.getY() - b.getY()) >= 0;
+                if (isCollinear && isForward)
+                {
+                    result.set(result.size() - 1, aPoint);
+                    continue;
+                }
+            }
+            result.add(aPoint);
+        }
+        return result;
+    }
+
+    /** Length of the straight piece out of a pin before a wire turns */
+    private static final double PIN_STUB = 10;
+
+    /** Each bend of a wire counts as this length */
+    private static final double PIN_ROUTE_BEND_COST = 15;
+
+    /** A wire going back over the leg of its pin is a last resort */
+    private static final double PIN_ROUTE_BACKWARDS_COST = 10000;
+
+    /**
+     * An end on a pin (INode.getConnectionPins: electronic components) is exactly there, whatever the path: a dragged segment or
+     * a bent style that aligns nearly aligned ends would move it. The next corner follows, so the segments stay horizontal or
+     * vertical; a single segment gets a corner.
+     */
+    private void keepOnPin(ArrayList<Point2D> points, boolean isStart)
+    {
+        INode node = isStart ? getStartNode() : getEndNode();
+        if (node == null || points.size() < 2 || getStartNode() == getEndNode() || node.getConnectionDirection(this) == null)
+        {
+            return;
+        }
+        Point2D locationOnGraph = node.getLocationOnGraph();
+        Point2D location = node.getLocation();
+        Point2D connectionPoint = node.getConnectionPoint(this);
+        Point2D pin = new Point2D.Double(locationOnGraph.getX() - location.getX() + connectionPoint.getX(),
+                locationOnGraph.getY() - location.getY() + connectionPoint.getY());
+        int endIndex = isStart ? 0 : points.size() - 1;
+        int nextIndex = isStart ? 1 : points.size() - 2;
+        Point2D end = points.get(endIndex);
+        if (end.distance(pin) < 0.01)
+        {
+            return;
+        }
+        Point2D next = points.get(nextIndex);
+        boolean isHorizontal = Math.abs(end.getY() - next.getY()) < STRAIGHTNESS;
+        boolean isVertical = Math.abs(end.getX() - next.getX()) < STRAIGHTNESS;
+        points.set(endIndex, pin);
+        if (!isHorizontal && !isVertical)
+        {
+            return; // a slanting segment: it simply starts at the pin
+        }
+        if (points.size() == 2)
+        {
+            Point2D corner = isHorizontal ? new Point2D.Double(next.getX(), pin.getY()) : new Point2D.Double(pin.getX(), next.getY());
+            if (corner.distance(next) >= STRAIGHTNESS && corner.distance(pin) >= STRAIGHTNESS)
+            {
+                points.add(isStart ? 1 : points.size() - 1, corner);
+            }
+            return;
+        }
+        points.set(nextIndex, isHorizontal ? new Point2D.Double(next.getX(), pin.getY()) : new Point2D.Double(pin.getX(), next.getY()));
     }
 
     /**
@@ -862,6 +1034,14 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
 
             Point2D[] bentStylePointsAsArray = bentStylePoints.toArray(new Point2D[bentStylePoints.size()]);
             return keepOffAdaptedEdges(getBentStyle().getPath(bentStylePointsAsArray), startingPoint);
+        }
+
+        // A wire between pins: it leaves each pin along its leg
+        Direction startOutwards = getStartNode().getConnectionDirection(this);
+        Direction endOutwards = getEndNode().getConnectionDirection(this);
+        if (startOutwards != null || endOutwards != null)
+        {
+            return getPinRoute(startingPoint, startOutwards, endingPoint, endOutwards);
         }
 
         // User choice based path

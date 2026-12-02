@@ -1,0 +1,133 @@
+# Amplificateur, portes logiques et circuits intégrés. Chaque * est
+# une broche : les liens ne s'attachent que là et gardent leur broche.
+bibliothèque: Circuits intégrés
+liens: broches
+# Les textes restent droits quand on fait pivoter ces composants.
+textes: droits
+
+=== Ampli-op ===
+taille: 60 x 40
+  +
+  |\
+  | \
+  |  \
+*-+"−"\
+  |    \
+  |     \
+  |      \
+  |       +-*
+  |      /
+  |     /
+  |    /
+*-+"+"/
+  |  /
+  | /
+  |/
+  +
+       [ nom ]
+
+=== Porte ET ===
+taille: 60 x 40
+arrondi: 20
+    +--------------.
+    |              |
+*---+              |
+    |              |
+    |              +---*
+    |              |
+*---+              |
+    |              |
+    +--------------'
+        [ nom ]
+
+=== Porte OU ===
+taille: 60 x 40
+lissage: oui
+    +-----------.
+     )           \
+*----+            \
+     |             \
+     |              +---*
+     |             /
+*----+            /
+     )           /
+    +-----------'
+        [ nom ]
+
+=== Porte NON ===
+taille: 60 x 40
+ +
+ |\
+ | \
+ |  \
+ |   \
+ |    \
+ |     \  .-.
+ |      \ | |
+*+       +|O*
+ |      / | |
+ |     /  '-'
+ |    /
+ |   /
+ |  /
+ | /
+ |/
+ +
+      [ nom ]
+
+=== Porte NON-ET ===
+taille: 60 x 40
+arrondi: 18
+    +-------------.
+    |             |
+*---+             |
+    |             |.---.
+    |             ||O  *
+    |             |'---'
+*---+             |
+    |             |
+    +-------------'
+        [ nom ]
+
+=== Porte OU exclusif ===
+taille: 60 x 40
+lissage: oui
+ \  +-----------.
+  )  )           \
+*-+--+            \
+  |  |             \
+  |  |              +---*
+  |  |             /
+*-+--+            /
+  )  )           /
+ /  +-----------'
+        [ nom ]
+
+=== Circuit 8 broches ===
+taille: 60 x 50
+  +--. .--+
+  |:  '   |
+*-+"1" "8"+-*
+  |       |
+*-+"2" "7"+-*
+  |       |
+*-+"3" "6"+-*
+  |       |
+*-+"4" "5"+-*
+  |       |
+  +-------+
+     [nom]
+
+=== NE555 ===
+taille: 100 x 50
+     +---------. .---------+
+ "1" |:         '          | "8"
+*----+"GND"           "VCC"+----*
+ "2" |                     | "7"
+*----+"TRIG"          "DIS"+----*
+ "3" |        [nom]        | "6"
+*----+"OUT"           "THR"+----*
+ "4" |                     | "5"
+*----+"RESET"          "CV"+----*
+     |                     |
+     +---------------------+
