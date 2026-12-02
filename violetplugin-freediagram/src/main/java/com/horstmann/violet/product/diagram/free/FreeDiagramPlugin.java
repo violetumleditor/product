@@ -43,16 +43,13 @@ public class FreeDiagramPlugin implements IDiagramPlugin
         return List.of();
     }
 
+    /**
+     * New kind of diagram: shown as a preview in File &gt; New
+     */
     @Override
-    public String getFileExtension()
+    public boolean isPreview()
     {
-        return getResourceBundle().getString("files.free.extension");
-    }
-
-    @Override
-    public String getFileExtensionName()
-    {
-        return getResourceBundle().getString("files.free.name");
+        return true;
     }
 
     @Override

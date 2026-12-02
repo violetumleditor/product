@@ -280,6 +280,8 @@ public class AddEdgeBehavior extends AbstractEditorPartBehavior
                 {
                     newEdge.incrementRevision();
                     isAdded = true;
+                    // The diagram completes what the new edge means (database: foreign key, junction table), in the same undo step
+                    graph.completeNewEdge(newEdge);
                 }
             }
             finally

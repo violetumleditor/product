@@ -80,7 +80,27 @@
 		</dependency>
 		<dependency>
 			<groupId>com.horstmann.violet</groupId>
+			<artifactId>violetplugin-electricaldiagram</artifactId>
+			<version>${applicationVersion}</version>
+		</dependency>
+		<dependency>
+			<groupId>com.horstmann.violet</groupId>
 			<artifactId>violetplugin-electronicdiagram</artifactId>
+			<version>${applicationVersion}</version>
+		</dependency>
+		<dependency>
+			<groupId>com.horstmann.violet</groupId>
+			<artifactId>violetplugin-datadiagram</artifactId>
+			<version>${applicationVersion}</version>
+		</dependency>
+		<dependency>
+			<groupId>com.horstmann.violet</groupId>
+			<artifactId>violetplugin-orgchartdiagram</artifactId>
+			<version>${applicationVersion}</version>
+		</dependency>
+		<dependency>
+			<groupId>com.horstmann.violet</groupId>
+			<artifactId>violetplugin-floorplandiagram</artifactId>
 			<version>${applicationVersion}</version>
 		</dependency>
 		<dependency>

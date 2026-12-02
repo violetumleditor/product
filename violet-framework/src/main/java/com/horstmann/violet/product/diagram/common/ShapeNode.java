@@ -36,6 +36,7 @@ import com.horstmann.violet.product.diagram.abstracts.node.IResizableNode;
 import com.horstmann.violet.product.diagram.abstracts.node.IRotatableNode;
 import com.horstmann.violet.product.diagram.abstracts.node.RectangularNode;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
+import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
 
 /**
  * The node of the diagrams of shapes (free diagram, electronic schematic...): it draws whatever shape it is given, read from an
@@ -221,13 +222,13 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
         Shape outline = toGraph.createTransformedShape(aGeometry.getOutline());
         if (aShape.isPoint())
         {
-            g2.setColor(getBorderColor());
+            g2.setColor(getLineColor(aShape));
             g2.fill(outline);
         }
         else
         {
             Color background = getBackgroundColor();
-            Color line = getBorderColor();
+            Color line = getLineColor(aShape);
             g2.setColor(background);
             g2.fill(outline);
             List<Area> fills = aGeometry.getFills();
@@ -262,6 +263,20 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
             drawText(g2, labels.get(i), labelAreas.get(i), toGraph, aShape.isUprightText());
         }
         g2.setColor(oldColor);
+    }
+
+    /**
+     * @return the color of the lines: the border color, but the default color of the links while no color was chosen for a shape
+     *         of a library saying so ("couleur: liens"), so that the components of a schematic look like its wires
+     */
+    private Color getLineColor(ShapeDefinition aShape)
+    {
+        Color border = getBorderColor();
+        if (aShape.isLinkColored() && ColorChoice.DEFAULT.getBorderColor().equals(border))
+        {
+            return ColorChoice.DEFAULT_EDGE_COLOR;
+        }
+        return border;
     }
 
     /**
@@ -892,11 +907,55 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
             return;
         }
         ShapeGeometry after = getGeometry();
+        if (after == null || after.getPins().isEmpty())
+        {
+            return;
+        }
+        List<ShapeDefinition.Pin> pinsBefore = before.getShape().getPins();
+        List<ShapeDefinition.Pin> pinsAfter = after.getShape().getPins();
         AffineTransform toGraph = getToGraph();
         for (Map.Entry<IEdge, Integer> anEntry : pins.entrySet())
         {
-            setEndLocation(anEntry.getKey(), toGraph.transform(after.getPins().get(anEntry.getValue()).location(), null));
+            int index = getSamePin(pinsBefore.get(anEntry.getValue()), pinsAfter, anEntry.getValue());
+            setEndLocation(anEntry.getKey(), toGraph.transform(after.getPins().get(index).location(), null));
         }
+    }
+
+    /**
+     * @param pin a pin of the drawing before a change
+     * @param pinsAfter the pins of the drawing after it
+     * @param index the number of the pin before
+     * @return the same pin after the change: the one at the same place in the drawing (a drawing made again with more ports
+     *         numbers them otherwise), else the one with the same number, else the last one
+     */
+    private int getSamePin(ShapeDefinition.Pin pin, List<ShapeDefinition.Pin> pinsAfter, int index)
+    {
+        if (pinsAfter.size() == getGeometry().getPins().size())
+        {
+            for (int i = 0; i < pinsAfter.size(); i++)
+            {
+                if (pinsAfter.get(i).column() == pin.column() && pinsAfter.get(i).row() == pin.row())
+                {
+                    return i;
+                }
+            }
+        }
+        return Math.min(index, getGeometry().getPins().size() - 1);
+    }
+
+    /**
+     * Replaces the drawing of this node and its size, for the nodes that draw themselves from their properties (equipment of a
+     * rack whose height or number of ports changes): each link keeps its pin, by its number
+     *
+     * @param newDefinition the shape as a library of one shape
+     * @param size the size of the node before it turns
+     */
+    protected void replaceDrawing(String newDefinition, Rectangle2D size)
+    {
+        keepLinksOnPins(() -> {
+            this.definition = newDefinition;
+            super.setPreferredSize(size);
+        });
     }
 
     /**

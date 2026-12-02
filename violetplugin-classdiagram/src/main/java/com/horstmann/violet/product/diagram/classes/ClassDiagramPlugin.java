@@ -50,19 +50,7 @@ public class ClassDiagramPlugin implements IDiagramPlugin, Violet016FileFilterEx
     @Override
     public List<String> getPath()
     {
-        return List.of("1.UML", this.rs.getString("menu.class_diagram.category"));
-    }
-
-    @Override
-    public String getFileExtension()
-    {
-        return this.rs.getString("files.class.extension");
-    }
-
-    @Override
-    public String getFileExtensionName()
-    {
-        return this.rs.getString("files.class.name");
+        return List.of(this.rs.getString("menu.class_diagram.category"), this.rs.getString("menu.class_diagram.subcategory"));
     }
 
     @Override

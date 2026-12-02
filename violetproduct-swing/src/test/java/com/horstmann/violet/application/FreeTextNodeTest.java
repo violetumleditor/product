@@ -105,14 +105,15 @@ class FreeTextNodeTest
     }
 
     @Test
-    void shouldOnlyExposeItsTextAndItsAngleInThePropertySheet() throws IntrospectionException
+    void shouldOnlyExposeItsTextInThePropertySheet() throws IntrospectionException
     {
         List<String> names = new ArrayList<String>();
         for (PropertyDescriptor aDescriptor : Introspector.getBeanInfo(FreeTextNode.class).getPropertyDescriptors())
         {
             names.add(aDescriptor.getName());
         }
-        assertEquals(Set.of("text", "rotation"), new HashSet<String>(names));
+        // The angle is set by the handle only
+        assertEquals(Set.of("text"), new HashSet<String>(names));
     }
 
     @Test

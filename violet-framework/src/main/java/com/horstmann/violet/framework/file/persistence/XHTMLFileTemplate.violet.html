@@ -382,21 +382,45 @@
 	var ONLINE_TRANSFER_PREFIX = "violet-import-v1:";
 	var THEME_KEY = "violet.diagramFile.theme";
 
-	// Notation (as in File > New) and type of each diagram, by file extension
+	// Notation and type of each diagram, by the root element of its content, which names its graph class: every diagram
+	// file ends with ".violet.html", whatever its type
 	var DIAGRAM_TYPES = {
-		"class": { notation: "UML", name: "Class diagram" },
-		"seq": { notation: "UML", name: "Sequence diagram" },
-		"activity": { notation: "UML", name: "Activity diagram" },
-		"state": { notation: "UML", name: "State diagram" },
-		"object": { notation: "UML", name: "Object diagram" },
-		"ucase": { notation: "UML", name: "Use case diagram" },
-		"bpmn": { notation: "BPMN", name: "Process diagram" },
-		"free": { notation: "Free", name: "Free diagram" },
-		"infra": { notation: "IT", name: "Infrastructure diagram" },
-		"mockup": { notation: "IT", name: "Screen mockup" },
-		"flowchart": { notation: "IT", name: "Flowchart" },
-		"electronic": { notation: "Electronics", name: "Electronic schematic" }
+		"classDiagramGraph": { notation: "UML", name: "Class diagram" },
+		"sequenceDiagramGraph": { notation: "UML", name: "Sequence diagram" },
+		"activityDiagramGraph": { notation: "UML", name: "Activity diagram" },
+		"stateDiagramGraph": { notation: "UML", name: "State diagram" },
+		"objectDiagramGraph": { notation: "UML", name: "Object diagram" },
+		"useCaseDiagramGraph": { notation: "UML", name: "Use case diagram" },
+		"dataDiagramGraph": { notation: "ERD", name: "Database diagram" },
+		"infrastructureDiagramGraph": { notation: "IT", name: "IT & network architecture" },
+		"mockupDiagramGraph": { notation: "UI", name: "Interface mockup" },
+		"flowchartDiagramGraph": { notation: "Flowchart", name: "Flowchart" },
+		"processDiagramGraph": { notation: "BPMN", name: "Business process" },
+		"orgChartDiagramGraph": { notation: "Org", name: "Organization chart" },
+		"floorPlanDiagramGraph": { notation: "Plan", name: "Building plan" },
+		"electricalDiagramGraph": { notation: "Electrical", name: "Electrical schematic" },
+		"electronicDiagramGraph": { notation: "Electronics", name: "Electronic schematic" },
+		"freeDiagramGraph": { notation: "Free", name: "Blank diagram" }
 	};
+
+	// Types older versions put in the file name ("orders.class.violet.html"), left out of the name shown
+	var FORMER_TYPE_SUFFIXES = ["class", "seq", "activity", "state", "object", "ucase", "bpmn", "free", "infra", "mockup",
+		"flowchart", "electronic"];
+
+	// The XML content of the diagram, without the CDATA markers HTML5 leaves in a script's text
+	function getXmlContent() {
+		var xmlContent = (document.getElementById("content").textContent || "").trim();
+		if (xmlContent.startsWith("<![CDATA[") && xmlContent.endsWith("]]>")) {
+			xmlContent = xmlContent.slice(9, -3).trim();
+		}
+		return xmlContent;
+	}
+
+	// The type of the diagram, told by the root element of its content, or null if unknown
+	function getDiagramType() {
+		var match = /^(?:<\?xml[^>]*\?>\s*)?<([A-Za-z_][\w.\-]*)/.exec(getXmlContent());
+		return match && DIAGRAM_TYPES.hasOwnProperty(match[1]) ? DIAGRAM_TYPES[match[1]] : null;
+	}
 
 	function getSuggestedFilename() {
 		try {
@@ -423,16 +447,10 @@
 	}
 
 	function openInOnlineEditor() {
-		// In HTML5, <script> CDATA sections expose the literal <![CDATA[ ... ]]> markers
-		// in textContent — strip them so the receiver gets clean XML.
-		var xmlContent = (document.getElementById("content").textContent || "").trim();
-		if (xmlContent.startsWith("<![CDATA[") && xmlContent.endsWith("]]>")) {
-			xmlContent = xmlContent.slice(9, -3).trim();
-		}
 		var payload = {
 			filename: getSuggestedFilename(),
 			sourceVersion: APP_VERSION,
-			xmlContent: xmlContent,
+			xmlContent: getXmlContent(),
 			htmlContent: document.documentElement.outerHTML
 		};
 		var message = { type: ONLINE_TRANSFER_PREFIX, payload: payload };
@@ -478,16 +496,15 @@
 		return false;
 	}
 
-	// Title and diagram type from the file name, download button with the Violet version that saved the file
+	// Title from the file name, diagram type from the content, download button with the Violet version that saved the file
 	function showFileIdentity() {
 		// Page title as in the online editor: "Violet - " and the file name, "Violet" alone when the page has none
 		var fullFilename = getSuggestedFilename();
 		document.title = fullFilename === "diagram.violet.html" ? "Violet" : "Violet - " + fullFilename;
 		var filename = fullFilename.replace(/\.violet\.html$/i, "").replace(/\.html$/i, "");
-		var type = null;
+		var type = getDiagramType();
 		var dot = filename.lastIndexOf(".");
-		if (dot > 0 && DIAGRAM_TYPES[filename.substring(dot + 1).toLowerCase()]) {
-			type = DIAGRAM_TYPES[filename.substring(dot + 1).toLowerCase()];
+		if (type && dot > 0 && FORMER_TYPE_SUFFIXES.indexOf(filename.substring(dot + 1).toLowerCase()) >= 0) {
 			filename = filename.substring(0, dot);
 		}
 		if (!filename || filename === "diagram") {

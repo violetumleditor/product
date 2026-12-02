@@ -2,7 +2,10 @@ package com.horstmann.violet.workspace.editorpart.behavior;
 
 import java.awt.geom.Point2D;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 import javax.swing.undo.AbstractUndoableEdit;
 import javax.swing.undo.CannotRedoException;
@@ -13,6 +16,7 @@ import javax.swing.undo.UndoableEdit;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
+import com.horstmann.violet.product.diagram.abstracts.node.IUndoableStateNode;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
 
 /**
@@ -43,6 +47,11 @@ public class UndoRedoOnAddBehavior extends AbstractEditorPartBehavior
      * Keeps all the edges attached to the graph before the add action
      */
     private List<IEdge> edgesOnGraphBeforeAdd = new ArrayList<IEdge>();
+
+    /**
+     * Keeps the state of the nodes that may change as a side effect of the add action (see {@link IUndoableStateNode})
+     */
+    private Map<IUndoableStateNode, Object> statesBeforeAdd = new HashMap<IUndoableStateNode, Object>();
     
 
 
@@ -67,6 +76,7 @@ public class UndoRedoOnAddBehavior extends AbstractEditorPartBehavior
         this.edgesOnGraphBeforeAdd.clear();
         this.nodesOnGraphBeforeAdd.addAll(this.editorPart.getGraph().getAllNodes());
         this.edgesOnGraphBeforeAdd.addAll(this.editorPart.getGraph().getAllEdges());
+        rememberStates();
     }
 
     @Override
@@ -82,12 +92,25 @@ public class UndoRedoOnAddBehavior extends AbstractEditorPartBehavior
         this.edgesOnGraphBeforeAdd.clear();
         this.nodesOnGraphBeforeAdd.addAll(this.editorPart.getGraph().getAllNodes());
         this.edgesOnGraphBeforeAdd.addAll(this.editorPart.getGraph().getAllEdges());
+        rememberStates();
     }
     
     @Override
     public void afterAddingEdgeAtPoints(final IEdge edge, final Point2D startPoint, final Point2D endPoint)
     {
         recordChanges();
+    }
+
+    private void rememberStates()
+    {
+        this.statesBeforeAdd.clear();
+        for (INode aNode : this.nodesOnGraphBeforeAdd)
+        {
+            if (aNode instanceof IUndoableStateNode)
+            {
+                this.statesBeforeAdd.put((IUndoableStateNode) aNode, ((IUndoableStateNode) aNode).getUndoState());
+            }
+        }
     }
 
     /**
@@ -104,16 +127,31 @@ public class UndoRedoOnAddBehavior extends AbstractEditorPartBehavior
         edgesReallyAdded.removeAll(this.edgesOnGraphBeforeAdd);
         List<IEdge> edgesReallyRemoved = new ArrayList<IEdge>(this.edgesOnGraphBeforeAdd);
         edgesReallyRemoved.removeAll(edgesOnGraphAfterAction);
+        Map<IUndoableStateNode, Object[]> changedStates = new HashMap<IUndoableStateNode, Object[]>();
+        for (Map.Entry<IUndoableStateNode, Object> anEntry : this.statesBeforeAdd.entrySet())
+        {
+            Object after = anEntry.getKey().getUndoState();
+            if (!Objects.equals(anEntry.getValue(), after))
+            {
+                changedStates.put(anEntry.getKey(), new Object[] { anEntry.getValue(), after });
+            }
+        }
         this.nodesOnGraphBeforeAdd.clear();
         this.edgesOnGraphBeforeAdd.clear();
-        if (nodesReallyAdded.isEmpty() && edgesReallyAdded.isEmpty() && edgesReallyRemoved.isEmpty())
+        this.statesBeforeAdd.clear();
+        if (nodesReallyAdded.isEmpty() && edgesReallyAdded.isEmpty() && edgesReallyRemoved.isEmpty() && changedStates.isEmpty())
         {
             return;
         }
 
         this.compoundBehavior.startHistoryCapture();
         CompoundEdit capturedEdit = this.compoundBehavior.getCurrentCapturedEdit();
-        // Undone in the reverse order: the added elements go first, then the removed edges come back
+        // Undone in the reverse order: the added elements go first, then the removed edges come back, then the states of the
+        // nodes changed by the addition (a foreign key column) are put back
+        for (Map.Entry<IUndoableStateNode, Object[]> anEntry : changedStates.entrySet())
+        {
+            capturedEdit.addEdit(createStateEdit(anEntry.getKey(), anEntry.getValue()[0], anEntry.getValue()[1]));
+        }
         for (IEdge anEdge : edgesReallyRemoved)
         {
             capturedEdit.addEdit(createEdgeEdit(anEdge, false));
@@ -127,6 +165,26 @@ public class UndoRedoOnAddBehavior extends AbstractEditorPartBehavior
             capturedEdit.addEdit(createEdgeEdit(anEdge, true));
         }
         this.compoundBehavior.stopHistoryCapture();
+    }
+
+    private UndoableEdit createStateEdit(final IUndoableStateNode node, final Object before, final Object after)
+    {
+        return new AbstractUndoableEdit()
+        {
+            @Override
+            public void undo() throws CannotUndoException
+            {
+                node.setUndoState(before);
+                super.undo();
+            }
+
+            @Override
+            public void redo() throws CannotRedoException
+            {
+                super.redo();
+                node.setUndoState(after);
+            }
+        };
     }
 
     private UndoableEdit createAddedNodeEdit(final INode node)

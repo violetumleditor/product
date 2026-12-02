@@ -67,6 +67,19 @@ public interface IGraph
     }
 
     /**
+     * Completes what an edge the user just created means: called by the gestures that create an edge (link tool, link handle,
+     * link drawn from a pin, dropped link tool, moved end), once connected and still inside their adding events, so that the
+     * whole is one undo step; never by {@link #connect}, which undo, paste and loading call too. Nothing by default; a database
+     * diagram adds a foreign key column, or a junction table. What it changes must be nodes or edges added, or the state of
+     * nodes implementing {@code IUndoableStateNode}.
+     *
+     * @param edge the edge just connected
+     */
+    public default void completeNewEdge(IEdge edge)
+    {
+    }
+
+    /**
      * Tells, without changing anything, whether an edge of the same kind as the given one may leave this node, whatever node it
      * reaches: a link tool dropped on a node starts a link from it only if so.
      *

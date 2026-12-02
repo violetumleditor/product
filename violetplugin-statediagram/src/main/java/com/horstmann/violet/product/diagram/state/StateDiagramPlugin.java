@@ -46,19 +46,7 @@ public class StateDiagramPlugin implements IDiagramPlugin, Violet016FileFilterEx
     @Override
     public List<String> getPath()
     {
-        return List.of("1.UML", this.rs.getString("menu.state_diagram.category"));
-    }
-
-    @Override
-    public String getFileExtension()
-    {
-        return this.rs.getString("files.state.extension");
-    }
-
-    @Override
-    public String getFileExtensionName()
-    {
-        return this.rs.getString("files.state.name");
+        return List.of(this.rs.getString("menu.state_diagram.category"), this.rs.getString("menu.state_diagram.subcategory"));
     }
 
     @Override

@@ -9,6 +9,8 @@ bibliothèque: Composants passifs
 liens: broches
 # Les textes restent droits quand on fait pivoter ces composants.
 textes: droits
+# Sans couleur choisie, les traits prennent celle des liens (gris foncé).
+couleur: liens
 
 === Résistance ===
 taille: 60 x 20

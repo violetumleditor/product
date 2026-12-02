@@ -8,7 +8,7 @@ import com.horstmann.violet.framework.plugin.IDiagramPlugin;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 
 /**
- * Describes the infrastructure diagram: servers, workstations and network equipment, drawn in ASCII in the libraries of this plugin
+ * Describes the IT &amp; network architecture diagram: servers, workstations, network equipment, racks, cloud services and application components, drawn in ASCII in the libraries of this plugin
  */
 public class InfrastructureDiagramPlugin implements IDiagramPlugin
 {
@@ -16,7 +16,7 @@ public class InfrastructureDiagramPlugin implements IDiagramPlugin
     @Override
     public String getDescription()
     {
-        return "Infrastructure diagram: servers, workstations and network equipment";
+        return "IT & network architecture: servers, network, datacenter racks, cloud and applications";
     }
 
     @Override
@@ -43,16 +43,13 @@ public class InfrastructureDiagramPlugin implements IDiagramPlugin
         return List.of(getResourceBundle().getString("menu.infrastructure_diagram.category"));
     }
 
+    /**
+     * New kind of diagram: shown as a preview in File &gt; New
+     */
     @Override
-    public String getFileExtension()
+    public boolean isPreview()
     {
-        return getResourceBundle().getString("files.infrastructure.extension");
-    }
-
-    @Override
-    public String getFileExtensionName()
-    {
-        return getResourceBundle().getString("files.infrastructure.name");
+        return true;
     }
 
     @Override

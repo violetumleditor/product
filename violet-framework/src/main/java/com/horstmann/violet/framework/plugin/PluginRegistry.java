@@ -41,6 +41,24 @@ public class PluginRegistry
         return this.diagramPlugins;
     }
 
+    /**
+     * @param rootElementName the root element of a diagram file's content, which names its graph class ("classDiagramGraph")
+     * @return the plugin of that diagram type, or null if none has this graph class
+     */
+    public IDiagramPlugin findDiagramPlugin(String rootElementName)
+    {
+        for (IDiagramPlugin aPlugin : this.diagramPlugins)
+        {
+            String simpleName = aPlugin.getGraphClass().getSimpleName();
+            String elementName = Character.toLowerCase(simpleName.charAt(0)) + simpleName.substring(1);
+            if (elementName.equals(rootElementName))
+            {
+                return aPlugin;
+            }
+        }
+        return null;
+    }
+
     /** diagram plugins */
     private List<IDiagramPlugin> diagramPlugins = new ArrayList<IDiagramPlugin>();
 

@@ -12,7 +12,7 @@ import com.horstmann.violet.product.diagram.common.GenericEdge;
 import com.horstmann.violet.product.diagram.common.ShapeNode;
 
 /**
- * An electronic schematic: components linked by their pins, drawn in ASCII in the library files below (see {@link ShapeNode}), linked by the generic edges
+ * An electronic schematic: components linked by their pins (drawn in the color of the links while no color is chosen), drawn in ASCII in the library files below (see {@link ShapeNode}), linked by the generic edges
  */
 public class ElectronicDiagramGraph extends AbstractGraph
 {

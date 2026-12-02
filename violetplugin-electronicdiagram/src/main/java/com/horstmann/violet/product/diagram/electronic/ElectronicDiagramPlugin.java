@@ -43,16 +43,13 @@ public class ElectronicDiagramPlugin implements IDiagramPlugin
         return List.of(getResourceBundle().getString("menu.electronic_diagram.category"));
     }
 
+    /**
+     * New kind of diagram: shown as a preview in File &gt; New
+     */
     @Override
-    public String getFileExtension()
+    public boolean isPreview()
     {
-        return getResourceBundle().getString("files.electronic.extension");
-    }
-
-    @Override
-    public String getFileExtensionName()
-    {
-        return getResourceBundle().getString("files.electronic.name");
+        return true;
     }
 
     @Override

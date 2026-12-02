@@ -46,19 +46,7 @@ public class SequenceDiagramPlugin implements IDiagramPlugin, Violet016FileFilte
     @Override
     public List<String> getPath()
     {
-        return List.of("1.UML", this.rs.getString("menu.sequence_diagram.category"));
-    }
-
-    @Override
-    public String getFileExtension()
-    {
-        return this.rs.getString("files.seq.extension");
-    }
-
-    @Override
-    public String getFileExtensionName()
-    {
-        return this.rs.getString("files.seq.name");
+        return List.of(this.rs.getString("menu.sequence_diagram.category"), this.rs.getString("menu.sequence_diagram.subcategory"));
     }
 
     @Override

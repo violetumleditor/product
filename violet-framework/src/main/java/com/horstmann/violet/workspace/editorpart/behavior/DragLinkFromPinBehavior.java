@@ -229,6 +229,8 @@ public class DragLinkFromPinBehavior extends AbstractEditorPartBehavior
             if (isAdded)
             {
                 newEdge.incrementRevision();
+                // The diagram completes what the new edge means (database: foreign key, junction table), in the same undo step
+                this.graph.completeNewEdge(newEdge);
             }
         }
         finally

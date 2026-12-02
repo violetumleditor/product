@@ -1,0 +1,110 @@
+# Services cloud génériques (aucun fournisseur en particulier),
+# dessinés comme des icônes : le nom s'écrit sous l'icône.
+# Sans * sur le dessin, un lien s'attache n'importe où sur le bord.
+# Un N dans un tracé fermé en fait un nuage d'arcs de cercle.
+#   :  teinte claire     %  teinte moyenne    @  plein
+#   #  case pleine       o  point             > < ^ v  pointes de flèche
+bibliothèque: Cloud
+
+=== Nuage ===
+taille: 100 x 60
++--------------------+
+|: N                 |
+|                    |
+|                    |
++--------------------+
+       [   nom   ]
+
+=== Région ===
+# Une région ou un compte cloud : passe derrière ce qu'il contient et
+# l'emporte quand on le déplace.
+taille: 360 x 240
+pas: 6 x 10
+fond: oui
+~ ...........................................
+= .-----------------------------------------.
+= | [<nom                       ]           |
+  |                                         |
+  |                                         |
+  |                                         |
+  '-----------------------------------------'
+
+=== Instance ===
+taille: 50 x 50
+       |   |   |   |
+    .--+---+---+---+--.
+ ---+:                +---
+    |   +---------+   |
+ ---+   |%        |   +---
+    |   |         |   |
+ ---+   +---------+   +---
+    |                 |
+    '--+---+---+---+--'
+       |   |   |   |
+         [  nom  ]
+
+=== Stockage objet ===
+taille: 46 x 46
++----------------------+
+ \:                   /
+  +------------------+
+   \                /
+    \              /
+     \            /
+      +----------+
+       [  nom   ]
+
+=== Base de données managée ===
+taille: 46 x 50
+lissage: oui
+  .-----------.
+ / %           \
++               +
+|\             /|
+| '-----------' |
+|               |
+|    "SQL"      |
+|               |
++               +
+ \             /
+  '-----------'
+     [ nom  ]
+
+=== CDN ===
+taille: 50 x 40
+.--------------------.
+|:                   |
+|                    |
+|       "CDN"        |
+|                    |
+|                    |
+'--------------------'
+      [  nom  ]
+
+=== DNS ===
+taille: 50 x 40
+.--------------------.
+|:                   |
+|                    |
+|       "DNS"        |
+|                    |
+|                    |
+'--------------------'
+      [  nom  ]
+
+=== Supervision ===
+taille: 56 x 46
+.--------------------------.
+|:                         |
+| +----------------------+ |
+| |%              +      | |
+| |        +     / \     | |
+| |   +   / \   /   +--  | |
+| |  / \ /   \ /         | |
+| |-+   +     +          | |
+| +----------------------+ |
+'------------+-------------'
+             |
+         .---+---.
+         '-------'
+          [  nom  ]

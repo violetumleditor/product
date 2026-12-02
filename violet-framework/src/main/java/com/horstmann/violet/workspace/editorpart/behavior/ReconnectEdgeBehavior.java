@@ -279,6 +279,8 @@ public class ReconnectEdgeBehavior extends AbstractEditorPartBehavior
             {
                 newEdge.incrementRevision();
                 this.graph.removeEdge(formerEdge);
+                // The diagram completes what the new edge means (database: foreign key, junction table), in the same undo step
+                this.graph.completeNewEdge(newEdge);
                 isReplaced = true;
             }
         }

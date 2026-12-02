@@ -397,7 +397,7 @@ class GettingStartedScenes extends JComponent
     // ------------------------------------------------------------------ Steps
 
     /**
-     * Step 1: File > New > BPMN > Process diagram, then the new diagram with its tools
+     * Step 1: File > New > Process &amp; Organization > Business process (BPMN), then the new diagram with its tools
      */
     private void drawCreateScene(Graphics2D g, double time)
     {
@@ -461,16 +461,17 @@ class GettingStartedScenes extends JComponent
         {
                 { getString("scene.menu.new"), getString("scene.menu.open"), getString("scene.menu.close"),
                         getString("scene.menu.save") },
-                { getString("scene.menu.uml"), getString("scene.menu.bpmn") },
-                { getString("scene.menu.processdiagram") }
+                { getString("scene.menu.blank"), getString("scene.menu.software"), getString("scene.menu.process"),
+                        getString("scene.menu.plans") },
+                { getString("scene.menu.flowchart"), getString("scene.menu.processdiagram"), getString("scene.menu.orgchart") }
         };
         boolean[][] isSubmenu =
         {
-                { true, false, false, false }, { true, true }, { false }
+                { true, false, false, false }, { false, true, true, true }, { false, false, false }
         };
         int[] chosenItem =
         {
-                0, 1, 0
+                0, 2, 1
         };
         double[] opening =
         {

@@ -4,11 +4,10 @@ import java.beans.IntrospectionException;
 import java.beans.PropertyDescriptor;
 import java.beans.SimpleBeanInfo;
 
-import com.horstmann.violet.framework.propertyeditor.customeditor.RotationEditor;
-
 /**
- * Properties of a shape in its dialog: its text zones (only those its shape has, titled with their names: see
- * {@link ShapeNode#isPropertyShown(String)}), then its angle
+ * Properties of a shape in its dialog: its text zones only (those its shape has, titled with their names: see
+ * {@link ShapeNode#isPropertyShown(String)}). A shape is turned by its handle only (user's choice: an angle in the dialog was
+ * of no use)
  */
 public class ShapeNodeBeanInfo extends SimpleBeanInfo
 {
@@ -22,8 +21,7 @@ public class ShapeNodeBeanInfo extends SimpleBeanInfo
                     getDescriptor("text", 0),
                     getDescriptor("text2", 1),
                     getDescriptor("text3", 2),
-                    getDescriptor("text4", 3),
-                    getRotationDescriptor()
+                    getDescriptor("text4", 3)
             };
         }
         catch (IntrospectionException exception)
@@ -37,13 +35,5 @@ public class ShapeNodeBeanInfo extends SimpleBeanInfo
         PropertyDescriptor descriptor = new PropertyDescriptor(name, ShapeNode.class);
         descriptor.setValue("priority", priority);
         return descriptor;
-    }
-
-    private PropertyDescriptor getRotationDescriptor() throws IntrospectionException
-    {
-        PropertyDescriptor rotation = new PropertyDescriptor("rotation", ShapeNode.class);
-        rotation.setPropertyEditorClass(RotationEditor.class);
-        rotation.setValue("priority", 10);
-        return rotation;
     }
 }

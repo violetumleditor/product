@@ -1,0 +1,60 @@
+package com.horstmann.violet.product.diagram.infrastructure.datacenter;
+
+import java.awt.Component;
+import java.awt.FlowLayout;
+import java.beans.PropertyEditorSupport;
+
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JSpinner;
+import javax.swing.SpinnerNumberModel;
+
+/**
+ * Edits a whole number of a piece of equipment (height in units, number of ports) with a spinner between bounds
+ */
+public abstract class CountEditor extends PropertyEditorSupport
+{
+    /**
+     * @param minimum lowest value
+     * @param maximum highest value
+     * @param suffix shown after the spinner (" U"), or empty
+     */
+    protected CountEditor(int minimum, int maximum, String suffix)
+    {
+        this.minimum = minimum;
+        this.maximum = maximum;
+        this.suffix = suffix;
+    }
+
+    @Override
+    public boolean supportsCustomEditor()
+    {
+        return true;
+    }
+
+    @Override
+    public Component getCustomEditor()
+    {
+        Object value = getValue();
+        int count = value instanceof Number ? ((Number) value).intValue() : this.minimum;
+        count = Math.max(this.minimum, Math.min(this.maximum, count));
+        JSpinner spinner = new JSpinner(new SpinnerNumberModel(count, this.minimum, this.maximum, 1));
+        ((JSpinner.DefaultEditor) spinner.getEditor()).getTextField().setColumns(4);
+        spinner.addChangeListener(e -> setValue(Integer.valueOf(((Number) spinner.getValue()).intValue())));
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        panel.setOpaque(false);
+        panel.add(spinner);
+        if (!this.suffix.isEmpty())
+        {
+            panel.add(new JLabel(this.suffix));
+        }
+        return panel;
+    }
+
+    private final int minimum;
+
+    private final int maximum;
+
+    private final String suffix;
+
+}

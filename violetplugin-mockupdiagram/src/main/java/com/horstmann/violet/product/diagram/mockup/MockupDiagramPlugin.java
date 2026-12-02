@@ -43,16 +43,13 @@ public class MockupDiagramPlugin implements IDiagramPlugin
         return List.of(getResourceBundle().getString("menu.mockup_diagram.category"));
     }
 
+    /**
+     * New kind of diagram: shown as a preview in File &gt; New
+     */
     @Override
-    public String getFileExtension()
+    public boolean isPreview()
     {
-        return getResourceBundle().getString("files.mockup.extension");
-    }
-
-    @Override
-    public String getFileExtensionName()
-    {
-        return getResourceBundle().getString("files.mockup.name");
+        return true;
     }
 
     @Override

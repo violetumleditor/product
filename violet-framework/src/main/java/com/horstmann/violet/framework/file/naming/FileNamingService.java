@@ -21,22 +21,12 @@
 
 package com.horstmann.violet.framework.file.naming;
 
-import java.util.Collection;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.ManagedBean;
 import com.horstmann.violet.framework.injection.resources.ResourceBundleInjector;
 import com.horstmann.violet.framework.injection.resources.annotation.ResourceBundleBean;
-import com.horstmann.violet.framework.plugin.IDiagramPlugin;
-import com.horstmann.violet.framework.plugin.PluginRegistry;
-import com.horstmann.violet.product.diagram.abstracts.IGraph;
 
 /**
  * This file provides common file services
@@ -84,54 +74,20 @@ public class FileNamingService
 
 
     /**
-     * @return a map of extension filter per diagram type
-     */
-    private Map<Class<? extends IGraph>, ExtensionFilter> getExtensionFilters()
-    {
-        Map<Class<? extends IGraph>, ExtensionFilter> result = new LinkedHashMap<Class<? extends IGraph>, ExtensionFilter>();
-        List<IDiagramPlugin> diagramPlugins = this.pluginRegistry.getDiagramPlugins();
-        Collections.sort(diagramPlugins, new Comparator<IDiagramPlugin>() {
-            @Override
-            public int compare(IDiagramPlugin o1, IDiagramPlugin o2)
-            {
-                return o1.getFileExtensionName().compareToIgnoreCase(o2.getFileExtensionName());
-            }
-        });
-        for (IDiagramPlugin aPlugin : diagramPlugins) {
-            Class<? extends IGraph> graphClass = aPlugin.getGraphClass();
-            String name = aPlugin.getFileExtensionName();
-            String extension = aPlugin.getFileExtension();
-            ExtensionFilter fileFilter = new ExtensionFilter(name, extension);
-            result.put(graphClass, fileFilter);
-        }
-        ExtensionFilter defaultFileFilter = new ExtensionFilter(this.defaultFileFilterName, this.defaultFileExtension);
-        result.put(IGraph.class, defaultFileFilter);
-        return result;
-    }
-
-    /**
-     * @return all kind of extension file filters
+     * @return the filters of the diagram files: one, ".violet.html", whatever the type of the diagram, which its content tells
      */
     public ExtensionFilter[] getFileFilters()
     {
-        Map<Class<? extends IGraph>, ExtensionFilter> filters = getExtensionFilters();
-        Collection<ExtensionFilter> values = filters.values();
-        return (ExtensionFilter[]) values.toArray(new ExtensionFilter[values.size()]);
+        return new ExtensionFilter[] { getExtensionFilter() };
     }
 
     /**
-     * @param graph
-     * @return the file filter specific to a graph type
+     * @return the filter of the diagram files (".violet.html"), the same for every type of diagram: files saved by older versions
+     *         keep their type in their name ("orders.class.violet.html"), which is then only a part of the name
      */
-    public ExtensionFilter getExtensionFilter(IGraph graph)
+    public ExtensionFilter getExtensionFilter()
     {
-        Map<Class<? extends IGraph>, ExtensionFilter> filters = getExtensionFilters();
-        ExtensionFilter filter = filters.get(graph.getClass());
-        if (filter != null)
-        {
-            return filter;
-        }
-        return filters.get(IGraph.class);
+        return new ExtensionFilter(this.defaultFileFilterName, this.defaultFileExtension);
     }
 
     /**
@@ -155,9 +111,9 @@ public class FileNamingService
     }
 
     /**
-     * @param diagramFilename name of a diagram file (e.g. "orders.class.violet.html")
+     * @param diagramFilename name of a diagram file (e.g. "orders.violet.html")
      * @param exportFilter the filter of the exported format
-     * @return the name of the exported file, which only loses ".html" (e.g. "orders.class.violet.png"),
+     * @return the name of the exported file, which only loses ".html" (e.g. "orders.violet.png"),
      *         or null if the diagram has no name
      */
     public String getExportFilename(String diagramFilename, ExtensionFilter exportFilter)
@@ -166,7 +122,7 @@ public class FileNamingService
     }
 
     /**
-     * @param filename a diagram filename (e.g. "orders.class.violet.html")
+     * @param filename a diagram filename (e.g. "orders.violet.html")
      * @param diagramFilter the filter of the diagram type
      * @return the part of the name the user can change (e.g. "orders")
      */
@@ -183,7 +139,7 @@ public class FileNamingService
     /**
      * @param editedFilename a name typed by the user, with or without its extension
      * @param diagramFilter the filter of the diagram type
-     * @return the complete filename (e.g. "orders.class.violet.html"), or null if it can't be used as a name. Directories aren't
+     * @return the complete filename (e.g. "orders.violet.html"), or null if it can't be used as a name. Directories aren't
      *         accepted, nor characters refused by a filesystem or used to store the file in user preferences.
      */
     public String getFilenameFromEdition(String editedFilename, ExtensionFilter diagramFilter)
@@ -198,29 +154,21 @@ public class FileNamingService
 
     /**
      * @param filename name of a picked diagram file, maybe with the copy number a browser adds to a file downloaded again
-     *            ("orders.class.violet (2).html", "orders.class.violet(2).html")
-     * @return the name of the diagram file without that number ("orders.class.violet.html"), which tells the diagram by its
-     *         name and type, or null if the file doesn't end with the extension of a diagram type
+     *            ("orders.violet (2).html", "orders.violet(2).html")
+     * @return the name of the diagram file without that number ("orders.violet.html"), which tells the diagram by its name, or
+     *         null if the file doesn't end with the extension of the diagram files
      */
     public String getFilenameWithoutCopyNumber(String filename)
     {
-        for (IDiagramPlugin aPlugin : this.pluginRegistry.getDiagramPlugins())
-        {
-            String result = getFilenameWithoutCopyNumber(filename, aPlugin.getFileExtension());
-            if (result != null)
-            {
-                return result;
-            }
-        }
-        return null;
+        return getFilenameWithoutCopyNumber(filename, this.defaultFileExtension);
     }
 
     /**
      * @param filename name of a picked diagram file, maybe with the copy number a browser adds to a file downloaded again
-     * @param diagramExtension extension of a diagram type (".class.violet.html")
+     * @param diagramExtension extension of the diagram files (".violet.html")
      * @return the name of the file without that number, ending with the given extension, or null if the file doesn't have
      *         that extension. A copy number may follow any part of the extension but the last one (Chrome: before ".html"),
-     *         never the diagram name: "orders (2).class.violet.html" may be a name chosen by the user.
+     *         never the diagram name: "orders (2).violet.html" may be a name chosen by the user.
      */
     public String getFilenameWithoutCopyNumber(String filename, String diagramExtension)
     {
@@ -292,10 +240,6 @@ public class FileNamingService
     
     @ResourceBundleBean(key="files.global.extension")
     private String defaultFileExtension;
-
-    @InjectedBean
-    private PluginRegistry pluginRegistry;
-
 
 
 }

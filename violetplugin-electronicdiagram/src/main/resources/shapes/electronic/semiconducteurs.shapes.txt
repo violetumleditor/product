@@ -4,6 +4,8 @@ bibliothèque: Semi-conducteurs
 liens: broches
 # Les textes restent droits quand on fait pivoter ces composants.
 textes: droits
+# Sans couleur choisie, les traits prennent celle des liens (gris foncé).
+couleur: liens
 
 === Diode ===
 taille: 60 x 20

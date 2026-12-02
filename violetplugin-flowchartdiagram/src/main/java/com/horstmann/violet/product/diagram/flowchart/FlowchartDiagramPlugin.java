@@ -43,16 +43,13 @@ public class FlowchartDiagramPlugin implements IDiagramPlugin
         return List.of(getResourceBundle().getString("menu.flowchart_diagram.category"));
     }
 
+    /**
+     * New kind of diagram: shown as a preview in File &gt; New
+     */
     @Override
-    public String getFileExtension()
+    public boolean isPreview()
     {
-        return getResourceBundle().getString("files.flowchart.extension");
-    }
-
-    @Override
-    public String getFileExtensionName()
-    {
-        return getResourceBundle().getString("files.flowchart.name");
+        return true;
     }
 
     @Override

@@ -59,7 +59,7 @@ Other handy gestures: type on a selected element to rename it, use the arrow key
 Diagrams are HTML files
 =======================
 
-Violet saves every diagram as a single, self-contained **`.violet.html`** file (`.class.violet.html`, `.seq.violet.html`, `.activity.violet.html`, `.state.violet.html`, `.object.violet.html`, `.ucase.violet.html`, `.bpmn.violet.html`). Opened in any browser, with no plugin and no Violet installed, such a file is a small **diagram viewer**, which works offline, even from a local file:
+Violet saves every diagram as a single, self-contained **`.violet.html`** file, whatever its type (`orders.violet.html`): the type is written in the file itself, so a file can be renamed freely. (Older versions put the type in the name, `orders.class.violet.html`: such files open as before.) Opened in any browser, with no plugin and no Violet installed, such a file is a small **diagram viewer**, which works offline, even from a local file:
 
 + the diagram fills the window, on a dotted grid: drag to move it, zoom with the wheel, a pinch or the `+` / `-` keys, double-click (or press `0`) to fit it to the window;
 + a floating bar shows the file name and the kind of diagram, the zoom, a light/dark theme switch (the page follows the system theme and remembers your choice) and a full screen button;
@@ -221,7 +221,7 @@ violetproduct-exe / -deb            installers (Windows / Debian)
 
 A plugin contains:
 
-1. **An `IDiagramPlugin` implementation** giving the diagram name, its menu category, its file extension and its graph class. For instance `ClassDiagramPlugin` returns `ClassDiagramGraph.class` and the `.class.violet.html` extension.
+1. **An `IDiagramPlugin` implementation** giving the diagram name, its menus in File > New and its graph class. For instance `ClassDiagramPlugin` returns `ClassDiagramGraph.class`, in Software & IT > UML diagram. The graph class is also how a file tells its type: it is the root element of the saved content.
 2. **A graph class** (`ClassDiagramGraph extends AbstractGraph`) that declares the **node and edge prototypes** shown in the side bar, and the **connection rules** (which UML relationship may go from which element to which element: a class implements an interface, but never inherits from it).
 3. **Node and edge classes** (`ClassNode`, `InterfaceNode`, `InheritanceEdge`…) that draw themselves, plus their `.properties` files for tooltips and labels.
 4. **A service declaration**: the file `src/main/resources/META-INF/services/com.horstmann.violet.framework.plugin.IDiagramPlugin` lists the plugin class.
@@ -259,7 +259,7 @@ Here is a complete, minimal plugin that adds a seventh kind of diagram, a mind m
 </project>
 ```
 
-**2. The plugin** (`src/main/java/com/example/violet/mindmap/MindMapPlugin.java`) tells Violet the name of the diagram, its menu category, its file extension and its graph class:
+**2. The plugin** (`src/main/java/com/example/violet/mindmap/MindMapPlugin.java`) tells Violet the name of the diagram, its menus in File > New and its graph class:
 
 ```java
 public class MindMapPlugin implements IDiagramPlugin
@@ -267,10 +267,8 @@ public class MindMapPlugin implements IDiagramPlugin
     public String getDescription()       { return "Mind map diagram"; }
     public String getProvider()          { return "Me"; }
     public String getVersion()           { return "1.0.0"; }
-    public String getName()              { return "7.Mind map"; }        // "7." = position in File > New
-    public String getCategory()          { return "3.Other diagrams"; }
-    public String getFileExtension()     { return ".mindmap.violet.html"; }
-    public String getFileExtensionName() { return "Mind maps (.mindmap.violet.html)"; }
+    public String getName()              { return "1.Mind map"; }        // "1." = position in its menu
+    public List<String> getPath()        { return List.of("4.Ideas & Projects"); }  // menus of File > New, outermost first
     public Class<? extends IGraph> getGraphClass() { return MindMapGraph.class; }
 }
 ```
@@ -379,7 +377,7 @@ public class BranchEdge extends SegmentedLineEdge
 com.example.violet.mindmap.MindMapPlugin
 ```
 
-Then add `<module>violetplugin-mindmap</module>` to the root `pom.xml` and the module as a dependency of `violetproduct-swing/pom.xml` (and to the folders of its `cheerpj-test` profile to try it in the browser). Add a small mind map to `LayeredDrawingTest.diagrams()` in `violetproduct-swing/src/test` to check the drawing setting. Run `mvn clean package`: "Mind map" appears in File > New, with its own section in the side bar, and saves to `.mindmap.violet.html` files, undo/redo, copy/paste, colors and export included.
+Then add `<module>violetplugin-mindmap</module>` to the root `pom.xml` and the module as a dependency of `violetproduct-swing/pom.xml` (its `cheerpj-test` profile takes it from the classpath to try it in the browser). Add a small mind map to `LayeredDrawingTest.diagrams()` in `violetproduct-swing/src/test` to check the drawing setting. Run `mvn clean package`: "Mind map" appears in File > New, with its own section in the side bar, and saves to `.violet.html` files, undo/redo, copy/paste, colors and export included.
 
 > Real plugins keep their texts (names, tooltips) in `.properties` files in English, French and German rather than in the code: see `ClassDiagramPlugin` and `ClassDiagramGraph` for the complete pattern.
 

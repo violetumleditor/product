@@ -1,0 +1,72 @@
+package com.horstmann.violet.product.diagram.electrical;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.ResourceBundle;
+
+import com.horstmann.violet.framework.plugin.IDiagramPlugin;
+import com.horstmann.violet.product.diagram.abstracts.IGraph;
+
+/**
+ * Describes the electrical schematic: the equipment of an electrical installation (IEC symbols) linked by their terminals
+ */
+public class ElectricalDiagramPlugin implements IDiagramPlugin
+{
+
+    @Override
+    public String getDescription()
+    {
+        return "Electrical schematic: protection devices, meters, sockets, switches and lights";
+    }
+
+    @Override
+    public String getProvider()
+    {
+        return "Alexandre de Pellegrin";
+    }
+
+    @Override
+    public String getVersion()
+    {
+        return "1.0.0";
+    }
+
+    @Override
+    public String getName()
+    {
+        return getResourceBundle().getString("menu.electrical_diagram.name");
+    }
+
+    @Override
+    public List<String> getPath()
+    {
+        return List.of(getResourceBundle().getString("menu.electrical_diagram.category"));
+    }
+
+    /**
+     * New kind of diagram: shown as a preview in File &gt; New
+     */
+    @Override
+    public boolean isPreview()
+    {
+        return true;
+    }
+
+    @Override
+    public Class<? extends IGraph> getGraphClass()
+    {
+        return ElectricalDiagramGraph.class;
+    }
+
+    private ResourceBundle getResourceBundle()
+    {
+        if (this.resourceBundle == null)
+        {
+            this.resourceBundle = ResourceBundle.getBundle("properties.ElectricalDiagramGraphStrings", Locale.getDefault());
+        }
+        return this.resourceBundle;
+    }
+
+    private ResourceBundle resourceBundle;
+
+}

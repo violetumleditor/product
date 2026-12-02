@@ -46,19 +46,7 @@ public class ObjectDiagramPlugin implements IDiagramPlugin, Violet016FileFilterE
     @Override
     public List<String> getPath()
     {
-        return List.of("1.UML", this.rs.getString("menu.object_diagram.category"));
-    }
-
-    @Override
-    public String getFileExtension()
-    {
-        return this.rs.getString("files.object.extension");
-    }
-
-    @Override
-    public String getFileExtensionName()
-    {
-        return this.rs.getString("files.object.name");
+        return List.of(this.rs.getString("menu.object_diagram.category"), this.rs.getString("menu.object_diagram.subcategory"));
     }
 
     @Override

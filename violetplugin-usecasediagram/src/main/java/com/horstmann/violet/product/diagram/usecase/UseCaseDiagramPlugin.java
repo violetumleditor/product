@@ -46,19 +46,7 @@ public class UseCaseDiagramPlugin implements IDiagramPlugin, Violet016FileFilter
     @Override
     public List<String> getPath()
     {
-        return List.of("1.UML", this.rs.getString("menu.usecase_diagram.category"));
-    }
-
-    @Override
-    public String getFileExtension()
-    {
-        return this.rs.getString("files.usecase.extension");
-    }
-
-    @Override
-    public String getFileExtensionName()
-    {
-        return this.rs.getString("files.usecase.name");
+        return List.of(this.rs.getString("menu.usecase_diagram.category"), this.rs.getString("menu.usecase_diagram.subcategory"));
     }
 
     @Override

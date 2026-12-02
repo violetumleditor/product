@@ -1,0 +1,185 @@
+# Installation électrique (symboles CEI) : appareillage du tableau,
+# puis symboles d'implantation (prises, interrupteurs, points
+# lumineux). Chaque * est une broche : les liens ne s'attachent que
+# là et gardent leur broche. Les broches tombent sur la grille de
+# 10 px (les , élargissent le dessin sans rien tracer).
+# La zone au-dessus du dessin est le repère (Q1), celle en dessous
+# la valeur (16 A) : elles s'écrivent hors du symbole.
+bibliothèque: Installation électrique
+liens: broches
+# Les textes restent droits quand on fait pivoter ces symboles.
+textes: droits
+# Sans couleur choisie, les traits prennent celle des liens (gris foncé).
+couleur: liens
+
+=== Disjoncteur ===
+taille: 60 x 20
+          [  nom   ]
+,
+              /
+             /
+            /
+*----------+    "×"+----------*
+,
+          [ valeur ]
+
+=== Interrupteur différentiel ===
+taille: 60 x 30
+          [  nom   ]
+,
+              /
+             /
+            /
+*----------+       +----------*
+,
+           "IΔn"
+,
+          [ valeur ]
+
+=== Sectionneur ===
+taille: 60 x 20
+          [  nom   ]
+,
+              /
+             /     |
+            /      |
+*----------+       +----------*
+                   |
+,
+          [ valeur ]
+
+=== Bobine de relais ===
+taille: 40 x 40
+,       *       ,
+        |
+        |
+   +---------+
+   |         |
+   |         |    [ nom ]
+   |         |
+   +---------+
+        |
+        |
+,       *       ,
+
+=== Compteur ===
+taille: 60 x 30
+          [  nom   ]
+,
+       +---------------+
+       |               |
+*------+     "kWh"     +------*
+       |               |
+       +---------------+
+,
+
+=== Transformateur ===
+taille: 40 x 60
+lissage: oui
+,        *        ,
+         |
+      .--+--.
+     /       \
+    (O        )
+     \       /
+      '-----'         [ nom ]
+,
+      .-----.
+     /       \
+    (O        )
+     \       /
+      '--+--'
+         |
+,        *        ,
+
+=== Terre ===
+taille: 20 x 20
+    *
+    |
+    |
+    |
++---+---+
+,
+  -----
+,
+   ---
+,
+    -
+
+=== Tableau électrique ===
+taille: 60 x 40
+liens: contour
++-------------+--------------+
+|@            |              |
+|             |              |
+|             |              |
++-------------+--------------+
+          [   nom    ]
+
+=== Prise de courant ===
+taille: 30 x 30
+liens: contour
+lissage: oui
+     .-------.
+    /         \
+   |           |
+---+-----------+---
+          [ nom ]
+
+=== Prise avec terre ===
+taille: 30 x 30
+liens: contour
+lissage: oui
+     .-------.
+    /    |    \
+   |     |     |
+---+-----+-----+---
+          [ nom ]
+
+=== Interrupteur ===
+taille: 30 x 30
+liens: contour
+              .
+             /
+            /
+       .---+
+      /     \
+     (O      )
+      \     /
+       '---'
+        [ nom ]
+
+=== Va-et-vient ===
+taille: 30 x 30
+liens: contour
+     .         .
+      \       /
+       \     /
+       .+---+
+      /     \
+     (O      )
+      \     /
+       '---'
+        [ nom ]
+
+=== Point lumineux ===
+taille: 30 x 30
+liens: contour
+      .---.
+     /\   /\
+    (O \ /  )
+    |   +   |
+    (  / \  )
+     \/   \/
+      '---'
+      [ nom ]
+
+=== Radiateur ===
+taille: 50 x 30
+liens: contour
++--+--+--+--+--+--+--+
+|  |  |  |  |  |  |  |
+|  |  |  |  |  |  |  |
+|  |  |  |  |  |  |  |
++--+--+--+--+--+--+--+
+       [  nom  ]

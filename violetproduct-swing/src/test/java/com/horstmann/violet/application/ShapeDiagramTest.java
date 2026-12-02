@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Color;
+import java.awt.Graphics2D;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
@@ -37,14 +39,23 @@ import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.common.GenericEdge;
 import com.horstmann.violet.product.diagram.free.FreeDiagramGraph;
 import com.horstmann.violet.product.diagram.free.FreeDiagramPlugin;
+import com.horstmann.violet.product.diagram.electrical.ElectricalDiagramGraph;
 import com.horstmann.violet.product.diagram.electronic.ElectronicDiagramGraph;
 import com.horstmann.violet.product.diagram.electronic.ElectronicDiagramPlugin;
 import com.horstmann.violet.product.diagram.flowchart.FlowchartDiagramGraph;
 import com.horstmann.violet.product.diagram.flowchart.FlowchartDiagramPlugin;
 import com.horstmann.violet.product.diagram.infrastructure.InfrastructureDiagramGraph;
 import com.horstmann.violet.product.diagram.infrastructure.InfrastructureDiagramPlugin;
+import com.horstmann.violet.product.diagram.infrastructure.datacenter.EquipmentKind;
+import com.horstmann.violet.product.diagram.infrastructure.datacenter.PduOrientation;
+import com.horstmann.violet.product.diagram.infrastructure.datacenter.PortType;
+import com.horstmann.violet.product.diagram.infrastructure.datacenter.RackEquipmentNode;
+import com.horstmann.violet.product.diagram.infrastructure.datacenter.RackNode;
 import com.horstmann.violet.product.diagram.mockup.MockupDiagramGraph;
 import com.horstmann.violet.product.diagram.mockup.MockupDiagramPlugin;
+import com.horstmann.violet.product.diagram.orgchart.OrgChartDiagramGraph;
+import com.horstmann.violet.product.diagram.floorplan.FloorPlanDiagramGraph;
+import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
 import com.horstmann.violet.framework.shape.ShapeDefinition;
 import com.horstmann.violet.framework.shape.ShapeGeometry;
 import com.horstmann.violet.framework.shape.ShapeLibrary;
@@ -76,9 +87,12 @@ class ShapeDiagramTest
     {
         Map<Class<? extends IGraph>, List<String>> expected = Map.of(
                 FreeDiagramGraph.class, List.of("Formes de base"),
-                InfrastructureDiagramGraph.class, List.of("Serveurs et postes", "Réseau"),
+                InfrastructureDiagramGraph.class, List.of("Serveurs et postes", "Réseau", "Datacenter", "Cloud", "Applications"),
                 MockupDiagramGraph.class, List.of("Fenêtres", "Contrôles"),
+                OrgChartDiagramGraph.class, List.of("Organigramme"),
+                FloorPlanDiagramGraph.class, List.of("Murs et ouvertures", "Mobilier", "Cuisine et salle d'eau"),
                 FlowchartDiagramGraph.class, List.of("Logigramme"),
+                ElectricalDiagramGraph.class, List.of("Installation électrique"),
                 ElectronicDiagramGraph.class, List.of("Composants passifs", "Semi-conducteurs", "Circuits intégrés", "Sources"));
         for (Map.Entry<Class<? extends IGraph>, List<String>> anEntry : expected.entrySet())
         {
@@ -530,26 +544,143 @@ class ShapeDiagramTest
     }
 
     @Test
+    void shouldDrawTheShapesOfASchematicInTheColorOfTheLinksUntilAColorIsChosen()
+    {
+        // Every shape of the electrical and electronic libraries, and only them
+        for (String aName : List.of("Installation électrique", "Composants passifs", "Semi-conducteurs", "Circuits intégrés", "Sources"))
+        {
+            assertTrue(library(aName).getShapes().stream().allMatch(ShapeDefinition::isLinkColored), aName);
+        }
+        assertFalse(library("Serveurs et postes").getShapes().stream().anyMatch(ShapeDefinition::isLinkColored));
+        ShapeNode breaker = shape("Installation électrique", "Sectionneur");
+        breaker.setLocation(new Point2D.Double(20, 20));
+        assertTrue(drawnColors(breaker).contains(ColorChoice.DEFAULT_EDGE_COLOR.getRGB()));
+        assertFalse(drawnColors(breaker).contains(ColorChoice.DEFAULT.getBorderColor().getRGB()));
+        // A color chosen by the user is kept
+        breaker.setBorderColor(Color.RED);
+        assertTrue(drawnColors(breaker).contains(Color.RED.getRGB()));
+        assertFalse(drawnColors(breaker).contains(ColorChoice.DEFAULT_EDGE_COLOR.getRGB()));
+        // The other shapes keep the default border color
+        ShapeNode server = shape("Serveurs et postes", "Serveur");
+        server.setLocation(new Point2D.Double(20, 20));
+        assertTrue(drawnColors(server).contains(ColorChoice.DEFAULT.getBorderColor().getRGB()));
+    }
+
+    /**
+     * @return the colors of the pixels a node draws, without antialiasing
+     */
+    private java.util.Set<Integer> drawnColors(ShapeNode node)
+    {
+        BufferedImage image = new BufferedImage(200, 200, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g2 = image.createGraphics();
+        g2.setColor(Color.WHITE);
+        g2.fillRect(0, 0, 200, 200);
+        node.draw(g2);
+        g2.dispose();
+        java.util.Set<Integer> colors = new java.util.HashSet<Integer>();
+        for (int x = 0; x < 200; x++)
+        {
+            for (int y = 0; y < 200; y++)
+            {
+                colors.add(image.getRGB(x, y));
+            }
+        }
+        return colors;
+    }
+
+    @Test
+    void shouldDrawRackMountEquipmentFromItsHeightAndItsPorts()
+    {
+        // A 48 ports switch and its 4 uplinks: one pin per port, on the grid; the upper row leaves upwards, the lower one downwards
+        RackEquipmentNode switch48 = new RackEquipmentNode(EquipmentKind.SWITCH);
+        assertEquals(52, switch48.getShapeDefinition().getPins().size());
+        assertEquals(new Rectangle2D.Double(0, 0, 320, 30), switch48.getBounds());
+        assertEquals(-1, switch48.getShapeDefinition().getPins().get(0).dy());
+        for (Point2D aPin : switch48.getConnectionPins())
+        {
+            assertEquals(0, aPin.getX() % 10, 0.001);
+            assertEquals(0, aPin.getY() % 10, 0.001);
+        }
+        // More ports than one unit holds: it grows to two units
+        switch48.setPorts(96);
+        assertEquals(2, switch48.getUnits().intValue());
+        assertEquals(60, switch48.getBounds().getHeight(), 0.001);
+        assertEquals(100, switch48.getShapeDefinition().getPins().size());
+        // A server of any height, a fiber panel with the number of links wished, a vertical PDU
+        RackEquipmentNode server = new RackEquipmentNode(EquipmentKind.SERVER);
+        server.setUnits(3);
+        assertEquals(90, server.getBounds().getHeight(), 0.001);
+        RackEquipmentNode fiber = new RackEquipmentNode(EquipmentKind.PATCH_PANEL);
+        fiber.setPortType(PortType.FIBER);
+        fiber.setPorts(12);
+        assertEquals(12, fiber.getShapeDefinition().getPins().size());
+        RackEquipmentNode pdu = new RackEquipmentNode(EquipmentKind.PDU);
+        pdu.setOrientation(PduOrientation.VERTICAL);
+        pdu.setPorts(10);
+        assertEquals(30, pdu.getBounds().getWidth(), 0.001);
+        assertEquals(11, pdu.getShapeDefinition().getPins().size());
+        assertFalse(pdu.isPropertyShown("units"));
+        assertTrue(pdu.isPropertyShown("orientation"));
+        assertFalse(server.isPropertyShown("uplinks"));
+        // A rack of the height wished, in background, carrying its equipment; never resized by the mouse
+        RackNode rack = new RackNode();
+        assertEquals((42 + 3) * 30, rack.getBounds().getHeight(), 0.001);
+        rack.setUnits(24);
+        assertEquals((24 + 3) * 30, rack.getBounds().getHeight(), 0.001);
+        assertTrue(rack.isContaining());
+        assertTrue(rack.getResizableDragPoints().isEmpty());
+    }
+
+    @Test
+    void shouldKeepTheCablesOnTheirPortsWhenTheEquipmentChanges()
+    {
+        InfrastructureDiagramGraph graph = new InfrastructureDiagramGraph();
+        RackEquipmentNode switch48 = new RackEquipmentNode(EquipmentKind.SWITCH);
+        RackEquipmentNode panel = new RackEquipmentNode(EquipmentKind.PATCH_PANEL);
+        assertTrue(graph.addNode(switch48, new Point2D.Double(20, 60)));
+        assertTrue(graph.addNode(panel, new Point2D.Double(20, 120)));
+        GenericEdge cable = new GenericEdge();
+        // connect takes the ends relative to their nodes
+        assertTrue(graph.connect(cable, switch48, relative(switch48, switch48.getConnectionPins().get(30)), panel,
+                relative(panel, panel.getConnectionPins().get(6))));
+        assertEquals(switch48.getConnectionPins().get(30), cable.getStartLocationOnGraph());
+        // The switch grows (its pins are numbered otherwise): the cable stays on the same port
+        Point2D port = cable.getStartLocationOnGraph();
+        switch48.setPorts(96);
+        assertEquals(port, cable.getStartLocationOnGraph());
+        assertTrue(switch48.getConnectionPins().contains(port));
+        // The panel gets fewer ports: the cable goes to the last one
+        panel.setPorts(4);
+        assertEquals(panel.getConnectionPins().get(3), cable.getEndLocationOnGraph());
+    }
+
+    private Point2D relative(INode node, Point2D pointOnGraph)
+    {
+        Point2D location = node.getLocationOnGraph();
+        return new Point2D.Double(pointOnGraph.getX() - location.getX(), pointOnGraph.getY() - location.getY());
+    }
+
+    @Test
     void shouldGiveEachKindOfShapeDiagramItsPluginInFileNew()
     {
-        // The free diagram: right in File > New, after UML and BPMN
+        // The blank diagram: right in File > New, so first
         IDiagramPlugin free = new FreeDiagramPlugin();
         assertEquals(List.of(), free.getPath());
-        assertTrue(free.getName().startsWith("3."), free.getName());
-        // The others: a plugin each, in their category, with their own graph and extension
+        // The others: a plugin each, in their category, with their own graph
         List<IDiagramPlugin> plugins = List.of(new InfrastructureDiagramPlugin(), new MockupDiagramPlugin(), new FlowchartDiagramPlugin(),
                 new ElectronicDiagramPlugin());
-        List<String> extensions = new ArrayList<String>(List.of(free.getFileExtension()));
+        List<Class<?>> graphClasses = new ArrayList<Class<?>>(List.of(free.getGraphClass()));
         for (IDiagramPlugin aPlugin : plugins)
         {
-            assertFalse(aPlugin.getPath().isEmpty(), aPlugin.getName());
+            assertEquals(1, aPlugin.getPath().size(), aPlugin.getName());
             assertFalse(newGraph(aPlugin.getGraphClass()).getToolCategories().isEmpty(), aPlugin.getName());
-            assertFalse(extensions.contains(aPlugin.getFileExtension()), aPlugin.getFileExtension());
-            extensions.add(aPlugin.getFileExtension());
+            assertFalse(graphClasses.contains(aPlugin.getGraphClass()), aPlugin.getName());
+            graphClasses.add(aPlugin.getGraphClass());
         }
+        // Software & IT: the architecture and the mockup; Process & Organization: the flowchart; Plans & Engineering: electronics
         assertEquals(plugins.get(0).getPath(), plugins.get(1).getPath());
-        assertEquals(plugins.get(0).getPath(), plugins.get(2).getPath());
-        assertEquals(1, plugins.get(3).getPath().size());
+        assertFalse(plugins.get(0).getPath().equals(plugins.get(2).getPath()));
+        assertFalse(plugins.get(2).getPath().equals(plugins.get(3).getPath()));
         assertFalse(plugins.get(0).getPath().equals(plugins.get(3).getPath()));
     }
 
@@ -589,10 +720,13 @@ class ShapeDiagramTest
 
     /** Every library file of the plugins and of the framework */
     private static final URL[] RESOURCES = Stream.of("/shapes/base.shapes.txt", "/shapes/infrastructure/serveurs.shapes.txt",
-            "/shapes/infrastructure/reseau.shapes.txt", "/shapes/mockup/fenetres.shapes.txt", "/shapes/mockup/controles.shapes.txt",
-            "/shapes/flowchart/logigramme.shapes.txt", "/shapes/electronic/passifs.shapes.txt",
+            "/shapes/infrastructure/reseau.shapes.txt", "/shapes/infrastructure/cloud.shapes.txt",
+            "/shapes/infrastructure/applicatif.shapes.txt", "/shapes/mockup/fenetres.shapes.txt", "/shapes/mockup/controles.shapes.txt",
+            "/shapes/flowchart/logigramme.shapes.txt", "/shapes/electrical/electrique.shapes.txt", "/shapes/electronic/passifs.shapes.txt",
             "/shapes/electronic/semiconducteurs.shapes.txt", "/shapes/electronic/circuits.shapes.txt",
-            "/shapes/electronic/sources.shapes.txt").map(ShapeDiagramTest.class::getResource).toArray(URL[]::new);
+            "/shapes/electronic/sources.shapes.txt", "/shapes/orgchart/organigramme.shapes.txt",
+            "/shapes/floorplan/murs.shapes.txt", "/shapes/floorplan/mobilier.shapes.txt",
+            "/shapes/floorplan/cuisine.shapes.txt").map(ShapeDiagramTest.class::getResource).toArray(URL[]::new);
 
     private List<ShapeNode> shapes(IGraph graph)
     {

@@ -5,6 +5,8 @@ bibliothèque: Sources
 liens: broches
 # Les textes restent droits quand on fait pivoter ces composants.
 textes: droits
+# Sans couleur choisie, les traits prennent celle des liens (gris foncé).
+couleur: liens
 
 === Pile ===
 taille: 40 x 20

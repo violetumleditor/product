@@ -43,19 +43,7 @@ public class ProcessDiagramPlugin implements IDiagramPlugin
     @Override
     public List<String> getPath()
     {
-        return List.of("2.BPMN");
-    }
-
-    @Override
-    public String getFileExtension()
-    {
-        return getResourceBundle().getString("files.bpmn.extension");
-    }
-
-    @Override
-    public String getFileExtensionName()
-    {
-        return getResourceBundle().getString("files.bpmn.name");
+        return List.of(getResourceBundle().getString("menu.bpmn_diagram.category"));
     }
 
     @Override

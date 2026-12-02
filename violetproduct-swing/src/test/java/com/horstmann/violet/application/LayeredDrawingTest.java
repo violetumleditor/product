@@ -34,6 +34,11 @@ import com.horstmann.violet.product.diagram.bpmn.ProcessDiagramGraph;
 import com.horstmann.violet.product.diagram.bpmn.ProcessGatewayNode;
 import com.horstmann.violet.product.diagram.bpmn.ProcessSequenceFlowEdge;
 import com.horstmann.violet.product.diagram.bpmn.ProcessTaskNode;
+import com.horstmann.violet.product.diagram.data.DataDiagramGraph;
+import com.horstmann.violet.product.diagram.data.EntityColumn;
+import com.horstmann.violet.product.diagram.data.EntityColumns;
+import com.horstmann.violet.product.diagram.data.EntityNode;
+import com.horstmann.violet.product.diagram.data.RelationshipEdge;
 
 /**
  * While something is dragged, the editor draws once the elements that {@link IGraph#getChangingElements} leaves out, and keeps
@@ -55,6 +60,7 @@ class LayeredDrawingTest
         diagrams.add(Arguments.of("generated activity diagram", RenderingOptimizationTest.createActivityDiagram(4)));
         diagrams.add(Arguments.of("activity diagram with synchronization bars", createActivityDiagramWithBars()));
         diagrams.add(Arguments.of("BPMN diagram", createProcessDiagram()));
+        diagrams.add(Arguments.of("database diagram", createDataDiagram()));
         return diagrams.stream();
     }
 
@@ -213,5 +219,33 @@ class LayeredDrawingTest
         task.getName().setText(name);
         assertTrue(graph.addNode(task, new Point2D.Double(x, y)));
         return task;
+    }
+
+    /**
+     * Tables linked by relationships, a table linked to itself included, and to several others on the same side
+     */
+    static IGraph createDataDiagram()
+    {
+        DataDiagramGraph graph = new DataDiagramGraph();
+        EntityNode customer = addEntity(graph, "customer", 40, 40);
+        EntityNode order = addEntity(graph, "order", 320, 40);
+        EntityNode line = addEntity(graph, "order_line", 320, 260);
+        EntityNode product = addEntity(graph, "product", 600, 260);
+        for (INode[] aLink : new INode[][] { { customer, order }, { order, line }, { product, line }, { customer, customer }, { customer, line } })
+        {
+            assertTrue(graph.connect(new RelationshipEdge(), aLink[0], aLink[0].getLocationOnGraph(), aLink[1],
+                    aLink[1].getLocationOnGraph()));
+        }
+        return graph;
+    }
+
+    private static EntityNode addEntity(IGraph graph, String name, double x, double y)
+    {
+        EntityNode entity = new EntityNode();
+        entity.getName().setText(name);
+        entity.setColumns(new EntityColumns(List.of(new EntityColumn("c1", "id", "INTEGER", true, false, true, false),
+                new EntityColumn("c2", "label", "VARCHAR(80)", false, false, false, false))));
+        assertTrue(graph.addNode(entity, new Point2D.Double(x, y)));
+        return entity;
     }
 }

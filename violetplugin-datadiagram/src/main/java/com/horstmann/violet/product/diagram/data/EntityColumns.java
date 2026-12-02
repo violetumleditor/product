@@ -1,0 +1,32 @@
+package com.horstmann.violet.product.diagram.data;
+
+import java.util.List;
+
+/**
+ * The columns of a table, in their order: a value that never changes (the dialog gives a new one at each edit, so that an edit
+ * can be undone)
+ *
+ * @param list the columns
+ */
+public record EntityColumns(List<EntityColumn> list)
+{
+    public EntityColumns
+    {
+        list = List.copyOf(list);
+    }
+
+    /**
+     * @return the index of the column with this identifier, or -1
+     */
+    public int indexOf(String id)
+    {
+        for (int i = 0; i < this.list.size(); i++)
+        {
+            if (this.list.get(i).id().equals(id))
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+}

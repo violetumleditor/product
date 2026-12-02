@@ -412,6 +412,8 @@ public class AddEdgeByDragBehavior extends AbstractEditorPartBehavior
                 if (this.graph.connect(newEdge, start, startLocation, newNode, endLocation))
                 {
                     newEdge.incrementRevision();
+                    // The diagram completes what the new edge means (database: foreign key, junction table), in the same undo step
+                    this.graph.completeNewEdge(newEdge);
                 }
             }
         }
@@ -443,6 +445,8 @@ public class AddEdgeByDragBehavior extends AbstractEditorPartBehavior
             if (isAdded)
             {
                 newEdge.incrementRevision();
+                // The diagram completes what the new edge means (database: foreign key, junction table), in the same undo step
+                this.graph.completeNewEdge(newEdge);
             }
         }
         finally

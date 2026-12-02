@@ -50,7 +50,7 @@ public class GraphFile implements IGraphFile
             DialogFactory.getInstance().showErrorDialog(e.getMessage());
             throw new RuntimeException(e);
         }
-        String extension = this.fileNamingService.getExtensionFilter(this.graph).getExtension();
+        String extension = this.fileNamingService.getExtensionFilter().getExtension();
         this.currentFilename = TempFilenameGenerator.generate() + extension;
         this.currentDirectory = this.fileChooserService.getTempDirectory();
         this.hasTemporaryFilename = true;
@@ -310,7 +310,7 @@ public class GraphFile implements IGraphFile
         {
             if (isAskedForNewLocation)
             {
-                ExtensionFilter extensionFilter = this.fileNamingService.getExtensionFilter(getGraph());
+                ExtensionFilter extensionFilter = this.fileNamingService.getExtensionFilter();
                 String hint = this.hasTemporaryFilename ? this.currentFilename : null;
                 return this.fileChooserService.chooseAndGetFileWriter(hint, extensionFilter);
             }

@@ -1,5 +1,6 @@
 package com.horstmann.violet.framework.shape;
 
+import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
@@ -193,7 +194,7 @@ public class ShapeGeometry
     private Path2D loop(List<Vertex> vertices)
     {
         List<PlacedVertex> placed = place(vertices);
-        if (this.shape.isEllipse(vertices) && !placed.isEmpty())
+        if ((this.shape.isEllipse(vertices) || this.shape.isCloud(vertices)) && !placed.isEmpty())
         {
             double x1 = Double.MAX_VALUE;
             double y1 = Double.MAX_VALUE;
@@ -206,9 +207,35 @@ public class ShapeGeometry
                 x2 = Math.max(x2, v.x);
                 y2 = Math.max(y2, v.y);
             }
+            if (this.shape.isCloud(vertices))
+            {
+                return cloud(x1, y1, x2 - x1, y2 - y1);
+            }
             return new Path2D.Double(new Ellipse2D.Double(x1, y1, x2 - x1, y2 - y1));
         }
         return roundedPath(placed, true, isSmoothLoop(vertices));
+    }
+
+    /**
+     * @return a cloud filling a rectangle: bumps made of true arcs (the union of ellipses, circles in a box twice as wide as
+     *         high) on a flat base
+     */
+    private Path2D cloud(double x, double y, double w, double h)
+    {
+        // Ellipses in a 2 x 1 box: left bump, big top bump, right bump, small right end; the base joins their bottoms
+        double[][] bumps = { { 0.42, 0.66, 0.40, 0.30 }, { 0.90, 0.42, 0.44, 0.40 }, { 1.36, 0.52, 0.34, 0.32 },
+                { 1.62, 0.70, 0.26, 0.24 } };
+        Area area = new Area();
+        for (double[] b : bumps)
+        {
+            area.add(new Area(new Ellipse2D.Double(b[0] - b[2], b[1] - b[3], 2 * b[2], 2 * b[3])));
+        }
+        area.add(new Area(new Rectangle2D.Double(0.42, 0.60, 1.20, 0.34)));
+        Rectangle2D bounds = area.getBounds2D();
+        AffineTransform transform = AffineTransform.getTranslateInstance(x, y);
+        transform.scale(w / bounds.getWidth(), h / bounds.getHeight());
+        transform.translate(-bounds.getX(), -bounds.getY());
+        return new Path2D.Double(area.createTransformedArea(transform));
     }
 
     private List<PlacedVertex> place(List<Vertex> vertices)

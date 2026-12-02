@@ -22,6 +22,7 @@
 package com.horstmann.violet.application.menu;
 
 import java.awt.Dimension;
+import java.awt.Graphics;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.WindowAdapter;
@@ -371,7 +372,7 @@ public class FileMenu extends JMenu
             graphFile.saveToNewLocation();
             return;
         }
-        ExtensionFilter filter = this.fileNamingService.getExtensionFilter(graphFile.getGraph());
+        ExtensionFilter filter = this.fileNamingService.getExtensionFilter();
         String editedName = this.fileNamingService.getEditableFilename(graphFile.getFilename(), filter);
         boolean isDone = false;
         while (!isDone)
@@ -633,9 +634,10 @@ public class FileMenu extends JMenu
     }
 
     /**
-     * Init new menu entry: File &gt; New lists each diagram at the end of its path of menus (UML &gt; Static view &gt; Class
+     * Init new menu entry: File &gt; New lists each diagram at the end of its path of menus (Software &amp; IT &gt; UML diagram &gt; Class
      * diagram); a diagram with an empty path is right in File &gt; New. At each level, menus and diagrams are sorted by name, order
-     * prefixes included ("1.UML", "2.BPMN"), then shown without them.
+     * prefixes included ("1.Software & IT", "2.Process & Organization"), then shown without them; a diagram with an empty path
+     * comes first. A diagram still in preview ({@link IDiagramPlugin#isPreview()}) shows a "Preview" pill after its name.
      */
     public void initFileNewMenu()
     {
@@ -672,7 +674,7 @@ public class FileMenu extends JMenu
     private JMenuItem createNewDiagramItem(final IDiagramPlugin plugin)
     {
         final String label = withoutOrderPrefix(plugin.getName());
-        JMenuItem item = new JMenuItem(label);
+        JMenuItem item = plugin.isPreview() ? createPreviewItem(label) : new JMenuItem(label);
         item.addActionListener(new ActionListener()
         {
             public void actionPerformed(ActionEvent event)
@@ -686,6 +688,41 @@ public class FileMenu extends JMenu
         });
         return item;
     }
+
+    /**
+     * @return a menu item whose "Preview" pill is painted at its right end, not set as its icon: the look and feel lays the
+     *         icons of a menu out in a column of their own on the left, which put the name out of line with the other items
+     */
+    private JMenuItem createPreviewItem(String label)
+    {
+        final PreviewBadgeIcon badge = new PreviewBadgeIcon(this.previewBadgeText);
+        return new JMenuItem(label)
+        {
+            @Override
+            public Dimension getPreferredSize()
+            {
+                Dimension size = super.getPreferredSize();
+                if (isPreferredSizeSet())
+                {
+                    return size;
+                }
+                return new Dimension(size.width + badge.getIconWidth() + PREVIEW_BADGE_MARGIN,
+                        Math.max(size.height, badge.getIconHeight() + 4));
+            }
+
+            @Override
+            protected void paintComponent(Graphics g)
+            {
+                super.paintComponent(g);
+                int x = getWidth() - getInsets().right - PREVIEW_BADGE_MARGIN - badge.getIconWidth();
+                int y = (getHeight() - badge.getIconHeight()) / 2;
+                badge.paintIcon(this, g, x, y);
+            }
+        };
+    }
+
+    /** Space between the "Preview" pill and the right end of its menu item */
+    private static final int PREVIEW_BADGE_MARGIN = 8;
 
     /**
      * @return the label without its order prefix ("1.Class diagram" gives "Class diagram")
@@ -893,6 +930,9 @@ public class FileMenu extends JMenu
 
     @ResourceBundleBean(key = "workspace.unsaved_prefix")
     private String unsavedPrefix;
+
+    @ResourceBundleBean(key = "file.new.preview")
+    private String previewBadgeText;
 
     @ResourceBundleBean(key = "file.export.error")
     private String fileExportError;

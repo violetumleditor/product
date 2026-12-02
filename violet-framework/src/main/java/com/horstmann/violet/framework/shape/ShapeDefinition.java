@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
  * the drawing (above, below, beside) is drawn outside the node at the size of its text; {@code "text"} a fixed label. Fills:
  * {@code @} fills the area around it with the line color, {@code %} with a medium tint, {@code :} with a light tint; {@code #}
  * fills its own cell (bars, plates), {@code o} is a dot; {@code > < ^ v} end a line with an arrow head; an {@code O} inside a
- * closed line makes it the ellipse within its bounds (circles of any size); {@code ,} draws nothing but widens the drawing (to put
+ * closed line makes it the ellipse within its bounds (circles of any size), an {@code N} the cloud of circle arcs within its bounds; {@code ,} draws nothing but widens the drawing (to put
  * the pins on the grid of the diagram). An optional ruler line {@code ~ ...} above the drawing gives each column
  * a mode ({@code .} stretches, between two {@code =} keeps its size, a letter follows a handle), the first column of each line
  * then being the ruler of the rows.
@@ -329,6 +329,10 @@ public class ShapeDefinition
                 else if (ch == 'O')
                 {
                     this.ellipseMarkers.add(new Cell(c, r, ch));
+                }
+                else if (ch == 'N')
+                {
+                    this.cloudMarkers.add(new Cell(c, r, ch));
                 }
                 else if (ch == ',')
                 {
@@ -720,7 +724,16 @@ public class ShapeDefinition
                 loops.add(aChain.vertices());
             }
         }
-        for (Cell aMarker : this.ellipseMarkers)
+        markLoops(loops, this.ellipseMarkers, this.ellipses);
+        markLoops(loops, this.cloudMarkers, this.clouds);
+    }
+
+    /**
+     * Adds to the marked loops the smallest loop around each marker
+     */
+    private void markLoops(List<List<Vertex>> loops, List<Cell> markers, List<Set<Vertex>> marked)
+    {
+        for (Cell aMarker : markers)
         {
             List<Vertex> best = null;
             double bestArea = Double.MAX_VALUE;
@@ -736,7 +749,7 @@ public class ShapeDefinition
             }
             if (best != null)
             {
-                this.ellipses.add(new HashSet<Vertex>(best));
+                marked.add(new HashSet<Vertex>(best));
             }
         }
     }
@@ -765,6 +778,14 @@ public class ShapeDefinition
     public boolean isEllipse(List<Vertex> loop)
     {
         return !this.ellipses.isEmpty() && this.ellipses.contains(new HashSet<Vertex>(loop));
+    }
+
+    /**
+     * @return true if this closed line is drawn as a cloud of circle arcs within its bounds (an N lies inside it)
+     */
+    public boolean isCloud(List<Vertex> loop)
+    {
+        return !this.clouds.isEmpty() && this.clouds.contains(new HashSet<Vertex>(loop));
     }
 
     /**
@@ -1261,6 +1282,15 @@ public class ShapeDefinition
     }
 
     /**
+     * @return true if the lines of the shape take the color of the links when no color was chosen (property "couleur: liens"):
+     *         components and wires of a schematic then look alike
+     */
+    public boolean isLinkColored()
+    {
+        return normalizeKey(this.properties.getOrDefault("couleur", "")).startsWith("lien");
+    }
+
+    /**
      * @return true if the contour is a smooth curve through the middle of each line (property "lissage: oui")
      */
     public boolean isSmooth()
@@ -1449,6 +1479,10 @@ public class ShapeDefinition
     private final List<Cell> ellipseMarkers = new ArrayList<Cell>();
     private final List<Spot> paddings = new ArrayList<Spot>();
     private final List<Set<Vertex>> ellipses = new ArrayList<Set<Vertex>>();
+
+    private final List<Cell> cloudMarkers = new ArrayList<Cell>();
+
+    private final List<Set<Vertex>> clouds = new ArrayList<Set<Vertex>>();
     private final List<String> errors = new ArrayList<String>();
     private boolean point;
     private int firstColumn;

@@ -1,0 +1,65 @@
+# Cartes d'un organigramme : une personne, son rôle, son service.
+# Reliez les cartes avec les liens (le lien automatique part du bas
+# du responsable et arrive en haut de chaque personne).
+#   :  teinte claire     %  teinte moyenne
+bibliothèque: Organigramme
+
+=== Personne ===
+taille: 200 x 70
+arrondi: 6
+.---------------------------------------.
+|:                                      |
+|   .---.    [<nom                   ]  |
+|  /     \   [<fonction              ]  |
+| (%O     )  [<service               ]  |
+|  \     /                              |
+|   '---'                               |
+'---------------------------------------'
+
+=== Responsable ===
+taille: 200 x 70
+arrondi: 6
+.---------------------------------------.
+|%                                      |
+|   .---.    [<nom                   ]  |
+|  /     \   [<fonction              ]  |
+| (:O     )  [<service               ]  |
+|  \     /                              |
+|   '---'                               |
+'---------------------------------------'
+
+=== Carte simple ===
+taille: 160 x 60
+arrondi: 6
+.-------------------------------.
+|:                              |
+|      [       nom        ]     |
+|      [     fonction     ]     |
+|                               |
+'-------------------------------'
+
+=== Poste à pourvoir ===
+taille: 160 x 60
+arrondi: 6
+.-------------------------------.
+|                               |
+|      "Poste à pourvoir"       |
+|      [     fonction     ]     |
+|                               |
+'-------------------------------'
+
+=== Équipe ===
+# Un service ou une équipe : passe derrière les cartes qu'il contient
+# et les emporte quand on le déplace.
+taille: 440 x 200
+pas: 6 x 10
+fond: oui
+arrondi: 8
+~ ...........................................
+= .-----------------------------------------.
+= |: [<nom                       ]          |
+= +-----------------------------------------+
+  |                                         |
+  |                                         |
+  |                                         |
+  '-----------------------------------------'

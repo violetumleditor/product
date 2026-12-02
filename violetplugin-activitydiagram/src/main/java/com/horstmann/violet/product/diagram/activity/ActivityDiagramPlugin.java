@@ -37,17 +37,7 @@ public class ActivityDiagramPlugin implements IDiagramPlugin {
 
     @Override
     public List<String> getPath() {
-	return List.of("1.UML", this.rs.getString("menu.activity_diagram.category"));
-    }
-
-    @Override
-    public String getFileExtension() {
-	return this.rs.getString("files.activity.extension");
-    }
-
-    @Override
-    public String getFileExtensionName() {
-	return this.rs.getString("files.activity.name");
+	return List.of(this.rs.getString("menu.activity_diagram.category"), this.rs.getString("menu.activity_diagram.subcategory"));
     }
 
     @Override

@@ -14,9 +14,11 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.text.MessageFormat;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -33,6 +35,8 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -684,8 +688,8 @@ class StoredFilesManager {
 		}
 		Arrays.sort(files, Comparator.comparingLong(File::lastModified).reversed());
 		for (File aFile : files) {
-			String type = getDiagramType(aFile.getName());
-			if (type != null) {
+			if (aFile.getName().toLowerCase(Locale.ROOT).endsWith(FILE_SUFFIX)) {
+				String type = getDiagramType(aFile);
 				result.add(new StoredFile(aFile.getName(), type, aFile.lastModified(), aFile.length()));
 			}
 		}
@@ -693,23 +697,36 @@ class StoredFilesManager {
 	}
 
 	/**
-	 * @return the name of the diagram type whose extension ends the file name ("Class diagram"), or null if it isn't a
-	 * diagram
+	 * @return the name of the diagram type ("Class diagram"), told by the root element of the file's content, which names its
+	 * graph class (the file name tells nothing: every diagram ends with ".violet.html"), or an empty text if unknown
 	 */
-	private String getDiagramType(String filename) {
-		String lowerCaseFilename = filename.toLowerCase(Locale.ROOT);
-		for (IDiagramPlugin aPlugin : this.pluginRegistry.getDiagramPlugins()) {
-			String extension = aPlugin.getFileExtension();
-			if (extension != null && lowerCaseFilename.endsWith(extension.toLowerCase(Locale.ROOT))) {
-				// Menu order prefixes such as "1." are not part of the name
-				return aPlugin.getName().replaceFirst("^\\d+\\.", "");
-			}
-		}
-		return null;
+	private String getDiagramType(File file) {
+		IDiagramPlugin plugin = this.pluginRegistry.findDiagramPlugin(readRootElementName(file));
+		// Menu order prefixes such as "1." are not part of the name
+		return plugin != null ? plugin.getName().replaceFirst("^\\d+\\.", "") : "";
 	}
 
 	/**
-	 * @return the file name without ".violet.html", the diagram type staying: "order.class"
+	 * @return the name of the first element of the XML content of a diagram file ("classDiagramGraph"), or null if it can't be
+	 * read. Files of the browser storage have no images, so they are small enough to be read whole.
+	 */
+	private String readRootElementName(File file) {
+		try (InputStream in = new FileInputStream(file)) {
+			String text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+			Matcher matcher = ROOT_ELEMENT_PATTERN.matcher(text);
+			return matcher.find() ? matcher.group(1) : null;
+		} catch (IOException e) {
+			return null;
+		}
+	}
+
+	/** The XML content of a diagram file, in its script block, and its first element */
+	private static final Pattern ROOT_ELEMENT_PATTERN = Pattern.compile(
+			"id=\"content\"[^>]*>\\s*<!\\[CDATA\\[\\s*(?:<\\?xml[^>]*\\?>\\s*)?<([A-Za-z_][\\w.\\-]*)",
+			Pattern.CASE_INSENSITIVE);
+
+	/**
+	 * @return the file name without ".violet.html" ("order"; "order.class" for a file named by an older version)
 	 */
 	private String getDisplayName(String filename) {
 		if (filename.toLowerCase(Locale.ROOT).endsWith(FILE_SUFFIX)) {
