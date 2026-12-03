@@ -50,7 +50,7 @@ public class StandardJavaFilePersistenceService implements IFilePersistenceServi
     @Override
     public void write(IGraph graph, OutputStream out)
     {
-        XMLEncoder encoder = getXMLEncoder(Violet016BackportFormatService.convertToViolet016(out));
+        XMLEncoder encoder = getXMLEncoder(out);
         encoder.writeObject(graph);
         encoder.close();
     }
@@ -59,7 +59,7 @@ public class StandardJavaFilePersistenceService implements IFilePersistenceServi
     @Override
     public IGraph read(InputStream in) throws IOException
     {
-        XMLDecoder reader = new XMLDecoder(Violet016BackportFormatService.convertFromViolet016(in), null, new ExceptionListener()
+        XMLDecoder reader = new XMLDecoder(in, null, new ExceptionListener()
         {
             public void exceptionThrown(Exception e)
             {

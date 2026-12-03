@@ -1,13 +1,10 @@
 package com.horstmann.violet.product.diagram.state;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.ResourceBundle;
 
 import com.horstmann.violet.framework.plugin.IDiagramPlugin;
-import com.horstmann.violet.framework.plugin.extensionpoint.Violet016FileFilterExtensionPoint;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 
 /**
@@ -16,7 +13,7 @@ import com.horstmann.violet.product.diagram.abstracts.IGraph;
  * @author Alexandre de Pellegrin
  * 
  */
-public class StateDiagramPlugin implements IDiagramPlugin, Violet016FileFilterExtensionPoint
+public class StateDiagramPlugin implements IDiagramPlugin
 {
 
     @Override
@@ -55,16 +52,5 @@ public class StateDiagramPlugin implements IDiagramPlugin, Violet016FileFilterEx
         return StateDiagramGraph.class;
     }
 
-    public Map<String, String> getMappingToKeepViolet016Compatibility()
-    {
-        Map<String, String> replaceMap = new HashMap<String, String>();
-        replaceMap.put("com.horstmann.violet.CircularStateNode", CircularInitialStateNode.class.getName());
-        replaceMap.put("com.horstmann.violet.StateDiagramGraph", StateDiagramGraph.class.getName());
-        replaceMap.put("com.horstmann.violet.StateNode", StateNode.class.getName());
-        replaceMap.put("com.horstmann.violet.StateTransitionEdge", StateTransitionEdge.class.getName());
-        return replaceMap;
-    }
-
     private ResourceBundle rs = ResourceBundle.getBundle(StateDiagramConstant.STATE_DIAGRAM_STRINGS, Locale.getDefault());
-
 }

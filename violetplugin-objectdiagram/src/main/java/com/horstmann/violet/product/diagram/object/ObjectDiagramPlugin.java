@@ -1,13 +1,10 @@
 package com.horstmann.violet.product.diagram.object;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.ResourceBundle;
 
 import com.horstmann.violet.framework.plugin.IDiagramPlugin;
-import com.horstmann.violet.framework.plugin.extensionpoint.Violet016FileFilterExtensionPoint;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 
 /**
@@ -16,7 +13,7 @@ import com.horstmann.violet.product.diagram.abstracts.IGraph;
  * @author Alexandre de Pellegrin
  * 
  */
-public class ObjectDiagramPlugin implements IDiagramPlugin, Violet016FileFilterExtensionPoint
+public class ObjectDiagramPlugin implements IDiagramPlugin
 {
 
     @Override
@@ -55,17 +52,5 @@ public class ObjectDiagramPlugin implements IDiagramPlugin, Violet016FileFilterE
         return ObjectDiagramGraph.class;
     }
 
-    public Map<String, String> getMappingToKeepViolet016Compatibility()
-    {
-        Map<String, String> replaceMap = new HashMap<String, String>();
-        replaceMap.put("com.horstmann.violet.ObjectDiagramGraph", ObjectDiagramGraph.class.getName());
-        replaceMap.put("com.horstmann.violet.FieldNode", FieldNode.class.getName());
-        replaceMap.put("com.horstmann.violet.ObjectNode", ObjectNode.class.getName());
-        replaceMap.put("com.horstmann.violet.ObjectReferenceEdge", ObjectReferenceEdge.class.getName());
-        replaceMap.put("com.horstmann.violet.ObjectRelationshipEdge", ObjectRelationshipEdge.class.getName());
-        return replaceMap;
-    }
-
     ResourceBundle rs = ResourceBundle.getBundle(ObjectDiagramConstant.OBJECT_DIAGRAM_STRINGS, Locale.getDefault());
-
 }

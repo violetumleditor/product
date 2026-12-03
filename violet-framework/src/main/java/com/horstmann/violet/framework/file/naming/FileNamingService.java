@@ -232,12 +232,6 @@ public class FileNamingService
     @ResourceBundleBean(key="files.global.name")
     private String defaultFileFilterName;
     
-    @ResourceBundleBean(key="files.violet016.extension")
-    private String oldFileExtension;
-    
-    @ResourceBundleBean(key="files.violet016.name")
-    private String oldFileFilterName;
-    
     @ResourceBundleBean(key="files.global.extension")
     private String defaultFileExtension;
 
