@@ -1087,7 +1087,7 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
     private static final double HIT_MARGIN = 20;
 
     public static final List<Class<? extends INode>> COMMON_NODE_CLASSES = Collections.unmodifiableList(
-            Arrays.<Class<? extends INode>> asList(NoteNode.class, FreeTextNode.class, ImageNode.class, ContainerNode.class,
+            Arrays.<Class<? extends INode>> asList(FreeTextNode.class, NoteNode.class, ImageNode.class, ContainerNode.class,
                     MarkerNode.class, LineNode.class, BasicRectangleNode.class, BasicPolygonNode.class, BasicEllipseNode.class,
                     BasicArrowNode.class));
 

@@ -82,13 +82,13 @@ public class GraphToolsBar implements IGraphToolsBar
             this.diagramPanel.addCategory(aCategory.getName(), aCategory.getTools());
         }
         this.commonPanel = new GraphToolsBarPanel(this);
-        List<GraphTool> gridTools = new ArrayList<GraphTool>();
-        gridTools.add(GraphTool.SELECTION_TOOL);
-        gridTools.add(GraphTool.LASSO_TOOL);
-        gridTools.add(GraphTool.NAVIGATION_TOOL);
+        // Select, lasso and navigate on top, without a title of their own, then the elements under theirs
+        List<GraphTool> pointerTools = List.of(GraphTool.SELECTION_TOOL, GraphTool.LASSO_TOOL, GraphTool.NAVIGATION_TOOL);
+        this.commonPanel.addToolGrid(pointerTools, getShortLabels(pointerTools));
+        this.commonPanel.addHeader(this.elementsTitle, this.commonNodeTools);
+        this.commonPanel.addToolGrid(this.commonNodeTools, getShortLabels(this.commonNodeTools));
+        List<GraphTool> gridTools = new ArrayList<GraphTool>(pointerTools);
         gridTools.addAll(this.commonNodeTools);
-        this.commonPanel.addHeader(this.elementsTitle, gridTools);
-        this.commonPanel.addToolGrid(gridTools, getShortLabels(gridTools));
         this.commonPanel.addHeader(this.linksTitle, this.commonEdgeTools);
         this.commonPanel.addToolGrid(this.commonEdgeTools, getShortLabels(this.commonEdgeTools));
         this.searchPanel = new GraphToolsBarPanel(this);
