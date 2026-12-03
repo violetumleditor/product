@@ -28,8 +28,15 @@ public class PluginLoader extends ClassLoader
     
 
 
+    /**
+     * Registers the plugins listed by the jars, once: they may already be (see XMLPersistenceService)
+     */
     public void installPlugins()
     {
+        if (!this.pluginRegistry.getDiagramPlugins().isEmpty())
+        {
+            return;
+        }
         ServiceLoader<IDiagramPlugin> list = ServiceLoader.load(IDiagramPlugin.class, this.getClass().getClassLoader());
         for (IDiagramPlugin aPlugin : list)
         {

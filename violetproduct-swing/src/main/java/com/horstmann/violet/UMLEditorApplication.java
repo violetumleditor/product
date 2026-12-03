@@ -88,6 +88,8 @@ public class UMLEditorApplication
                 ? new CheerpJFileChooserService()
                 : new JFileChooserService());
         BeanFactory.getFactory().register(CheerpJInterfaceService.class, new CheerpJInterfaceService());
+        // Before the main frame is injected: its menus (File > New) and side bars list the plugins
+        BeanFactory.getFactory().getBean(PluginLoader.class).installPlugins();
         BeanInjector.getInjector().inject(this);
         
         if (this.launchingPreferences.isResetUserPreferences())
@@ -129,7 +131,6 @@ public class UMLEditorApplication
      */
     private void createDefaultWorkspace()
     {
-        installPlugins();
         this.versionChecker.checkJavaVersion();
         this.mainFrame.setSize(Toolkit.getDefaultToolkit().getScreenSize());
         this.mainFrame.setExtendedState(JFrame.MAXIMIZED_BOTH);
@@ -200,15 +201,6 @@ public class UMLEditorApplication
         return null;
     }
 
-    /**
-     * Install plugins
-     */
-    private void installPlugins()
-    {
-
-        this.pluginLoader.installPlugins();
-    }
-
     public void onApplicationExit()
     {
         System.out.println("Application exit requested");
@@ -218,9 +210,6 @@ public class UMLEditorApplication
     @InjectedBean
     private VersionChecker versionChecker;
 
-
-    @InjectedBean
-    private PluginLoader pluginLoader;
 
     @InjectedBean
     private UserPreferencesService userPreferencesService;
