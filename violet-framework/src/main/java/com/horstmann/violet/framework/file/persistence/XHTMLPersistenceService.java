@@ -2,7 +2,6 @@ package com.horstmann.violet.framework.file.persistence;
 
 import java.awt.Dimension;
 import java.awt.image.BufferedImage;
-import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -10,7 +9,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import javax.imageio.ImageIO;
@@ -119,7 +117,11 @@ public class XHTMLPersistenceService implements IFilePersistenceService
     @Override
     public IGraph read(InputStream in) throws IOException
     {
-        String htmlContent = getInputStreamContent(in);
+        byte[] htmlContent;
+        try (InputStream input = in)
+        {
+            htmlContent = input.readAllBytes();
+        }
         String xmlContent = extractXmlContent(htmlContent);
         InputStream xmlContentStream = new ByteArrayInputStream(xmlContent.getBytes(StandardCharsets.UTF_8));
         IGraph graph = this.graphPersistenceService.read(xmlContentStream);
@@ -154,36 +156,134 @@ public class XHTMLPersistenceService implements IFilePersistenceService
         return HTML_INLINE_IMAGE_PREFIX + imageOutputStream.toString(StandardCharsets.UTF_8);
     }
 
-    private static final Pattern CONTENT_CDATA_PATTERN = Pattern.compile(
-            "<script[^>]+id=[\"']content[\"'][^>]*>\\s*<!\\[CDATA\\[(.*?)]]>\\s*</script>",
-            Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
+    /** The tag of the block holding the diagram: {@code <script type="text/xml" id="content">} */
+    private static final Pattern CONTENT_SCRIPT_TAG = Pattern.compile("<script[^>]+id=[\"']content[\"'][^>]*>",
+            Pattern.CASE_INSENSITIVE);
 
-    private String extractXmlContent(String html) throws IOException
+    private static final String CDATA_START = "<![CDATA[";
+
+    private static final String CDATA_END = "]]>";
+
+    /**
+     * @return the content of the CDATA section of the {@code <script id="content">} block, decoded alone. Found in the bytes,
+     *         from the end of the page, where Violet writes it: the images of a downloaded file come first (megabytes of base64),
+     *         which a regular expression over the whole page went through character by character, seconds at the start of the
+     *         browser version. Searching bytes for these ASCII marks is safe in UTF-8, where no byte of another character is
+     *         ASCII.
+     */
+    private static String extractXmlContent(byte[] html) throws IOException
     {
-        Matcher matcher = CONTENT_CDATA_PATTERN.matcher(html);
-        if (!matcher.find())
+        int from = html.length - CDATA_START.length();
+        while (true)
         {
-            throw new IOException("Invalid XHTML file format: missing CDATA section in <SCRIPT id=\"content\">");
+            int start = lastIndexOf(html, CDATA_START, from);
+            if (start < 0)
+            {
+                break;
+            }
+            int end = indexOf(html, CDATA_END, start + CDATA_START.length());
+            if (end >= 0 && isContentScriptTagBefore(html, start) && isScriptEndAfter(html, end + CDATA_END.length()))
+            {
+                return new String(html, start + CDATA_START.length(), end - start - CDATA_START.length(), StandardCharsets.UTF_8)
+                        .trim();
+            }
+            from = start - 1;
         }
-        return matcher.group(1).trim();
+        throw new IOException("Invalid XHTML file format: missing CDATA section in <SCRIPT id=\"content\">");
+    }
+
+    /**
+     * @return true if only blanks lie between the {@code <script id="content">} tag and this position
+     */
+    private static boolean isContentScriptTagBefore(byte[] html, int position)
+    {
+        int tagEnd = position - 1;
+        while (tagEnd >= 0 && isBlank(html[tagEnd]))
+        {
+            tagEnd--;
+        }
+        if (tagEnd < 0 || html[tagEnd] != '>')
+        {
+            return false;
+        }
+        int tagStart = tagEnd;
+        while (tagStart >= 0 && html[tagStart] != '<')
+        {
+            tagStart--;
+        }
+        return tagStart >= 0 && CONTENT_SCRIPT_TAG
+                .matcher(new String(html, tagStart, tagEnd + 1 - tagStart, StandardCharsets.ISO_8859_1)).matches();
+    }
+
+    /**
+     * @return true if only blanks lie between this position and {@code </script>}
+     */
+    private static boolean isScriptEndAfter(byte[] html, int position)
+    {
+        int index = position;
+        while (index < html.length && isBlank(html[index]))
+        {
+            index++;
+        }
+        String scriptEnd = "</script>";
+        return index + scriptEnd.length() <= html.length
+                && new String(html, index, scriptEnd.length(), StandardCharsets.ISO_8859_1).equalsIgnoreCase(scriptEnd);
+    }
+
+    private static boolean isBlank(byte b)
+    {
+        return b == ' ' || b == '\t' || b == '\n' || b == '\r' || b == '\f';
+    }
+
+    /**
+     * @return where the last occurrence of this ASCII text starts at or before this index, or -1
+     */
+    private static int lastIndexOf(byte[] bytes, String text, int fromIndex)
+    {
+        for (int i = Math.min(fromIndex, bytes.length - text.length()); i >= 0; i--)
+        {
+            if (isAt(bytes, text, i))
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * @return where the first occurrence of this ASCII text starts at or after this index, or -1
+     */
+    private static int indexOf(byte[] bytes, String text, int fromIndex)
+    {
+        for (int i = Math.max(0, fromIndex); i <= bytes.length - text.length(); i++)
+        {
+            if (isAt(bytes, text, i))
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static boolean isAt(byte[] bytes, String text, int index)
+    {
+        for (int j = 0; j < text.length(); j++)
+        {
+            if (bytes[index + j] != text.charAt(j))
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     private String getInputStreamContent(InputStream in) throws IOException
     {
-        BufferedInputStream bis = new BufferedInputStream(in);
-        ByteArrayOutputStream buf = new ByteArrayOutputStream();
-        int result = bis.read();
-        while (result != -1)
+        // At once: byte by byte, a file of megabytes took long in the browser
+        try (InputStream input = in)
         {
-            byte b = (byte) result;
-            buf.write(b);
-            result = bis.read();
+            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
         }
-        String content = buf.toString(StandardCharsets.UTF_8);
-        bis.close();
-        buf.close();
-        in.close();
-        return content;
     }
 
     

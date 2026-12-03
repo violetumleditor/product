@@ -64,9 +64,14 @@ public class XMLPersistenceService implements IFilePersistenceService {
 
     private final Map<String, Class<?>> tagTypes = new HashMap<String, Class<?>>();
 
+    /** The diagram types whose elements are in tagTypes */
+    private final Set<IDiagramPlugin> pluginsOfTagTypes = new HashSet<IDiagramPlugin>();
+
+    /** True once the elements of every diagram type are in tagTypes */
+    private boolean isEveryTagTypeKnown;
+
     public XMLPersistenceService() {
         BeanInjector.getInjector().inject(this);
-        initializeTagTypes();
     }
 
     @Override
@@ -108,7 +113,49 @@ public class XMLPersistenceService implements IFilePersistenceService {
         return graph;
     }
 
-    private void initializeTagTypes() {
+    /**
+     * Learns the element names of the diagram type a file names in its root element, and only those: building the prototypes of
+     * every diagram type took a long time at the start of the browser version. Those of the others are learnt if an element
+     * remains unknown (see resolveValueClass).
+     */
+    private void learnTagTypesOf(String rootElementName) {
+        for (IDiagramPlugin aPlugin : getDiagramPlugins()) {
+            String simpleName = aPlugin.getGraphClass().getSimpleName();
+            String elementName = Character.toLowerCase(simpleName.charAt(0)) + simpleName.substring(1);
+            if (elementName.equals(rootElementName)) {
+                learnTagTypes(aPlugin);
+                return;
+            }
+        }
+        learnEveryTagType();
+    }
+
+    /**
+     * @return true if an element expected of this type names a class of a diagram (a node, an edge): the type can't be
+     *         instantiated and isn't a type of Java (a primitive type or an enumeration is "abstract" for reflection)
+     */
+    private static boolean isElementOfUnknownType(Class<?> expectedClass) {
+        if (expectedClass == null || expectedClass == Object.class) {
+            return true;
+        }
+        if (expectedClass.isPrimitive() || expectedClass.isArray() || expectedClass.isEnum()
+                || expectedClass.getName().startsWith("java.")) {
+            return false;
+        }
+        return expectedClass.isInterface() || Modifier.isAbstract(expectedClass.getModifiers());
+    }
+
+    private void learnEveryTagType() {
+        if (this.isEveryTagTypeKnown) {
+            return;
+        }
+        for (IDiagramPlugin aPlugin : getDiagramPlugins()) {
+            learnTagTypes(aPlugin);
+        }
+        this.isEveryTagTypeKnown = true;
+    }
+
+    private List<IDiagramPlugin> getDiagramPlugins() {
         List<IDiagramPlugin> plugins = new ArrayList<IDiagramPlugin>();
         if (this.pluginRegistry != null) {
             plugins.addAll(this.pluginRegistry.getDiagramPlugins());
@@ -124,20 +171,25 @@ public class XMLPersistenceService implements IFilePersistenceService {
             }
         }
 
-        for (IDiagramPlugin aPlugin : plugins) {
-            Class<? extends IGraph> graphClass = aPlugin.getGraphClass();
-            registerTagType(graphClass);
-            try {
-                IGraph graph = graphClass.getDeclaredConstructor().newInstance();
-                for (INode nodePrototype : graph.getNodePrototypes()) {
-                    registerTagType(nodePrototype.getClass());
-                }
-                for (IEdge edgePrototype : graph.getEdgePrototypes()) {
-                    registerTagType(edgePrototype.getClass());
-                }
-            } catch (Exception e) {
-                throw new RuntimeException(e);
+        return plugins;
+    }
+
+    private void learnTagTypes(IDiagramPlugin aPlugin) {
+        if (!this.pluginsOfTagTypes.add(aPlugin)) {
+            return;
+        }
+        Class<? extends IGraph> graphClass = aPlugin.getGraphClass();
+        registerTagType(graphClass);
+        try {
+            IGraph graph = graphClass.getDeclaredConstructor().newInstance();
+            for (INode nodePrototype : graph.getNodePrototypes()) {
+                registerTagType(nodePrototype.getClass());
             }
+            for (IEdge edgePrototype : graph.getEdgePrototypes()) {
+                registerTagType(edgePrototype.getClass());
+            }
+        } catch (Exception e) {
+            throw new RuntimeException(e);
         }
     }
 
@@ -156,6 +208,7 @@ public class XMLPersistenceService implements IFilePersistenceService {
             DocumentBuilder builder = factory.newDocumentBuilder();
             Document document = builder.parse(new InputSource(new java.io.StringReader(xml)));
             Element root = document.getDocumentElement();
+            learnTagTypesOf(root.getTagName());
             LegacyContext context = new LegacyContext();
             preloadResources(root, context);
             return readElement(root, null, context);
@@ -865,6 +918,14 @@ public class XMLPersistenceService implements IFilePersistenceService {
                     && !element.getAttribute("y").isEmpty()) {
                 return Point2D.Double.class;
             }
+        }
+
+        // An element of another diagram type, if it can't be what is expected
+        if (!this.isEveryTagTypeKnown && isElementOfUnknownType(expectedClass)) {
+            learnEveryTagType();
+            Class<?> learnt = resolveTagClass(tagName);
+            if (learnt != null)
+                return learnt;
         }
 
         if (expectedClass != null)
