@@ -420,6 +420,25 @@
     const startupSteps = [];
     const isStartupReportShown = new URLSearchParams(location.search).has("startupReport");
 
+    // ?startupReport=<file of the violetumleditor repositories on raw.githubusercontent.com>: opens that diagram at
+    // startup, as a received one, to measure the startup and list the runtime resources with a diagram shown
+    async function loadStartupSample() {
+      const url = new URLSearchParams(location.search).get("startupReport");
+      if (!url || !url.startsWith("https://raw.githubusercontent.com/violetumleditor/")
+          || window.cheerpjFileState.pendingImportData) {
+        return;
+      }
+      try {
+        const response = await fetch(url);
+        if (response.ok) {
+          window.cheerpjFileState.pendingImportFilename = sanitizeFilename(url.substring(url.lastIndexOf("/") + 1));
+          window.cheerpjFileState.pendingImportData = await response.text();
+        }
+      } catch (e) {
+        console.warn("[VioletStartup] Sample diagram not loaded:", e);
+      }
+    }
+
     function showStartupReport() {
       if (!isStartupReportShown || !document.body) {
         return;
@@ -877,6 +896,7 @@
     // Done while the runtime starts, not one after the other
     const jarPathPromise = getJarPath();
     const incomingTransferWait = waitForIncomingTransfer();
+    const startupSampleWait = loadStartupSample();
 
     await cheerpjInit({
         preloadResources: RUNTIME_RESOURCES,
@@ -908,6 +928,7 @@
     markStartup("runtime ready");
     showStartupStep("Loading Violet…");
     await incomingTransferWait;
+    await startupSampleWait;
     const incomingFilename = await writePendingImportToFilesMount();
     cheerpjCreateDisplay(-1, -1, document.body);
     const runArgs = ["-kioskMode", "-autoSave", "-cheerpjMode", "-systemTheme=" + getSystemTheme()];
