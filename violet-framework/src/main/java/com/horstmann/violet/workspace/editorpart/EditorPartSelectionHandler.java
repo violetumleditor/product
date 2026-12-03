@@ -4,9 +4,15 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.ISelectable;
+import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.workspace.sidebar.graphtools.GraphTool;
 
+/**
+ * The selected elements and tool. A node of a group (see {@link INode#getGroup()}) is selected and unselected with the other
+ * nodes of its group, the node itself last, so that it stays the last selected element.
+ */
 public class EditorPartSelectionHandler implements IEditorPartSelectionHandler
 {
 
@@ -31,21 +37,40 @@ public class EditorPartSelectionHandler implements IEditorPartSelectionHandler
 
     public void addSelectedElement(ISelectable selectableGraphElement)
     {
-        if (this.selectedElements.contains(selectableGraphElement))
+        for (ISelectable anElement : getGroupOf(selectableGraphElement))
         {
-            this.removeElementFromSelection(selectableGraphElement);
+            this.selectedElements.remove(anElement);
+            this.selectedElements.add(anElement);
         }
-        this.selectedElements.add(selectableGraphElement);
     }
 
 
     public void removeElementFromSelection(ISelectable selectableGraphElement)
     {
-        if (this.selectedElements.contains(selectableGraphElement))
+        for (ISelectable anElement : getGroupOf(selectableGraphElement))
         {
-            int i = this.selectedElements.indexOf(selectableGraphElement);
-            this.selectedElements.remove(i);
+            this.selectedElements.remove(anElement);
         }
+    }
+
+    /**
+     * @return the nodes of the group of an element, the element itself last; the element alone if it isn't in a group
+     */
+    private List<ISelectable> getGroupOf(ISelectable element)
+    {
+        List<ISelectable> result = new ArrayList<ISelectable>();
+        if (element instanceof INode && ((INode) element).getGroup() != null)
+        {
+            INode node = (INode) element;
+            IGraph graph = node.getGraph();
+            if (graph != null)
+            {
+                result.addAll(graph.getGroupMembers(node));
+                result.remove(node);
+            }
+        }
+        result.add(element);
+        return result;
     }
 
     public boolean isElementAlreadySelected(ISelectable selectableGraphElement)

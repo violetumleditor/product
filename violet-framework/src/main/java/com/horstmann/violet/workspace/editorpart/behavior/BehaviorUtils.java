@@ -292,6 +292,41 @@ public class BehaviorUtils
         return edits;
     }
 
+    /**
+     * Records a change already made to the graph as one undoable edit of the editor
+     *
+     * @param editorPart
+     * @param edit undoes and redoes the change
+     */
+    public static void recordUndoableEdit(IEditorPart editorPart, UndoableEdit edit)
+    {
+        List<UndoRedoCompoundBehavior> undoRedoBehaviors = editorPart.getBehaviorManager().getBehaviors(UndoRedoCompoundBehavior.class);
+        if (undoRedoBehaviors.size() != 1)
+        {
+            return;
+        }
+        UndoRedoCompoundBehavior undoRedoBehavior = undoRedoBehaviors.get(0);
+        undoRedoBehavior.startHistoryCapture();
+        undoRedoBehavior.getCurrentCapturedEdit().addEdit(edit);
+        undoRedoBehavior.stopHistoryCapture();
+    }
+
+    /**
+     * @return the selected nodes, in the order of the selection
+     */
+    public static List<INode> getSelectedNodes(IEditorPart editorPart)
+    {
+        List<INode> nodes = new ArrayList<INode>();
+        for (ISelectable anElement : editorPart.getSelectionHandler().getSelectedElements())
+        {
+            if (anElement instanceof INode)
+            {
+                nodes.add((INode) anElement);
+            }
+        }
+        return nodes;
+    }
+
     private static boolean isMoved(INode node, Collection<INode> movedNodes)
     {
         for (INode aNode = node; aNode != null; aNode = aNode.getParent())

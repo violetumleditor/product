@@ -272,7 +272,33 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
      * @return
      */
     String getToolTip();
-    
+
+    /**
+     * @return the name of the group this node belongs to (nodes of a group are selected and moved together), null if none
+     */
+    default String getGroup()
+    {
+        return null;
+    }
+
+    /**
+     * Not a setter, so that the properties dialog doesn't show the group
+     *
+     * @param group the name of the group this node joins, null to leave its group
+     */
+    default void joinGroup(String group)
+    {
+        // No group by default
+    }
+
+    /**
+     * Leaves the group of this node, if it has one
+     */
+    default void leaveGroup()
+    {
+        joinGroup(null);
+    }
+
     /**
      * @return a deep copy of this object
      */

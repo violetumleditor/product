@@ -431,4 +431,19 @@ public abstract class AbstractNode implements INode, IColorable
     {
         return this.borderWidth;
     }
+
+    @Override
+    public String getGroup()
+    {
+        return this.group;
+    }
+
+    @Override
+    public void joinGroup(String newGroup)
+    {
+        this.group = newGroup;
+    }
+
+    /** Name of the group of this node; null for none (not written in files) */
+    private String group;
 }

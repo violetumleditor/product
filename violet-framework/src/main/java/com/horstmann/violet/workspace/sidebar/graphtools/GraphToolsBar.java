@@ -52,6 +52,9 @@ import com.horstmann.violet.product.diagram.common.MarkerNode;
 import com.horstmann.violet.product.diagram.common.NoteNode;
 import com.horstmann.violet.workspace.IWorkspace;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
+import com.horstmann.violet.workspace.editorpart.behavior.GroupBehavior;
+import com.horstmann.violet.workspace.editorpart.behavior.IEditorPartBehavior;
+import com.horstmann.violet.workspace.editorpart.behavior.SendToBackBehavior;
 import com.horstmann.violet.workspace.sidebar.SideBar;
 
 /**
@@ -72,6 +75,7 @@ public class GraphToolsBar implements IGraphToolsBar
         BeanInjector.getInjector().inject(this);
         ResourceBundleInjector.getInjector().inject(this);
         IEditorPart editorPart = workspace.getEditorPart();
+        this.editorPart = editorPart;
         IGraph graph = editorPart.getGraph();
         this.diagramName = findDiagramName(graph);
         dispatchTools(graph);
@@ -82,9 +86,9 @@ public class GraphToolsBar implements IGraphToolsBar
             this.diagramPanel.addCategory(aCategory.getName(), aCategory.getTools());
         }
         this.commonPanel = new GraphToolsBarPanel(this);
-        // Select, lasso and navigate on top, without a title of their own, then the elements under theirs
+        // Select, lasso, navigate and the actions on the selection on top, without a title of their own, then the elements
         List<GraphTool> pointerTools = List.of(GraphTool.SELECTION_TOOL, GraphTool.LASSO_TOOL, GraphTool.NAVIGATION_TOOL);
-        this.commonPanel.addToolGrid(pointerTools, getShortLabels(pointerTools));
+        this.commonPanel.addToolGrid(pointerTools, getShortLabels(pointerTools), createActionButtons());
         this.commonPanel.addHeader(this.elementsTitle, this.commonNodeTools);
         this.commonPanel.addToolGrid(this.commonNodeTools, getShortLabels(this.commonNodeTools));
         List<GraphTool> gridTools = new ArrayList<GraphTool>(pointerTools);
@@ -199,6 +203,90 @@ public class GraphToolsBar implements IGraphToolsBar
                 this.diagramEdgeTools.add(aTool);
             }
         }
+    }
+
+    /**
+     * @return the buttons of the actions on the selection (group or ungroup, send to the back), for one panel; they are told
+     *         whether they apply by {@link #setGroupActionState(boolean, boolean)} and
+     *         {@link #setSendToBackActionState(boolean)}
+     */
+    private List<GraphToolsBarActionButton> createActionButtons()
+    {
+        GraphToolsBarActionButton groupButton = new GraphToolsBarActionButton(SelectionActionIcon.GROUP, () -> {
+            for (GroupBehavior aBehavior : getBehaviors(GroupBehavior.class))
+            {
+                aBehavior.groupOrUngroup();
+            }
+        });
+        GraphToolsBarActionButton sendToBackButton = new GraphToolsBarActionButton(SelectionActionIcon.SEND_TO_BACK, () -> {
+            for (SendToBackBehavior aBehavior : getBehaviors(SendToBackBehavior.class))
+            {
+                aBehavior.sendToBack();
+            }
+        });
+        sendToBackButton.setText(getCutLabel(this.sendToBackShortLabel));
+        sendToBackButton.setToolTipText(this.sendToBackToolTip);
+        this.groupButtons.add(groupButton);
+        this.sendToBackButtons.add(sendToBackButton);
+        // The reduced side bar is built on first use: its buttons start with the state told before
+        groupButton.setEnabled(this.canGroup);
+        sendToBackButton.setEnabled(this.canSendToBack);
+        showGroupButton(groupButton);
+        return List.of(groupButton, sendToBackButton);
+    }
+
+    /**
+     * @return the label cut after its hyphens, on several centered lines ("Arrière-plan"), else as it is: on one line, it would
+     *         widen the whole grid, hence the side bar
+     */
+    private String getCutLabel(String label)
+    {
+        if (label == null || !label.contains("-"))
+        {
+            return label;
+        }
+        String text = label.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("-", "-<br>");
+        return "<html><div style='text-align:center'>" + text + "</div></html>";
+    }
+
+    /**
+     * @return the behaviors of this class of the diagram of this tool bar
+     */
+    private <T extends IEditorPartBehavior> List<T> getBehaviors(Class<T> behaviorClass)
+    {
+        return this.editorPart == null ? List.of() : this.editorPart.getBehaviorManager().getBehaviors(behaviorClass);
+    }
+
+    @Override
+    public void setGroupActionState(boolean canGroup, boolean isGroupSelected)
+    {
+        this.canGroup = canGroup;
+        this.isGroupSelected = isGroupSelected;
+        for (GraphToolsBarActionButton aButton : this.groupButtons)
+        {
+            aButton.setEnabled(canGroup);
+            showGroupButton(aButton);
+        }
+    }
+
+    @Override
+    public void setSendToBackActionState(boolean canSendToBack)
+    {
+        this.canSendToBack = canSendToBack;
+        for (GraphToolsBarActionButton aButton : this.sendToBackButtons)
+        {
+            aButton.setEnabled(canSendToBack);
+        }
+    }
+
+    /**
+     * Shows the group button as the action it runs now: ungroup while a group is selected, else group
+     */
+    private void showGroupButton(GraphToolsBarActionButton button)
+    {
+        button.setIcon(this.isGroupSelected ? SelectionActionIcon.UNGROUP : SelectionActionIcon.GROUP);
+        button.setText(getCutLabel(this.isGroupSelected ? this.ungroupShortLabel : this.groupShortLabel));
+        button.setToolTipText(this.isGroupSelected ? this.ungroupToolTip : this.groupToolTip);
     }
 
     private List<String> getShortLabels(List<GraphTool> tools)
@@ -319,8 +407,9 @@ public class GraphToolsBar implements IGraphToolsBar
             commonTools.add(GraphTool.SELECTION_TOOL);
             commonTools.add(GraphTool.LASSO_TOOL);
             commonTools.add(GraphTool.NAVIGATION_TOOL);
-            commonTools.addAll(this.commonNodeTools);
             this.compactPanel.addIconTools(commonTools);
+            this.compactPanel.addIconActions(createActionButtons());
+            this.compactPanel.addIconTools(this.commonNodeTools);
             // The common links take one button, as a category: one icon each would make the rail too long
             this.compactPanel.addCategoryButton(new GraphToolCategory(this.linksTitle, this.commonEdgeTools));
             this.compactPanel.addSeparatorLine();
@@ -494,6 +583,15 @@ public class GraphToolsBar implements IGraphToolsBar
     /** Diagram tools the reduced side bar shows one by one; beyond, it shows one button per category */
     /** All the tools as icons only, for the reduced side bar; built on first use */
     private GraphToolsBarPanel compactPanel;
+    private IEditorPart editorPart;
+    /** Group buttons of the panels (the side bar and the reduced one), which show the same state */
+    private List<GraphToolsBarActionButton> groupButtons = new ArrayList<GraphToolsBarActionButton>();
+    private List<GraphToolsBarActionButton> sendToBackButtons = new ArrayList<GraphToolsBarActionButton>();
+    /** Whether the actions on the selection apply, as told last */
+    private boolean canGroup;
+    /** True while the selection is a group: the group buttons ungroup it */
+    private boolean isGroupSelected;
+    private boolean canSendToBack;
 
     @InjectedBean
     private PluginRegistry pluginRegistry;
@@ -547,5 +645,23 @@ public class GraphToolsBar implements IGraphToolsBar
 
     @ResourceBundleBean(key = "graphtools.navigate.short")
     private String navigateShortLabel;
+
+    @ResourceBundleBean(key = "graphtools.group.short")
+    private String groupShortLabel;
+
+    @ResourceBundleBean(key = "graphtools.group.tooltip")
+    private String groupToolTip;
+
+    @ResourceBundleBean(key = "graphtools.ungroup.short")
+    private String ungroupShortLabel;
+
+    @ResourceBundleBean(key = "graphtools.ungroup.tooltip")
+    private String ungroupToolTip;
+
+    @ResourceBundleBean(key = "graphtools.sendtoback.short")
+    private String sendToBackShortLabel;
+
+    @ResourceBundleBean(key = "graphtools.sendtoback.tooltip")
+    private String sendToBackToolTip;
 
 }

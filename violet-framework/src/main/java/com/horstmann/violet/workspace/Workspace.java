@@ -55,6 +55,8 @@ import com.horstmann.violet.workspace.editorpart.behavior.AutoSaveBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.AutoScrollOnDragBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.ChangeThicknessBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.ShowSelectionStyleBehavior;
+import com.horstmann.violet.workspace.editorpart.behavior.GroupBehavior;
+import com.horstmann.violet.workspace.editorpart.behavior.SendToBackBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.MoveSeparatorBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.ColorizeBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.CutCopyPasteBehavior;
@@ -256,6 +258,9 @@ public class Workspace implements IWorkspace
             behaviorManager.addBehavior(new ChangeThicknessBehavior(this, this.getSideBar().getThicknessChoiceBar()));
             behaviorManager.addBehavior(new ShowSelectionStyleBehavior(this.graphEditor, this.getSideBar().getColorChoiceBar(),
                     this.getSideBar().getThicknessChoiceBar()));
+            behaviorManager.addBehavior(new GroupBehavior(this.graphEditor, this.getGraphFile(), this.getSideBar().getGraphToolsBar()));
+            behaviorManager.addBehavior(new SendToBackBehavior(this.graphEditor, this.getGraphFile(),
+                    this.getSideBar().getGraphToolsBar()));
         }
         return this.graphEditor;
     }

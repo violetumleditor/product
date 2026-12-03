@@ -7,7 +7,9 @@ import java.awt.event.MouseEvent;
 import javax.swing.SwingUtilities;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
+import java.util.HashSet;
 import java.util.Iterator;
+import java.util.Set;
 
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjector;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
@@ -121,18 +123,24 @@ public class SelectByLassoBehavior extends AbstractEditorPartBehavior
         double x2 = mousePoint.getX();
         double y2 = mousePoint.getY();
         Rectangle2D.Double lasso = new Rectangle2D.Double(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x1 - x2), Math.abs(y1 - y2));
-        Iterator<INode> iterOnNodes = graph.getAllNodes().iterator();
-        while (iterOnNodes.hasNext())
+        // A node inside the lasso takes the nodes of its group, which are selected and unselected together
+        Set<INode> lassoedNodes = new HashSet<INode>();
+        for (INode aNode : graph.getAllNodes())
         {
-            INode n = (INode) iterOnNodes.next();
-            Rectangle2D bounds = n.getBounds();
-            if (!lasso.contains(bounds))
+            if (lasso.contains(aNode.getBounds()))
             {
-                selectionHandler.removeElementFromSelection(n);
+                lassoedNodes.addAll(graph.getGroupMembers(aNode));
             }
-            else if (lasso.contains(bounds))
+        }
+        for (INode aNode : graph.getAllNodes())
+        {
+            if (lassoedNodes.contains(aNode))
             {
-                selectionHandler.addSelectedElement(n);
+                selectionHandler.addSelectedElement(aNode);
+            }
+            else
+            {
+                selectionHandler.removeElementFromSelection(aNode);
             }
         }
         Iterator<IEdge> iterOnEdges = graph.getAllEdges().iterator();

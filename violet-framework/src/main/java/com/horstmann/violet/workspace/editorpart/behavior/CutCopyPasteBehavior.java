@@ -193,6 +193,7 @@ public class CutCopyPasteBehavior extends AbstractEditorPartBehavior
 			formerStartLocations.put(anEdge, anEdge.getStartNode().getLocationOnGraph());
 		}
 		deserializedGraph = translateToMouseLocation(deserializedGraph, this.pasteLocation);
+		renameGroups(graph, deserializedGraph.getAllNodes());
 		
 		Collection<INode> nodesFromClipboard = deserializedGraph.getAllNodes();
 		List<INode> nodes = filterOnNodePrototypes(nodesFromClipboard);
@@ -234,6 +235,38 @@ public class CutCopyPasteBehavior extends AbstractEditorPartBehavior
 			this.pasteLocation = getNextLocation(this.pasteLocation);
 		}
 	}
+
+    /**
+     * Pasted nodes form groups of their own, apart from the groups they were copied from; a node pasted without the other nodes of
+     * its group leaves it
+     *
+     * @param graph where they are pasted
+     * @param nodes the nodes about to be pasted
+     */
+    private void renameGroups(IGraph graph, Collection<INode> nodes)
+    {
+        Map<String, List<INode>> groups = new HashMap<String, List<INode>>();
+        for (INode aNode : nodes)
+        {
+            if (aNode.getGroup() != null)
+            {
+                groups.computeIfAbsent(aNode.getGroup(), aGroup -> new ArrayList<INode>()).add(aNode);
+            }
+        }
+        for (List<INode> aGroup : groups.values())
+        {
+            if (aGroup.size() < 2)
+            {
+                aGroup.get(0).leaveGroup();
+                continue;
+            }
+            String newGroup = graph.createGroupName();
+            for (INode aNode : aGroup)
+            {
+                aNode.joinGroup(newGroup);
+            }
+        }
+    }
 
     /**
      * The segments dragged by the user on an edge follow its copied nodes

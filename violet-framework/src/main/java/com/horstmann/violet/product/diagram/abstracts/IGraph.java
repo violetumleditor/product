@@ -3,8 +3,10 @@ package com.horstmann.violet.product.diagram.abstracts;
 import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.UUID;
 
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
@@ -203,6 +205,40 @@ public interface IGraph
     {
         INode parent = node.getParent();
         return parent == null ? -1 : parent.getChildren().indexOf(node);
+    }
+
+    /**
+     * @param node a node of this graph
+     * @return the nodes of its group (see {@link INode#getGroup()}), itself included; itself alone if it has no group
+     */
+    public default List<INode> getGroupMembers(INode node)
+    {
+        String group = node.getGroup();
+        if (group == null)
+        {
+            return List.of(node);
+        }
+        List<INode> members = new ArrayList<INode>();
+        for (INode aNode : getAllNodes())
+        {
+            if (group.equals(aNode.getGroup()))
+            {
+                members.add(aNode);
+            }
+        }
+        if (!members.contains(node))
+        {
+            members.add(node);
+        }
+        return members;
+    }
+
+    /**
+     * @return a name for a new group of nodes, unlikely to be the name of another group, even of another graph
+     */
+    public default String createGroupName()
+    {
+        return "g" + UUID.randomUUID().toString().substring(0, 8);
     }
 
 

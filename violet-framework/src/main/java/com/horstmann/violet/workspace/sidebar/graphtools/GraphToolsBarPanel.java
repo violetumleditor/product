@@ -124,7 +124,19 @@ public class GraphToolsBarPanel extends JPanel
      */
     public void addToolGrid(List<GraphTool> tools, List<String> shortLabels)
     {
-        if (tools.isEmpty())
+        addToolGrid(tools, shortLabels, List.of());
+    }
+
+    /**
+     * Adds tools then action buttons as a grid of icons with a short label below each one, on as many rows as needed
+     *
+     * @param tools
+     * @param shortLabels one per tool; the full label stays in the tool tip
+     * @param actions after the tools, their short label already set
+     */
+    public void addToolGrid(List<GraphTool> tools, List<String> shortLabels, List<GraphToolsBarActionButton> actions)
+    {
+        if (tools.isEmpty() && actions.isEmpty())
         {
             return;
         }
@@ -136,6 +148,11 @@ public class GraphToolsBarPanel extends JPanel
             button.setText(shortLabels.get(i));
             button.setTextBelowIcon();
             grid.add(button);
+        }
+        for (GraphToolsBarActionButton anAction : actions)
+        {
+            anAction.setTextBelowIcon();
+            grid.add(anAction);
         }
         addRow(grid);
     }
@@ -154,6 +171,21 @@ public class GraphToolsBarPanel extends JPanel
             button.setTextVisible(false);
             button.setPreferredSize(ICON_BUTTON_SIZE);
             addRow(button);
+        }
+    }
+
+    /**
+     * Adds action buttons as icons only, like {@link #addIconTools(List)}
+     *
+     * @param actions
+     */
+    public void addIconActions(List<GraphToolsBarActionButton> actions)
+    {
+        for (GraphToolsBarActionButton anAction : actions)
+        {
+            anAction.setTextVisible(false);
+            anAction.setPreferredSize(ICON_BUTTON_SIZE);
+            addRow(anAction);
         }
     }
 

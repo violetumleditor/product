@@ -140,4 +140,25 @@ public interface IGraphToolsBar extends ISideBarElement
      */
     public String getDiagramName();
 
+    /**
+     * Shows whether the group action applies to the selected nodes (see GroupBehavior)
+     *
+     * @param canGroup true if the selection can be grouped, or ungrouped
+     * @param isGroupSelected true if the selection is a group: the action ungroups it
+     */
+    public default void setGroupActionState(boolean canGroup, boolean isGroupSelected)
+    {
+        // No such action by default
+    }
+
+    /**
+     * Shows whether the "send to the back" action applies to the selected nodes (see SendToBackBehavior)
+     *
+     * @param canSendToBack true if the selection can be sent to the back
+     */
+    public default void setSendToBackActionState(boolean canSendToBack)
+    {
+        // No such action by default
+    }
+
 }
