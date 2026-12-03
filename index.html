@@ -399,7 +399,7 @@
     // Parts of the CheerpJ runtime read while Violet starts: CheerpJ downloads them all at once, in parallel, instead of
     // one after the other as the JVM asks for them. Listed by cjGetRuntimeResources() in the console of the running
     // application. To list again at each change of CheerpJ version (see CLAUDE.md, "CheerpJ (browser) mode").
-    const RUNTIME_RESOURCES = {"/lt/17/lib/modules":[0,131072,1179648,5898240,6029312,6291456,6422528,7340032,7602176,8388608,9437184,9699328,9830400,10223616,19005440,19136512,19660800,20054016,20316160,20447232,20971520,22151168,22413312,23592960,23724032,23986176,24379392,25559040,26083328,27525120,27656192,27787264,29360128,29491200,31326208,31588352,31719424,32505856,32636928,32768000,32899072,33423360,33554432,33685504,33816576,33947648,34078720,34865152,35127296,35520512,37486592,37617664,38010880,38141952],"/lt/etc/users":[0,131072],"/lt/etc/localtime":[],"/lt/17/jre/lib/cheerpj-handlers.jar":[0,131072],"/lt/17/jre/lib/cheerpj-awt.jar":[0,131072],"/lt/17/jre/lib/cheerpj-jsobject.jar":[0,131072],"/lt/17/conf/security/java.security":[0,131072],"/lt/17/conf/accessibility.properties":[],"/lt/17/conf/swing.properties":[],"/lt/etc/timezone":[],"/lt/17/lib/tzdb.dat":[0,131072],"/lt/17/lib/fonts/badfonts.txt":[],"/lt/17/lib/fonts":[],"/lt/fc/fonts/fonts.conf":[0,131072],"/lt/fc/ttf":[],"/lt/fc/cache/e21edda6a7db77f35ca341e0c3cb2a22-le32d8.cache-7":[0,131072],"/lt/17/lib/fonts/fallback":[],"/lt/fc/ttf/LiberationSans-Regular.ttf":[0,131072,262144,393216],"/lt/17/conf/jaxp.properties":[],"/lt/fc/ttf/LiberationSans-Bold.ttf":[0,131072,262144,393216]};
+    const RUNTIME_RESOURCES = {"/lt/17/lib/modules":[0,131072,1179648,4718592,4849664,5898240,6029312,6291456,6422528,7340032,7602176,8388608,9437184,9699328,9830400,10223616,19005440,19136512,19660800,20054016,20316160,20447232,20971520,22151168,22413312,23592960,23724032,23986176,24248320,24379392,25559040,26083328,27525120,27656192,27787264,27918336,29360128,29491200,31326208,31588352,31719424,32505856,32636928,32768000,32899072,33423360,33554432,33685504,33816576,33947648,34078720,34865152,35127296,35520512,37486592,37617664,38010880,38141952],"/lt/etc/users":[0,131072],"/lt/etc/localtime":[],"/lt/17/jre/lib/cheerpj-handlers.jar":[0,131072],"/lt/17/jre/lib/cheerpj-awt.jar":[0,131072],"/lt/17/jre/lib/cheerpj-jsobject.jar":[0,131072],"/lt/17/conf/security/java.security":[0,131072],"/lt/17/conf/accessibility.properties":[],"/lt/17/conf/swing.properties":[],"/lt/etc/timezone":[],"/lt/17/lib/tzdb.dat":[0,131072],"/lt/17/lib/fonts/badfonts.txt":[],"/lt/17/lib/fonts":[],"/lt/fc/fonts/fonts.conf":[0,131072],"/lt/fc/ttf":[],"/lt/fc/cache/e21edda6a7db77f35ca341e0c3cb2a22-le32d8.cache-7":[0,131072],"/lt/17/lib/fonts/fallback":[],"/lt/fc/ttf/LiberationSans-Regular.ttf":[0,131072,262144,393216],"/lt/17/conf/jaxp.properties":[],"/lt/fc/ttf/LiberationSans-Bold.ttf":[0,131072,262144,393216],"/lt/fc/ttf/LiberationSerif-Bold.ttf":[0,131072,262144,393216]};
 
     // Startup steps, in the console ([VioletStartup], milliseconds since the page started loading) and as performance
     // marks, to compare two versions of the page
@@ -411,6 +411,60 @@
         // Marks are only a help
       }
       console.info(`[VioletStartup] ${time} ms: ${step}`);
+      startupSteps.push(`${time} ms: ${step}`);
+      showStartupReport();
+    }
+
+    // With ?startupReport, for the maintainers: a panel shows the startup steps and, on demand, the runtime resources read
+    // so far, to paste in RUNTIME_RESOURCES above once a diagram is shown (same as cjGetRuntimeResources() in the console)
+    const startupSteps = [];
+    const isStartupReportShown = new URLSearchParams(location.search).has("startupReport");
+
+    // ?startupReport=<file of the violetumleditor repositories on raw.githubusercontent.com>: opens that diagram at
+    // startup, as a received one, to measure the startup and list the runtime resources with a diagram shown
+    async function loadStartupSample() {
+      const url = new URLSearchParams(location.search).get("startupReport");
+      if (!url || !url.startsWith("https://raw.githubusercontent.com/violetumleditor/")
+          || window.cheerpjFileState.pendingImportData) {
+        return;
+      }
+      try {
+        const response = await fetch(url);
+        if (response.ok) {
+          window.cheerpjFileState.pendingImportFilename = sanitizeFilename(url.substring(url.lastIndexOf("/") + 1));
+          window.cheerpjFileState.pendingImportData = await response.text();
+        }
+      } catch (e) {
+        console.warn("[VioletStartup] Sample diagram not loaded:", e);
+      }
+    }
+
+    function showStartupReport() {
+      if (!isStartupReportShown || !document.body) {
+        return;
+      }
+      let panel = document.getElementById("startup-report");
+      if (!panel) {
+        panel = document.createElement("div");
+        panel.id = "startup-report";
+        panel.style.cssText = "position:fixed;right:8px;bottom:8px;z-index:2147483647;width:420px;padding:6px;"
+            + "background:#fff;color:#000;border:1px solid #6C4EBE;font:12px monospace;white-space:pre-wrap";
+        const steps = document.createElement("div");
+        steps.id = "startup-report-steps";
+        const button = document.createElement("button");
+        button.textContent = "Runtime resources";
+        const resources = document.createElement("textarea");
+        resources.id = "startup-report-resources";
+        resources.rows = 3;
+        resources.style.width = "100%";
+        button.addEventListener("click", () => {
+          const listed = cjGetRuntimeResources();
+          resources.value = typeof listed === "string" ? listed : JSON.stringify(listed);
+        });
+        panel.append(steps, button, resources);
+        document.body.appendChild(panel);
+      }
+      document.getElementById("startup-report-steps").textContent = startupSteps.join("\n");
     }
 
     function showStartupStep(text) {
@@ -842,6 +896,7 @@
     // Done while the runtime starts, not one after the other
     const jarPathPromise = getJarPath();
     const incomingTransferWait = waitForIncomingTransfer();
+    const startupSampleWait = loadStartupSample();
 
     await cheerpjInit({
         preloadResources: RUNTIME_RESOURCES,
@@ -873,6 +928,7 @@
     markStartup("runtime ready");
     showStartupStep("Loading Violet…");
     await incomingTransferWait;
+    await startupSampleWait;
     const incomingFilename = await writePendingImportToFilesMount();
     cheerpjCreateDisplay(-1, -1, document.body);
     const runArgs = ["-kioskMode", "-autoSave", "-cheerpjMode", "-systemTheme=" + getSystemTheme()];
