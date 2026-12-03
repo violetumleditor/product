@@ -211,6 +211,15 @@ public class ResizeNodeBehavior extends AbstractEditorPartBehavior
         }
         else
         {
+            if (node0.isRatioKept(activeDirection))
+            {
+                // From the opposite corner, as far as the farthest mouse coordinate
+                double scale = Math.max(getUniformScale(newW / initW, newH / initH), MIN_SIZE / Math.min(initW, initH));
+                newW = initW * scale;
+                newH = initH * scale;
+                desiredMinX = isWestSide(activeDirection) ? initMaxX - newW : initMinX;
+                desiredMinY = isNorthSide(activeDirection) ? initMaxY - newH : initMinY;
+            }
             Dimension snapped = snap(new Dimension((int) newW, (int) newH));
 
             // Reposition the node when pulling its top-left corner/edge

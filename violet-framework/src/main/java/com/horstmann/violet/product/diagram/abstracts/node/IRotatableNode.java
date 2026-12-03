@@ -51,4 +51,15 @@ public interface IRotatableNode extends INode
         Double rotation = getRotation();
         return rotation == null ? 0 : rotation;
     }
+
+    /**
+     * @return true if the node is turned by about a quarter (between 45 and 135 degrees, or 225 and 315), so that its width lies
+     *         across: a size given to {@code IResizableNode.setPreferredSize} is then the size seen on the screen, height and width
+     *         exchanged
+     */
+    default boolean isTurnedAcross()
+    {
+        double radians = Math.toRadians(getRotationDegrees());
+        return Math.abs(Math.sin(radians)) > Math.abs(Math.cos(radians));
+    }
 }

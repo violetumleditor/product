@@ -11,12 +11,15 @@ import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.beans.PropertyChangeEvent;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 import javax.swing.JComponent;
 
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.IMovableLabelElement;
+import com.horstmann.violet.product.diagram.abstracts.ISelectable;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
@@ -45,6 +48,7 @@ public class MoveLabelBehavior extends AbstractEditorPartBehavior
     @Override
     public void onMouseMoved(MouseEvent event)
     {
+        rememberSelection();
         boolean isOverText = isSelectionTool() && findTextElement(getPointOnGraph(event)) != null;
         JComponent component = this.editorPart.getSwingComponent();
         if (isOverText)
@@ -143,6 +147,7 @@ public class MoveLabelBehavior extends AbstractEditorPartBehavior
         }
         reset();
         refresh();
+        rememberSelection();
     }
 
     @Override
@@ -203,11 +208,25 @@ public class MoveLabelBehavior extends AbstractEditorPartBehavior
         {
             found = getGraph().findNode(point);
         }
-        if (found instanceof IMovableLabelElement && ((IMovableLabelElement) found).findLabel(point) != null)
+        if (!(found instanceof IMovableLabelElement) || ((IMovableLabelElement) found).findLabel(point) == null)
         {
-            return (IMovableLabelElement) found;
+            return null;
         }
-        return null;
+        IMovableLabelElement element = (IMovableLabelElement) found;
+        if (element.isLabelMovedOnlyOnceSelected() && !this.selectionBeforePress.contains(found))
+        {
+            // A first drag moves the element
+            return null;
+        }
+        return element;
+    }
+
+    /**
+     * Keeps the selection as it is before a press: the selection behaviors, which come first, change it on the press
+     */
+    private void rememberSelection()
+    {
+        this.selectionBeforePress = new ArrayList<ISelectable>(this.editorPart.getSelectionHandler().getSelectedElements());
     }
 
     private void reset()
@@ -259,6 +278,9 @@ public class MoveLabelBehavior extends AbstractEditorPartBehavior
     private Point2D.Double originalOffset;
 
     private boolean isDragging;
+
+    /** The selection after the last release or mouse move, so before a press */
+    private List<ISelectable> selectionBeforePress = new ArrayList<ISelectable>();
 
     /** True if this behavior set the move cursor */
     private boolean isCursorShown;

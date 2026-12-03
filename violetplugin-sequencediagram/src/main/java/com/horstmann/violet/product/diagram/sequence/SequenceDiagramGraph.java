@@ -43,6 +43,7 @@ import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.common.ContainerNode;
 import com.horstmann.violet.product.diagram.common.FreeTextNode;
+import com.horstmann.violet.product.diagram.common.AbstractBasicShapeNode;
 import com.horstmann.violet.product.diagram.common.LineNode;
 import com.horstmann.violet.product.diagram.common.MarkerNode;
 import com.horstmann.violet.product.diagram.common.ImageNode;
@@ -421,6 +422,7 @@ public class SequenceDiagramGraph extends AbstractGraph
 
         NODE_PROTOTYPES.add(MarkerNode.createToolPrototype());
         NODE_PROTOTYPES.add(LineNode.createToolPrototype());
+        NODE_PROTOTYPES.addAll(AbstractBasicShapeNode.createToolPrototypes());
         
         CallEdge callEdge = new CallEdge();
         callEdge.setToolTip(rs.getString("edge0.tooltip"));

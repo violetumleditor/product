@@ -39,6 +39,10 @@ import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.ToolCategory;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
+import com.horstmann.violet.product.diagram.common.BasicArrowNode;
+import com.horstmann.violet.product.diagram.common.BasicEllipseNode;
+import com.horstmann.violet.product.diagram.common.BasicPolygonNode;
+import com.horstmann.violet.product.diagram.common.BasicRectangleNode;
 import com.horstmann.violet.product.diagram.common.ContainerNode;
 import com.horstmann.violet.product.diagram.common.FreeTextNode;
 import com.horstmann.violet.product.diagram.common.ImageNode;
@@ -238,6 +242,22 @@ public class GraphToolsBar implements IGraphToolsBar
             else if (prototype instanceof LineNode)
             {
                 labels.add(this.lineShortLabel);
+            }
+            else if (prototype instanceof BasicRectangleNode)
+            {
+                labels.add(this.rectangleShortLabel);
+            }
+            else if (prototype instanceof BasicPolygonNode)
+            {
+                labels.add(this.polygonShortLabel);
+            }
+            else if (prototype instanceof BasicEllipseNode)
+            {
+                labels.add(this.ellipseShortLabel);
+            }
+            else if (prototype instanceof BasicArrowNode)
+            {
+                labels.add(this.arrowShortLabel);
             }
             else if (prototype instanceof GenericEdge && ((GenericEdge) prototype).getShortToolLabel() != null)
             {
@@ -506,6 +526,18 @@ public class GraphToolsBar implements IGraphToolsBar
 
     @ResourceBundleBean(key = "graphtools.line.short")
     private String lineShortLabel;
+
+    @ResourceBundleBean(key = "graphtools.rectangle.short")
+    private String rectangleShortLabel;
+
+    @ResourceBundleBean(key = "graphtools.polygon.short")
+    private String polygonShortLabel;
+
+    @ResourceBundleBean(key = "graphtools.ellipse.short")
+    private String ellipseShortLabel;
+
+    @ResourceBundleBean(key = "graphtools.arrow.short")
+    private String arrowShortLabel;
 
     @ResourceBundleBean(key = "graphtools.select.short")
     private String selectShortLabel;

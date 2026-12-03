@@ -47,6 +47,11 @@ import com.horstmann.violet.product.diagram.abstracts.node.IContainingNode;
 import com.horstmann.violet.product.diagram.abstracts.node.IMovableLabelNode;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.abstracts.node.IRotatableNode;
+import com.horstmann.violet.product.diagram.common.AbstractBasicShapeNode;
+import com.horstmann.violet.product.diagram.common.BasicArrowNode;
+import com.horstmann.violet.product.diagram.common.BasicEllipseNode;
+import com.horstmann.violet.product.diagram.common.BasicPolygonNode;
+import com.horstmann.violet.product.diagram.common.BasicRectangleNode;
 import com.horstmann.violet.product.diagram.common.ContainerNode;
 import com.horstmann.violet.product.diagram.common.FreeTextNode;
 import com.horstmann.violet.product.diagram.common.GenericEdge;
@@ -723,7 +728,7 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
     private boolean isAlwaysOnGraph(INode node)
     {
         return node instanceof NoteNode || node instanceof ContainerNode || node instanceof FreeTextNode || node instanceof ImageNode
-                || node instanceof IStrokeNode || node instanceof ShapeNode;
+                || node instanceof IStrokeNode || node instanceof ShapeNode || node instanceof AbstractBasicShapeNode;
     }
 
     /**
@@ -1083,7 +1088,8 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
 
     public static final List<Class<? extends INode>> COMMON_NODE_CLASSES = Collections.unmodifiableList(
             Arrays.<Class<? extends INode>> asList(NoteNode.class, FreeTextNode.class, ImageNode.class, ContainerNode.class,
-                    MarkerNode.class, LineNode.class));
+                    MarkerNode.class, LineNode.class, BasicRectangleNode.class, BasicPolygonNode.class, BasicEllipseNode.class,
+                    BasicArrowNode.class));
 
     private ArrayList<INode> nodes;
     private ArrayList<IEdge> edges;

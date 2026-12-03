@@ -1,5 +1,7 @@
 package com.horstmann.violet.product.diagram.infrastructure.datacenter;
 
+import com.horstmann.violet.framework.propertyeditor.customeditor.CountEditor;
+
 /**
  * Edits a number of ports, uplinks or outlets of a piece of equipment
  */

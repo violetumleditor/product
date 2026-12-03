@@ -41,6 +41,15 @@ public interface IResizableNode
     }
 
     /**
+     * @param direction the handle dragged
+     * @return true if a resize by this handle keeps the ratio of the node (a circle by its corners), false by default
+     */
+    default boolean isRatioKept(ResizeDirection direction)
+    {
+        return false;
+    }
+
+    /**
      * @deprecated Use {@link #getResizableDragPoints()} for full eight-direction support.
      */
     @Deprecated

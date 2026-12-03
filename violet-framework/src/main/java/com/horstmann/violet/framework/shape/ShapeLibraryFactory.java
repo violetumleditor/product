@@ -13,6 +13,7 @@ import java.util.ResourceBundle;
 
 import com.horstmann.violet.product.diagram.abstracts.ToolCategory;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
+import com.horstmann.violet.product.diagram.common.AbstractBasicShapeNode;
 import com.horstmann.violet.product.diagram.common.ContainerNode;
 import com.horstmann.violet.product.diagram.common.FreeTextNode;
 import com.horstmann.violet.product.diagram.common.ImageNode;
@@ -84,6 +85,7 @@ public class ShapeLibraryFactory
         prototypes.add(freeText);
         prototypes.add(MarkerNode.createToolPrototype());
         prototypes.add(LineNode.createToolPrototype());
+        prototypes.addAll(AbstractBasicShapeNode.createToolPrototypes());
         return prototypes;
     }
 

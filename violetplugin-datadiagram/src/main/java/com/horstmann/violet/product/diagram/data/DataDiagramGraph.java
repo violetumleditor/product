@@ -13,6 +13,7 @@ import com.horstmann.violet.product.diagram.common.ContainerNode;
 import com.horstmann.violet.product.diagram.common.FreeTextNode;
 import com.horstmann.violet.product.diagram.common.GenericEdge;
 import com.horstmann.violet.product.diagram.common.ImageNode;
+import com.horstmann.violet.product.diagram.common.AbstractBasicShapeNode;
 import com.horstmann.violet.product.diagram.common.LineNode;
 import com.horstmann.violet.product.diagram.common.MarkerNode;
 import com.horstmann.violet.product.diagram.common.NoteNode;
@@ -103,6 +104,7 @@ public class DataDiagramGraph extends AbstractGraph
 
         NODE_PROTOTYPES.add(MarkerNode.createToolPrototype());
         NODE_PROTOTYPES.add(LineNode.createToolPrototype());
+        NODE_PROTOTYPES.addAll(AbstractBasicShapeNode.createToolPrototypes());
 
         // One tool per usual pair of cardinalities: same class, other properties
         RelationshipEdge oneToMany = new RelationshipEdge();

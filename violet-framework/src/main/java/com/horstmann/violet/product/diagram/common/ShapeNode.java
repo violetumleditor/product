@@ -7,9 +7,6 @@ import java.awt.Shape;
 import java.awt.Stroke;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
-import java.awt.geom.Line2D;
-import java.awt.geom.Path2D;
-import java.awt.geom.PathIterator;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
@@ -22,6 +19,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import com.horstmann.violet.framework.util.GeometryUtils;
 import com.horstmann.violet.framework.propertyeditor.IDynamicPropertyBean;
 import com.horstmann.violet.framework.shape.ShapeDefinition;
 import com.horstmann.violet.framework.shape.ShapeGeometry;
@@ -654,14 +652,8 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     @Override
     public void setPreferredSize(Rectangle2D size)
     {
-        Rectangle2D unturned = size;
-        if (size != null && this.rotation != null)
-        {
-            double radians = Math.toRadians(this.rotation);
-            boolean isAcross = Math.abs(Math.sin(radians)) > Math.abs(Math.cos(radians));
-            unturned = isAcross ? new Rectangle2D.Double(0, 0, size.getHeight(), size.getWidth()) : size;
-        }
-        Rectangle2D newSize = unturned;
+        Rectangle2D newSize = size != null && isTurnedAcross() ? new Rectangle2D.Double(0, 0, size.getHeight(), size.getWidth())
+                : size;
         keepLinksOnPins(() -> super.setPreferredSize(newSize));
     }
 
@@ -831,7 +823,8 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
         }
         Point2D center = toGraph.transform(new Point2D.Double(getUnrotatedWidth() / 2, getUnrotatedHeight() / 2), null);
         Point2D target = getOtherEnd(e);
-        Point2D onContour = intersect(toGraph.createTransformedShape(aGeometry.getOutline()), center, target);
+        Point2D onContour = GeometryUtils.getContourPointToward(toGraph.createTransformedShape(aGeometry.getOutline()), center,
+                target);
         return onContour != null ? onContour : center;
     }
 
@@ -1114,82 +1107,6 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
         Point2D location = other.getLocationOnGraph();
         Rectangle2D bounds = other.getBounds();
         return new Point2D.Double(location.getX() + bounds.getWidth() / 2, location.getY() + bounds.getHeight() / 2);
-    }
-
-    /**
-     * @return the last point where the segment from the center toward the target leaves the outline, or null
-     */
-    private Point2D intersect(Shape outline, Point2D center, Point2D target)
-    {
-        double dx = target.getX() - center.getX();
-        double dy = target.getY() - center.getY();
-        if (dx == 0 && dy == 0)
-        {
-            return null;
-        }
-        // Far enough to cross the whole shape
-        double length = Math.hypot(dx, dy);
-        Rectangle2D outlineBounds = outline.getBounds2D();
-        double reach = Math.max(length, outlineBounds.getWidth() + outlineBounds.getHeight());
-        double ex = center.getX() + dx / length * reach;
-        double ey = center.getY() + dy / length * reach;
-        Line2D ray = new Line2D.Double(center.getX(), center.getY(), ex, ey);
-        double bestT = -1;
-        Point2D best = null;
-        PathIterator it = new Path2D.Double(outline).getPathIterator(null, 0.5);
-        double[] coords = new double[6];
-        double startX = 0;
-        double startY = 0;
-        double lastX = 0;
-        double lastY = 0;
-        while (!it.isDone())
-        {
-            int type = it.currentSegment(coords);
-            if (type == PathIterator.SEG_MOVETO)
-            {
-                startX = lastX = coords[0];
-                startY = lastY = coords[1];
-            }
-            else
-            {
-                double x = type == PathIterator.SEG_CLOSE ? startX : coords[0];
-                double y = type == PathIterator.SEG_CLOSE ? startY : coords[1];
-                Point2D p = segmentIntersection(ray, lastX, lastY, x, y);
-                if (p != null)
-                {
-                    double t = p.distance(center);
-                    if (t > bestT)
-                    {
-                        bestT = t;
-                        best = p;
-                    }
-                }
-                lastX = x;
-                lastY = y;
-            }
-            it.next();
-        }
-        return best;
-    }
-
-    private Point2D segmentIntersection(Line2D ray, double x1, double y1, double x2, double y2)
-    {
-        double rx = ray.getX2() - ray.getX1();
-        double ry = ray.getY2() - ray.getY1();
-        double sx = x2 - x1;
-        double sy = y2 - y1;
-        double den = rx * sy - ry * sx;
-        if (Math.abs(den) < 1e-9)
-        {
-            return null;
-        }
-        double t = ((x1 - ray.getX1()) * sy - (y1 - ray.getY1()) * sx) / den;
-        double u = ((x1 - ray.getX1()) * ry - (y1 - ray.getY1()) * rx) / den;
-        if (t < 0 || t > 1 || u < 0 || u > 1)
-        {
-            return null;
-        }
-        return new Point2D.Double(ray.getX1() + rx * t, ray.getY1() + ry * t);
     }
 
     /**

@@ -1,4 +1,4 @@
-package com.horstmann.violet.product.diagram.infrastructure.datacenter;
+package com.horstmann.violet.framework.propertyeditor.customeditor;
 
 import java.awt.Component;
 import java.awt.FlowLayout;
@@ -10,7 +10,8 @@ import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
 
 /**
- * Edits a whole number of a piece of equipment (height in units, number of ports) with a spinner between bounds
+ * Edits a whole number (height of a piece of equipment in units, number of ports, sides of a polygon) with a spinner between
+ * bounds
  */
 public abstract class CountEditor extends PropertyEditorSupport
 {

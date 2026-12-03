@@ -54,4 +54,13 @@ public interface IMovableLabelElement
     {
         return labelName + "Offset";
     }
+
+    /**
+     * @return true if a text is dragged only once its element is selected, as it lies upon the element and a first drag there
+     *         moves the element (the title of a basic shape); false to drag it at once (edge texts, names drawn outside a node)
+     */
+    default boolean isLabelMovedOnlyOnceSelected()
+    {
+        return false;
+    }
 }

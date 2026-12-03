@@ -172,10 +172,13 @@ class TextMarginTest
     }
 
     private static final double MARGIN = 6;
-    /** Their text is outside their shape, below a drawing, vertical, or has no border; a field is drawn in its object */
+    /**
+     * Their text is outside their shape, below a drawing, vertical, or has no border; a field is drawn in its object; a polygon or a
+     * big arrow is pointed, its text may go beyond it (it grows to the width of its text, not more)
+     */
     private static final Set<String> WITHOUT_BORDER_AROUND_TEXT = Set.of("FreeTextNode", "ImageNode", "ActorNode",
             "UserLifelineNode", "ProcessStartEventNode", "ProcessEndEventNode", "ProcessGatewayNode", "ProcessPoolNode", "DecisionNode",
-            "FieldNode");
+            "FieldNode", "BasicPolygonNode", "BasicArrowNode");
     private static final Set<String> CURVED = Set.of("UseCaseNode");
     /** An object's name stays in its top compartment, a grouping area's title at its top (user's choice) */
     private static final Set<String> NOT_CENTERED_VERTICALLY = Set.of("ObjectNode", "ContainerNode");
