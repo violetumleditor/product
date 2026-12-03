@@ -302,7 +302,15 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
         GeometryCache.begin();
         try
         {
-            drawInPass(g2, isDrawn);
+            InvertedTextZone.begin(this, g2, getCullingArea(g2));
+            try
+            {
+                drawInPass(g2, isDrawn);
+            }
+            finally
+            {
+                InvertedTextZone.end();
+            }
         }
         finally
         {

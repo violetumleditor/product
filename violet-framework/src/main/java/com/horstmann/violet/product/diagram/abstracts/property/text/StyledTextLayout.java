@@ -65,6 +65,16 @@ public class StyledTextLayout
      */
     public void draw(Graphics2D g2, Rectangle2D r, int defaultJustification)
     {
+        draw(g2, r, defaultJustification, null);
+    }
+
+    /**
+     * Draws the text like {@link #draw(Graphics2D, Rectangle2D, int)}, all its pieces in one color
+     *
+     * @param forcedColor the color of every piece, null for their own colors
+     */
+    public void draw(Graphics2D g2, Rectangle2D r, int defaultJustification, Color forcedColor)
+    {
         Color defaultColor = g2.getColor();
         Object antialiasing = g2.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -85,7 +95,7 @@ public class StyledTextLayout
             g2.translate(x, y + line.baseline());
             for (Piece piece : line.pieces())
             {
-                g2.setColor(piece.color() == null ? defaultColor : piece.color());
+                g2.setColor(forcedColor != null ? forcedColor : piece.color() == null ? defaultColor : piece.color());
                 g2.fill(piece.shape());
             }
             g2.translate(-x, -(y + line.baseline()));

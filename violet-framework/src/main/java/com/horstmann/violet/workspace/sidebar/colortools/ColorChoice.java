@@ -94,6 +94,22 @@ public class ColorChoice
     }
 
     /**
+     * @return this choice filled with its border color: the contrast is inverted, the default text of a node turning white
+     */
+    public ColorChoice filled()
+    {
+        return new ColorChoice(this.borderColor, this.borderColor);
+    }
+
+    /**
+     * @return true if the background is the border color (see {@link #filled()})
+     */
+    public boolean isFilled()
+    {
+        return Objects.equals(this.backgroundColor, this.borderColor);
+    }
+
+    /**
      * Two choices of the same colors are the same choice
      */
     @Override

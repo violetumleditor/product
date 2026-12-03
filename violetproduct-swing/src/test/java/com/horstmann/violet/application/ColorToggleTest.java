@@ -16,7 +16,7 @@ import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
 import com.horstmann.violet.workspace.sidebar.colortools.ColorToolsBarPanel;
 
 /**
- * A color chosen again loses its background, then gets it back
+ * A color chosen again loses its background, then is filled with its border color, then gets its own colors back
  */
 class ColorToggleTest
 {
@@ -36,7 +36,7 @@ class ColorToggleTest
     }
 
     @Test
-    void shouldToggleTheBackgroundOfTheCurrentColor()
+    void shouldCycleThroughTheStatesOfTheCurrentColor()
     {
         ColorToolsBarPanel panel = new ColorToolsBarPanel();
         List<ColorChoice> applied = new ArrayList<ColorChoice>();
@@ -48,16 +48,28 @@ class ColorToggleTest
         panel.toggleColorChoice(red);
         panel.toggleColorChoice(red);
         panel.toggleColorChoice(blue);
-        assertEquals(Arrays.asList(red, red.withoutBackground(), red, red.withoutBackground(), blue), applied);
+        assertEquals(Arrays.asList(red, red.withoutBackground(), red.filled(), red, blue), applied);
     }
 
     @Test
-    void shouldGiveItsBackgroundToAnElementShownWithItsBorderOnly()
+    void shouldFillAnElementShownWithItsBorderOnly()
     {
         ColorToolsBarPanel panel = new ColorToolsBarPanel();
         panel.setShownColorChoice(ColorChoice.PASTEL_RED.withoutBackground());
         panel.toggleColorChoice(ColorChoice.PASTEL_RED);
+        assertEquals(ColorChoice.PASTEL_RED.filled(), panel.getShownColorChoice());
+        panel.toggleColorChoice(ColorChoice.PASTEL_RED);
         assertEquals(ColorChoice.PASTEL_RED, panel.getShownColorChoice());
+    }
+
+    @Test
+    void shouldKeepTheDefaultColorAsItIs()
+    {
+        ColorToolsBarPanel panel = new ColorToolsBarPanel();
+        panel.toggleColorChoice(ColorChoice.DEFAULT);
+        panel.toggleColorChoice(ColorChoice.DEFAULT);
+        panel.toggleColorChoice(ColorChoice.DEFAULT);
+        assertEquals(ColorChoice.DEFAULT, panel.getShownColorChoice());
     }
 
 }

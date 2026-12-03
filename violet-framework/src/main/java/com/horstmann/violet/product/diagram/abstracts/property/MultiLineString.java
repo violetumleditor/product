@@ -21,8 +21,11 @@
 
 package com.horstmann.violet.product.diagram.abstracts.property;
 
+import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Shape;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Area;
 import java.awt.geom.Rectangle2D;
 import java.io.Serializable;
 import java.util.ArrayList;
@@ -31,6 +34,7 @@ import java.util.function.BinaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.horstmann.violet.product.diagram.abstracts.InvertedTextZone;
 import com.horstmann.violet.product.diagram.abstracts.property.text.HtmlTextParser;
 import com.horstmann.violet.product.diagram.abstracts.property.text.StyledTextLayout;
 import com.horstmann.violet.product.diagram.abstracts.property.text.TextRun;
@@ -411,13 +415,40 @@ public class MultiLineString implements Serializable, Cloneable {
 	 */
 	public void draw(Graphics2D g2, Rectangle2D r) {
 		readHtmlStyle();
+		if (InvertedTextZone.isMasking()) {
+			// The graph is drawn without its texts to find where they are drawn white
+			return;
+		}
 		this.drawnArea = g2.getTransform().createTransformedShape(r).getBounds2D();
 		this.drawnTextArea = computeDrawnTextArea(r);
 		this.drawnTransform = g2.getTransform();
 		if (this.hidden) {
 			return;
 		}
-		getLayout().draw(g2, getTextArea(r), defaultJustification);
+		Rectangle2D textArea = getTextArea(r);
+		Rectangle2D around = new Rectangle2D.Double(textArea.getX() - INVERTED_TEXT_GAP, textArea.getY() - INVERTED_TEXT_GAP,
+				textArea.getWidth() + 2 * INVERTED_TEXT_GAP, textArea.getHeight() + 2 * INVERTED_TEXT_GAP);
+		Shape zone = InvertedTextZone.getZone(g2, around);
+		if (zone == null) {
+			getLayout().draw(g2, textArea, defaultJustification);
+			return;
+		}
+		// Upon a node filled with its dark border color, the text is white whatever its colors; elsewhere it keeps them. Each
+		// part is drawn only once, else the antialiased edges of the white letters would show the others under them.
+		Area outside = new Area(around);
+		outside.subtract(new Area(zone));
+		drawClipped(g2, outside, textArea, null);
+		drawClipped(g2, zone, textArea, Color.WHITE);
+	}
+
+	private void drawClipped(Graphics2D g2, Shape clip, Rectangle2D textArea, Color forcedColor) {
+		Graphics2D clipped = (Graphics2D) g2.create();
+		try {
+			clipped.clip(clip);
+			getLayout().draw(clipped, textArea, defaultJustification, forcedColor);
+		} finally {
+			clipped.dispose();
+		}
 	}
 
 	/**
@@ -561,6 +592,8 @@ public class MultiLineString implements Serializable, Cloneable {
 	private static final Pattern BLOCK_TAG = Pattern.compile("(?i)<(p|div|body)\\b([^>]*)>");
 	/** Room kept between a left or right aligned text and its rectangle's side */
 	private static final double HORIZONTAL_MARGIN = 6;
+	/** Letters may go beyond the area of their text (italics, handwriting): they are drawn up to there */
+	private static final double INVERTED_TEXT_GAP = 8;
 
 	private String text;
 	private transient int defaultJustification;

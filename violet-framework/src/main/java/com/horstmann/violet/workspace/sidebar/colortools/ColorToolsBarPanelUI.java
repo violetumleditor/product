@@ -139,7 +139,11 @@ public class ColorToolsBarPanelUI extends PanelUI
             ColorChoice shownColorChoice = colorToolsPanel.getShownColorChoice();
             boolean isShown = this.colorChoice.equals(shownColorChoice);
             boolean isShownWithoutBackground = !isShown && this.colorChoice.withoutBackground().equals(shownColorChoice);
-            Color backgroundColor = isShownWithoutBackground ? shownColorChoice.getBackgroundColor() : this.colorChoice.getBackgroundColor();
+            boolean isShownFilled = !isShown && !ColorChoice.DEFAULT.equals(this.colorChoice)
+                    && this.colorChoice.filled().equals(shownColorChoice);
+            // Shown as applied: without background, or filled with the border color
+            Color backgroundColor = isShownWithoutBackground || isShownFilled ? shownColorChoice.getBackgroundColor()
+                    : this.colorChoice.getBackgroundColor();
             g2.setColor(backgroundColor);
             g2.fillRoundRect(1, 1, getWidth() - 2, getHeight() - 2, CORNER_ARC, CORNER_ARC);
             // Always outlined, or a choice could vanish on a side bar of the same color
@@ -153,7 +157,7 @@ public class ColorToolsBarPanelUI extends PanelUI
                 g2.drawRoundRect(BORDER_ONLY_INSET, BORDER_ONLY_INSET, getWidth() - 2 * BORDER_ONLY_INSET - 1,
                         getHeight() - 2 * BORDER_ONLY_INSET - 1, CORNER_ARC, CORNER_ARC);
             }
-            if (isShown || isShownWithoutBackground)
+            if (isShown || isShownWithoutBackground || isShownFilled)
             {
                 // The color chosen last, or the one of the selected element
                 g2.setColor(ThemeManager.getInstance().getTheme().getToggleButtonSelectedBorderColor());

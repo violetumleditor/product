@@ -87,15 +87,29 @@ public class ColorToolsBarPanel extends JPanel implements IColorChoiceBar
     private List<Runnable> shownColorChoiceListeners = new ArrayList<Runnable>();
 
     /**
-     * Applies a color of the palette. Chosen again while it is the current one, it loses its background, then gets it back, and so
-     * on.
+     * Applies a color of the palette. Chosen again while it is the current one, it loses its background, then is filled with its
+     * border color (the default text of a node turning white), then gets its own colors back, and so on. The default choice has
+     * no other state.
      *
      * @param paletteChoice
      */
     public void toggleColorChoice(ColorChoice paletteChoice)
     {
-        boolean isAlreadyShown = paletteChoice.equals(this.shownColorChoice);
-        fireColorChoiceChanged(isAlreadyShown ? paletteChoice.withoutBackground() : paletteChoice);
+        fireColorChoiceChanged(getNextColorChoice(paletteChoice));
+    }
+
+    private ColorChoice getNextColorChoice(ColorChoice paletteChoice)
+    {
+        if (paletteChoice.equals(this.shownColorChoice))
+        {
+            return paletteChoice.withoutBackground();
+        }
+        boolean isShownWithoutBackground = paletteChoice.withoutBackground().equals(this.shownColorChoice);
+        if (isShownWithoutBackground && !ColorChoice.DEFAULT.equals(paletteChoice))
+        {
+            return paletteChoice.filled();
+        }
+        return paletteChoice;
     }
 
     public void fireColorChoiceChanged(ColorChoice newColorChoice)

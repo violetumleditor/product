@@ -126,7 +126,8 @@ class FreeTextNodeTest
         graph.addNode(text, new Point2D.Double(25, 25));
         ClassNode classNode = new ClassNode();
         classNode.setBackgroundColor(Color.BLUE);
-        classNode.setBorderColor(Color.BLUE);
+        // Not filled with its border color, upon which a text is drawn white
+        classNode.setBorderColor(Color.BLACK);
         classNode.getName().setText("<html><br><br><br><br><br><br>HHHHHHHHHHHHHHHHHHHHHHHHHHHHH</html>");
         graph.addNode(classNode, new Point2D.Double(20, 20));
 
