@@ -17,6 +17,16 @@ import com.horstmann.violet.product.diagram.common.ShapeNode;
 public class FlowchartDiagramGraph extends AbstractGraph
 {
 
+    /**
+     * Its shapes are placed only by the user, and a link only depends on its nodes and the links sharing them (pins included):
+     * what doesn't move during a drag can be drawn once
+     */
+    @Override
+    protected LayeredDrawing getLayeredDrawing()
+    {
+        return LayeredDrawing.NEIGHBORS;
+    }
+
     @Override
     public List<INode> getNodePrototypes()
     {

@@ -115,6 +115,11 @@ public class ResizeNodeBehavior extends AbstractEditorPartBehavior
         }
 
         IResizableNode node0 = selectedNodes.get(0);
+        if (this.magnetNode != null && this.magnets == null)
+        {
+            // From the nodes as they are at the press: nothing has been resized yet
+            this.magnets = new NodeMagnets(editorPart.getGraph(), List.of(this.magnetNode));
+        }
 
         // The mouse on the graph: on the grid, or where a magnet attracts the dragged edges, or anywhere with Alt (when magnets
         // apply). The node is resized step by step, and nothing is computed nor painted between two of them.
@@ -247,6 +252,7 @@ public class ResizeNodeBehavior extends AbstractEditorPartBehavior
             editorPart.getSwingComponent().repaint();
         }
         magnets = null;
+        magnetNode = null;
         magnetResult = null;
         DragSelectedBehavior.unlock();
     }
@@ -338,6 +344,7 @@ public class ResizeNodeBehavior extends AbstractEditorPartBehavior
     private void prepareMagnets(IResizableNode node)
     {
         this.magnets = null;
+        this.magnetNode = null;
         this.magnetResult = null;
         if (!(node instanceof INode) || node instanceof ICroppableNode)
         {
@@ -349,7 +356,8 @@ public class ResizeNodeBehavior extends AbstractEditorPartBehavior
         {
             return;
         }
-        this.magnets = new NodeMagnets(editorPart.getGraph(), List.of(aNode));
+        // Found at the first step of the drag (see onMouseDragged): a press on a handle that doesn't drag costs nothing
+        this.magnetNode = aNode;
     }
 
     /**
@@ -489,6 +497,9 @@ public class ResizeNodeBehavior extends AbstractEditorPartBehavior
 
     /** Magnets of the current resize, null when the grid alone places the dragged edges (see {@link #prepareMagnets}) */
     private NodeMagnets     magnets            = null;
+
+    /** The node resized with magnets, which are found at the first step of the drag; null without magnets */
+    private INode magnetNode = null;
 
     /** What the magnets found at the last step, drawn until the release */
     private NodeMagnets.Result magnetResult    = null;

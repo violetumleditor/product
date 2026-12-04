@@ -364,6 +364,12 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
         {
             return null;
         }
+        if (isTouchingAFilledNode(movingNodes))
+        {
+            // The texts upon a filled node are drawn white (InvertedTextZone): moving it, or what lies upon it, changes the
+            // drawing of the texts of elements that don't move
+            return null;
+        }
         Set<Object> changing = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
         for (INode aNode : movingNodes)
         {
@@ -435,6 +441,58 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
             }
         }
         return changing::contains;
+    }
+
+    /**
+     * @return true if one of the nodes, or of their descendants, is filled with its border color, or lies upon such a node
+     */
+    private boolean isTouchingAFilledNode(Collection<INode> movingNodes)
+    {
+        List<Rectangle2D> filledBounds = null;
+        for (INode aNode : getAllNodes())
+        {
+            if (InvertedTextZone.isFilled(aNode))
+            {
+                if (filledBounds == null)
+                {
+                    filledBounds = new ArrayList<Rectangle2D>();
+                }
+                filledBounds.add(getBoundsOnGraph(aNode));
+            }
+        }
+        if (filledBounds == null)
+        {
+            return false;
+        }
+        Set<Object> moving = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+        for (INode aNode : movingNodes)
+        {
+            addWithDescendants(aNode, moving);
+        }
+        for (Object anElement : moving)
+        {
+            INode aNode = (INode) anElement;
+            if (InvertedTextZone.isFilled(aNode))
+            {
+                return true;
+            }
+            Rectangle2D bounds = getBoundsOnGraph(aNode);
+            for (Rectangle2D aFilled : filledBounds)
+            {
+                if (aFilled.intersects(bounds))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static Rectangle2D getBoundsOnGraph(INode node)
+    {
+        Point2D location = node.getLocationOnGraph();
+        Rectangle2D bounds = node.getBounds();
+        return new Rectangle2D.Double(location.getX(), location.getY(), bounds.getWidth(), bounds.getHeight());
     }
 
     private static void addWithDescendants(INode node, Set<Object> nodes)

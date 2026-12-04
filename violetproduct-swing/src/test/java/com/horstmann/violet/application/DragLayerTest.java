@@ -20,6 +20,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.horstmann.violet.framework.file.GraphFile;
 import com.horstmann.violet.product.diagram.abstracts.GeometryCache;
@@ -106,6 +108,23 @@ class DragLayerTest
         // A side activity, its transitions are routed again at each step
         INode node = this.editorPart.getGraph().findNode(new Point2D.Double(450 + 20, 160 + 10));
         dragAndCompare(node, 20, 12, 5);
+    }
+
+    /**
+     * Shape diagrams (here with pins and wires, and cards) are drawn in layers too. Not a free or flowchart diagram: some of their
+     * curved shapes come out a fraction of pixel apart from the tiles of a full paint, even without any drag (the clipping of
+     * curves by the renderer), which a pixel comparison can't tell from a fault.
+     */
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(classes = { com.horstmann.violet.product.diagram.electronic.ElectronicDiagramGraph.class,
+            com.horstmann.violet.product.diagram.orgchart.OrgChartDiagramGraph.class })
+    void shouldDrawEachStepOfAShapeDiagram(Class<? extends IGraph> graphClass)
+    {
+        createWorkspace(graphClass);
+        LayeredDrawingTest.fillShapeDiagram(this.editorPart.getGraph());
+        layOut();
+        INode node = this.editorPart.getGraph().getAllNodes().stream().filter(n -> n.getParent() == null).skip(7).findFirst().get();
+        dragAndCompare(node, 7, 3, 8);
     }
 
     @Test

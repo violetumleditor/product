@@ -100,7 +100,7 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
         if (selectedNodes.isEmpty()) {
         	return;
         }
-        if (this.magnets != null) {
+        if (this.pressPoint != null) {
             dragWithMagnets(mousePoint, event.isAltDown());
             return;
         }
@@ -232,8 +232,8 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
         for (ITransitionPoint aTransitionPoint : this.draggedTransitionPoints) {
             this.initialTransitionPoints.put(aTransitionPoint, new Point2D.Double(aTransitionPoint.getX(), aTransitionPoint.getY()));
         }
+        // The magnets themselves are found at the first step of a drag (see dragWithMagnets): a click selects without them
         this.pressPoint = mousePoint;
-        this.magnets = new NodeMagnets(this.graph, this.draggedNodes);
     }
 
     /**
@@ -242,6 +242,10 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
      * PowerPoint).
      */
     private void dragWithMagnets(Point2D mousePoint, boolean isFree) {
+        if (this.magnets == null) {
+            // From the nodes as they are at the press: nothing has moved yet
+            this.magnets = new NodeMagnets(this.graph, this.draggedNodes);
+        }
         double dx = mousePoint.getX() - this.pressPoint.getX();
         double dy = mousePoint.getY() - this.pressPoint.getY();
         NodeMagnets.Result result = isFree ? null
@@ -262,16 +266,48 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
         if (result != null && topNodes.size() == 1) {
             this.magnets.showMargins(result, topNodes.get(0));
         }
-        boolean isShownChanged = (result != null && !result.isEmpty())
-                || (this.magnetResult != null && !this.magnetResult.isEmpty());
+        NodeMagnets.Result formerResult = this.magnetResult;
+        boolean isShownChanged = !NodeMagnets.Result.isSameDrawing(result, formerResult);
         this.magnetResult = result;
-        if (isAtLeastOneNodeMoved) {
+        if (isAtLeastOneNodeMoved || isShownChanged) {
+            // The rest of the diagram is drawn once (layers), also when only the magnets shown change
             this.editorPart.startMoving(this.draggedNodes, Collections.<IEdge> emptyList());
         }
-        if (isAtLeastOneNodeMoved || isShownChanged) {
+        if (isAtLeastOneNodeMoved) {
             editorPart.getSwingComponent().invalidate();
             editorPart.getSwingComponent().repaint();
         }
+        else if (isShownChanged) {
+            // Nothing moved: only where the magnets were and are shown (each mouse move used to paint the whole view again)
+            repaintMagnets(formerResult, result);
+        }
+    }
+
+    /**
+     * Repaints the part of the view where these magnets are drawn
+     */
+    private void repaintMagnets(NodeMagnets.Result former, NodeMagnets.Result current) {
+        double zoom = this.editorPart.getZoomFactor();
+        Rectangle2D area = null;
+        for (NodeMagnets.Result aResult : new NodeMagnets.Result[] { former, current }) {
+            Rectangle2D bounds = aResult != null ? aResult.getDrawnBounds(zoom) : null;
+            if (bounds != null) {
+                if (area == null) {
+                    area = bounds;
+                } else {
+                    area.add(bounds);
+                }
+            }
+        }
+        if (area == null) {
+            return;
+        }
+        Point2D topLeft = this.editorPart.toComponentPoint(new Point2D.Double(area.getMinX(), area.getMinY()));
+        Point2D bottomRight = this.editorPart.toComponentPoint(new Point2D.Double(area.getMaxX(), area.getMaxY()));
+        int x = (int) Math.floor(topLeft.getX()) - 2;
+        int y = (int) Math.floor(topLeft.getY()) - 2;
+        editorPart.getSwingComponent().repaint(x, y, (int) Math.ceil(bottomRight.getX()) - x + 4,
+                (int) Math.ceil(bottomRight.getY()) - y + 4);
     }
 
     /**

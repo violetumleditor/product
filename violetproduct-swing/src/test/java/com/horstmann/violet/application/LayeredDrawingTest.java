@@ -39,6 +39,17 @@ import com.horstmann.violet.product.diagram.data.EntityColumn;
 import com.horstmann.violet.product.diagram.data.EntityColumns;
 import com.horstmann.violet.product.diagram.data.EntityNode;
 import com.horstmann.violet.product.diagram.data.RelationshipEdge;
+import com.horstmann.violet.product.diagram.abstracts.IColorable;
+import com.horstmann.violet.product.diagram.common.GenericEdge;
+import com.horstmann.violet.product.diagram.common.IStrokeNode;
+import com.horstmann.violet.product.diagram.electrical.ElectricalDiagramGraph;
+import com.horstmann.violet.product.diagram.electronic.ElectronicDiagramGraph;
+import com.horstmann.violet.product.diagram.floorplan.FloorPlanDiagramGraph;
+import com.horstmann.violet.product.diagram.flowchart.FlowchartDiagramGraph;
+import com.horstmann.violet.product.diagram.free.FreeDiagramGraph;
+import com.horstmann.violet.product.diagram.infrastructure.InfrastructureDiagramGraph;
+import com.horstmann.violet.product.diagram.mockup.MockupDiagramGraph;
+import com.horstmann.violet.product.diagram.orgchart.OrgChartDiagramGraph;
 
 /**
  * While something is dragged, the editor draws once the elements that {@link IGraph#getChangingElements} leaves out, and keeps
@@ -61,6 +72,12 @@ class LayeredDrawingTest
         diagrams.add(Arguments.of("activity diagram with synchronization bars", createActivityDiagramWithBars()));
         diagrams.add(Arguments.of("BPMN diagram", createProcessDiagram()));
         diagrams.add(Arguments.of("database diagram", createDataDiagram()));
+        for (IGraph aGraph : new IGraph[] { new FreeDiagramGraph(), new InfrastructureDiagramGraph(), new MockupDiagramGraph(),
+                new FlowchartDiagramGraph(), new OrgChartDiagramGraph(), new FloorPlanDiagramGraph(), new ElectricalDiagramGraph(),
+                new ElectronicDiagramGraph() })
+        {
+            diagrams.add(Arguments.of(aGraph.getClass().getSimpleName(), fillShapeDiagram(aGraph)));
+        }
         return diagrams.stream();
     }
 
@@ -219,6 +236,65 @@ class LayeredDrawingTest
         task.getName().setText(name);
         assertTrue(graph.addNode(task, new Point2D.Double(x, y)));
         return task;
+    }
+
+    /**
+     * Shapes of the diagram's libraries (pins included) and common elements, each linked to the next ones by generic edges
+     */
+    static IGraph fillShapeDiagram(IGraph graph)
+    {
+        List<INode> prototypes = new ArrayList<INode>(graph.getNodePrototypes());
+        List<INode> nodes = new ArrayList<INode>();
+        int count = Math.min(prototypes.size(), 24);
+        for (int i = 0; i < count; i++)
+        {
+            INode aNode = (INode) prototypes.get(i * prototypes.size() / count).clone();
+            if (aNode instanceof IStrokeNode)
+            {
+                continue;
+            }
+            if (graph.addNode(aNode, new Point2D.Double(40 + (i % 6) * 220, 40 + (i / 6) * 200)))
+            {
+                nodes.add(aNode);
+            }
+        }
+        for (int i = 0; i + 1 < nodes.size(); i++)
+        {
+            INode start = nodes.get(i);
+            for (INode end : new INode[] { nodes.get(i + 1), i + 6 < nodes.size() ? nodes.get(i + 6) : null })
+            {
+                if (end == null)
+                {
+                    continue;
+                }
+                GenericEdge edge = new GenericEdge();
+                edge.getMiddleLabel().setText("link " + i);
+                graph.connect(edge, start, center(start), end, center(end));
+            }
+        }
+        return graph;
+    }
+
+    private static Point2D center(INode node)
+    {
+        Rectangle2D bounds = node.getBounds();
+        Point2D location = node.getLocationOnGraph();
+        return new Point2D.Double(location.getX() + bounds.getWidth() / 2, location.getY() + bounds.getHeight() / 2);
+    }
+
+    @org.junit.jupiter.api.Test
+    void shouldDrawEverythingAgainWhenAFilledNodeMovesOrWhatLiesUponIt()
+    {
+        IGraph graph = fillShapeDiagram(new FreeDiagramGraph());
+        List<INode> nodes = new ArrayList<INode>(graph.getAllNodes());
+        INode filled = nodes.get(0);
+        ((IColorable) filled).setBackgroundColor(((IColorable) filled).getBorderColor());
+        assertEquals(null, graph.getChangingElements(Collections.singletonList(filled), Collections.<IEdge> emptyList()));
+        INode upon = nodes.get(1);
+        upon.setLocation(filled.getLocation());
+        assertEquals(null, graph.getChangingElements(Collections.singletonList(upon), Collections.<IEdge> emptyList()));
+        INode far = nodes.get(nodes.size() - 1);
+        assertNotNull(graph.getChangingElements(Collections.singletonList(far), Collections.<IEdge> emptyList()));
     }
 
     /**

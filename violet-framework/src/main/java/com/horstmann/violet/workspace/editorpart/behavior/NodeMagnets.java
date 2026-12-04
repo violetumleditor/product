@@ -89,31 +89,91 @@ public class NodeMagnets
      */
     private void findGaps()
     {
-        if (this.targets.size() > MAX_NODES_FOR_GAPS)
+        int count = this.targets.size();
+        if (count > MAX_NODES_FOR_GAPS)
         {
             return;
         }
-        Set<Long> sizes = new HashSet<>(); // one gap of each size per axis is enough
-        for (Outline a : this.targets)
+        // The pairs whose gap is in range, found through the nodes sorted along each axis (not every pair), then taken in the order
+        // of a loop over every pair: the first pair of each size stays the one drawn
+        List<long[]> candidates = new ArrayList<>();
+        for (int axis = 0; axis < 2; axis++)
         {
-            for (Outline b : this.targets)
+            Integer[] order = new Integer[count];
+            double[] starts = new double[count];
+            for (int i = 0; i < count; i++)
             {
-                for (int axis = 0; axis < 2; axis++)
+                order[i] = i;
+            }
+            final int sortAxis = axis;
+            java.util.Arrays.sort(order, (i, j) -> Double.compare(min(this.targets.get(i).bounds, sortAxis),
+                    min(this.targets.get(j).bounds, sortAxis)));
+            for (int k = 0; k < count; k++)
+            {
+                starts[k] = min(this.targets.get(order[k]).bounds, axis);
+            }
+            for (int i = 0; i < count; i++)
+            {
+                Outline a = this.targets.get(i);
+                double end = max(a.bounds, axis);
+                for (int k = firstAtLeast(starts, end + 1 - 0.001); k < count && starts[k] < end + MAX_GAP + 0.001; k++)
                 {
-                    if (a == b || !overlap(a.bounds, b.bounds, 1 - axis))
+                    int j = order[k];
+                    Outline b = this.targets.get(j);
+                    double gap = min(b.bounds, axis) - end;
+                    if (i != j && gap > 1 && gap < MAX_GAP && overlap(a.bounds, b.bounds, 1 - axis))
                     {
-                        continue;
-                    }
-                    double gap = min(b.bounds, axis) - max(a.bounds, axis);
-                    long key = Math.round(gap * 2) * 2 + axis;
-                    if (gap > 1 && gap < MAX_GAP && !sizes.contains(key) && !isNodeBetween(a, b, axis))
-                    {
-                        sizes.add(key);
-                        this.gaps.add(new Gap(gap, a, b, axis));
+                        candidates.add(new long[] { i, j, axis });
                     }
                 }
             }
         }
+        candidates.sort((x, y) -> x[0] != y[0] ? Long.compare(x[0], y[0])
+                : x[1] != y[1] ? Long.compare(x[1], y[1]) : Long.compare(x[2], y[2]));
+        Set<Long> sizes = new HashSet<>(); // one gap of each size per axis is enough
+        for (long[] aCandidate : candidates)
+        {
+            Outline a = this.targets.get((int) aCandidate[0]);
+            Outline b = this.targets.get((int) aCandidate[1]);
+            int axis = (int) aCandidate[2];
+            double gap = min(b.bounds, axis) - max(a.bounds, axis);
+            long key = Math.round(gap * 2) * 2 + axis;
+            if (!sizes.contains(key) && !isNodeBetween(a, b, axis))
+            {
+                sizes.add(key);
+                this.gaps.add(new Gap(gap, a, b, axis, this.gaps.size()));
+            }
+        }
+        for (int axis = 0; axis < 2; axis++)
+        {
+            final int gapAxis = axis;
+            Gap[] ofAxis = this.gaps.stream().filter(g -> g.axis == gapAxis).toArray(Gap[]::new);
+            java.util.Arrays.sort(ofAxis, (x, y) -> Double.compare(x.size, y.size));
+            this.sortedGaps[axis] = ofAxis;
+            this.sortedGapSizes[axis] = java.util.Arrays.stream(ofAxis).mapToDouble(Gap::size).toArray();
+        }
+    }
+
+    /**
+     * @return the index of the first value at least this one in a sorted array, its length if none
+     */
+    private static int firstAtLeast(double[] sorted, double value)
+    {
+        int low = 0;
+        int high = sorted.length;
+        while (low < high)
+        {
+            int middle = (low + high) >>> 1;
+            if (sorted[middle] < value)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+        return low;
     }
 
     /**
@@ -146,19 +206,29 @@ public class NodeMagnets
         for (int axis = 0; axis < 2; axis++)
         {
             double bestScore = Double.MAX_VALUE;
+            double[] movingValues = this.moving.getAnchorValues(axis);
+            int[] movingKinds = this.moving.getAnchorKinds(axis);
             for (Outline target : this.targets)
             {
-                for (Anchor t : target.getAnchors(axis))
+                double[] targetValues = target.getAnchorValues(axis);
+                int[] targetKinds = target.getAnchorKinds(axis);
+                for (int i = 0; i < targetValues.length; i++)
                 {
-                    for (Anchor m : this.moving.getAnchors(axis))
+                    double t = targetValues[i];
+                    int tKind = targetKinds[i];
+                    for (int j = 0; j < movingValues.length; j++)
                     {
-                        double d = t.value - (m.value + delta[axis]);
+                        double d = t - (movingValues[j] + delta[axis]);
+                        if (Math.abs(d) >= threshold)
+                        {
+                            continue;
+                        }
                         // Two visual centers, or two centers of inscribed circles, matter more than the frames around them
-                        double score = Math.abs(d) * (t.kind != m.kind ? 1 : t.kind == INSCRIBED_CENTER ? INSCRIBED_CENTER_FACTOR : t.kind == VISUAL_CENTER ? PREFERRED_CENTER_FACTOR : 1);
-                        if (Math.abs(d) < threshold && score < bestScore)
+                        double score = Math.abs(d) * (tKind != movingKinds[j] ? 1 : tKind == INSCRIBED_CENTER ? INSCRIBED_CENTER_FACTOR : tKind == VISUAL_CENTER ? PREFERRED_CENTER_FACTOR : 1);
+                        if (score < bestScore)
                         {
                             bestScore = score;
-                            best[axis] = new AxisSnap(d, t.value, target, null, 0);
+                            best[axis] = new AxisSnap(d, t, target, null, 0);
                         }
                     }
                 }
@@ -239,8 +309,9 @@ public class NodeMagnets
             }
             for (Outline target : this.targets)
             {
-                for (Anchor t : target.getAnchors(axis))
+                for (double tValue : target.getAnchorValues(axis))
                 {
+                    Anchor t = new Anchor(tValue, 0);
                     double d = t.value - position[axis];
                     if (isFromCenter)
                     {
@@ -409,18 +480,37 @@ public class NodeMagnets
         Rectangle2D box = this.moving.bounds;
         Rectangle2D moved = new Rectangle2D.Double(box.getX() + delta[0], box.getY() + delta[1], box.getWidth(), box.getHeight());
         double movedMin = min(moved, axis);
+        double[] sizes = this.sortedGapSizes[axis];
+        if (sizes == null || sizes.length == 0)
+        {
+            return;
+        }
+        List<Gap> near = new ArrayList<>();
         for (Outline b : this.targets)
         {
             if (!overlap(moved, b.bounds, 1 - axis))
             {
                 continue;
             }
-            for (Gap gap : this.gaps)
+            // Only the gaps of a size that brings one side within reach: the others are too far (sorted sizes), taken in the
+            // order of the list of gaps
+            near.clear();
+            double afterSize = movedMin - max(b.bounds, axis);
+            double beforeSize = min(b.bounds, axis) - size(moved, axis) - movedMin;
+            for (double wanted : new double[] { afterSize, beforeSize })
             {
-                if (gap.axis != axis)
+                for (int k = firstAtLeast(sizes, wanted - threshold - 0.001); k < sizes.length
+                        && sizes[k] <= wanted + threshold + 0.001; k++)
                 {
-                    continue;
+                    if (!near.contains(this.sortedGaps[axis][k]))
+                    {
+                        near.add(this.sortedGaps[axis][k]);
+                    }
                 }
+            }
+            near.sort((x, y) -> Integer.compare(x.index, y.index));
+            for (Gap gap : near)
+            {
                 double after = max(b.bounds, axis) + gap.size - movedMin;
                 double before = min(b.bounds, axis) - gap.size - size(moved, axis) - movedMin;
                 for (int side : new int[] { 1, -1 })
@@ -442,8 +532,13 @@ public class NodeMagnets
     {
         Point2D[] best = null;
         double bestDistance = threshold;
+        Rectangle2D reach = getReach(movingVertices, threshold);
         for (Outline target : this.targets)
         {
+            if (target.vertices.isEmpty() || !reach.intersects(target.vertexBounds))
+            {
+                continue;
+            }
             for (Point2D t : target.vertices)
             {
                 for (Point2D m : movingVertices)
@@ -471,10 +566,16 @@ public class NodeMagnets
             return null;
         }
         LineSnap best = null;
+        Rectangle2D reach = getReach(movingVertices, threshold);
         for (Outline target : this.targets)
         {
-            for (Line2D side : target.slantingSides)
+            for (int s = 0; s < target.slantingSides.size(); s++)
             {
+                if (!reach.intersects(target.sideReaches.get(s)))
+                {
+                    continue; // neither the side nor its extension comes within reach of a moving vertex
+                }
+                Line2D side = target.slantingSides.get(s);
                 double ax = side.getX1(), ay = side.getY1();
                 double vx = side.getX2() - ax, vy = side.getY2() - ay;
                 for (Point2D m : movingVertices)
@@ -508,6 +609,27 @@ public class NodeMagnets
             }
         }
         return best;
+    }
+
+    /**
+     * @return the box of the points, enlarged by the distance of attraction
+     */
+    private static Rectangle2D getReach(List<Point2D> points, double threshold)
+    {
+        double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE;
+        for (Point2D p : points)
+        {
+            minX = Math.min(minX, p.getX());
+            minY = Math.min(minY, p.getY());
+            maxX = Math.max(maxX, p.getX());
+            maxY = Math.max(maxY, p.getY());
+        }
+        if (points.isEmpty())
+        {
+            return new Rectangle2D.Double();
+        }
+        return new Rectangle2D.Double(minX - threshold - 1, minY - threshold - 1, maxX - minX + 2 * threshold + 2,
+                maxY - minY + 2 * threshold + 2);
     }
 
     private void addGuides(Result result, AxisSnap snap, Rectangle2D finalBox, int axis)
@@ -655,6 +777,87 @@ public class NodeMagnets
             g2.setColor(oldColor);
         }
 
+        /**
+         * @return true if both draw the same (none drawing nothing)
+         */
+        public static boolean isSameDrawing(Result a, Result b)
+        {
+            boolean isAEmpty = a == null || a.isEmpty();
+            boolean isBEmpty = b == null || b.isEmpty();
+            if (isAEmpty || isBEmpty)
+            {
+                return isAEmpty == isBEmpty;
+            }
+            if (a.guides.size() != b.guides.size() || a.measures.size() != b.measures.size() || !a.marks.equals(b.marks))
+            {
+                return false;
+            }
+            for (int i = 0; i < a.guides.size(); i++)
+            {
+                if (!isSameLine(a.guides.get(i), b.guides.get(i)))
+                {
+                    return false;
+                }
+            }
+            for (int i = 0; i < a.measures.size(); i++)
+            {
+                Measure m = a.measures.get(i);
+                Measure n = b.measures.get(i);
+                if (!isSameLine(m.line, n.line) || !m.text.equals(n.text) || !m.color.equals(n.color))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static boolean isSameLine(Line2D a, Line2D b)
+        {
+            return a.getX1() == b.getX1() && a.getY1() == b.getY1() && a.getX2() == b.getX2() && a.getY2() == b.getY2();
+        }
+
+        /**
+         * @param zoom the zoom of the editor
+         * @return where {@link #draw(Graphics2D, double)} draws, on the graph, null if nowhere
+         */
+        public Rectangle2D getDrawnBounds(double zoom)
+        {
+            Rectangle2D bounds = null;
+            double margin = 3 / zoom;
+            for (Line2D aLine : this.guides)
+            {
+                bounds = add(bounds, aLine.getBounds2D(), margin);
+            }
+            for (Measure aMeasure : this.measures)
+            {
+                bounds = add(bounds, aMeasure.line.getBounds2D(), margin);
+                // The pill of its size, centered on it
+                double cx = (aMeasure.line.getX1() + aMeasure.line.getX2()) / 2;
+                double cy = (aMeasure.line.getY1() + aMeasure.line.getY2()) / 2;
+                double w = (aMeasure.text.length() * 8 + 14) / zoom;
+                double h = 18 / zoom;
+                bounds = add(bounds, new Rectangle2D.Double(cx - w / 2, cy - h / 2, w, h), margin);
+            }
+            for (Point2D aMark : this.marks)
+            {
+                double r = 6 / zoom;
+                bounds = add(bounds, new Rectangle2D.Double(aMark.getX() - r, aMark.getY() - r, 2 * r, 2 * r), margin);
+            }
+            return bounds;
+        }
+
+        private Rectangle2D add(Rectangle2D bounds, Rectangle2D r, double margin)
+        {
+            Rectangle2D enlarged = new Rectangle2D.Double(r.getX() - margin, r.getY() - margin, r.getWidth() + 2 * margin,
+                    r.getHeight() + 2 * margin);
+            if (bounds == null)
+            {
+                return enlarged;
+            }
+            bounds.add(enlarged);
+            return bounds;
+        }
+
         private void addMeasure(Line2D line, String text, Color color)
         {
             this.measures.add(new Measure(line, text, color));
@@ -733,6 +936,12 @@ public class NodeMagnets
                 return;
             }
             this.vertices.addAll(points);
+            Rectangle2D box = new Rectangle2D.Double(points.get(0).getX(), points.get(0).getY(), 0, 0);
+            for (Point2D p : points)
+            {
+                box.add(p);
+            }
+            this.vertexBounds = enlarge(box);
             double sumX = 0;
             double sumY = 0;
             for (int i = 0; i < points.size(); i++)
@@ -742,6 +951,11 @@ public class NodeMagnets
                 if (Math.abs(b.getX() - a.getX()) > 0.01 && Math.abs(b.getY() - a.getY()) > 0.01)
                 {
                     this.slantingSides.add(new Line2D.Double(a, b));
+                    // The side with its extensions (see SIDE_EXTENSION)
+                    double vx = b.getX() - a.getX(), vy = b.getY() - a.getY();
+                    Rectangle2D extended = new Rectangle2D.Double(a.getX() - SIDE_EXTENSION * vx, a.getY() - SIDE_EXTENSION * vy, 0, 0);
+                    extended.add(a.getX() + (1 + SIDE_EXTENSION) * vx, a.getY() + (1 + SIDE_EXTENSION) * vy);
+                    this.sideReaches.add(enlarge(extended));
                 }
                 sumX += a.getX();
                 sumY += a.getY();
@@ -790,6 +1004,40 @@ public class NodeMagnets
         }
 
         /**
+         * @return the box one unit larger on each side, so that it is never empty (a flat side)
+         */
+        private Rectangle2D enlarge(Rectangle2D box)
+        {
+            return new Rectangle2D.Double(box.getX() - 1, box.getY() - 1, box.getWidth() + 2, box.getHeight() + 2);
+        }
+
+        double[] getAnchorValues(int axis)
+        {
+            prepareAnchors(axis);
+            return this.anchorValues[axis];
+        }
+
+        int[] getAnchorKinds(int axis)
+        {
+            prepareAnchors(axis);
+            return this.anchorKinds[axis];
+        }
+
+        /**
+         * The anchors never change during a gesture: computed once
+         */
+        private void prepareAnchors(int axis)
+        {
+            if (this.anchorValues[axis] != null)
+            {
+                return;
+            }
+            List<Anchor> anchors = getAnchors(axis);
+            this.anchorValues[axis] = anchors.stream().mapToDouble(Anchor::value).toArray();
+            this.anchorKinds[axis] = anchors.stream().mapToInt(Anchor::kind).toArray();
+        }
+
+        /**
          * @return what two nodes share when they have the same shape whatever their size: their class and their vertices relative
          *         to their bounds
          */
@@ -815,6 +1063,16 @@ public class NodeMagnets
 
         final List<Line2D> slantingSides = new ArrayList<>();
 
+        /** For each slanting side, the box of the side with its extensions */
+        final List<Rectangle2D> sideReaches = new ArrayList<>();
+
+        /** The box of the vertices, empty if none */
+        Rectangle2D vertexBounds = new Rectangle2D.Double();
+
+        private final double[][] anchorValues = new double[2][];
+
+        private final int[][] anchorKinds = new int[2][];
+
         final String nodeClass;
 
         Point2D visualCenter;
@@ -826,7 +1084,7 @@ public class NodeMagnets
     {
     }
 
-    private record Gap(double size, Outline a, Outline b, int axis)
+    private record Gap(double size, Outline a, Outline b, int axis, int index)
     {
     }
 
@@ -845,6 +1103,12 @@ public class NodeMagnets
     private final List<Outline> targets = new ArrayList<>();
 
     private final List<Gap> gaps = new ArrayList<>();
+
+    /** The gaps of each axis, sorted by size */
+    private final Gap[][] sortedGaps = new Gap[2][];
+
+    /** Their sizes */
+    private final double[][] sortedGapSizes = new double[2][];
 
     private final Outline moving;
 

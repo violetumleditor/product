@@ -138,9 +138,17 @@ public final class InvertedTextZone
     }
 
     /**
+     * @return true if the node is filled with its border color: the texts lying upon it are drawn white
+     */
+    static boolean isFilled(INode node)
+    {
+        return getFill(node) != null;
+    }
+
+    /**
      * @return the color of a node filled with its border color, null if it isn't
      */
-    private Color getFill(INode node)
+    private static Color getFill(INode node)
     {
         if (!(node instanceof IColorable) || node instanceof IStrokeNode)
         {
