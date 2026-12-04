@@ -137,19 +137,33 @@ class LassoPerfBench
             paint();
             long p2 = System.nanoTime();
             System.out.println(String.format(java.util.Locale.ROOT, "[perf] drag press + paint %.2f ms, first step + paint %.2f ms", (p1 - p0) / 1e6, (p2 - p1) / 1e6));
-            for (int i = 1; i <= steps; i++)
+            int dragSteps = Integer.parseInt(System.getenv().getOrDefault("BENCH_DRAG_STEPS", String.valueOf(steps)));
+            double dragDx = Double.parseDouble(System.getenv().getOrDefault("BENCH_DRAG_DX", "2"));
+            long gesture0 = debugLong("movingGesture");
+            Sampler sampler = System.getenv("BENCH_SAMPLE") != null ? new Sampler(Thread.currentThread()) : null;
+            int maxElements = 0;
+            long maxStep = 0;
+            for (int i = 1; i <= dragSteps; i++)
             {
                 long a = System.nanoTime();
                 this.dirty = null;
-                fire(MouseEvent.MOUSE_DRAGGED, new Point2D.Double(nodeCenter.getX() + i * 2, nodeCenter.getY() + i));
+                fire(MouseEvent.MOUSE_DRAGGED, new Point2D.Double(nodeCenter.getX() + i * dragDx, nodeCenter.getY() + i));
+                maxElements = Math.max(maxElements, debugElements());
+                maxStep = Math.max(maxStep, System.nanoTime() - a);
                 long b = System.nanoTime();
                 paintDirty();
                 d[0] += b - a;
                 d[1] += System.nanoTime() - b;
             }
-            fire(MouseEvent.MOUSE_RELEASED, new Point2D.Double(nodeCenter.getX() + steps * 2, nodeCenter.getY() + steps));
+            if (sampler != null)
+            {
+                sampler.stopAndPrint();
+            }
+            System.out.println("[perf] drag: restarts " + (debugLong("movingGesture") - gesture0) + ", changing elements at most " + maxElements
+                    + ", slowest step " + maxStep / 1000000 + " ms (" + dragSteps + " steps of " + dragDx + " px)");
+            fire(MouseEvent.MOUSE_RELEASED, new Point2D.Double(nodeCenter.getX() + dragSteps * dragDx, nodeCenter.getY() + dragSteps));
             // back where it was, so that the next round lassoes the same elements
-            Point2D end = new Point2D.Double(nodeCenter.getX() + steps * 2, nodeCenter.getY() + steps);
+            Point2D end = new Point2D.Double(nodeCenter.getX() + dragSteps * dragDx, nodeCenter.getY() + dragSteps);
             fire(MouseEvent.MOUSE_PRESSED, end);
             fire(MouseEvent.MOUSE_DRAGGED, new Point2D.Double(end.getX() - 1, end.getY()));
             fire(MouseEvent.MOUSE_DRAGGED, nodeCenter);
@@ -157,10 +171,10 @@ class LassoPerfBench
             paint();
             Rectangle view = this.scrollPane.getViewport().getViewRect();
             System.out.println(String.format(java.util.Locale.ROOT, "[perf] drag repainted %.0f %% of the view per step",
-                    100.0 * this.dirtyPixels / steps / ((double) view.width * view.height)));
+                    100.0 * this.dirtyPixels / dragSteps / ((double) view.width * view.height)));
             System.out.println(String.format(java.util.Locale.ROOT,
                     "[perf] lasso: event %.2f ms, paint %.2f ms per step (%d selected) | drag: event %.2f ms, paint %.2f ms", t[0] / 1e6 / steps,
-                    t[1] / 1e6 / steps, selected, d[0] / 1e6 / steps, d[1] / 1e6 / steps));
+                    t[1] / 1e6 / steps, selected, d[0] / 1e6 / dragSteps, d[1] / 1e6 / dragSteps));
             {
                 com.horstmann.violet.product.diagram.abstracts.IGraph graph = this.editorPart.getGraph();
                 BufferedImage img = new BufferedImage(1400, 900, BufferedImage.TYPE_INT_ARGB);
@@ -249,5 +263,99 @@ class LassoPerfBench
     {
         this.diagram.dispatchEvent(new MouseEvent(this.diagram, id, System.currentTimeMillis(), InputEvent.BUTTON1_DOWN_MASK,
                 (int) point.getX(), (int) point.getY(), 500, 400, 1, false, MouseEvent.BUTTON1));
+    }
+
+    private long debugLong(String field)
+    {
+        try
+        {
+            java.lang.reflect.Field f = this.editorPart.getClass().getDeclaredField(field);
+            f.setAccessible(true);
+            return ((Number) f.get(this.editorPart)).longValue();
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private int debugElements()
+    {
+        try
+        {
+            java.lang.reflect.Field f = this.editorPart.getClass().getDeclaredField("changingElements");
+            f.setAccessible(true);
+            Object c = f.get(this.editorPart);
+            if (!(c instanceof com.horstmann.violet.product.diagram.abstracts.ChangingElements))
+            {
+                return -1;
+            }
+            java.lang.reflect.Field e = c.getClass().getDeclaredField("elements");
+            e.setAccessible(true);
+            return ((java.util.Set<?>) e.get(c)).size();
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Samples a thread's stack every millisecond, prints where the time goes (debug only) */
+    private static final class Sampler extends Thread
+    {
+        private final Thread target;
+        private final java.util.Map<String, Integer> self = new java.util.HashMap<>();
+        private final java.util.Map<String, Integer> total = new java.util.HashMap<>();
+        private volatile boolean running = true;
+        private int samples;
+
+        Sampler(Thread target)
+        {
+            this.target = target;
+            setDaemon(true);
+            start();
+        }
+
+        @Override
+        public void run()
+        {
+            while (this.running)
+            {
+                StackTraceElement[] stack = this.target.getStackTrace();
+                if (stack.length > 0)
+                {
+                    this.samples++;
+                    this.self.merge(stack[0].getClassName() + "." + stack[0].getMethodName(), 1, Integer::sum);
+                    java.util.Set<String> seen = new java.util.HashSet<>();
+                    for (StackTraceElement e : stack)
+                    {
+                        String name = e.getClassName().replace("com.horstmann.violet.", "") + "." + e.getMethodName();
+                        if (e.getClassName().startsWith("com.horstmann.violet") && seen.add(name))
+                        {
+                            this.total.merge(name, 1, Integer::sum);
+                        }
+                    }
+                }
+                try
+                {
+                    Thread.sleep(1);
+                }
+                catch (InterruptedException e)
+                {
+                    return;
+                }
+            }
+        }
+
+        void stopAndPrint()
+        {
+            this.running = false;
+            System.out.println("[sample] " + this.samples + " samples; total:");
+            this.total.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(45)
+                    .forEach(e -> System.out.println(String.format("[sample] %5.1f %% %s", 100.0 * e.getValue() / this.samples, e.getKey())));
+            System.out.println("[sample] self:");
+            this.self.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(15)
+                    .forEach(e -> System.out.println(String.format("[sample] %5.1f %% %s", 100.0 * e.getValue() / this.samples, e.getKey())));
+        }
     }
 }

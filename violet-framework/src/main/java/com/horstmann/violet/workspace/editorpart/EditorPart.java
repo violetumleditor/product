@@ -159,6 +159,7 @@ public class EditorPart extends JPanel implements IEditorPart
                     revision++;
                     behaviorManager.fireOnMouseDragged(event);
                     revision++;
+                    keepGeometryMeasuredByTheMovingElements();
                 }
                 finally
                 {
@@ -829,30 +830,25 @@ public class EditorPart extends JPanel implements IEditorPart
         {
             Predicate<Object> isMoving = getMovingElementsFilter();
             Graphics2D diagramGraphics;
-            if (isMoving != null && isMoving != NOTHING_CHANGES)
+            // The behaviors paint their handles, halos and buttons with the geometry the graph was drawn with (same state of
+            // the graph): the handles of selected edges routed again at each paint were a fifth of a drag step (user's report,
+            // 2026-12-04: a lassoed selection in a BPMN pool dragged slowly)
+            GeometryCache.begin(getGeometrySnapshot());
+            try
             {
-                // During a drag: what doesn't move comes from an image drawn once, only the moving elements are drawn again,
-                // with the geometry the drawing area has just measured after this step (same state of the graph)
-                GeometryCache.begin(getGeometrySnapshot());
-                try
+                if (isMoving != null && isMoving != NOTHING_CHANGES)
                 {
+                    // During a drag: what doesn't move comes from an image drawn once, only the moving elements are drawn again,
+                    // with the geometry the drawing area has just measured after this step (same state of the graph)
                     paintStaticLayer(g2, theme, isMoving);
                     diagramGraphics = getDiagramGraphics(g2, theme, false);
                     this.graph.draw(diagramGraphics, isMoving);
                 }
-                finally
+                else
                 {
-                    GeometryCache.end();
-                }
-            }
-            else
-            {
-                // A gesture that changes nothing (drag of the view, lasso, link followed by the mouse) shows the graph as it was
-                // at its start
-                long drawnRevision = getDrawnRevision();
-                GeometryCache.begin(getGeometrySnapshot());
-                try
-                {
+                    // A gesture that changes nothing (drag of the view, lasso, link followed by the mouse) shows the graph as it
+                    // was at its start
+                    long drawnRevision = getDrawnRevision();
                     if (paintCachedDiagram(g2, theme, drawnRevision))
                     {
                         diagramGraphics = getDiagramGraphics(g2, theme, false);
@@ -863,14 +859,14 @@ public class EditorPart extends JPanel implements IEditorPart
                         this.graph.draw(diagramGraphics);
                     }
                 }
-                finally
+                for (IEditorPartBehavior behavior : this.behaviorManager.getBehaviors())
                 {
-                    GeometryCache.end();
+                    behavior.onPaint(diagramGraphics);
                 }
             }
-            for (IEditorPartBehavior behavior : this.behaviorManager.getBehaviors())
+            finally
             {
-                behavior.onPaint(diagramGraphics);
+                GeometryCache.end();
             }
         }
         finally
@@ -988,6 +984,58 @@ public class EditorPart extends JPanel implements IEditorPart
     public void repaintMovingElements(Rectangle2D... otherPlaces)
     {
         invalidate();
+        // The graph changed in this step (the behavior calls this once it has moved what it moves): a new state, whose geometry
+        // is measured here then kept for the drawing area and the paint of this step (see keepGeometryMeasuredByTheMovingElements)
+        this.revision++;
+        this.overlayRepaintDepth++;
+        try
+        {
+            repaintMovingElementsInState(otherPlaces);
+        }
+        finally
+        {
+            this.overlayRepaintDepth--;
+        }
+        this.revisionMeasuredByTheMovingElements = this.revision;
+    }
+
+    /**
+     * The end of a drag step counts as a possible change of the graph, as a behavior may change it without telling: if the last
+     * thing the step did was {@link #repaintMovingElements(Rectangle2D...)}, nothing changed since it measured the graph, and
+     * its geometry serves the drawing area and the paint of the step instead of being computed again (the routes of the edges)
+     */
+    private void keepGeometryMeasuredByTheMovingElements()
+    {
+        if (!this.isRevisionFrozen && this.revisionMeasuredByTheMovingElements == this.revision - 1
+                && this.geometrySnapshotRevision == this.revision - 1)
+        {
+            this.geometrySnapshotRevision = this.revision;
+        }
+        else if (!this.isRevisionFrozen && this.revisionOfUnchangedStep == this.revision - 1
+                && this.geometrySnapshotRevision >= this.revisionBeforeDrag)
+        {
+            // Nothing changed in this step: the geometry measured before it, or during it, is still that of the graph
+            this.geometrySnapshotRevision = this.revision;
+        }
+        this.revisionMeasuredByTheMovingElements = -1;
+        this.revisionOfUnchangedStep = -1;
+    }
+
+    /**
+     * Tells that the drag step being dispatched changed nothing in the graph (a dragged node staying on the same grid point), so
+     * that the geometry measured before it serves its paint (see {@link #keepGeometryMeasuredByTheMovingElements()}); only valid
+     * when called last in the step, after its repaints
+     */
+    public void markDragStepUnchanged()
+    {
+        if (this.isDispatchingDrag)
+        {
+            this.revisionOfUnchangedStep = this.revision;
+        }
+    }
+
+    private void repaintMovingElementsInState(Rectangle2D... otherPlaces)
+    {
         Predicate<Object> changing = getMovingElementsFilter();
         List<Rectangle2D> region = changing instanceof ChangingElements ? getDrawnRegion(changing) : null;
         Rectangle2D area = null;
@@ -1095,6 +1143,7 @@ public class EditorPart extends JPanel implements IEditorPart
         this.movingNodes = new ArrayList<INode>(nodes);
         this.movingEdges = new ArrayList<IEdge>(edges);
         this.changingElements = null;
+        this.staticLayerRenewal = null;
         if (this.elementsBeforeGesture != null && (!this.isDispatchingDrag
                 || this.elementsBeforeGesture.revision() != this.revisionBeforeDrag
                 || !this.elementsBeforeGesture.isMovedBy(this.movingNodes, this.movingEdges)))
@@ -1132,6 +1181,7 @@ public class EditorPart extends JPanel implements IEditorPart
         this.movingNodes = Collections.emptyList();
         this.movingEdges = Collections.emptyList();
         this.changingElements = null;
+        this.staticLayerRenewal = null;
         this.elementsBeforeGesture = null;
         repaint();
         // Nothing changed but what the gesture told (no change told to the behaviors, as an addition or an edit, nor repaint
@@ -1348,6 +1398,11 @@ public class EditorPart extends JPanel implements IEditorPart
             this.changingElements = null;
             this.movingGesture++;
             this.elementsBeforeGesture = null;
+            this.staticLayerRenewal = null;
+        }
+        else if (this.changingElements instanceof ChangingElements && ((ChangingElements) this.changingElements).isRenewalDue())
+        {
+            renewChangingElements((ChangingElements) this.changingElements);
         }
         if (this.changingElements == null)
         {
@@ -1384,7 +1439,57 @@ public class EditorPart extends JPanel implements IEditorPart
     /**
      * @return what the graph says the current gesture may change, see IGraph.getChangingElements, or null for anything
      */
+    /**
+     * The moved nodes come near the end of the reach of what the graph told, which still holds: the graph is asked again before
+     * it stops holding, and the drawing of what doesn't move is drawn again only where the elements of both answers lie (see
+     * {@link #paintStaticLayer}), instead of everything once beyond the reach (user's report, 2026-12-04: a selection dragged far
+     * in a large BPMN diagram stopped for a whole drawing every 150 px)
+     */
+    private void renewChangingElements(ChangingElements former)
+    {
+        Predicate<Object> renewed = getChangingElements();
+        if (!(renewed instanceof ChangingElements))
+        {
+            return; // kept while it holds
+        }
+        List<Rectangle2D> region = getDrawnRegion(anElement -> former.test(anElement) || renewed.test(anElement));
+        if (region == null)
+        {
+            return;
+        }
+        this.staticLayerRenewal = new StaticLayerRenewal(this.movingGesture, region);
+        this.movingGesture++;
+        if (this.formerMovingChanging == former)
+        {
+            // Both draw the same picture of the graph: only the moving elements change it on the screen
+            this.formerMovingChanging = renewed;
+        }
+        this.changingElements = renewed;
+    }
+
+    /**
+     * @param gesture the number of the gesture whose drawing of what doesn't move serves the renewed one
+     * @param region where both drawings may differ, in pixels of the diagram
+     */
+    private record StaticLayerRenewal(long gesture, List<Rectangle2D> region)
+    {
+    }
+
     private Predicate<Object> getChangingElements()
+    {
+        // With the geometry of this state of the graph (the routes of the edges, already measured)
+        GeometryCache.begin(getGeometrySnapshot());
+        try
+        {
+            return getChangingElementsInPass();
+        }
+        finally
+        {
+            GeometryCache.end();
+        }
+    }
+
+    private Predicate<Object> getChangingElementsInPass()
     {
         List<IEdge> edges = new ArrayList<IEdge>(this.movingEdges);
         if (!this.movingNodes.isEmpty())
@@ -1423,6 +1528,13 @@ public class EditorPart extends JPanel implements IEditorPart
             // The diagram as drawn before the gesture shows what doesn't move, but where the moving elements were
             this.tiles.reuse(getDiagramKey(theme, this.elementsBeforeGesture.revision()), key, this.elementsBeforeGesture.region());
             this.elementsBeforeGesture = null;
+        }
+        if (this.staticLayerRenewal != null)
+        {
+            // What doesn't move, as drawn for the former answer of the graph, but where the elements of both answers lie
+            List<Object> formerKey = Arrays.asList(this.zoom, theme, this.graph, "gesture", Long.valueOf(this.staticLayerRenewal.gesture()));
+            this.tiles.reuse(formerKey, key, this.staticLayerRenewal.region());
+            this.staticLayerRenewal = null;
         }
         if (this.tiles.paint(g2, visible, this.origin, key,
                 imageGraphics -> this.graph.draw(getDiagramGraphics(imageGraphics, theme, true), isStatic)))
@@ -1463,6 +1575,12 @@ public class EditorPart extends JPanel implements IEditorPart
 
     /** Above 0 while the repaints asked can't come from a change of the graph */
     private int overlayRepaintDepth = 0;
+
+    /** The state of the graph {@link #repaintMovingElements(Rectangle2D...)} measured in the drag step being dispatched, -1 for none */
+    private long revisionMeasuredByTheMovingElements = -1;
+
+    /** The state of the graph when the drag step being dispatched told it changed nothing, -1 for none */
+    private long revisionOfUnchangedStep = -1;
 
     /** See {@link #getGeometrySnapshot()} */
     private GeometryCache.Snapshot geometrySnapshot;
@@ -1536,6 +1654,9 @@ public class EditorPart extends JPanel implements IEditorPart
 
     /** What the graph told may change at the former step of a drag repainted by repaintMovingElements, and where it was drawn */
     private Predicate<Object> formerMovingChanging;
+
+    /** See {@link #renewChangingElements(ChangingElements)}, null for none */
+    private StaticLayerRenewal staticLayerRenewal;
 
     private Rectangle2D formerMovingArea;
 

@@ -290,6 +290,10 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
             // Nothing moved: only where the magnets were and are shown (each mouse move used to paint the whole view again)
             repaintMagnets(formerResult, result);
         }
+        if (!isAtLeastOneNodeMoved && formerParentOnDrop == this.newParentOnDrop && this.editorPart instanceof EditorPart) {
+            // Nothing changed in the graph: its geometry measured before this step still serves (routes of the edges)
+            ((EditorPart) this.editorPart).markDragStepUnchanged();
+        }
     }
 
     /**
