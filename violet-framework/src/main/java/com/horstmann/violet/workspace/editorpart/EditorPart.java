@@ -1022,10 +1022,71 @@ public class EditorPart extends JPanel implements IEditorPart
         repaint(x, y, (int) Math.ceil(area.getWidth()) + 2 * margin + 1, (int) Math.ceil(area.getHeight()) + 2 * margin + 1);
     }
 
+    /**
+     * A node dragged from the tool bar follows the mouse, which is pressed on the tool bar, not here: the gesture is told by the
+     * behavior that moves it, so that it is drawn in layers like a node dragged on the diagram (user's report, 2026-12-04: the
+     * whole view was drawn again at each mouse move). To end with {@link #stopMovingFromTools()}.
+     *
+     * @param node the node added for the drag
+     */
+    public void startMovingFromTools(INode node)
+    {
+        this.isMovingFromTools = true;
+        startMoving(Collections.singletonList(node), Collections.<IEdge> emptyList());
+    }
+
+    /**
+     * Ends the drag from the tool bar started by {@link #startMovingFromTools(INode)}: everything is drawn again
+     */
+    public void stopMovingFromTools()
+    {
+        if (!this.isMovingFromTools)
+        {
+            return;
+        }
+        this.isMovingFromTools = false;
+        stopMoving();
+    }
+
+    /**
+     * Repaints after a step of a drag from the tool bar: where the node was and is, with the places given, when nothing else may
+     * change (no edge among what the graph tells may change: a node not linked yet, placed only by the user); else the whole view
+     *
+     * @param places on the graph, the former and new bounds of the node and of the node that would take it (null ones ignored)
+     */
+    public void repaintNodeMovedFromTools(Rectangle2D... places)
+    {
+        invalidate();
+        Predicate<Object> changing = getMovingElementsFilter();
+        if (changing == null || this.graph.getAllEdges().stream().anyMatch(changing))
+        {
+            repaint();
+            return;
+        }
+        Rectangle2D area = null;
+        for (Rectangle2D aPlace : places)
+        {
+            if (aPlace != null)
+            {
+                Rectangle2D zoomed = new Rectangle2D.Double((aPlace.getX() - DRAWN_MARGIN) * this.zoom,
+                        (aPlace.getY() - DRAWN_MARGIN) * this.zoom, (aPlace.getWidth() + 2 * DRAWN_MARGIN) * this.zoom,
+                        (aPlace.getHeight() + 2 * DRAWN_MARGIN) * this.zoom);
+                area = area == null ? zoomed : area.createUnion(zoomed);
+            }
+        }
+        if (area == null)
+        {
+            return;
+        }
+        int x = (int) Math.floor(area.getX()) - this.origin.x;
+        int y = (int) Math.floor(area.getY()) - this.origin.y;
+        repaint(x, y, (int) Math.ceil(area.getWidth()) + 1, (int) Math.ceil(area.getHeight()) + 1);
+    }
+
     @Override
     public void startMoving(Collection<? extends INode> nodes, Collection<? extends IEdge> edges)
     {
-        if (this.isMoving || !this.isMousePressed)
+        if (this.isMoving || (!this.isMousePressed && !this.isMovingFromTools))
         {
             return;
         }
@@ -1486,6 +1547,9 @@ public class EditorPart extends JPanel implements IEditorPart
     private boolean isDrawingAreaFrozen;
 
     private boolean isMousePressed;
+
+    /** True while a node dragged from the tool bar follows the mouse, see startMovingFromTools */
+    private boolean isMovingFromTools;
 
     private Timer drawingAreaTimer;
 

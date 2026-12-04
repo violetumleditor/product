@@ -14,6 +14,7 @@ import com.horstmann.violet.product.diagram.abstracts.IGridSticker;
 import com.horstmann.violet.product.diagram.abstracts.Id;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.common.LineNode;
+import com.horstmann.violet.workspace.editorpart.EditorPart;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
 import com.horstmann.violet.workspace.editorpart.IEditorPartBehaviorManager;
 import com.horstmann.violet.workspace.editorpart.IEditorPartSelectionHandler;
@@ -171,8 +172,15 @@ public class AddNodeBehavior extends AbstractEditorPartBehavior implements IGrap
 	        boolean added = addNodeAtPoint(this.draggedNodeFromTools, newNodeLocation);
 	        if (added)
 	        {
-	            selectionHandler.setSelectedElement(this.draggedNodeFromTools);
+	            // Selected once dropped: while it follows the mouse, its handles, pencil and link handle would be of no use (user's
+	            // report, 2026-12-04)
+	            selectionHandler.clearSelection();
 	            editorPart.getSwingComponent().invalidate();
+	            if (editorPart instanceof EditorPart)
+	            {
+	                // Drawn in layers, as a node dragged on the diagram: the rest of it once
+	                ((EditorPart) editorPart).startMovingFromTools(this.draggedNodeFromTools);
+	            }
 	        }
 	        else
 	        {
@@ -218,6 +226,9 @@ public class AddNodeBehavior extends AbstractEditorPartBehavior implements IGrap
 				editorPart.getSwingComponent().repaint();
 			} else {
 				moveDraggedNode(outEvent);
+				selectionHandler.setSelectedElement(this.draggedNodeFromTools);
+				editorPart.getSwingComponent().invalidate();
+				editorPart.getSwingComponent().repaint();
 				if (this.newParentOfDraggedNode != null) {
 					// Into the node it is dropped on (a class into a package); undoing the addition removes it from there
 					BehaviorUtils.moveIntoNewParent(graph, this.draggedNodeFromTools, this.newParentOfDraggedNode);
@@ -228,6 +239,9 @@ public class AddNodeBehavior extends AbstractEditorPartBehavior implements IGrap
 			this.newParentOfDraggedNode = null;
 			
 	        this.draggedNodeFromTools = null;
+		}
+		if (editorPart instanceof EditorPart) {
+			((EditorPart) editorPart).stopMovingFromTools();
 		}
 		editorPart.setDrawingAreaFrozen(false);
 		if (droppedNode != null) {
@@ -318,13 +332,26 @@ public class AddNodeBehavior extends AbstractEditorPartBehavior implements IGrap
         IGridSticker gridSticker = graph.getGridSticker();
         Point2D newNodeLocation = gridSticker.snap(mousePoint);
 		
+        if (newNodeLocation.equals(draggedNodeFromTools.getLocation())) {
+            return; // still on the same grid point: nothing to compute nor to paint
+        }
+        Rectangle2D formerBounds = BehaviorUtils.getBoundsOnGraph(draggedNodeFromTools);
+        INode formerParent = this.newParentOfDraggedNode;
         draggedNodeFromTools.setLocation(newNodeLocation);
         INode newParent = graph.findNewParentOnDrop(draggedNodeFromTools, newNodeLocation);
         this.newParentOfDraggedNode = (newParent == draggedNodeFromTools.getParent()) ? null : newParent;
-        
-        selectionHandler.setSelectedElement(this.draggedNodeFromTools);
+        if (editorPart instanceof EditorPart) {
+            // Only where the node was and is, with the node that would take it
+            ((EditorPart) editorPart).repaintNodeMovedFromTools(formerBounds, BehaviorUtils.getBoundsOnGraph(draggedNodeFromTools),
+                    getBoundsOnGraph(formerParent), getBoundsOnGraph(this.newParentOfDraggedNode));
+            return;
+        }
         editorPart.getSwingComponent().invalidate();
         editorPart.getSwingComponent().repaint();
+	}
+
+	private static Rectangle2D getBoundsOnGraph(INode node) {
+		return node != null ? BehaviorUtils.getBoundsOnGraph(node) : null;
 	}
 	
     private IEditorPart editorPart;
