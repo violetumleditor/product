@@ -302,6 +302,8 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
         if (area == null) {
             return;
         }
+        // paintComponent paints nothing while the component is valid
+        editorPart.getSwingComponent().invalidate();
         Point2D topLeft = this.editorPart.toComponentPoint(new Point2D.Double(area.getMinX(), area.getMinY()));
         Point2D bottomRight = this.editorPart.toComponentPoint(new Point2D.Double(area.getMaxX(), area.getMaxY()));
         int x = (int) Math.floor(topLeft.getX()) - 2;

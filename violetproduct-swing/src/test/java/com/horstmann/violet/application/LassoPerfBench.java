@@ -1,0 +1,178 @@
+package com.horstmann.violet.application;
+
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.event.InputEvent;
+import java.awt.event.MouseEvent;
+import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
+import java.io.File;
+
+import javax.swing.JComponent;
+import javax.swing.JScrollPane;
+
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+
+import com.horstmann.violet.framework.file.GraphFile;
+import com.horstmann.violet.framework.file.LocalFile;
+import com.horstmann.violet.workspace.Workspace;
+import com.horstmann.violet.workspace.editorpart.IEditorPart;
+import com.horstmann.violet.workspace.sidebar.graphtools.GraphTool;
+
+/**
+ * Not a check: prints how long the steps of a lasso inside a BPMN pool take, then those of a drag of what it selected, on the
+ * diagram given by -Dviolet.bench.file (a .violet.html). Run alone:
+ * mvn test -pl violetproduct-swing -Dtest=LassoPerfBench -Dviolet.bench.file=...
+ */
+@ExtendWith(OnEventDispatchThread.class)
+class LassoPerfBench
+{
+    private Workspace workspace;
+    private IEditorPart editorPart;
+    private JComponent diagram;
+    private JScrollPane scrollPane;
+
+    @BeforeAll
+    static void registerBeans()
+    {
+        NavigationToolTest.registerBeans();
+    }
+
+    @Test
+    void printLassoTimes() throws Exception
+    {
+        String path = System.getProperty("violet.bench.file", System.getenv("VIOLET_BENCH_FILE"));
+        if (path == null)
+        {
+            return;
+        }
+        // A copy: the auto-save of the workspace would write over the file
+        File copy = File.createTempFile("bench", ".violet.html");
+        copy.deleteOnExit();
+        java.nio.file.Files.copy(new File(path).toPath(), copy.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        this.workspace = new Workspace(new GraphFile(new LocalFile(copy)));
+        this.editorPart = this.workspace.getEditorPart();
+        this.diagram = this.editorPart.getSwingComponent();
+        this.scrollPane = this.workspace.getAWTComponent().getScrollableEditorPart();
+        this.scrollPane.setSize(1400, 900);
+        for (int i = 0; i < 3; i++)
+        {
+            this.scrollPane.doLayout();
+            this.scrollPane.getViewport().doLayout();
+            this.editorPart.ensureVisible(new Rectangle2D.Double(0, 300, 10, 10));
+        }
+        paint();
+        for (int round = 0; round < Integer.parseInt(System.getenv().getOrDefault("BENCH_ROUNDS", "4")); round++)
+        {
+            this.workspace.getSideBar().getGraphToolsBar().setSelectedTool(GraphTool.LASSO_TOOL);
+            Point2D press = this.editorPart.toComponentPoint(new Point2D.Double(-60, 240));
+            long[] t = new long[2];
+            int steps = 60;
+            long q0 = System.nanoTime();
+            fire(MouseEvent.MOUSE_PRESSED, press);
+            paint();
+            System.out.println(String.format(java.util.Locale.ROOT, "[perf] lasso press + paint %.2f ms", (System.nanoTime() - q0) / 1e6));
+            for (int i = 1; i <= steps; i++)
+            {
+                long a = System.nanoTime();
+                fire(MouseEvent.MOUSE_DRAGGED, new Point2D.Double(press.getX() + i * 15, press.getY() + i * 8));
+                long b = System.nanoTime();
+                paint();
+                t[0] += b - a;
+                t[1] += System.nanoTime() - b;
+            }
+            fire(MouseEvent.MOUSE_RELEASED, new Point2D.Double(press.getX() + steps * 15, press.getY() + steps * 8));
+            int selected = this.editorPart.getSelectionHandler().getSelectedElements().size();
+
+            this.workspace.getSideBar().getGraphToolsBar().setSelectedTool(GraphTool.SELECTION_TOOL);
+            paint();
+            // Drag of the selection: from a selected node
+            com.horstmann.violet.product.diagram.abstracts.node.INode node = (com.horstmann.violet.product.diagram.abstracts.node.INode) this.editorPart.getSelectionHandler().getSelectedElements()
+                    .stream().filter(n -> n instanceof com.horstmann.violet.product.diagram.bpmn.ProcessTaskNode).findFirst().get();
+            Point2D nodeCenter = this.editorPart.toComponentPoint(new Point2D.Double(node.getLocationOnGraph().getX() + 10,
+                    node.getLocationOnGraph().getY() + 10));
+            long[] d = new long[2];
+            long p0 = System.nanoTime();
+            fire(MouseEvent.MOUSE_PRESSED, nodeCenter);
+            paint();
+            long p1 = System.nanoTime();
+            fire(MouseEvent.MOUSE_DRAGGED, new Point2D.Double(nodeCenter.getX() + 1, nodeCenter.getY()));
+            paint();
+            long p2 = System.nanoTime();
+            System.out.println(String.format(java.util.Locale.ROOT, "[perf] drag press + paint %.2f ms, first step + paint %.2f ms", (p1 - p0) / 1e6, (p2 - p1) / 1e6));
+            for (int i = 1; i <= steps; i++)
+            {
+                long a = System.nanoTime();
+                fire(MouseEvent.MOUSE_DRAGGED, new Point2D.Double(nodeCenter.getX() + i * 2, nodeCenter.getY() + i));
+                long b = System.nanoTime();
+                paint();
+                d[0] += b - a;
+                d[1] += System.nanoTime() - b;
+            }
+            fire(MouseEvent.MOUSE_RELEASED, new Point2D.Double(nodeCenter.getX() + steps * 2, nodeCenter.getY() + steps));
+            // back where it was
+            this.workspace.getGraphFile();
+            System.out.println(String.format(java.util.Locale.ROOT,
+                    "[perf] lasso: event %.2f ms, paint %.2f ms per step (%d selected) | drag: event %.2f ms, paint %.2f ms", t[0] / 1e6 / steps,
+                    t[1] / 1e6 / steps, selected, d[0] / 1e6 / steps, d[1] / 1e6 / steps));
+            {
+                com.horstmann.violet.product.diagram.abstracts.IGraph graph = this.editorPart.getGraph();
+                BufferedImage img = new BufferedImage(1400, 900, BufferedImage.TYPE_INT_ARGB);
+                long a = System.nanoTime();
+                for (int i = 0; i < 30; i++)
+                {
+                    for (Object e : graph.getAllEdges())
+                    {
+                        // a new pass each time: routes computed again
+                    }
+                    Graphics2D g = img.createGraphics();
+                    g.translate(140, -200);
+                    g.setClip(-140, 200, 1400, 900);
+                    graph.draw(g, el -> el instanceof com.horstmann.violet.product.diagram.abstracts.edge.IEdge);
+                    g.dispose();
+                }
+                long b = System.nanoTime();
+                for (int i = 0; i < 30; i++)
+                {
+                    com.horstmann.violet.product.diagram.abstracts.GeometryCache.begin();
+                    for (Object e : graph.getAllEdges())
+                    {
+                        ((com.horstmann.violet.product.diagram.abstracts.edge.IEdge) e).getBounds();
+                    }
+                    com.horstmann.violet.product.diagram.abstracts.GeometryCache.end();
+                }
+                long c = System.nanoTime();
+                System.out.println(String.format(java.util.Locale.ROOT, "[perf] edges drawn (in view): %.2f ms, routes of all edges: %.2f ms", (b - a) / 1e6 / 30, (c - b) / 1e6 / 30));
+            }
+            this.editorPart.getSelectionHandler().clearSelection();
+            // undo the move
+            fire(MouseEvent.MOUSE_PRESSED, new Point2D.Double(nodeCenter.getX() + steps * 2, nodeCenter.getY() + steps));
+            fire(MouseEvent.MOUSE_RELEASED, new Point2D.Double(nodeCenter.getX() + steps * 2, nodeCenter.getY() + steps));
+        }
+    }
+
+    private BufferedImage paint()
+    {
+        Rectangle visible = this.scrollPane.getViewport().getViewRect();
+        BufferedImage image = new BufferedImage(visible.width, visible.height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g2 = image.createGraphics();
+        g2.setColor(Color.MAGENTA);
+        g2.fillRect(0, 0, image.getWidth(), image.getHeight());
+        g2.translate(-visible.x, -visible.y);
+        g2.setClip(visible);
+        this.diagram.invalidate();
+        this.diagram.paint(g2);
+        g2.dispose();
+        return image;
+    }
+
+    private void fire(int id, Point2D point)
+    {
+        this.diagram.dispatchEvent(new MouseEvent(this.diagram, id, System.currentTimeMillis(), InputEvent.BUTTON1_DOWN_MASK,
+                (int) point.getX(), (int) point.getY(), 500, 400, 1, false, MouseEvent.BUTTON1));
+    }
+}

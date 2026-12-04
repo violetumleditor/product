@@ -8,13 +8,17 @@ import javax.swing.SwingUtilities;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.HashSet;
-import java.util.Iterator;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjector;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
 import com.horstmann.violet.framework.userpreferences.LaunchingPreferences;
 import com.horstmann.violet.framework.util.KeyModifierUtil;
+import com.horstmann.violet.product.diagram.abstracts.GeometryCache;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.IGridSticker;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
@@ -49,6 +53,8 @@ public class SelectByLassoBehavior extends AbstractEditorPartBehavior
     {
         this.isGestureConsumed = false;
         this.isLassoDrawn = false;
+        this.elementBounds = null;
+        this.lastInside = null;
         if (GraphTool.LASSO_TOOL.equals(this.graphToolsBar.getSelectedTool())) {
             startLassoOfTool(event);
             return;
@@ -123,51 +129,193 @@ public class SelectByLassoBehavior extends AbstractEditorPartBehavior
         double x2 = mousePoint.getX();
         double y2 = mousePoint.getY();
         Rectangle2D.Double lasso = new Rectangle2D.Double(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x1 - x2), Math.abs(y1 - y2));
-        // A node inside the lasso takes the nodes of its group, which are selected and unselected together
-        Set<INode> lassoedNodes = new HashSet<INode>();
-        for (INode aNode : graph.getAllNodes())
+        Set<Object> formerInside = this.lastInside;
+        Rectangle2D formerLasso = getDrawnLasso(this.lastMousePoint);
+        selectInside(lasso);
+        this.lastMousePoint = snappedMousePoint;
+        repaintLasso(formerLasso, formerInside);
+    }
+
+    /**
+     * @return the lasso as drawn with this point (see {@link #onPaint})
+     */
+    private Rectangle2D getDrawnLasso(Point2D point)
+    {
+        if (this.mouseDownPoint == null || point == null)
         {
-            if (lasso.contains(aNode.getBounds()))
+            return null;
+        }
+        return new Rectangle2D.Double(Math.min(this.mouseDownPoint.getX(), point.getX()), Math.min(this.mouseDownPoint.getY(),
+                point.getY()), Math.abs(this.mouseDownPoint.getX() - point.getX()), Math.abs(this.mouseDownPoint.getY() - point.getY()));
+    }
+
+    /**
+     * Repaints only where the lasso and the selection changed: both lassos, and the elements selected before or now with their
+     * handles, buttons and group frames around them (the rest of the view stays as it was)
+     */
+    private void repaintLasso(Rectangle2D formerLasso, Set<Object> formerInside)
+    {
+        Rectangle2D area = getDrawnLasso(this.lastMousePoint);
+        if (area == null || this.elementBounds == null)
+        {
+            this.editorPart.getSwingComponent().invalidate();
+            this.editorPart.getSwingComponent().repaint();
+            return;
+        }
+        if (formerLasso != null)
+        {
+            area.add(formerLasso);
+        }
+        for (Set<Object> aSet : List.of(formerInside != null ? formerInside : Collections.emptySet(),
+                this.lastInside != null ? this.lastInside : Collections.emptySet()))
+        {
+            for (Object anElement : aSet)
             {
-                lassoedNodes.addAll(graph.getGroupMembers(aNode));
+                Rectangle2D bounds = this.elementBounds.get(anElement);
+                if (bounds != null)
+                {
+                    area.add(bounds);
+                }
+                else if (anElement instanceof ITransitionPoint)
+                {
+                    area.add(((ITransitionPoint) anElement).toPoint2D());
+                }
+                else
+                {
+                    // A node of a group known only through its group: everything
+                    this.editorPart.getSwingComponent().invalidate();
+                    this.editorPart.getSwingComponent().repaint();
+                    return;
+                }
             }
         }
-        for (INode aNode : graph.getAllNodes())
+        // paintComponent paints nothing while the component is valid
+        this.editorPart.getSwingComponent().invalidate();
+        double margin = SELECTION_MARGIN / this.editorPart.getZoomFactor();
+        Point2D topLeft = this.editorPart.toComponentPoint(new Point2D.Double(area.getMinX() - margin, area.getMinY() - margin));
+        Point2D bottomRight = this.editorPart.toComponentPoint(new Point2D.Double(area.getMaxX() + margin, area.getMaxY() + margin));
+        int x = (int) Math.floor(topLeft.getX());
+        int y = (int) Math.floor(topLeft.getY());
+        this.editorPart.getSwingComponent().repaint(x, y, (int) Math.ceil(bottomRight.getX()) - x + 1,
+                (int) Math.ceil(bottomRight.getY()) - y + 1);
+    }
+
+    /**
+     * Selects what lies inside the lasso, and only that. The graph doesn't change during a lasso: the bounds of its elements are
+     * measured once, at the first step (an edge routed among all the nodes, as in a BPMN diagram, was routed again for each
+     * element at each mouse move), and the selection is changed only when what lies inside changes.
+     */
+    private void selectInside(Rectangle2D lasso)
+    {
+        if (this.elementBounds == null)
         {
-            if (lassoedNodes.contains(aNode))
+            measureElements();
+        }
+        // A node inside the lasso takes the nodes of its group, which are selected and unselected together
+        Set<Object> inside = new HashSet<Object>();
+        for (Map.Entry<Object, Rectangle2D> anElement : this.elementBounds.entrySet())
+        {
+            if (anElement.getKey() instanceof INode && lasso.contains(anElement.getValue()))
             {
-                selectionHandler.addSelectedElement(aNode);
+                inside.addAll(graph.getGroupMembers((INode) anElement.getKey()));
+            }
+            else if (anElement.getKey() instanceof IEdge && lasso.contains(anElement.getValue()))
+            {
+                inside.add(anElement.getKey());
+            }
+        }
+        for (ITransitionPoint aTransitionPoint : this.transitionPoints)
+        {
+            if (lasso.contains(aTransitionPoint.toPoint2D()))
+            {
+                inside.add(aTransitionPoint);
+            }
+        }
+        if (inside.equals(this.lastInside))
+        {
+            return;
+        }
+        this.lastInside = inside;
+        for (Object anElement : this.elementBounds.keySet())
+        {
+            if (anElement instanceof INode)
+            {
+                if (inside.contains(anElement))
+                {
+                    selectionHandler.addSelectedElement((INode) anElement);
+                }
+                else
+                {
+                    selectionHandler.removeElementFromSelection((INode) anElement);
+                }
+            }
+        }
+        for (Object anElement : this.elementBounds.keySet())
+        {
+            if (anElement instanceof IEdge)
+            {
+                if (inside.contains(anElement))
+                {
+                    selectionHandler.addSelectedElement((IEdge) anElement);
+                }
+                else
+                {
+                    selectionHandler.removeElementFromSelection((IEdge) anElement);
+                }
+            }
+        }
+        for (ITransitionPoint aTransitionPoint : this.transitionPoints)
+        {
+            if (inside.contains(aTransitionPoint))
+            {
+                if (!selectionHandler.isElementAlreadySelected(aTransitionPoint))
+                {
+                    selectionHandler.addSelectedElement(aTransitionPoint);
+                }
             }
             else
             {
-                selectionHandler.removeElementFromSelection(aNode);
+                selectionHandler.removeElementFromSelection(aTransitionPoint);
             }
         }
-        Iterator<IEdge> iterOnEdges = graph.getAllEdges().iterator();
-        while (iterOnEdges.hasNext())
+    }
+
+    /**
+     * Measures the elements of the graph in one pass, which computes the routes of the edges once
+     */
+    private void measureElements()
+    {
+        this.elementBounds = new LinkedHashMap<Object, Rectangle2D>();
+        this.transitionPoints = new ArrayList<ITransitionPoint>();
+        this.lastInside = null;
+        GeometryCache.begin(GeometryCache.newSnapshot());
+        try
         {
-            IEdge e = (IEdge) iterOnEdges.next();
-            Rectangle2D bounds = e.getBounds();
-            if (!lasso.contains(bounds))
+            for (INode aNode : graph.getAllNodes())
             {
-                selectionHandler.removeElementFromSelection(e);
+                this.elementBounds.put(aNode, aNode.getBounds());
             }
-            else if (lasso.contains(bounds))
+            for (IEdge anEdge : graph.getAllEdges())
             {
-                selectionHandler.addSelectedElement(e);
+                this.elementBounds.put(anEdge, anEdge.getBounds());
+                if (anEdge.isTransitionPointsSupported())
+                {
+                    Collections.addAll(this.transitionPoints, anEdge.getTransitionPoints());
+                }
             }
-            selectTransitionPoints(e, lasso);
         }
-        if (!snappedMousePoint.equals(lastMousePoint)) {
-            this.editorPart.getSwingComponent().invalidate();
-            this.editorPart.getSwingComponent().repaint();
+        finally
+        {
+            GeometryCache.end();
         }
-        this.lastMousePoint = snappedMousePoint;
     }
 
     @Override
     public void onMouseReleased(MouseEvent event)
     {
+        this.elementBounds = null;
+        this.transitionPoints = null;
+        this.lastInside = null;
         if (this.isGestureConsumed)
         {
             event.consume();
@@ -189,32 +337,6 @@ public class SelectByLassoBehavior extends AbstractEditorPartBehavior
         if (this.isGestureConsumed)
         {
             event.consume(); // nothing else opens or selects under a lasso
-        }
-    }
-
-    /**
-     * The transition points inside the lasso are selected, even if their edge is only partly inside, so that they move with the
-     * selected nodes (see {@link BehaviorUtils#getTransitionPointsToMove})
-     */
-    private void selectTransitionPoints(IEdge edge, Rectangle2D lasso)
-    {
-        if (!edge.isTransitionPointsSupported())
-        {
-            return;
-        }
-        for (ITransitionPoint transitionPoint : edge.getTransitionPoints())
-        {
-            if (lasso.contains(transitionPoint.toPoint2D()))
-            {
-                if (!selectionHandler.isElementAlreadySelected(transitionPoint))
-                {
-                    selectionHandler.addSelectedElement(transitionPoint);
-                }
-            }
-            else
-            {
-                selectionHandler.removeElementFromSelection(transitionPoint);
-            }
         }
     }
 
@@ -256,6 +378,12 @@ public class SelectByLassoBehavior extends AbstractEditorPartBehavior
 
     private static final Color PURPLE = new Color(0.7f, 0.4f, 0.7f);
 
+    /**
+     * Room around the selected elements where what shows their selection is drawn, in pixels on the screen: handles, the pencil
+     * and the link handle of a node selected alone, the frame of a group
+     */
+    private static final double SELECTION_MARGIN = 80;
+
     private Point2D mouseDownPoint = null;
 
     private Point2D lastMousePoint = null;
@@ -270,6 +398,15 @@ public class SelectByLassoBehavior extends AbstractEditorPartBehavior
 
     /** True while the gesture belongs to the lasso tool: nothing else gets it */
     private boolean isGestureConsumed = false;
+
+    /** Bounds of the nodes and edges, measured at the first step of the lasso, in the order of the graph; null outside a lasso */
+    private Map<Object, Rectangle2D> elementBounds = null;
+
+    /** The transition points of the edges, listed with the bounds */
+    private List<ITransitionPoint> transitionPoints = null;
+
+    /** What lay inside the lasso at the previous step */
+    private Set<Object> lastInside = null;
 
     /** True once the lasso of the current gesture has been drawn beyond its press point */
     private boolean isLassoDrawn = false;

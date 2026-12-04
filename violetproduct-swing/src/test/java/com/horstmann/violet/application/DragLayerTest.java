@@ -145,6 +145,90 @@ class DragLayerTest
         fire(MouseEvent.MOUSE_RELEASED, new Point2D.Double(press.getX() + 240, press.getY() + 200));
     }
 
+    /**
+     * A lasso repaints only the part of the view where the lasso and the selection changed: the view, repainted there only, must
+     * look as if all of it were painted again
+     */
+    @Test
+    void shouldRepaintOnlyWhatALassoChanges()
+    {
+        Point2D press = this.editorPart.toComponentPoint(new Point2D.Double(250, 200));
+        fire(MouseEvent.MOUSE_PRESSED, press);
+        assertRepaintedLikeAFullPaint("lasso", 16, i -> fire(MouseEvent.MOUSE_DRAGGED, new Point2D.Double(press.getX() + i * 23,
+                press.getY() + i * 17)));
+        fire(MouseEvent.MOUSE_RELEASED, new Point2D.Double(press.getX() + 16 * 23, press.getY() + 16 * 17));
+        assertTrue(this.editorPart.getSelectionHandler().getSelectedElements().size() > 1);
+    }
+
+    /**
+     * A drag whose magnets change what they show without moving the node repaints only where they are drawn
+     */
+    @Test
+    void shouldRepaintOnlyWhatTheMagnetsChange()
+    {
+        INode node = this.editorPart.getGraph().findNode(new Point2D.Double(300 + 20, 260 + 10));
+        Point2D press = this.editorPart.toComponentPoint(new Point2D.Double(node.getLocationOnGraph().getX() + 15,
+                node.getLocationOnGraph().getY() + 8));
+        fire(MouseEvent.MOUSE_PRESSED, press);
+        assertRepaintedLikeAFullPaint("magnets", 40, i -> fire(MouseEvent.MOUSE_DRAGGED, new Point2D.Double(press.getX() + i,
+                press.getY() + (i % 7))));
+        fire(MouseEvent.MOUSE_RELEASED, new Point2D.Double(press.getX() + 40, press.getY() + 5));
+    }
+
+    /**
+     * Runs the steps, and after each one paints only the region the editor asked to repaint over what the screen showed, as
+     * Swing does: it must look like a full paint; and at least one step must have repainted less than the view
+     */
+    private void assertRepaintedLikeAFullPaint(String name, int steps, java.util.function.IntConsumer step)
+    {
+        java.util.List<Rectangle> dirty = new java.util.ArrayList<Rectangle>();
+        javax.swing.RepaintManager former = javax.swing.RepaintManager.currentManager(this.diagram);
+        javax.swing.RepaintManager.setCurrentManager(new javax.swing.RepaintManager()
+        {
+            @Override
+            public void addDirtyRegion(JComponent c, int x, int y, int w, int h)
+            {
+                if (c == diagram)
+                {
+                    dirty.add(new Rectangle(x, y, w, h));
+                }
+            }
+        });
+        try
+        {
+            BufferedImage shown = paint();
+            boolean isPartial = false;
+            for (int i = 1; i <= steps; i++)
+            {
+                dirty.clear();
+                step.accept(i);
+                Rectangle visible = this.scrollPane.getViewport().getViewRect();
+                Rectangle region = null;
+                for (Rectangle aRectangle : dirty)
+                {
+                    region = region == null ? new Rectangle(aRectangle) : region.union(aRectangle);
+                }
+                if (region == null)
+                {
+                    continue;
+                }
+                isPartial |= !region.contains(visible);
+                Graphics2D g2 = shown.createGraphics();
+                g2.translate(-visible.x, -visible.y);
+                g2.setClip(region.intersection(visible));
+                this.diagram.paint(g2);
+                g2.dispose();
+                BufferedImage full = paint();
+                assertSameImage(name + " step " + i, full, shown);
+            }
+            assertTrue(isPartial, name + ": always repainted the whole view");
+        }
+        finally
+        {
+            javax.swing.RepaintManager.setCurrentManager(former);
+        }
+    }
+
     @Test
     void shouldPaintTheHoveredElementsUponTheImageOfTheDiagram()
     {
