@@ -4,13 +4,15 @@ import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
+import java.awt.GridLayout;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Line2D;
+import java.awt.geom.RoundRectangle2D;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -58,6 +60,8 @@ public class ColorToolsBarPanelUI extends PanelUI
     private static final int TITLE_TOP_GAP = 4;
     private static final int TITLE_SIDE_GAP = 10;
     private static final int TITLE_ALPHA = 170;
+    private static final int SWATCH_GAP = 2;
+    private static final int ROWS = 2;
 
     /**
      * @return the main panel
@@ -68,10 +72,10 @@ public class ColorToolsBarPanelUI extends PanelUI
         {
             this.panel = new JPanel();
             this.panel.setOpaque(false);
-            this.panel.setBorder(new EmptyBorder(0, 0, 0, 0));
-            this.panel.setPreferredSize(new Dimension(215, 100));
-            FlowLayout layout = new FlowLayout(FlowLayout.LEFT, 10, 10);
-            this.panel.setLayout(layout);
+            // Always two lines, whatever the width of the side bar, the first choice aligned on the title
+            int columns = (getColorToolList().size() + ROWS - 1) / ROWS;
+            this.panel.setBorder(new EmptyBorder(SWATCH_GAP, TITLE_SIDE_GAP - 4, SWATCH_GAP + 2, TITLE_SIDE_GAP - 4));
+            this.panel.setLayout(new GridLayout(ROWS, columns, SWATCH_GAP, SWATCH_GAP));
             for (ColorTool aColorButton : getColorToolList())
             {
                 this.panel.add(aColorButton);
@@ -128,41 +132,71 @@ public class ColorToolsBarPanelUI extends PanelUI
         public ColorTool(ColorChoice colorChoice)
         {
             this.colorChoice = colorChoice;
-            setPreferredSize(new Dimension(20, 20));
+            setPreferredSize(new Dimension(SIZE, SIZE));
+            if (ColorChoice.DEFAULT.equals(colorChoice))
+            {
+                setToolTipText(colorToolsPanel.getDefaultColorToolTip());
+            }
         }
 
+        /**
+         * A small node in the colors it would get: background tint, border in the border color. The default choice is an empty
+         * square crossed by a stripe, like the default color of the text palette.
+         */
         @Override
         public void paint(Graphics g)
         {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            // A square, centered in the cell of the grid
+            double side = Math.min(getWidth(), getHeight());
+            g2.translate(Math.round((getWidth() - side) / 2), Math.round((getHeight() - side) / 2));
+            ITheme theme = ThemeManager.getInstance().getTheme();
             ColorChoice shownColorChoice = colorToolsPanel.getShownColorChoice();
+            boolean isDefault = ColorChoice.DEFAULT.equals(this.colorChoice);
             boolean isShown = this.colorChoice.equals(shownColorChoice);
-            boolean isShownWithoutBackground = !isShown && this.colorChoice.withoutBackground().equals(shownColorChoice);
-            boolean isShownFilled = !isShown && !ColorChoice.DEFAULT.equals(this.colorChoice)
-                    && this.colorChoice.filled().equals(shownColorChoice);
-            // Shown as applied: without background, or filled with the border color
-            Color backgroundColor = isShownWithoutBackground || isShownFilled ? shownColorChoice.getBackgroundColor()
-                    : this.colorChoice.getBackgroundColor();
-            g2.setColor(backgroundColor);
-            g2.fillRoundRect(1, 1, getWidth() - 2, getHeight() - 2, CORNER_ARC, CORNER_ARC);
-            // Always outlined, or a choice could vanish on a side bar of the same color
-            g2.setColor(ThemeManager.getInstance().getTheme().getContrastColor(this.isBorderPaintable ? HOVER_OUTLINE_ALPHA : OUTLINE_ALPHA));
-            g2.drawRoundRect(1, 1, getWidth() - 3, getHeight() - 3, CORNER_ARC, CORNER_ARC);
-            if (isShownWithoutBackground)
+            boolean isShownWithoutBackground = !isShown && !isDefault && this.colorChoice.withoutBackground().equals(shownColorChoice);
+            boolean isShownFilled = !isShown && !isDefault && this.colorChoice.filled().equals(shownColorChoice);
+            RoundRectangle2D square = new RoundRectangle2D.Double(INSET, INSET, side - 2 * INSET, side - 2 * INSET,
+                    CORNER_ARC, CORNER_ARC);
+            RoundRectangle2D outline = new RoundRectangle2D.Double(INSET + BORDER_WIDTH / 2, INSET + BORDER_WIDTH / 2,
+                    side - 2 * INSET - BORDER_WIDTH, side - 2 * INSET - BORDER_WIDTH, CORNER_ARC - 1, CORNER_ARC - 1);
+            if (isDefault)
             {
-                // Only the border color is applied
-                g2.setColor(this.colorChoice.getBorderColor());
-                g2.setStroke(new BasicStroke(BORDER_ONLY_WIDTH));
-                g2.drawRoundRect(BORDER_ONLY_INSET, BORDER_ONLY_INSET, getWidth() - 2 * BORDER_ONLY_INSET - 1,
-                        getHeight() - 2 * BORDER_ONLY_INSET - 1, CORNER_ARC, CORNER_ARC);
+                g2.setColor(theme.getContrastColor(DEFAULT_OUTLINE_ALPHA));
+                g2.setStroke(new BasicStroke(1f));
+                RoundRectangle2D thinOutline = new RoundRectangle2D.Double(INSET + 0.5, INSET + 0.5, side - 2 * INSET - 1,
+                        side - 2 * INSET - 1, CORNER_ARC, CORNER_ARC);
+                g2.draw(thinOutline);
+                Graphics2D clipped = (Graphics2D) g2.create();
+                clipped.clip(square);
+                clipped.draw(new Line2D.Double(INSET, side - INSET, side - INSET, INSET));
+                clipped.dispose();
             }
+            else
+            {
+                // Shown as applied: without background, or filled with the border color
+                Color backgroundColor = isShownWithoutBackground || isShownFilled ? shownColorChoice.getBackgroundColor()
+                        : this.colorChoice.getBackgroundColor();
+                g2.setColor(backgroundColor);
+                g2.fill(square);
+                g2.setColor(this.colorChoice.getBorderColor());
+                g2.setStroke(new BasicStroke(BORDER_WIDTH));
+                g2.draw(outline);
+            }
+            RoundRectangle2D ring = new RoundRectangle2D.Double(1, 1, side - 2, side - 2, RING_ARC, RING_ARC);
             if (isShown || isShownWithoutBackground || isShownFilled)
             {
                 // The color chosen last, or the one of the selected element
-                g2.setColor(ThemeManager.getInstance().getTheme().getToggleButtonSelectedBorderColor());
+                g2.setColor(theme.getToggleButtonSelectedBorderColor());
                 g2.setStroke(new BasicStroke(SELECTED_OUTLINE_WIDTH));
-                g2.drawRoundRect(1, 1, getWidth() - 3, getHeight() - 3, CORNER_ARC, CORNER_ARC);
+                g2.draw(ring);
+            }
+            else if (this.isBorderPaintable)
+            {
+                g2.setColor(theme.getContrastColor(HOVER_OUTLINE_ALPHA));
+                g2.setStroke(new BasicStroke(1f));
+                g2.draw(ring);
             }
             g2.dispose();
         }
@@ -172,12 +206,15 @@ public class ColorToolsBarPanelUI extends PanelUI
             this.isBorderPaintable = isBorderPaintable;
         }
 
-        private static final int CORNER_ARC = 6;
-        private static final int OUTLINE_ALPHA = 45;
-        private static final int HOVER_OUTLINE_ALPHA = 140;
-        private static final float SELECTED_OUTLINE_WIDTH = 2f;
-        private static final float BORDER_ONLY_WIDTH = 2f;
-        private static final int BORDER_ONLY_INSET = 5;
+        private static final int SIZE = 24;
+        /** Room left around the small node for the ring of the current choice */
+        private static final double INSET = 4;
+        private static final float BORDER_WIDTH = 1f;
+        private static final double CORNER_ARC = 6;
+        private static final double RING_ARC = 10;
+        private static final int DEFAULT_OUTLINE_ALPHA = 130;
+        private static final int HOVER_OUTLINE_ALPHA = 110;
+        private static final float SELECTED_OUTLINE_WIDTH = 1.5f;
 
         private boolean isBorderPaintable = false;
         private ColorChoice colorChoice;

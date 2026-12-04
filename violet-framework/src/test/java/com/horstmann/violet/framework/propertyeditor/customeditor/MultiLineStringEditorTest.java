@@ -39,8 +39,8 @@ import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
 @ExtendWith(MultiLineStringEditorTest.OnEventDispatchThread.class)
 class MultiLineStringEditorTest
 {
-    private static final Color RED = ColorChoice.TEXT_COLOR_LIST.get(2);
-    private static final Color BLUE = ColorChoice.TEXT_COLOR_LIST.get(12);
+    private static final Color RED = ColorChoice.PASTEL_RED.getBorderColor();
+    private static final Color BLUE = ColorChoice.PASTEL_BLUE.getBorderColor();
 
     @Test
     void offersTheTextColorPalette()

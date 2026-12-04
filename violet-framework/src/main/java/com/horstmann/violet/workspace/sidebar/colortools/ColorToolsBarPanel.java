@@ -133,6 +133,17 @@ public class ColorToolsBarPanel extends JPanel implements IColorChoiceBar
     private String title;
 
     /**
+     * @return the tool tip of the crossed square, which gives the default colors back
+     */
+    public String getDefaultColorToolTip()
+    {
+        return this.defaultColorToolTip;
+    }
+
+    @ResourceBundleBean(key = "colortools.default.tooltip")
+    private String defaultColorToolTip;
+
+    /**
      * Current diagram panel
      */
     @SuppressWarnings("unused")

@@ -197,10 +197,11 @@ class FilledColorTest
         return red(rgb) > 240 && green(rgb) > 240 && blue(rgb) > 240;
     }
 
-    /** Darker than the fill: a letter in the default color */
+    /** A dark grey: a letter in the default color, never the fill, which has a hue */
     private boolean isDark(int rgb)
     {
-        return red(rgb) + green(rgb) + blue(rgb) < 330;
+        boolean isGrey = Math.abs(red(rgb) - green(rgb)) < 25 && Math.abs(green(rgb) - blue(rgb)) < 25;
+        return isGrey && red(rgb) + green(rgb) + blue(rgb) < 330;
     }
 
     private boolean isReddish(int rgb)

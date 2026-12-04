@@ -25,13 +25,65 @@ class ColorChoiceTest
     }
 
     @Test
-    void textPaletteMatchesTheColorChoiceBorders()
+    void textPaletteMatchesTheColorChoiceBordersButTheDefaultOne()
     {
         List<Color> borders = new ArrayList<Color>();
         for (ColorChoice aChoice : ColorChoice.PALETTE)
         {
-            borders.add(aChoice.getBorderColor());
+            if (!ColorChoice.DEFAULT.equals(aChoice))
+            {
+                borders.add(aChoice.getBorderColor());
+            }
         }
         assertEquals(borders, ColorChoice.TEXT_COLOR_LIST);
+    }
+
+    @Test
+    void defaultChoiceIsOfferedLast()
+    {
+        assertEquals(ColorChoice.DEFAULT, ColorChoice.PALETTE.get(ColorChoice.PALETTE.size() - 1));
+        assertEquals(18, ColorChoice.PALETTE.size());
+    }
+
+    @Test
+    void defaultColorsNeverChangeAsFilesKeepThem()
+    {
+        assertEquals(Color.WHITE, ColorChoice.DEFAULT.getBackgroundColor());
+        assertEquals(new Color(191, 191, 191), ColorChoice.DEFAULT.getBorderColor());
+        assertEquals(new Color(91, 91, 91), ColorChoice.DEFAULT_TEXT_COLOR);
+    }
+
+    @Test
+    void everyBorderIsReadableAsATextOnWhite()
+    {
+        for (Color aColor : ColorChoice.TEXT_COLOR_LIST)
+        {
+            assertTrue(contrastOnWhite(aColor) >= 2.5, aColor + " is too pale on white: " + contrastOnWhite(aColor));
+        }
+    }
+
+    @Test
+    void everyBackgroundIsLight()
+    {
+        for (ColorChoice aChoice : ColorChoice.PALETTE)
+        {
+            assertTrue(luminance(aChoice.getBackgroundColor()) >= 0.75, aChoice.getBackgroundColor() + " is too dark as a background");
+        }
+    }
+
+    private double contrastOnWhite(Color color)
+    {
+        return 1.05 / (luminance(color) + 0.05);
+    }
+
+    private double luminance(Color color)
+    {
+        return 0.2126 * linear(color.getRed()) + 0.7152 * linear(color.getGreen()) + 0.0722 * linear(color.getBlue());
+    }
+
+    private double linear(int component)
+    {
+        double c = component / 255.0;
+        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
     }
 }

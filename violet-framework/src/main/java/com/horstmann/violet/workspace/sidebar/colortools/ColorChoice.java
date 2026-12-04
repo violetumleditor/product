@@ -13,38 +13,39 @@ import java.util.Objects;
 public class ColorChoice
 {
 
-    // Source : http://www.tinygorilla.com/Easter_eggs/pallatehex.html
-    // http://www.colorhexa.com/
+    /**
+     * No color of its own. Never change it: files keep the colors of their elements, and an element of these colors is one
+     * that has the default colors.
+     */
     public static final ColorChoice DEFAULT = new ColorChoice(Color.WHITE, new Color(191,191,191));
-    public static final ColorChoice PASTEL_GREY = new ColorChoice(new Color(242,242,242), new Color(91,91,91));
-    public static final ColorChoice PASTEL_RED = new ColorChoice(new Color(251,199,183), new Color(246,132,98));
-    public static final ColorChoice PASTEL_RED_ORANGE = new ColorChoice(new Color(252,212,190), new Color(248,157,105));
-    public static final ColorChoice PASTEL_YELLOW_ORANGE = new ColorChoice(new Color(254,227,198), new Color(253,186,113));
-    public static final ColorChoice PASTEL_YELLOW = new ColorChoice(new Color(255,252,212), new Color(255,222,154));
-    public static final ColorChoice PASTEL_PEA_GREEN = new ColorChoice(new Color(224,238,203), new Color(185,217,136));
-    public static final ColorChoice PASTEL_YELLOW_GREEN = new ColorChoice(new Color(204,231,201), new Color(145,203,138));
-    public static final ColorChoice PASTEL_GREEN = new ColorChoice(new Color(179,223,196), new Color(112,194,143));
-    public static final ColorChoice PASTEL_GREEN_CYAN = new ColorChoice(new Color(190,230,228), new Color(123,205,200));
-    public static final ColorChoice PASTEL_CYAN = new ColorChoice(new Color(193,235,251), new Color(110,207,246));
-    public static final ColorChoice PASTEL_CYAN_BLUE = new ColorChoice(new Color(196,214,237), new Color(126,167,216));
-    public static final ColorChoice PASTEL_BLUE = new ColorChoice(new Color(196,203,230), new Color(132,147,202));
-    public static final ColorChoice PASTEL_BLUE_VIOLET = new ColorChoice(new Color(195,191,222), new Color(136,130,190));
-    public static final ColorChoice PASTEL_VIOLET = new ColorChoice(new Color(208,196,223), new Color(161,135,190));
-    public static final ColorChoice PASTEL_VIOLET_MAGENTA = new ColorChoice(new Color(223,200,224), new Color(188,141,191));
-    public static final ColorChoice PASTEL_MAGENTA = new ColorChoice(new Color(250,208,227), new Color(241,131,180));
-    public static final ColorChoice PASTEL_MAGENTA_RED = new ColorChoice(new Color(251,207,210), new Color(244,129,135));
-    public static final ColorChoice PASTEL_BLACK = new ColorChoice(new Color(201,201,201), new Color(0,0,0));
+    // Each choice: a very light tint as background, a deep and frank border of the same hue, readable as a text color.
+    // The grey keeps its border: it is the default color of the texts and the links.
+    public static final ColorChoice PASTEL_GREY = new ColorChoice(new Color(241,243,246), new Color(91,91,91));
+    public static final ColorChoice PASTEL_RED = new ColorChoice(new Color(252,233,231), new Color(192,57,43));
+    public static final ColorChoice PASTEL_RED_ORANGE = new ColorChoice(new Color(253,237,228), new Color(222,94,52));
+    public static final ColorChoice PASTEL_YELLOW_ORANGE = new ColorChoice(new Color(254,242,229), new Color(230,126,34));
+    public static final ColorChoice PASTEL_YELLOW = new ColorChoice(new Color(255,248,220), new Color(204,153,0));
+    public static final ColorChoice PASTEL_PEA_GREEN = new ColorChoice(new Color(243,247,227), new Color(124,158,38));
+    public static final ColorChoice PASTEL_GREEN = new ColorChoice(new Color(232,245,234), new Color(46,125,50));
+    public static final ColorChoice PASTEL_GREEN_CYAN = new ColorChoice(new Color(227,244,241), new Color(0,137,123));
+    public static final ColorChoice PASTEL_CYAN = new ColorChoice(new Color(226,244,250), new Color(0,145,184));
+    public static final ColorChoice PASTEL_CYAN_BLUE = new ColorChoice(new Color(229,240,251), new Color(41,121,190));
+    public static final ColorChoice PASTEL_BLUE = new ColorChoice(new Color(233,239,250), new Color(47,85,151));
+    public static final ColorChoice PASTEL_BLUE_VIOLET = new ColorChoice(new Color(237,237,250), new Color(84,84,170));
+    public static final ColorChoice PASTEL_VIOLET = new ColorChoice(new Color(242,236,250), new Color(112,48,160));
+    public static final ColorChoice PASTEL_VIOLET_MAGENTA = new ColorChoice(new Color(247,235,248), new Color(150,60,150));
+    public static final ColorChoice PASTEL_MAGENTA = new ColorChoice(new Color(252,234,243), new Color(204,51,128));
+    public static final ColorChoice PASTEL_MAGENTA_RED = new ColorChoice(new Color(252,233,237), new Color(196,60,92));
+    public static final ColorChoice PASTEL_BLACK = new ColorChoice(new Color(226,228,232), new Color(0,0,0));
 
-    /** Color choices offered in the side bar, in display order */
+    /** Color choices offered in the side bar, in display order: the default one, shown as a crossed square, last */
     public static final List<ColorChoice> PALETTE = Collections.unmodifiableList(Arrays.asList(
-            DEFAULT,
             PASTEL_GREY,
             PASTEL_RED,
             PASTEL_RED_ORANGE,
             PASTEL_YELLOW_ORANGE,
             PASTEL_YELLOW,
             PASTEL_PEA_GREEN,
-            PASTEL_YELLOW_GREEN,
             PASTEL_GREEN,
             PASTEL_GREEN_CYAN,
             PASTEL_CYAN,
@@ -55,15 +56,19 @@ public class ColorChoice
             PASTEL_VIOLET_MAGENTA,
             PASTEL_MAGENTA,
             PASTEL_MAGENTA_RED,
-            PASTEL_BLACK));
+            PASTEL_BLACK,
+            DEFAULT));
 
     public static final Color DEFAULT_TEXT_COLOR = PASTEL_GREY.getBorderColor();
 
     /** Color of the line of an edge that has none of its own: the second choice of the palette, black being too dark */
     public static final Color DEFAULT_EDGE_COLOR = PASTEL_GREY.getBorderColor();
 
-    /** Text colors offered to the user : the border colors of the palette, in the same order */
-    public static final List<Color> TEXT_COLOR_LIST = Collections.unmodifiableList(borderColorsOf(PALETTE));
+    /**
+     * Text colors offered to the user : the border colors of the palette, in the same order, but for the default choice, whose
+     * place the crossed swatch of the text palette takes
+     */
+    public static final List<Color> TEXT_COLOR_LIST = Collections.unmodifiableList(borderColorsOf(PALETTE.subList(0, PALETTE.size() - 1)));
 
     private final Color backgroundColor;
 
