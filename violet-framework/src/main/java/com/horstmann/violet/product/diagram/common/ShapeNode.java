@@ -1163,7 +1163,37 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
             Rectangle2D size = getPreferredSize();
             cloned.setPreferredSizeUnturned(new Rectangle2D.Double(0, 0, size.getWidth(), size.getHeight()));
         }
+        if (this.toolPrototype)
+        {
+            cloned.toolPrototype = false;
+            cloned.nameAfterTool(getToolTip());
+        }
         return cloned;
+    }
+
+    /**
+     * A tool's prototype is the only node given a tool tip: its copies, the nodes the tools add, are named after it
+     */
+    @Override
+    public void setToolTip(String s)
+    {
+        super.setToolTip(s);
+        this.toolPrototype = true;
+    }
+
+    /**
+     * Writes the name of the tool in the main text, so that the new node says what it is, not only by its drawing; nothing
+     * if the shape has no text zone
+     */
+    private void nameAfterTool(String toolName)
+    {
+        ShapeDefinition aShape = getShapeDefinition();
+        if (toolName == null || toolName.isBlank() || aShape == null || aShape.getZones().isEmpty()
+                || !getText().isBlank())
+        {
+            return;
+        }
+        getText().setText(toolName.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"));
     }
 
     private void setPreferredSizeUnturned(Rectangle2D size)
@@ -1173,6 +1203,9 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
 
     /** Copy of its shape, a library of one shape */
     private String definition;
+
+    /** True for the prototype of a tool, whose copies are named after the tool */
+    private transient boolean toolPrototype;
 
     /** Angle in degrees, clockwise on screen, from 0 excluded to 360 excluded; null for none (not written in files) */
     private Double rotation;

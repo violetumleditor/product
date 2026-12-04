@@ -178,6 +178,31 @@ class ShapeDiagramTest
     }
 
     @Test
+    void shouldNameTheNodesAddedByAToolAfterIt()
+    {
+        ShapeDefinition dialog = library("Windows").getShape("Dialog box");
+        ShapeNode prototype = ShapeNode.createPrototype(dialog);
+        ShapeNode added = prototype.clone();
+        assertEquals(dialog.getLocalizedName(), added.getText().getPlainText());
+        // The tool's icon draws the prototype: no text there
+        assertTrue(prototype.getText().isBlank());
+        // A copy of a node on the diagram keeps its text as it is, even emptied by the user
+        added.getText().setText("");
+        assertTrue(added.clone().getText().isBlank());
+        // A shape without text zone gets none
+        for (URL aResource : RESOURCES)
+        {
+            for (ShapeDefinition aShape : ShapeLibraryFactory.load(aResource).get(0).getShapes())
+            {
+                if (aShape.getZones().isEmpty())
+                {
+                    assertTrue(ShapeNode.createPrototype(aShape).clone().getText().isBlank(), aShape.getName());
+                }
+            }
+        }
+    }
+
+    @Test
     void shouldReadTheShapesOlderDiagramsKeptInFrench()
     {
         Locale former = Locale.getDefault();
@@ -248,6 +273,7 @@ class ShapeDiagramTest
         // The node is the icon only, its size at creation
         assertEquals(40, node.getBounds().getWidth(), 0.001);
         assertEquals(60, node.getBounds().getHeight(), 0.001);
+        node.getText().setText("");
         assertNull(node.getOutsideLabelBounds());
         node.getText().setText("Serveur web");
         Rectangle2D label = node.getOutsideLabelBounds();
@@ -644,6 +670,8 @@ class ShapeDiagramTest
         }
         assertFalse(library("Servers and devices").getShapes().stream().anyMatch(ShapeDefinition::isLinkColored));
         ShapeNode breaker = shape("Electrical installation", "Disconnector");
+        // The drawing alone: its name's antialiased edges would bring other greys
+        breaker.getText().setText("");
         breaker.setLocation(new Point2D.Double(20, 20));
         assertTrue(drawnColors(breaker).contains(ColorChoice.DEFAULT_EDGE_COLOR.getRGB()));
         assertFalse(drawnColors(breaker).contains(ColorChoice.DEFAULT.getBorderColor().getRGB()));
