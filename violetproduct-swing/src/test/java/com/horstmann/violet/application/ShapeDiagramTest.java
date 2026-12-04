@@ -90,7 +90,7 @@ class ShapeDiagramTest
     {
         Map<Class<? extends IGraph>, List<String>> expected = Map.of(
                 FreeDiagramGraph.class, List.of("Basic shapes"),
-                InfrastructureDiagramGraph.class, List.of("Servers and devices", "Network", "Datacenter", "Cloud", "Applications"),
+                InfrastructureDiagramGraph.class, List.of("Servers and devices", "Network", "Datacenter", "Audiovisual and telephony", "Cloud", "Applications"),
                 MockupDiagramGraph.class, List.of("Windows", "Controls"),
                 OrgChartDiagramGraph.class, List.of("Organization chart"),
                 FloorPlanDiagramGraph.class, List.of("Walls and openings", "Furniture", "Kitchen and bathroom"),
@@ -967,7 +967,8 @@ class ShapeDiagramTest
 
     /** Every library file of the plugins and of the framework */
     private static final URL[] RESOURCES = Stream.of("/shapes/base.shapes.txt", "/shapes/infrastructure/servers.shapes.txt",
-            "/shapes/infrastructure/network.shapes.txt", "/shapes/infrastructure/cloud.shapes.txt",
+            "/shapes/infrastructure/network.shapes.txt", "/shapes/infrastructure/audiovisual.shapes.txt",
+            "/shapes/infrastructure/cloud.shapes.txt",
             "/shapes/infrastructure/applications.shapes.txt", "/shapes/mockup/windows.shapes.txt", "/shapes/mockup/controls.shapes.txt",
             "/shapes/flowchart/flowchart.shapes.txt", "/shapes/electrical/electrical.shapes.txt", "/shapes/electronic/passives.shapes.txt",
             "/shapes/electronic/semiconductors.shapes.txt", "/shapes/electronic/circuits.shapes.txt",

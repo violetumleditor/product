@@ -1,0 +1,261 @@
+# Audiovisual and telephony devices, drawn as icons: the name is
+# written below the icon (the [ name ] zone placed below the drawing).
+# Without * in the drawing, a link attaches anywhere on the border.
+#   :  light tint        %  medium tint       @  solid
+#   #  filled cell       o  dot               O  circle   N  cloud
+library_en: Audiovisual and telephony
+library_fr: Audiovisuel et téléphonie
+library_de: Audio, Video und Telefonie
+
+=== Video projector ===
+name_en: Video projector
+name_fr: Vidéoprojecteur
+name_de: Beamer
+size: 60 x 36
+.--------------------------------.
+|:                 .--------.    |
+|  ##########      |%       |    |
+|                  |   O    |    |
+|  o o             '--------'    |
+|                                |
+'---+------------------------+---'
+    '                        '
+          [     name     ]
+
+=== Projection screen ===
+name_en: Projection screen
+name_fr: Écran de projection
+name_de: Projektionsleinwand
+size: 60 x 56
+.--------------------------.
+'-+----------------------+-'
+  |:                     |
+  |                      |
+  |                      |
+  |                      |
+  |                      |
+  +----------+-----------+
+             |
+             |
+       .-----+-----.
+       '-----------'
+          [  name  ]
+
+=== Display ===
+name_en: Display
+name_fr: Écran d'affichage
+name_de: Bildschirm
+size: 64 x 46
+.------------------------------.
+|                              |
+| +--------------------------+ |
+| |%                         | |
+| |                          | |
+| |                          | |
+| |                          | |
+| +--------------------------+ |
+|                              |
+'--------------+---------------'
+               |
+               |
+        .------+------.
+        '-------------'
+          [    name    ]
+
+=== Camera ===
+name_en: Camera
+name_fr: Caméra
+name_de: Kamera
+size: 60 x 36
+.------------------------.     /|
+|:                       |    / |
+|       .--------.       |   /  |
+|       |%       |       +--+   |
+|       |    O   |       |  |   |
+|       |        |       +--+   |
+|       '--------'       |   \  |
+|                        |    \ |
+'------------------------'     \|
+           [   name   ]
+
+=== Microphone ===
+name_en: Microphone
+name_fr: Microphone
+name_de: Mikrofon
+size: 30 x 56
+radius: 8
+     .-----.
+     |%    |
+     |     |
+     |     |
+     |     |
+     '--+--'
+        |
+        |
+        |
+        |
+   .----+----.
+   '---------'
+    [ name ]
+
+=== Loudspeaker ===
+name_en: Loudspeaker
+name_fr: Haut-parleur
+name_de: Lautsprecher
+size: 36 x 56
+.------------.
+|:           |
+|   .----.   |
+|   |%   |   |
+|   | O  |   |
+|   '----'   |
+|            |
+| .--------. |
+| |%       | |
+| |        | |
+| |   O    | |
+| |        | |
+| '--------' |
+|            |
+'------------'
+   [ name ]
+
+=== Videoconference system ===
+name_en: Videoconference system
+name_fr: Système de visioconférence
+name_de: Videokonferenzsystem
+size: 64 x 54
+            .------.
+            |@ O   |
+            '------'
+.------------------------------.
+|                              |
+| +--------------------------+ |
+| |%                         | |
+| |                          | |
+| |                          | |
+| |                          | |
+| +--------------------------+ |
+|                              |
+'--------------+---------------'
+               |
+        .------+------.
+        '-------------'
+          [    name    ]
+
+=== PBX ===
+name_en: PBX
+name_fr: PABX
+name_de: Telefonanlage
+# Private branch exchange, IP or not: the telephone switch of a site.
+size: 70 x 36
+label_en "PBX": PBX
+label_fr "PBX": PABX
+label_de "PBX": TK-Anlage
+.--------------------------------------.
+|:                                     |
+|     "PBX"          ## ## ## ## ##   |
+|                                      |
+|                    ## ## ## ## ##   |
+|  o o                                 |
+'--------------------------------------'
+            [      name      ]
+
+=== Desk phone ===
+name_en: Desk phone
+name_fr: Téléphone fixe
+name_de: Tischtelefon
+size: 54 x 40
+.---. .--------------------.
+|%  | |                    |
+|   | |   .------------.   |
+|   | |   |:           |   |
+|   | |   '------------'   |
+|   | |                    |
+|   | |   o o o   #####    |
+|   | |   o o o            |
+|   | |   o o o   #####    |
+|%  | |                    |
+'---' '--------------------'
+         [    name    ]
+
+=== Conference phone ===
+name_en: Conference phone
+name_fr: Téléphone de conférence
+name_de: Konferenztelefon
+size: 60 x 32
+smoothing: yes
+          .------------.
+         /:             \
+        /     .----.     \
+       /      |%   |      \
+      /       | O  |       \
+     /        '----'        \
+    '------------------------'
+           [    name    ]
+
+=== DECT base station ===
+name_en: DECT base station
+name_fr: Borne DECT
+name_de: DECT-Basisstation
+size: 40 x 50
+     |
+     |
+     |
+.----+-------------.
+|:                 |
+|                  |
+|   ############   |
+|                  |
+|   o   o   o      |
+|                  |
+'------------------'
+     [  name  ]
+
+=== Headset ===
+name_en: Headset
+name_fr: Casque téléphonique
+name_de: Headset
+size: 46 x 44
+smoothing: yes
+      .-----------.
+     /             \
+    /               \
+.--+.               .+--.
+|%  |               |%  |
+|   |               |   |
+'-+-'               '---'
+  |
+   \
+    '-----.
+          o
+       [  name  ]
+
+=== VoIP gateway ===
+name_en: VoIP gateway
+name_fr: Passerelle VoIP
+name_de: VoIP-Gateway
+size: 60 x 40
+.--------------------------------.
+|:                               |
+|    ------------------------>   |
+|                                |
+|   <------------------------    |
+|                                |
+|  o o              ## ## ## ##  |
+'--------------------------------'
+          [     name     ]
+
+=== Telephone network ===
+name_en: Telephone network
+name_fr: Réseau téléphonique
+name_de: Telefonnetz
+size: 60 x 40
++----------------------------+
+|:  N                        |
+|                            |
+|                            |
+|                            |
+|                            |
++----------------------------+
+          [   name   ]

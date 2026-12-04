@@ -45,10 +45,11 @@ public class InfrastructureDiagramGraph extends AbstractGraph
         return TOOL_CATEGORIES;
     }
 
-    /** The sections of the side bar: the libraries of shapes, loaded in this order, with the datacenter after the network */
+    /** The sections of the side bar: the libraries of shapes, loaded in this order, with the datacenter after the network, before the audiovisual and telephony */
     private static final List<ToolCategory> TOOL_CATEGORIES = new ArrayList<ToolCategory>(ShapeLibraryFactory.createToolCategories(
             InfrastructureDiagramGraph.class.getResource("/shapes/infrastructure/servers.shapes.txt"),
             InfrastructureDiagramGraph.class.getResource("/shapes/infrastructure/network.shapes.txt"),
+            InfrastructureDiagramGraph.class.getResource("/shapes/infrastructure/audiovisual.shapes.txt"),
             InfrastructureDiagramGraph.class.getResource("/shapes/infrastructure/cloud.shapes.txt"),
             InfrastructureDiagramGraph.class.getResource("/shapes/infrastructure/applications.shapes.txt")));
 
