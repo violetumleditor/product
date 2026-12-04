@@ -477,8 +477,8 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
     /** Locations of the dragged nodes at the press, when magnets are used */
     private final Map<INode, Point2D> initialLocations = new HashMap<>();
 
-    /** Places of the dragged transition points at the press, when magnets are used */
-    private final Map<ITransitionPoint, Point2D> initialTransitionPoints = new HashMap<>();
+    /** Initial places of the dragged transition points, by identity: their hash code follows their place */
+    private final Map<ITransitionPoint, Point2D> initialTransitionPoints = new java.util.IdentityHashMap<>();
 
     /** Bounds on the graph of the dragged nodes at the press, to check that a magnet placed them */
     private final Map<INode, Rectangle2D> initialBounds = new HashMap<>();

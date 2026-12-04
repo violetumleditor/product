@@ -46,6 +46,9 @@ class LassoPerfBench
     void printLassoTimes() throws Exception
     {
         String path = System.getProperty("violet.bench.file", System.getenv("VIOLET_BENCH_FILE"));
+        // The lasso, on the graph: x1, y1, x2, y2 (VIOLET_BENCH_LASSO)
+        double[] lasso = java.util.Arrays.stream(System.getenv().getOrDefault("VIOLET_BENCH_LASSO", "-60,240,840,720").split(","))
+                .mapToDouble(Double::parseDouble).toArray();
         if (path == null)
         {
             return;
@@ -63,7 +66,7 @@ class LassoPerfBench
         {
             this.scrollPane.doLayout();
             this.scrollPane.getViewport().doLayout();
-            this.editorPart.ensureVisible(new Rectangle2D.Double(0, 300, 10, 10));
+            this.editorPart.ensureVisible(new Rectangle2D.Double(lasso[0], lasso[1], 10, 10));
         }
         paint();
         javax.swing.RepaintManager.setCurrentManager(new javax.swing.RepaintManager()
@@ -95,7 +98,8 @@ class LassoPerfBench
         for (int round = 0; round < Integer.parseInt(System.getenv().getOrDefault("BENCH_ROUNDS", "4")); round++)
         {
             this.workspace.getSideBar().getGraphToolsBar().setSelectedTool(GraphTool.LASSO_TOOL);
-            Point2D press = this.editorPart.toComponentPoint(new Point2D.Double(-60, 240));
+            Point2D press = this.editorPart.toComponentPoint(new Point2D.Double(lasso[0], lasso[1]));
+            Point2D lassoEnd = this.editorPart.toComponentPoint(new Point2D.Double(lasso[2], lasso[3]));
             long[] t = new long[2];
             int steps = 60;
             long q0 = System.nanoTime();
@@ -106,13 +110,14 @@ class LassoPerfBench
             {
                 long a = System.nanoTime();
                 this.dirty = null;
-                fire(MouseEvent.MOUSE_DRAGGED, new Point2D.Double(press.getX() + i * 15, press.getY() + i * 8));
+                fire(MouseEvent.MOUSE_DRAGGED, new Point2D.Double(press.getX() + (lassoEnd.getX() - press.getX()) * i / steps,
+                        press.getY() + (lassoEnd.getY() - press.getY()) * i / steps));
                 long b = System.nanoTime();
                 paintDirty();
                 t[0] += b - a;
                 t[1] += System.nanoTime() - b;
             }
-            fire(MouseEvent.MOUSE_RELEASED, new Point2D.Double(press.getX() + steps * 15, press.getY() + steps * 8));
+            fire(MouseEvent.MOUSE_RELEASED, lassoEnd);
             int selected = this.editorPart.getSelectionHandler().getSelectedElements().size();
 
             this.workspace.getSideBar().getGraphToolsBar().setSelectedTool(GraphTool.SELECTION_TOOL);
@@ -143,8 +148,13 @@ class LassoPerfBench
                 d[1] += System.nanoTime() - b;
             }
             fire(MouseEvent.MOUSE_RELEASED, new Point2D.Double(nodeCenter.getX() + steps * 2, nodeCenter.getY() + steps));
-            // back where it was
-            this.workspace.getGraphFile();
+            // back where it was, so that the next round lassoes the same elements
+            Point2D end = new Point2D.Double(nodeCenter.getX() + steps * 2, nodeCenter.getY() + steps);
+            fire(MouseEvent.MOUSE_PRESSED, end);
+            fire(MouseEvent.MOUSE_DRAGGED, new Point2D.Double(end.getX() - 1, end.getY()));
+            fire(MouseEvent.MOUSE_DRAGGED, nodeCenter);
+            fire(MouseEvent.MOUSE_RELEASED, nodeCenter);
+            paint();
             Rectangle view = this.scrollPane.getViewport().getViewRect();
             System.out.println(String.format(java.util.Locale.ROOT, "[perf] drag repainted %.0f %% of the view per step",
                     100.0 * this.dirtyPixels / steps / ((double) view.width * view.height)));
