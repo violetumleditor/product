@@ -6,6 +6,7 @@ import java.awt.Cursor;
 import java.awt.Graphics2D;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -66,6 +67,7 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
             this.draggedTransitionPoints = BehaviorUtils.getTransitionPointsToMove(this.graph, this.draggedNodes,
                     this.selectionHandler.getSelectedElements());
             this.wantedLocations.clear();
+            prepareMagnets(mousePoint);
             this.isReadyForDragging = true;
             this.newParentOnDrop = null;
             this.lastMousePoint = mousePoint;
@@ -97,6 +99,10 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
         List<INode> selectedNodes = this.draggedNodes;
         if (selectedNodes.isEmpty()) {
         	return;
+        }
+        if (this.magnets != null) {
+            dragWithMagnets(mousePoint, event.isAltDown());
+            return;
         }
 
         double dx = mousePoint.getX() - lastMousePoint.getX();
@@ -164,6 +170,14 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
     	if (this.editorPart.getSwingComponent().getCursor().equals(this.dragCursor)) {
     		this.editorPart.getSwingComponent().setCursor(this.initialCursor);
     	}
+        if (this.magnetResult != null && !this.magnetResult.isEmpty()) {
+            editorPart.getSwingComponent().repaint();
+        }
+        this.magnets = null;
+        this.magnetResult = null;
+        this.pressPoint = null;
+        this.initialLocations.clear();
+        this.initialTransitionPoints.clear();
         this.lastMousePoint = null;
         this.isReadyForDragging = false;
         this.initialCursor = null;
@@ -189,8 +203,145 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
         }
     }
 
+    /**
+     * Nodes dragged on the graph (none inside a node that stays) may leave the grid to be aligned on the other nodes, if the
+     * graph allows it: their locations are then computed from those of the press, with the magnets (NodeMagnets) found then
+     */
+    private void prepareMagnets(Point2D mousePoint) {
+        this.magnets = null;
+        this.magnetResult = null;
+        this.initialLocations.clear();
+        this.initialBounds.clear();
+        this.initialTransitionPoints.clear();
+        if (this.draggedNodes.isEmpty()) {
+            return;
+        }
+        for (INode aNode : this.draggedNodes) {
+            if (aNode.getParent() != null && !this.draggedNodes.contains(aNode.getParent())) {
+                return; // a node moving inside its parent: the grid as before
+            }
+            if (!aNode.getConnectionPins().isEmpty()) {
+                return; // pins stay on the grid, so that the wires between components stay straight
+            }
+        }
+        for (INode aNode : this.draggedNodes) {
+            Point2D location = aNode.getLocation();
+            this.initialLocations.put(aNode, new Point2D.Double(location.getX(), location.getY()));
+            this.initialBounds.put(aNode, BehaviorUtils.getBoundsOnGraph(aNode));
+        }
+        for (ITransitionPoint aTransitionPoint : this.draggedTransitionPoints) {
+            this.initialTransitionPoints.put(aTransitionPoint, new Point2D.Double(aTransitionPoint.getX(), aTransitionPoint.getY()));
+        }
+        this.pressPoint = mousePoint;
+        this.magnets = new NodeMagnets(this.graph, this.draggedNodes);
+    }
+
+    /**
+     * Moves the dragged nodes by the move of the mouse since the press: along an axis where a magnet attracts them, exactly
+     * there (off the grid if need be), else each node on the grid. With Alt, neither magnet nor grid (as in draw.io and
+     * PowerPoint).
+     */
+    private void dragWithMagnets(Point2D mousePoint, boolean isFree) {
+        double dx = mousePoint.getX() - this.pressPoint.getX();
+        double dy = mousePoint.getY() - this.pressPoint.getY();
+        NodeMagnets.Result result = isFree ? null
+                : this.magnets.find(dx, dy, NodeMagnets.ATTRACTION_PIXELS / this.editorPart.getZoomFactor());
+        Double correctionX = result != null ? result.getCorrectionX() : null;
+        Double correctionY = result != null ? result.getCorrectionY() : null;
+        boolean isAtLeastOneNodeMoved = placeDraggedElements(dx, dy, correctionX, correctionY, isFree);
+        boolean isXReached = correctionX == null || isReached(true, dx + correctionX);
+        boolean isYReached = correctionY == null || isReached(false, dy + correctionY);
+        if (!isXReached || !isYReached) {
+            // a node placing itself (a lifeline keeps its bounds on the grid): the grid on that axis, no magnet shown
+            isAtLeastOneNodeMoved |= placeDraggedElements(dx, dy, isXReached ? correctionX : null,
+                    isYReached ? correctionY : null, isFree);
+            result = null;
+        }
+        updateNewParentOnDrop(mousePoint);
+        List<INode> topNodes = this.draggedNodes.stream().filter(n -> !this.draggedNodes.contains(n.getParent())).toList();
+        if (result != null && topNodes.size() == 1) {
+            this.magnets.showMargins(result, topNodes.get(0));
+        }
+        boolean isShownChanged = (result != null && !result.isEmpty())
+                || (this.magnetResult != null && !this.magnetResult.isEmpty());
+        this.magnetResult = result;
+        if (isAtLeastOneNodeMoved) {
+            this.editorPart.startMoving(this.draggedNodes, Collections.<IEdge> emptyList());
+        }
+        if (isAtLeastOneNodeMoved || isShownChanged) {
+            editorPart.getSwingComponent().invalidate();
+            editorPart.getSwingComponent().repaint();
+        }
+    }
+
+    /**
+     * Places the dragged nodes and transition points from where they were at the press
+     *
+     * @return true if one of them moved
+     */
+    private boolean placeDraggedElements(double dx, double dy, Double correctionX, Double correctionY, boolean isFree) {
+        Map<SegmentedLineEdge, Point2D> adaptedEdges = BehaviorUtils.getAdaptedEdgesToMove(this.graph, this.draggedNodes);
+        boolean isAtLeastOneNodeMoved = false;
+        for (INode aNode : this.draggedNodes) {
+            if (this.draggedNodes.contains(aNode.getParent())) {
+                continue; // carried by its parent
+            }
+            Point2D wanted = getMovedPoint(this.initialLocations.get(aNode), dx, dy, correctionX, correctionY, isFree);
+            if (!aNode.getLocation().equals(wanted)) {
+                aNode.setLocation(wanted);
+                isAtLeastOneNodeMoved = true;
+            }
+        }
+        BehaviorUtils.followNodes(adaptedEdges);
+        for (ITransitionPoint aTransitionPoint : this.draggedTransitionPoints) {
+            Point2D p = getMovedPoint(this.initialTransitionPoints.get(aTransitionPoint), dx, dy, correctionX, correctionY, isFree);
+            if (p.getX() != aTransitionPoint.getX() || p.getY() != aTransitionPoint.getY()) {
+                aTransitionPoint.setX(p.getX());
+                aTransitionPoint.setY(p.getY());
+                isAtLeastOneNodeMoved = true;
+            }
+        }
+        return isAtLeastOneNodeMoved;
+    }
+
+    /**
+     * A magnet places the bounds of the dragged nodes, which must then have moved exactly by its shift. A node that places
+     * itself (bounds put back on the grid, a coordinate forced: lifelines) doesn't: the grid then, as before the magnets.
+     *
+     * @param isX the axis to check
+     * @param shift the move the magnet gave on that axis
+     */
+    private boolean isReached(boolean isX, double shift) {
+        for (INode aNode : this.draggedNodes) {
+            if (this.draggedNodes.contains(aNode.getParent())) {
+                continue;
+            }
+            Rectangle2D initialBounds = this.initialBounds.get(aNode);
+            Rectangle2D bounds = BehaviorUtils.getBoundsOnGraph(aNode);
+            double moved = isX ? bounds.getMinX() - initialBounds.getMinX() : bounds.getMinY() - initialBounds.getMinY();
+            if (Math.abs(moved - shift) > 0.5) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private Point2D getMovedPoint(Point2D initial, double dx, double dy, Double correctionX, Double correctionY, boolean isFree) {
+        double x = initial.getX() + dx;
+        double y = initial.getY() + dy;
+        if (isFree) {
+            return new Point2D.Double(x, y);
+        }
+        Point2D onGrid = this.graph.getGridSticker().snap(new Point2D.Double(x, y));
+        return new Point2D.Double(correctionX != null ? x + correctionX : onGrid.getX(),
+                correctionY != null ? y + correctionY : onGrid.getY());
+    }
+
     @Override
     public void onPaint(Graphics2D g2) {
+        if (this.magnetResult != null) {
+            this.magnetResult.draw(g2, this.editorPart.getZoomFactor());
+        }
         if (this.newParentOnDrop == null) {
             return;
         }
@@ -259,6 +410,24 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
     private List<ITransitionPoint> draggedTransitionPoints = new ArrayList<>();
 
     private Cursor initialCursor = null;
+
+    /** Magnets of the current drag, null when the grid alone places the nodes (see {@link #prepareMagnets}) */
+    private NodeMagnets magnets = null;
+
+    /** What the magnets found at the last step, drawn until the release */
+    private NodeMagnets.Result magnetResult = null;
+
+    /** Mouse point of the press, on the graph, when magnets are used */
+    private Point2D pressPoint = null;
+
+    /** Locations of the dragged nodes at the press, when magnets are used */
+    private final Map<INode, Point2D> initialLocations = new HashMap<>();
+
+    /** Places of the dragged transition points at the press, when magnets are used */
+    private final Map<ITransitionPoint, Point2D> initialTransitionPoints = new HashMap<>();
+
+    /** Bounds on the graph of the dragged nodes at the press, to check that a magnet placed them */
+    private final Map<INode, Rectangle2D> initialBounds = new HashMap<>();
 
     /** Node the dragged node moves into if released now, null if it stays where it is */
     private INode newParentOnDrop = null;

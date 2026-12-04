@@ -92,8 +92,49 @@ public class BentStyle extends SerializableEnumeration
         else if (this == FREE) r = getFreePath(connectionPoints);
         if (r != null) return r;
 
+        // Ends nearly aligned: one straight horizontal or vertical segment rather than a slanting one
+        if (this == HV || this == VH) r = getNearlyAlignedPath(startingPoint, endingPoint);
+        if (r != null) return r;
+
         // Return default path
         return getStraightPath(startingPoint, endingPoint);
+    }
+
+    /**
+     * A bend needs both ends apart by MIN_SEGMENT along both axes. When they are less apart along one of them (nodes off the grid,
+     * placed by the magnets of a drag, can be a few pixels apart), the path is a single horizontal or vertical segment: the end
+     * whose side runs along it slides on its side (as HVH and VHV do), instead of a slanting line.
+     *
+     * @return the segment, null if both ends are close along both axes
+     */
+    private ArrayList<Point2D> getNearlyAlignedPath(Point2D startingPoint, Point2D endingPoint)
+    {
+        double x1 = startingPoint.getX();
+        double y1 = startingPoint.getY();
+        double x2 = endingPoint.getX();
+        double y2 = endingPoint.getY();
+        boolean isNearlyVertical = Math.abs(x1 - x2) < MIN_SEGMENT && Math.abs(y1 - y2) >= MIN_SEGMENT;
+        boolean isNearlyHorizontal = Math.abs(y1 - y2) < MIN_SEGMENT && Math.abs(x1 - x2) >= MIN_SEGMENT;
+        if (!isNearlyVertical && !isNearlyHorizontal)
+        {
+            return null;
+        }
+        ArrayList<Point2D> r = new ArrayList<Point2D>();
+        if (isNearlyVertical)
+        {
+            // The end on a horizontal side slides: the ending one for HV, the starting one for VH
+            double x = this == HV ? x1 : x2;
+            r.add(new Point2D.Double(x, y1));
+            r.add(new Point2D.Double(x, y2));
+        }
+        else
+        {
+            // The end on a vertical side slides: the starting one for HV, the ending one for VH
+            double y = this == HV ? y2 : y1;
+            r.add(new Point2D.Double(x1, y));
+            r.add(new Point2D.Double(x2, y));
+        }
+        return r;
     }
 
     /**

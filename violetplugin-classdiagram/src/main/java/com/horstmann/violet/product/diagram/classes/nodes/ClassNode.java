@@ -41,7 +41,7 @@ public class ClassNode extends RectangularNode
         double methH = hasCompartments ? Math.max(methods.getBounds().getHeight(), DEFAULT_COMPARTMENT_HEIGHT) : 0;
         Point2D loc = getLocation();
         Rectangle2D result = new Rectangle2D.Double(loc.getX(), loc.getY(), maxW, nameH + attrH + methH);
-        return getGraph().getGridSticker().snap(result);
+        return getGraph().getGridSticker().snapSize(result);
     }
 
     /**

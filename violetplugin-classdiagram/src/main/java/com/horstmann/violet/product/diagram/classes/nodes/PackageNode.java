@@ -43,7 +43,7 @@ public class PackageNode extends RectangularNode
         double w = globalBounds.getWidth();
         double h = globalBounds.getHeight();
         globalBounds.setFrame(x, y, w, h);
-        Rectangle2D snappedBounds = getGraph().getGridSticker().snap(globalBounds);
+        Rectangle2D snappedBounds = getGraph().getGridSticker().snapSize(globalBounds);
         return snappedBounds;
     }
 
@@ -68,7 +68,7 @@ public class PackageNode extends RectangularNode
         double w = Math.max(globalBounds.getWidth(), topBounds.getWidth() + 2 * NAME_GAP);
         double h = globalBounds.getHeight();
         globalBounds.setFrame(x, y, w, h);
-        Rectangle2D snappedBounds = getGraph().getGridSticker().snap(globalBounds);
+        Rectangle2D snappedBounds = getGraph().getGridSticker().snapSize(globalBounds);
         return snappedBounds;
     }
 
@@ -78,7 +78,7 @@ public class PackageNode extends RectangularNode
         Rectangle2D top = getTopRectangleBounds();
         Rectangle2D bot = getBottomRectangleBounds();
         top.add(bot);
-        Rectangle2D snappedBounds = getGraph().getGridSticker().snap(top);
+        Rectangle2D snappedBounds = getGraph().getGridSticker().snapSize(top);
         return snappedBounds;
     }
 

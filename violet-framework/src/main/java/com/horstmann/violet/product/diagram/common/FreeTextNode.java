@@ -92,7 +92,7 @@ public class FreeTextNode extends RectangularNode implements IRotatableNode
             Rectangle2D b = text.getBounds();
             double w = Math.max(b.getWidth(), MINIMUM_WIDTH);
             double h = Math.max(b.getHeight(), MINIMUM_HEIGHT);
-            return getGraph().getGridSticker().snap(new Rectangle2D.Double(x, y, w, h));
+            return getGraph().getGridSticker().snapSize(new Rectangle2D.Double(x, y, w, h));
         }
         // Not on the grid: the turned text isn't, and its center must stay where it is while it turns
         Rectangle2D turned = getTurnedTextBox(getUnrotatedSize()).getBounds2D();

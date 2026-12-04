@@ -103,7 +103,7 @@ public class ObjectNode extends RectangularNode
         double w = Math.max(b.getWidth(), DEFAULT_WIDTH);
         double h = Math.max(b.getHeight(), DEFAULT_HEIGHT);
         Rectangle2D topBounds = new Rectangle2D.Double(x, y, w, h);
-        topBounds = getGraph().getGridSticker().snap(topBounds);
+        topBounds = getGraph().getGridSticker().snapSize(topBounds);
         return topBounds;
     }
 
@@ -119,7 +119,7 @@ public class ObjectNode extends RectangularNode
             globalWidth = Math.max(globalWidth, nodeBounds.getWidth());
         }
         Rectangle2D bottomBounds = new Rectangle2D.Double(topBounds.getX(), topBounds.getMaxY(), globalWidth, globalHeight);
-        bottomBounds = getGraph().getGridSticker().snap(bottomBounds);
+        bottomBounds = getGraph().getGridSticker().snapSize(bottomBounds);
         return bottomBounds;
     }
 
@@ -129,7 +129,7 @@ public class ObjectNode extends RectangularNode
         Rectangle2D topBounds = getTopRectangle();
         Rectangle2D bottomBounds = getBottomRectangle();
         topBounds.add(bottomBounds);
-        topBounds = getGraph().getGridSticker().snap(topBounds);
+        topBounds = getGraph().getGridSticker().snapSize(topBounds);
         return topBounds;
     }
 

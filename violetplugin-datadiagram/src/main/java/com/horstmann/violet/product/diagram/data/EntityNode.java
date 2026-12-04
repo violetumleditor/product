@@ -57,7 +57,7 @@ public class EntityNode extends RectangularNode implements IUndoableStateNode
         double height = getHeaderHeight() + ROW_HEIGHT * Math.max(1, columns.size());
         Point2D location = getLocation();
         Rectangle2D result = new Rectangle2D.Double(location.getX(), location.getY(), width, height);
-        return getGraph().getGridSticker().snap(result);
+        return getGraph().getGridSticker().snapSize(result);
     }
 
     /**

@@ -24,7 +24,7 @@ public abstract class ProcessEventNode extends EllipticalNode implements IMovabl
     {
         Point2D location = getLocation();
         Rectangle2D bounds = new Rectangle2D.Double(location.getX(), location.getY(), DIAMETER, DIAMETER);
-        return getGraph().getGridSticker().snap(bounds);
+        return getGraph().getGridSticker().snapSize(bounds);
     }
 
     @Override

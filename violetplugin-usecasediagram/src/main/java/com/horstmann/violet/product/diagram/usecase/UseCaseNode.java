@@ -59,7 +59,7 @@ public class UseCaseNode extends EllipticalNode
         double w = Math.max(minWidth, DEFAULT_WIDTH);
         double h = Math.max(minHeight, DEFAULT_HEIGHT);
         Rectangle2D currentBounds = new Rectangle2D.Double(x, y, w, h);
-        Rectangle2D snappedBounds = getGraph().getGridSticker().snap(currentBounds);
+        Rectangle2D snappedBounds = getGraph().getGridSticker().snapSize(currentBounds);
         return snappedBounds;
     }
 

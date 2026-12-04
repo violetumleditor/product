@@ -22,4 +22,18 @@ public interface IGridSticker
      */
     public abstract Rectangle2D snap(Rectangle2D r);
 
+    /**
+     * Rounds the size of a rectangle as {@link #snap(Rectangle2D)} does, but keeps its location: a node placed by a magnet of a
+     * drag (DragSelectedBehavior) may lie off the grid, and its bounds must stay where it is.
+     *
+     * @param r the rectangle, changed by the call
+     * @return r (for convenience)
+     */
+    default Rectangle2D snapSize(Rectangle2D r)
+    {
+        Rectangle2D size = snap(new Rectangle2D.Double(0, 0, r.getWidth(), r.getHeight()));
+        r.setFrame(r.getX(), r.getY(), size.getWidth(), size.getHeight());
+        return r;
+    }
+
 }

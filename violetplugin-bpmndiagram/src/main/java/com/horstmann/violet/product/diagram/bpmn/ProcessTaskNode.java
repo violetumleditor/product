@@ -27,7 +27,7 @@ public class ProcessTaskNode extends RectangularNode
         double width = Math.max(nameBounds.getWidth() + 2 * HORIZONTAL_PADDING, DEFAULT_WIDTH);
         double height = Math.max(nameBounds.getHeight() + 2 * VERTICAL_PADDING, DEFAULT_HEIGHT);
         Rectangle2D bounds = new Rectangle2D.Double(location.getX(), location.getY(), width, height);
-        return getGraph().getGridSticker().snap(bounds);
+        return getGraph().getGridSticker().snapSize(bounds);
     }
 
     @Override

@@ -82,7 +82,7 @@ public class NoteNode extends RectangularNode
         double w = Math.max(b.getWidth() + PADDING_LEFT + PADDING_RIGHT, DEFAULT_WIDTH);
         double h = Math.max(b.getHeight() + PADDING_TOP + PADDING_BOTTOM, DEFAULT_HEIGHT);
         Rectangle2D currentBounds = new Rectangle2D.Double(x, y, w, h);
-        Rectangle2D snappedBounds = getGraph().getGridSticker().snap(currentBounds);
+        Rectangle2D snappedBounds = getGraph().getGridSticker().snapSize(currentBounds);
         // The grid rounds sizes up to twice its step (20 px), so 2 and 3 lines of text would give the same height: keep the
         // snapped location and width, but the height the text needs.
         return new Rectangle2D.Double(snappedBounds.getX(), snappedBounds.getY(), snappedBounds.getWidth(), h);

@@ -78,7 +78,7 @@ public class ActivityNode extends RectangularNode
         double w = Math.max(nameBounds.getWidth(), DEFAULT_WIDTH);
         double h = Math.max(nameBounds.getHeight(), DEFAULT_HEIGHT);
         Rectangle2D.Double globalBounds = new Rectangle2D.Double(x, y, w, h);
-        Rectangle2D snappedBounds = getGraph().getGridSticker().snap(globalBounds);
+        Rectangle2D snappedBounds = getGraph().getGridSticker().snapSize(globalBounds);
         return snappedBounds;
     }
 

@@ -4,7 +4,6 @@ import java.util.stream.Collectors;
 import java.util.Collections;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import java.awt.Cursor;
-import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
@@ -12,9 +11,11 @@ import java.awt.geom.Rectangle2D;
 import java.util.List;
 
 import com.horstmann.violet.framework.util.GrabberUtils;
+import com.horstmann.violet.framework.util.KeyModifierUtil;
 import com.horstmann.violet.product.diagram.abstracts.node.CropInsets;
 import com.horstmann.violet.product.diagram.abstracts.node.ICroppableNode;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
+import com.horstmann.violet.product.diagram.abstracts.node.IRotatableNode;
 import com.horstmann.violet.product.diagram.abstracts.node.IResizableNode;
 import com.horstmann.violet.product.diagram.abstracts.node.ResizeDirection;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
@@ -63,6 +64,7 @@ public class ResizeNodeBehavior extends AbstractEditorPartBehavior
                 {
                     this.initialLocation = ((INode) node0).getLocation();
                 }
+                prepareMagnets(node0);
             }
         }
     }
@@ -114,14 +116,30 @@ public class ResizeNodeBehavior extends AbstractEditorPartBehavior
 
         IResizableNode node0 = selectedNodes.get(0);
 
-        // Convert mouse from screen space to graph space, on the grid: the node is resized
-        // grid step by grid step, and nothing is computed nor painted between two of them
-        Point2D mouse = editorPart.getGraph().getGridSticker().snap(editorPart.toGraphPoint(event.getPoint()));
-        if (mouse.equals(this.lastMouseOnGrid))
+        // The mouse on the graph: on the grid, or where a magnet attracts the dragged edges, or anywhere with Alt (when magnets
+        // apply). The node is resized step by step, and nothing is computed nor painted between two of them.
+        Point2D rawMouse = editorPart.toGraphPoint(event.getPoint());
+        Point2D onGrid = editorPart.getGraph().getGridSticker().snap(new Point2D.Double(rawMouse.getX(), rawMouse.getY()));
+        boolean isFree = this.magnets != null && event.isAltDown();
+        boolean isFromCenter = KeyModifierUtil.isCtrl(event) && !(node0 instanceof ICroppableNode);
+        NodeMagnets.Result result = null;
+        if (this.magnets != null && !isFree)
+        {
+            result = this.magnets.findResize(rawMouse, isXMoving(), isYMoving(), getReference(isFromCenter), isFromCenter,
+                    NodeMagnets.ATTRACTION_PIXELS / editorPart.getZoomFactor());
+        }
+        Double correctionX = result != null ? result.getCorrectionX() : null;
+        Double correctionY = result != null ? result.getCorrectionY() : null;
+        boolean isXExact = isFree || correctionX != null;
+        boolean isYExact = isFree || correctionY != null;
+        Point2D mouse = new Point2D.Double(isFree ? rawMouse.getX() : (correctionX != null ? rawMouse.getX() + correctionX : onGrid.getX()),
+                isFree ? rawMouse.getY() : (correctionY != null ? rawMouse.getY() + correctionY : onGrid.getY()));
+        if (mouse.equals(this.lastMouseOnGrid) && isFromCenter == this.wasFromCenter)
         {
             return;
         }
         this.lastMouseOnGrid = mouse;
+        this.wasFromCenter = isFromCenter;
         // The editor draws the rest of the diagram once, not at each step
         editorPart.startMoving(selectedNodes.stream().filter(INode.class::isInstance).map(INode.class::cast).collect(Collectors.toList()), Collections.<IEdge> emptyList());
         double mouseX = mouse.getX();
@@ -134,47 +152,24 @@ public class ResizeNodeBehavior extends AbstractEditorPartBehavior
         double initW    = initialBounds.getWidth();
         double initH    = initialBounds.getHeight();
 
-        double newW;
-        double newH;
-        double desiredMinX = initMinX;
-        double desiredMinY = initMinY;
-
-        switch (activeDirection)
-        {
-            case SE: newW = mouseX - initMinX; newH = mouseY - initMinY;                                              break;
-            case NW: newW = initMaxX - mouseX; newH = initMaxY - mouseY; desiredMinX = mouseX; desiredMinY = mouseY;  break;
-            case NE: newW = mouseX - initMinX; newH = initMaxY - mouseY;                       desiredMinY = mouseY;  break;
-            case SW: newW = initMaxX - mouseX; newH = mouseY  - initMinY; desiredMinX = mouseX;                       break;
-            case N:  newW = initW;             newH = initMaxY - mouseY;                       desiredMinY = mouseY;  break;
-            case S:  newW = initW;             newH = mouseY  - initMinY;                                             break;
-            case E:  newW = mouseX - initMinX; newH = initH;                                                          break;
-            case W:  newW = initMaxX - mouseX; newH = initH;              desiredMinX = mouseX;                       break;
-            default: return;
-        }
-
-        // Clamp to minimum – re-anchor fixed edge when clamped
-        if (newW < MIN_SIZE)
-        {
-            newW = MIN_SIZE;
-            switch (activeDirection)
-            {
-                case NW: case SW: case W: desiredMinX = initMaxX - newW; break;
-                default: break;
-            }
-        }
-        if (newH < MIN_SIZE)
-        {
-            newH = MIN_SIZE;
-            switch (activeDirection)
-            {
-                case NW: case NE: case N: desiredMinY = initMaxY - newH; break;
-                default: break;
-            }
-        }
-
-        // Apply size and position changes
         if (node0 instanceof ICroppableNode && initialFullBounds != null && initialCropInsets != null)
         {
+            double newW;
+            double newH;
+            switch (activeDirection)
+            {
+                case SE: newW = mouseX - initMinX; newH = mouseY - initMinY; break;
+                case NW: newW = initMaxX - mouseX; newH = initMaxY - mouseY; break;
+                case NE: newW = mouseX - initMinX; newH = initMaxY - mouseY; break;
+                case SW: newW = initMaxX - mouseX; newH = mouseY  - initMinY; break;
+                case N:  newW = initW;             newH = initMaxY - mouseY; break;
+                case S:  newW = initW;             newH = mouseY  - initMinY; break;
+                case E:  newW = mouseX - initMinX; newH = initH;             break;
+                case W:  newW = initMaxX - mouseX; newH = initH;             break;
+                default: return;
+            }
+            newW = Math.max(newW, MIN_SIZE);
+            newH = Math.max(newH, MIN_SIZE);
             // newW/newH are the desired *visible* dimensions. The whole image and its crop
             // insets are scaled by one factor, so the visible part keeps its ratio: the
             // dragged corner reaches the farthest of the mouse coordinates.
@@ -211,31 +206,23 @@ public class ResizeNodeBehavior extends AbstractEditorPartBehavior
         }
         else
         {
-            if (node0.isRatioKept(activeDirection))
+            applyResize(node0, mouseX, mouseY, isXExact, isYExact, isFromCenter);
+            if ((correctionX != null || correctionY != null) && !isReached(node0, mouseX, mouseY, correctionX != null, correctionY != null, isFromCenter))
             {
-                // From the opposite corner, as far as the farthest mouse coordinate
-                double scale = Math.max(getUniformScale(newW / initW, newH / initH), MIN_SIZE / Math.min(initW, initH));
-                newW = initW * scale;
-                newH = initH * scale;
-                desiredMinX = isWestSide(activeDirection) ? initMaxX - newW : initMinX;
-                desiredMinY = isNorthSide(activeDirection) ? initMaxY - newH : initMinY;
+                // The node rounds its size itself (on the grid): the magnets can't place its edges, the grid does
+                result = null;
+                applyResize(node0, onGrid.getX(), onGrid.getY(), false, false, isFromCenter);
             }
-            Dimension snapped = snap(new Dimension((int) newW, (int) newH));
-
-            // Reposition the node when pulling its top-left corner/edge
-            if (node0 instanceof INode && initialLocation != null)
+            if (result != null && node0 instanceof INode)
             {
-                double dx = desiredMinX - initMinX;
-                double dy = desiredMinY - initMinY;
-                if (dx != 0.0 || dy != 0.0)
-                {
-                    ((INode) node0).setLocation(new Point2D.Double(
-                            initialLocation.getX() + dx,
-                            initialLocation.getY() + dy));
-                }
+                this.magnets.showMargins(result, (INode) node0);
             }
-
-            node0.setPreferredSize(new Rectangle2D.Double(0, 0, snapped.getWidth(), snapped.getHeight()));
+        }
+        boolean isShownChanged = (result != null && !result.isEmpty()) || (this.magnetResult != null && !this.magnetResult.isEmpty());
+        this.magnetResult = result;
+        if (isShownChanged)
+        {
+            editorPart.getSwingComponent().invalidate();
         }
         isResizing = true;
         editorPart.getSwingComponent().setCursor(
@@ -254,6 +241,13 @@ public class ResizeNodeBehavior extends AbstractEditorPartBehavior
         initialCropInsets = null;
         initialLocation = null;
         lastMouseOnGrid = null;
+        wasFromCenter = false;
+        if (this.magnetResult != null && !this.magnetResult.isEmpty())
+        {
+            editorPart.getSwingComponent().repaint();
+        }
+        magnets = null;
+        magnetResult = null;
         DragSelectedBehavior.unlock();
     }
 
@@ -263,6 +257,10 @@ public class ResizeNodeBehavior extends AbstractEditorPartBehavior
     @Override
     public void onPaint(Graphics2D g2)
     {
+        if (this.magnetResult != null)
+        {
+            this.magnetResult.draw(g2, editorPart.getZoomFactor());
+        }
         ResizeDirection direction = this.isReadyForResizing ? this.activeDirection : this.hoveredDirection;
         List<IResizableNode> nodes = selectedResizableNodes();
         if (direction == null || nodes.size() != 1)
@@ -333,18 +331,126 @@ public class ResizeNodeBehavior extends AbstractEditorPartBehavior
         return direction == ResizeDirection.NW || direction == ResizeDirection.N || direction == ResizeDirection.NE;
     }
 
-    private Dimension snap(Dimension dimension)
+    /**
+     * A node on the graph, neither turned nor cropped nor with pins, may leave the grid to be aligned on the other nodes, if the
+     * graph allows it (magnets of NodeMagnets, found at the press)
+     */
+    private void prepareMagnets(IResizableNode node)
     {
-        double snappingWidth  = editorPart.getGrid().getSnappingWidth();
-        double snappingHeight = editorPart.getGrid().getSnappingHeight();
+        this.magnets = null;
+        this.magnetResult = null;
+        if (!(node instanceof INode) || node instanceof ICroppableNode)
+        {
+            return;
+        }
+        INode aNode = (INode) node;
+        boolean isTurned = aNode instanceof IRotatableNode && ((IRotatableNode) aNode).getRotationDegrees() != 0;
+        if (aNode.getParent() != null || isTurned || !aNode.getConnectionPins().isEmpty())
+        {
+            return;
+        }
+        this.magnets = new NodeMagnets(editorPart.getGraph(), List.of(aNode));
+    }
 
-        int width  = (int) (Math.floor(dimension.getWidth()  / snappingWidth)  * snappingWidth);
-        int height = (int) (Math.floor(dimension.getHeight() / snappingHeight) * snappingHeight);
+    /**
+     * Gives the node the frame the mouse asks: the dragged edges where the mouse is, the opposite ones staying, or moving the
+     * other way from the center. Along an axis placed by the grid, a node keeping its ratio gets a size on the grid, as before.
+     */
+    private void applyResize(IResizableNode node, double mouseX, double mouseY, boolean isXExact, boolean isYExact, boolean isFromCenter)
+    {
+        double initW = initialBounds.getWidth();
+        double initH = initialBounds.getHeight();
+        double centerX = initialBounds.getCenterX();
+        double centerY = initialBounds.getCenterY();
+        double newW = initW;
+        double newH = initH;
+        if (isXMoving())
+        {
+            newW = isFromCenter ? 2 * Math.abs(mouseX - centerX)
+                    : (isWestSide(activeDirection) ? initialBounds.getMaxX() - mouseX : mouseX - initialBounds.getMinX());
+        }
+        if (isYMoving())
+        {
+            newH = isFromCenter ? 2 * Math.abs(mouseY - centerY)
+                    : (isNorthSide(activeDirection) ? initialBounds.getMaxY() - mouseY : mouseY - initialBounds.getMinY());
+        }
+        newW = Math.max(newW, MIN_SIZE);
+        newH = Math.max(newH, MIN_SIZE);
+        if (node.isRatioKept(activeDirection))
+        {
+            // From the opposite corner, as far as the farthest mouse coordinate
+            double scale = Math.max(getUniformScale(newW / initW, newH / initH), MIN_SIZE / Math.min(initW, initH));
+            newW = initW * scale;
+            newH = initH * scale;
+            if (!isXExact && !isYExact && !isFromCenter)
+            {
+                newW = floorToGrid(newW, editorPart.getGrid().getSnappingWidth());
+                newH = floorToGrid(newH, editorPart.getGrid().getSnappingHeight());
+            }
+        }
+        double minX = isFromCenter ? centerX - newW / 2 : (isWestSide(activeDirection) ? initialBounds.getMaxX() - newW : initialBounds.getMinX());
+        double minY = isFromCenter ? centerY - newH / 2 : (isNorthSide(activeDirection) ? initialBounds.getMaxY() - newH : initialBounds.getMinY());
+        if (node instanceof INode && initialLocation != null)
+        {
+            ((INode) node).setLocation(new Point2D.Double(initialLocation.getX() + minX - initialBounds.getMinX(),
+                    initialLocation.getY() + minY - initialBounds.getMinY()));
+        }
+        node.setPreferredSize(new Rectangle2D.Double(0, 0, newW, newH));
+    }
 
-        width  = (int) Math.max(width,  MIN_SIZE);
-        height = (int) Math.max(height, MIN_SIZE);
+    /**
+     * @return true if the dragged edges held by a magnet are where the mouse put them: false for a node that rounds its size itself
+     */
+    private boolean isReached(IResizableNode node, double mouseX, double mouseY, boolean isXHeld, boolean isYHeld, boolean isFromCenter)
+    {
+        Rectangle2D bounds = node.getBounds();
+        if (isXHeld)
+        {
+            double wanted = isFromCenter ? 2 * Math.abs(mouseX - initialBounds.getCenterX()) : mouseX;
+            double actual = isFromCenter ? bounds.getWidth() : (isWestSide(activeDirection) ? bounds.getMinX() : bounds.getMaxX());
+            if (Math.abs(wanted - actual) > 0.5)
+            {
+                return false;
+            }
+        }
+        if (isYHeld)
+        {
+            double wanted = isFromCenter ? 2 * Math.abs(mouseY - initialBounds.getCenterY()) : mouseY;
+            double actual = isFromCenter ? bounds.getHeight() : (isNorthSide(activeDirection) ? bounds.getMinY() : bounds.getMaxY());
+            if (Math.abs(wanted - actual) > 0.5)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
 
-        return new Dimension(width, height);
+    /**
+     * @return what stays while resizing: the edges opposite to the dragged ones, or the center
+     */
+    private Point2D getReference(boolean isFromCenter)
+    {
+        if (isFromCenter)
+        {
+            return new Point2D.Double(initialBounds.getCenterX(), initialBounds.getCenterY());
+        }
+        return new Point2D.Double(isWestSide(activeDirection) ? initialBounds.getMaxX() : initialBounds.getMinX(),
+                isNorthSide(activeDirection) ? initialBounds.getMaxY() : initialBounds.getMinY());
+    }
+
+    private boolean isXMoving()
+    {
+        return activeDirection != ResizeDirection.N && activeDirection != ResizeDirection.S;
+    }
+
+    private boolean isYMoving()
+    {
+        return activeDirection != ResizeDirection.E && activeDirection != ResizeDirection.W;
+    }
+
+    private double floorToGrid(double size, double step)
+    {
+        return step > 0 ? Math.max(Math.floor(size / step + 1e-9) * step, MIN_SIZE) : size;
     }
 
     // -------------------------------------------------------------------------
@@ -377,4 +483,13 @@ public class ResizeNodeBehavior extends AbstractEditorPartBehavior
 
     /** Mouse location on the grid at the last resize of the gesture, so the next one waits for another grid point. */
     private Point2D         lastMouseOnGrid    = null;
+
+    /** True if the last step resized from the center (Ctrl) */
+    private boolean         wasFromCenter      = false;
+
+    /** Magnets of the current resize, null when the grid alone places the dragged edges (see {@link #prepareMagnets}) */
+    private NodeMagnets     magnets            = null;
+
+    /** What the magnets found at the last step, drawn until the release */
+    private NodeMagnets.Result magnetResult    = null;
 }

@@ -116,7 +116,7 @@ public class SignalSendingNode extends RectangularNode
         double w = Math.max(textBounds.getWidth() + EDGE_WIDTH, DEFAULT_WIDTH);
         double h = Math.max(textBounds.getHeight(), DEFAULT_HEIGHT);
         Rectangle2D currentBounds = new Rectangle2D.Double(x, y, w, h);
-        Rectangle2D snappedBounds = getGraph().getGridSticker().snap(currentBounds);
+        Rectangle2D snappedBounds = getGraph().getGridSticker().snapSize(currentBounds);
         return snappedBounds;
     }
 
