@@ -82,6 +82,31 @@ public final class ChangingElements implements Predicate<Object>
         return true;
     }
 
+    /**
+     * @return true when a moved node comes near the end of the reach (within {@link #RENEWAL_MARGIN}), while this is still
+     *         valid: what may change is better asked again now, as what doesn't change is still drawn right and only the
+     *         elements of both answers have to be drawn again (else, once beyond the reach, everything is)
+     */
+    public boolean isRenewalDue()
+    {
+        if (this.reach == null)
+        {
+            return false;
+        }
+        Rectangle2D inner = new Rectangle2D.Double(this.reach.getX() + RENEWAL_MARGIN, this.reach.getY() + RENEWAL_MARGIN,
+                this.reach.getWidth() - 2 * RENEWAL_MARGIN, this.reach.getHeight() - 2 * RENEWAL_MARGIN);
+        for (INode aNode : this.movedNodes)
+        {
+            Point2D location = aNode.getLocationOnGraph();
+            Rectangle2D bounds = aNode.getBounds();
+            if (!inner.contains(new Rectangle2D.Double(location.getX(), location.getY(), bounds.getWidth(), bounds.getHeight())))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private boolean isUponStaticOverlay(Rectangle2D bounds)
     {
         for (Rectangle2D anOverlay : this.staticOverlays)
@@ -104,6 +129,9 @@ public final class ChangingElements implements Predicate<Object>
 
     /** How far the moved nodes may go, on the graph, before what may change is asked again */
     public static final double REACH_MARGIN = 150;
+
+    /** How near the end of the reach a moved node may come before what may change is asked again, see {@link #isRenewalDue()} */
+    public static final double RENEWAL_MARGIN = 60;
 
     private final Set<Object> elements;
 

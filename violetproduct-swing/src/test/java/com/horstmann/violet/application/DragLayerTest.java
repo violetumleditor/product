@@ -11,6 +11,7 @@ import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
+import java.util.List;
 
 import javax.swing.JComponent;
 import javax.swing.JScrollPane;
@@ -160,6 +161,47 @@ class DragLayerTest
         assertRepaintedLikeAFullPaint("BPMN drag", 30, i -> fire(MouseEvent.MOUSE_DRAGGED, new Point2D.Double(press.getX() + i * 17,
                 press.getY() + i * 7)));
         fire(MouseEvent.MOUSE_RELEASED, new Point2D.Double(press.getX() + 30 * 17, press.getY() + 30 * 7));
+    }
+
+    /**
+     * Several nodes selected together, with the edges between them, dragged far in a large BPMN diagram (user's report: a lassoed
+     * selection in a pool): what may change is asked again on the way, and each region painted alone over what the screen showed
+     * must look like a full paint
+     */
+    @Test
+    void shouldRepaintOnlyWhereASelectionOfSeveralNodesIsInALargeProcessDiagram()
+    {
+        createWorkspace(com.horstmann.violet.product.diagram.bpmn.ProcessDiagramGraph.class);
+        IGraph graph = this.editorPart.getGraph();
+        LayeredDrawingTest.fillLargeProcessDiagram(graph, 3);
+        layOut();
+        List<INode> nodes = graph.getAllNodes().stream()
+                .filter(n -> !(n instanceof com.horstmann.violet.product.diagram.bpmn.ProcessPoolNode)).skip(2).limit(4).toList();
+        for (INode aNode : nodes)
+        {
+            this.editorPart.getSelectionHandler().addSelectedElement(aNode);
+        }
+        for (com.horstmann.violet.product.diagram.abstracts.edge.IEdge anEdge : graph.getAllEdges())
+        {
+            if (nodes.contains(anEdge.getStartNode()) && nodes.contains(anEdge.getEndNode()))
+            {
+                this.editorPart.getSelectionHandler().addSelectedElement(anEdge);
+            }
+        }
+        INode node = nodes.get(0);
+        Point2D press = this.editorPart.toComponentPoint(new Point2D.Double(node.getLocationOnGraph().getX() + 15,
+                node.getLocationOnGraph().getY() + 8));
+        fire(MouseEvent.MOUSE_PRESSED, press);
+        assertRepaintedLikeAFullPaint("BPMN selection drag", 40, i -> fire(MouseEvent.MOUSE_DRAGGED,
+                new Point2D.Double(press.getX() + i * 13, press.getY() + i * 5)));
+        // The whole view, drawn from what was kept for what doesn't move, is still the diagram
+        BufferedImage layered = paint();
+        GeometryCache.setEnabled(false);
+        BufferedImage full = paint();
+        GeometryCache.setEnabled(true);
+        assertSameImage("whole view after the drag", full, layered);
+        fire(MouseEvent.MOUSE_RELEASED, new Point2D.Double(press.getX() + 40 * 13, press.getY() + 40 * 5));
+        assertTrue(node.getLocationOnGraph().getX() > 400, "dragged far");
     }
 
     /**

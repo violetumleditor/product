@@ -146,6 +146,32 @@ class TransitionPointMoveTest
     }
 
     @Test
+    void shouldDragTheSelectedTransitionPointsStepByStep()
+    {
+        // A transition point's hash code follows its place: the drag must find its place at the press after a first step
+        lasso(new Point2D.Double(50, 50), new Point2D.Double(300, 320));
+        MouseEvent press = mouse(MouseEvent.MOUSE_PRESSED, new Point2D.Double(120, 120));
+        this.dragBehavior.onMousePressed(press);
+        this.undoRedo.onMousePressed(press);
+        for (int i = 1; i <= 5; i++)
+        {
+            MouseEvent drag = mouse(MouseEvent.MOUSE_DRAGGED, new Point2D.Double(120 + i * 10, 120 + i * 4));
+            this.dragBehavior.onMouseDragged(drag);
+            this.undoRedo.onMouseDragged(drag);
+        }
+        MouseEvent release = mouse(MouseEvent.MOUSE_RELEASED, new Point2D.Double(170, 140));
+        this.dragBehavior.onMouseReleased(release);
+        this.undoRedo.onMouseReleased(release);
+
+        assertEquals(new Point2D.Double(150, 120), this.start.getLocation());
+        assertEquals(new Point2D.Double(300, 320), this.point.toPoint2D());
+
+        this.undoRedo.undo();
+        assertEquals(new Point2D.Double(100, 100), this.start.getLocation());
+        assertEquals(new Point2D.Double(250, 300), this.edge.getTransitionPoints()[0].toPoint2D());
+    }
+
+    @Test
     void shouldMoveTheSelectedTransitionPointsWithTheKeyboard()
     {
         lasso(new Point2D.Double(50, 50), new Point2D.Double(300, 320));
