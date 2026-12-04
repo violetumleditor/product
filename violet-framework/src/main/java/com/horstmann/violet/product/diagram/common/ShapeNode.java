@@ -35,6 +35,7 @@ import com.horstmann.violet.product.diagram.abstracts.node.IRotatableNode;
 import com.horstmann.violet.product.diagram.abstracts.node.RectangularNode;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
+import com.horstmann.violet.framework.util.LineThickness;
 
 /**
  * The node of the diagrams of shapes (free diagram, electronic schematic...): it draws whatever shape it is given, read from an
@@ -213,9 +214,9 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
         AffineTransform toGraph = getToGraph();
         Color oldColor = g2.getColor();
         Stroke oldStroke = g2.getStroke();
-        if (getBorderWidth() > 1)
+        if (LineThickness.getDrawnWidth(getBorderWidth()) > 1)
         {
-            g2.setStroke(new BasicStroke(getBorderWidth(), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.setStroke(new BasicStroke(LineThickness.getDrawnWidth(getBorderWidth()), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         }
         Shape outline = toGraph.createTransformedShape(aGeometry.getOutline());
         if (aShape.isPoint())
@@ -825,7 +826,7 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
         Point2D target = getOtherEnd(e);
         Point2D onContour = GeometryUtils.getContourPointToward(toGraph.createTransformedShape(aGeometry.getOutline()), center,
                 target);
-        return onContour != null ? onContour : center;
+        return onContour != null ? GeometryUtils.moveAwayFrom(center, onContour, LineThickness.getLinkEndOffset(this, e)) : center;
     }
 
     /**

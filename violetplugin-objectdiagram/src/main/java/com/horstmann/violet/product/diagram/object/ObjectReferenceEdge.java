@@ -36,6 +36,7 @@ import com.horstmann.violet.product.diagram.abstracts.edge.ShapeEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.abstracts.property.ArrowHead;
 import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
+import com.horstmann.violet.framework.util.LineThickness;
 
 /**
  * An S- or C-shaped edge with an arrowhead.
@@ -56,15 +57,15 @@ public class ObjectReferenceEdge extends ShapeEdge
         Color oldColor = g2.getColor();
         // In the color of the other edges
         g2.setColor(ColorChoice.DEFAULT_EDGE_COLOR);
-        if (getBorderWidth() > 1)
+        if (LineThickness.getDrawnWidth(getBorderWidth()) > 1)
         {
-            g2.setStroke(new BasicStroke(getBorderWidth(), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
+            g2.setStroke(new BasicStroke(LineThickness.getDrawnWidth(getBorderWidth()), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
         }
         // The straight end of the curve is under the head
-        double cut = Math.min(ENDSIZE, ArrowHead.BLACK_TRIANGLE.getLineCut(axis, tip, getBorderWidth()));
+        double cut = Math.min(ENDSIZE, ArrowHead.BLACK_TRIANGLE.getLineCut(axis, tip, LineThickness.getDrawnWidth(getBorderWidth())));
         g2.draw(getPath(isSShaped() ? x2 - cut : x2 + cut));
         g2.setStroke(oldStroke);
-        ArrowHead.BLACK_TRIANGLE.draw(g2, axis, tip, getBorderWidth());
+        ArrowHead.BLACK_TRIANGLE.draw(g2, axis, tip, LineThickness.getDrawnWidth(getBorderWidth()));
         g2.setColor(oldColor);
     }
 

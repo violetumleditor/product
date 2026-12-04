@@ -32,12 +32,11 @@ import java.util.List;
 
 import com.horstmann.violet.product.diagram.abstracts.Direction;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
-import com.horstmann.violet.product.diagram.abstracts.edge.AbstractEdge;
 import com.horstmann.violet.product.diagram.abstracts.edge.EndSeparator;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.edge.SegmentRoute;
 import com.horstmann.violet.product.diagram.abstracts.edge.SegmentedLineEdge;
-import com.horstmann.violet.product.diagram.abstracts.property.ArrowHead;
+import com.horstmann.violet.framework.util.LineThickness;
 
 /**
  * A node that has a rectangular shape.
@@ -256,20 +255,8 @@ public abstract class RectangularNode extends AbstractNode
         Point2D rawPoint = new Point2D.Double(x, y);
 
         // Offset outward so thick strokes don't overlap the node.
-        // The visible tip of an arrow head is the end point itself,
-        // while a plain line cap (CAP_SQUARE) extends edgeBW/2.
-        int nodeBorderWidth = getBorderWidth();
-        int edgeBorderWidth = (e instanceof AbstractEdge) ? ((AbstractEdge) e).getBorderWidth() : 1;
-        boolean hasArrowAtThisEnd = false;
-        if (e instanceof SegmentedLineEdge)
-        {
-            SegmentedLineEdge sle = (SegmentedLineEdge) e;
-            ArrowHead ah = this.equals(e.getStartNode()) ? sle.getStartArrowHead() : sle.getEndArrowHead();
-            hasArrowAtThisEnd = (ah != null && ah != ArrowHead.NONE);
-        }
-        double edgeOffset = hasArrowAtThisEnd ? 0 : edgeBorderWidth / 2.0;
-        double offset = nodeBorderWidth / 2.0 + edgeOffset;
-        if (offset > 0.5)
+        double offset = LineThickness.getLinkEndOffset(this, e);
+        if (offset > 0)
         {
             if (Direction.NORTH.equals(nearestCardinalDirection))
             {

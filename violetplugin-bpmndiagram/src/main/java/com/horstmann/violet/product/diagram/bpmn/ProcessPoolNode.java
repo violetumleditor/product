@@ -16,6 +16,7 @@ import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 import com.horstmann.violet.product.diagram.abstracts.property.text.HtmlTextParser;
 import com.horstmann.violet.product.diagram.abstracts.property.text.TextRun;
 import com.horstmann.violet.product.diagram.common.ContainerNode;
+import com.horstmann.violet.framework.util.LineThickness;
 
 /**
  * A BPMN pool: a participant of the process (a company, a department, a customer...), drawn as a large frame with its name in a
@@ -86,7 +87,7 @@ public class ProcessPoolNode extends ContainerNode implements ISplittableNode
         Stroke oldStroke = g2.getStroke();
         if (!this.isToolPrototype)
         {
-            g2.setStroke(getLineStyle().getStroke(getBorderWidth()));
+            g2.setStroke(getLineStyle().getStroke(LineThickness.getDrawnWidth(getBorderWidth())));
         }
         Rectangle2D b = getBounds();
         Shape shape = getShape();

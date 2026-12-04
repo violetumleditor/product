@@ -40,6 +40,7 @@ import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.abstracts.property.ArrowHead;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
+import com.horstmann.violet.framework.util.LineThickness;
 
 /**
  * A curved edge for a state transition in a state diagram.
@@ -108,19 +109,19 @@ public class StateTransitionEdge extends ShapeEdge implements IColorable, IMovab
         Color oldColor = g2.getColor();
         g2.setColor(getBorderColor());
         Stroke oldStroke = g2.getStroke();
-        if (getBorderWidth() > 1)
+        if (LineThickness.getDrawnWidth(getBorderWidth()) > 1)
         {
-            g2.setStroke(new BasicStroke(getBorderWidth()));
+            g2.setStroke(new BasicStroke(LineThickness.getDrawnWidth(getBorderWidth())));
         }
         Point2D control = getControlPoint();
         Point2D end = getConnectionPoints().getP2();
         double distance = control.distance(end);
-        double ratio = distance == 0 ? 0 : ArrowHead.V.getLineCut(control, end, getBorderWidth()) / distance;
+        double ratio = distance == 0 ? 0 : ArrowHead.V.getLineCut(control, end, LineThickness.getDrawnWidth(getBorderWidth())) / distance;
         g2.draw(getCurve(new Point2D.Double(end.getX() + (control.getX() - end.getX()) * ratio, end.getY()
                 + (control.getY() - end.getY()) * ratio)));
         g2.setStroke(oldStroke);
         drawLabel(g2);
-        ArrowHead.V.draw(g2, control, end, getBorderWidth());
+        ArrowHead.V.draw(g2, control, end, LineThickness.getDrawnWidth(getBorderWidth()));
         g2.setColor(oldColor);
     }
 

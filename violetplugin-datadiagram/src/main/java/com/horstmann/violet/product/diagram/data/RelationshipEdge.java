@@ -12,6 +12,7 @@ import java.util.List;
 
 import com.horstmann.violet.product.diagram.abstracts.edge.SegmentedLineEdge;
 import com.horstmann.violet.product.diagram.abstracts.property.ArrowHead;
+import com.horstmann.violet.framework.util.LineThickness;
 
 /**
  * A relationship between two tables, its cardinalities drawn at its ends in the crow's foot notation (see {@link Cardinality}).
@@ -51,7 +52,7 @@ public class RelationshipEdge extends SegmentedLineEdge
         double scale = Math.min(1, length / (2 * MARK_LENGTH + 8));
         Color oldColor = g2.getColor();
         Stroke oldStroke = g2.getStroke();
-        g2.setStroke(new BasicStroke(getBorderWidth(), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g2.setStroke(new BasicStroke(LineThickness.getDrawnWidth(getBorderWidth()), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         drawCardinality(g2, getStartCardinality(), points.get(1), points.get(0), scale);
         drawCardinality(g2, getEndCardinality(), points.get(points.size() - 2), points.get(points.size() - 1), scale);
         g2.setStroke(oldStroke);

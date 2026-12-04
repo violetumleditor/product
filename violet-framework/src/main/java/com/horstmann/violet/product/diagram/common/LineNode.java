@@ -25,6 +25,7 @@ import com.horstmann.violet.product.diagram.abstracts.property.AngleStyle;
 import com.horstmann.violet.product.diagram.abstracts.property.ArrowHead;
 import com.horstmann.violet.product.diagram.abstracts.property.LineStyle;
 import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
+import com.horstmann.violet.framework.util.LineThickness;
 
 /**
  * A line laid on the diagram, linked to nothing: a series of points, with the style of a link (line style, arrow heads, angle
@@ -157,7 +158,7 @@ public class LineNode extends RectangularNode implements IStrokeNode
      */
     private double getMargin()
     {
-        float width = getBorderWidth();
+        float width = LineThickness.getDrawnWidth(getBorderWidth());
         double head = Math.max(getStartArrowHead().getTotalLength(width), getEndArrowHead().getTotalLength(width));
         return Math.max(width / 2.0, head / 2) + 1;
     }
@@ -256,7 +257,7 @@ public class LineNode extends RectangularNode implements IStrokeNode
         }
         if (withCuts)
         {
-            float width = getBorderWidth();
+            float width = LineThickness.getDrawnWidth(getBorderWidth());
             int last = pts.size() - 1;
             pts.set(0, moveTowards(pts.get(0), pts.get(1), getStartArrowHead().getLineCut(pts.get(1), pts.get(0), width)));
             pts.set(last, moveTowards(pts.get(last), pts.get(last - 1),
@@ -308,7 +309,7 @@ public class LineNode extends RectangularNode implements IStrokeNode
         {
             return false;
         }
-        double distance = Math.max(getBorderWidth() / 2.0 + 2, MIN_HIT_DISTANCE);
+        double distance = Math.max(LineThickness.getDrawnWidth(getBorderWidth()) / 2.0 + 2, MIN_HIT_DISTANCE);
         for (int i = 1; i < all.size(); i++)
         {
             Point2D start = all.get(i - 1);
@@ -389,7 +390,7 @@ public class LineNode extends RectangularNode implements IStrokeNode
         Point2D location = getLocation();
         g2.translate(location.getX(), location.getY());
         g2.setColor(getLineColor());
-        float width = getBorderWidth();
+        float width = LineThickness.getDrawnWidth(getBorderWidth());
         g2.setStroke(getLineStyle().getStroke(width));
         g2.draw(createPath(true));
         g2.setStroke(width > 1 ? new BasicStroke(width) : oldStroke);

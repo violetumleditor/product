@@ -61,6 +61,7 @@ import com.horstmann.violet.product.diagram.common.ShapeNode;
 import com.horstmann.violet.product.diagram.common.IStrokeNode;
 import com.horstmann.violet.product.diagram.common.LineNode;
 import com.horstmann.violet.product.diagram.common.MarkerNode;
+import com.horstmann.violet.framework.util.LineThickness;
 
 /**
  * A graph consisting of selectable nodes and edges.
@@ -541,9 +542,9 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
             else if ((isDrawn == null || isDrawn.test(n)) && isInArea(n, area))
             {
                 Stroke savedStroke = g2.getStroke();
-                if (n instanceof AbstractNode && ((AbstractNode) n).getBorderWidth() > 1)
+                if (n instanceof AbstractNode && LineThickness.getDrawnWidth(((AbstractNode) n).getBorderWidth()) > 1)
                 {
-                    g2.setStroke(new BasicStroke(((AbstractNode) n).getBorderWidth()));
+                    g2.setStroke(new BasicStroke(LineThickness.getDrawnWidth(((AbstractNode) n).getBorderWidth())));
                 }
                 n.draw(g2);
                 g2.setStroke(savedStroke);
@@ -572,9 +573,9 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
                     - nodeLocation.getY());
             g2.translate(g2Location.getX(), g2Location.getY());
             Stroke savedSpecialStroke = g2.getStroke();
-            if (n instanceof AbstractNode && ((AbstractNode) n).getBorderWidth() > 1)
+            if (n instanceof AbstractNode && LineThickness.getDrawnWidth(((AbstractNode) n).getBorderWidth()) > 1)
             {
-                g2.setStroke(new BasicStroke(((AbstractNode) n).getBorderWidth()));
+                g2.setStroke(new BasicStroke(LineThickness.getDrawnWidth(((AbstractNode) n).getBorderWidth())));
             }
             n.draw(g2);
             g2.setStroke(savedSpecialStroke);

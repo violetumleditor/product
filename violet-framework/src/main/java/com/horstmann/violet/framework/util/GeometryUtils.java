@@ -50,6 +50,25 @@ public class GeometryUtils
     }
 
     /**
+     * @param center the center of a node
+     * @param onContour a point of its contour
+     * @param offset how far to go on
+     * @return the point of the contour moved outward, away from the center, by the offset (so that a thick line or border doesn't
+     *         go into the node)
+     */
+    public static Point2D moveAwayFrom(Point2D center, Point2D onContour, double offset)
+    {
+        double distance = center.distance(onContour);
+        if (offset == 0 || distance == 0)
+        {
+            return onContour;
+        }
+        double ratio = offset / distance;
+        return new Point2D.Double(onContour.getX() + (onContour.getX() - center.getX()) * ratio,
+                onContour.getY() + (onContour.getY() - center.getY()) * ratio);
+    }
+
+    /**
      * @param outline a closed shape
      * @param center a point inside it
      * @param target where a link goes

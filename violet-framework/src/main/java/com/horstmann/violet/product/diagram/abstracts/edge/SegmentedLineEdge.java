@@ -48,6 +48,7 @@ import com.horstmann.violet.product.diagram.abstracts.property.BentStyle;
 import com.horstmann.violet.product.diagram.abstracts.property.LineStyle;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
+import com.horstmann.violet.framework.util.LineThickness;
 
 /**
  * An edge that is composed of multiple line segments
@@ -324,12 +325,12 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     	g2.setColor(getBorderColor());
     	ArrayList<Point2D> points = getPoints();
         Stroke oldStroke = g2.getStroke();
-        g2.setStroke(getLineStyle().getStroke(getBorderWidth()));
+        g2.setStroke(getLineStyle().getStroke(LineThickness.getDrawnWidth(getBorderWidth())));
         g2.draw(getSegmentPath());
         g2.setStroke(oldStroke);
-        getStartArrowHead().draw(g2, (Point2D) points.get(1), (Point2D) points.get(0), getBorderWidth());
+        getStartArrowHead().draw(g2, (Point2D) points.get(1), (Point2D) points.get(0), LineThickness.getDrawnWidth(getBorderWidth()));
         getEndArrowHead().draw(g2, (Point2D) points.get(points.size() - 2), (Point2D) points.get(points.size() - 1),
-                getBorderWidth());
+                LineThickness.getDrawnWidth(getBorderWidth()));
 
         for (String labelName : LABEL_NAMES)
         {
@@ -583,7 +584,7 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
             }
             if (arrow != null)
             {
-                Rectangle2D arrowBounds = arrow.getPath(p, q, getBorderWidth()).getBounds2D();
+                Rectangle2D arrowBounds = arrow.getPath(p, q, LineThickness.getDrawnWidth(getBorderWidth())).getBounds2D();
                 if (p.getX() < q.getX())
                 {
                     xoff -= arrowBounds.getWidth();
@@ -664,9 +665,9 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     {
         GeneralPath path = getSegmentPath();
         ArrayList<Point2D> points = getPoints();
-        path.append(getStartArrowHead().getPath((Point2D) points.get(1), (Point2D) points.get(0), getBorderWidth()), false);
+        path.append(getStartArrowHead().getPath((Point2D) points.get(1), (Point2D) points.get(0), LineThickness.getDrawnWidth(getBorderWidth())), false);
         path.append(getEndArrowHead().getPath((Point2D) points.get(points.size() - 2), (Point2D) points.get(points.size() - 1),
-                getBorderWidth()), false);
+                LineThickness.getDrawnWidth(getBorderWidth())), false);
         return path;
     }
 
@@ -674,7 +675,7 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     {
         ArrayList<Point2D> points = getPoints();
         int radius = getAngleStyle().getRadius();
-        float bw = getBorderWidth();
+        float bw = LineThickness.getDrawnWidth(getBorderWidth());
 
         // Shorten start and end to avoid the thick line showing behind arrows
         double startCut = getStartArrowHead().getLineCut(points.get(1), points.get(0), bw);
@@ -1309,8 +1310,8 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
      */
     private double getMinEndLength(INode node, ArrowHead arrowHead)
     {
-        double nodeBorder = node instanceof AbstractNode ? ((AbstractNode) node).getBorderWidth() / 2.0 : 0;
-        double headLength = arrowHead == null ? 0 : arrowHead.getTotalLength(getBorderWidth());
+        double nodeBorder = node instanceof AbstractNode ? LineThickness.getDrawnWidth(((AbstractNode) node).getBorderWidth()) / 2.0 : 0;
+        double headLength = arrowHead == null ? 0 : arrowHead.getTotalLength(LineThickness.getDrawnWidth(getBorderWidth()));
         return headLength == 0 ? 0 : headLength + nodeBorder + LINE_BEFORE_HEAD;
     }
 
@@ -1353,8 +1354,8 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
         // Starts just outside, not to miss a line on the bounds themselves
         Line2D ray = new Line2D.Double(end.getX() + outX, end.getY() + outY, end.getX() - outX * depth, end.getY() - outY * depth);
         double distance = getDistanceToShape(abstractNode.getShape().getPathIterator(toGraph, 0.5), ray) - 1;
-        double edgeOffset = arrowHead != null && arrowHead != ArrowHead.NONE ? 0 : getBorderWidth() / 2.0;
-        double offset = abstractNode.getBorderWidth() / 2.0 + edgeOffset;
+        double edgeOffset = arrowHead != null && arrowHead != ArrowHead.NONE ? 0 : LineThickness.getDrawnWidth(getBorderWidth()) / 2.0;
+        double offset = LineThickness.getDrawnWidth(abstractNode.getBorderWidth()) / 2.0 + edgeOffset;
         if (offset > 0.5)
         {
             distance -= offset;

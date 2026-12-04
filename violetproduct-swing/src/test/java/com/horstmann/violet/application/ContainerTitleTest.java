@@ -25,6 +25,7 @@ import com.horstmann.violet.product.diagram.bpmn.ProcessDiagramGraph;
 import com.horstmann.violet.product.diagram.bpmn.ProcessPoolNode;
 import com.horstmann.violet.product.diagram.classes.ClassDiagramGraph;
 import com.horstmann.violet.product.diagram.common.ContainerNode;
+import com.horstmann.violet.framework.util.LineThickness;
 
 /**
  * The title of a grouping area: at the top inside its frame, in its border color, centered, bold and a little larger than the
@@ -175,10 +176,11 @@ class ContainerTitleTest
                         {
                             textX = lines.getMaxX() - textWidth;
                         }
-                        // With half the border on each side of the line
-                        double half = borderWidth / 2.0;
+                        // With half the border, as drawn, on each side of the line
+                        double drawnWidth = LineThickness.getDrawnWidth(borderWidth);
+                        double half = drawnWidth / 2.0;
                         Rectangle2D textWithBorder = new Rectangle2D.Double(textX - half, lines.getY() - half, textWidth
-                                + borderWidth, lines.getHeight() + borderWidth);
+                                + drawnWidth, lines.getHeight() + drawnWidth);
                         String message = angleStyle.getRadius() + " " + justification + " " + text + " " + borderWidth;
                         assertTrue(container.getShape().contains(textWithBorder), message + " " + textWithBorder + " in "
                                 + container.getBounds());

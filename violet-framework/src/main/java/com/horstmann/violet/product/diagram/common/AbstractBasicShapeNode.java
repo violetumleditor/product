@@ -35,6 +35,7 @@ import com.horstmann.violet.product.diagram.abstracts.property.LineStyle;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 import com.horstmann.violet.product.diagram.abstracts.property.text.StyledTextLayout;
 import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
+import com.horstmann.violet.framework.util.LineThickness;
 
 /**
  * A basic shape of the common tools (rectangle, polygon, ellipse, big arrow), drawn by the application itself, not read from a
@@ -324,7 +325,7 @@ public abstract class AbstractBasicShapeNode extends RectangularNode
             g2.setColor(getBackgroundColor());
             g2.fill(shape);
             g2.setColor(getBorderColor());
-            g2.setStroke(getLineStyle().getStroke(getBorderWidth()));
+            g2.setStroke(getLineStyle().getStroke(LineThickness.getDrawnWidth(getBorderWidth())));
             g2.draw(shape);
             g2.setColor(getTextColor());
             AffineTransform oldTransform = g2.getTransform();
@@ -509,7 +510,7 @@ public abstract class AbstractBasicShapeNode extends RectangularNode
         Rectangle2D bounds = getBounds();
         Point2D center = new Point2D.Double(bounds.getCenterX(), bounds.getCenterY());
         Point2D onContour = GeometryUtils.getContourPointToward(getShape(), center, getOtherEnd(e));
-        return onContour != null ? onContour : center;
+        return onContour != null ? GeometryUtils.moveAwayFrom(center, onContour, LineThickness.getLinkEndOffset(this, e)) : center;
     }
 
     /**

@@ -14,6 +14,7 @@ import com.horstmann.violet.product.diagram.abstracts.property.ArrowHead;
 import com.horstmann.violet.product.diagram.abstracts.property.LineStyle;
 import com.horstmann.violet.product.diagram.bpmn.type.EventTriggerType;
 import com.horstmann.violet.product.diagram.bpmn.type.FlowType;
+import com.horstmann.violet.framework.util.LineThickness;
 
 /**
  * A BPMN sequence flow: the order of the steps inside a pool, a solid line ending with a filled arrow. Its middle label holds its
@@ -63,11 +64,11 @@ public class ProcessSequenceFlowEdge extends SegmentedLineEdge
         Color oldColor = g2.getColor();
         Stroke oldStroke = g2.getStroke();
         g2.setColor(getBorderColor());
-        g2.setStroke(getLineStyle().getStroke(getBorderWidth()));
-        double size = CLOCK_SIZE * Math.max(1, getBorderWidth() * 0.75);
+        g2.setStroke(getLineStyle().getStroke(LineThickness.getDrawnWidth(getBorderWidth())));
+        double size = CLOCK_SIZE * Math.max(1, LineThickness.getDrawnWidth(getBorderWidth()) * 0.75);
         Point2D center = getPointAlong(points, size / 2 + CLOCK_GAP);
         Rectangle2D area = new Rectangle2D.Double(center.getX() - size / 2, center.getY() - size / 2, size, size);
-        EventTriggerType.TIMER.drawMarker(g2, area, Color.WHITE, getBorderWidth());
+        EventTriggerType.TIMER.drawMarker(g2, area, Color.WHITE, LineThickness.getDrawnWidth(getBorderWidth()));
         g2.setStroke(oldStroke);
         g2.setColor(oldColor);
     }

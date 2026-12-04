@@ -44,6 +44,7 @@ import com.horstmann.violet.product.diagram.abstracts.property.LineStyle;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 import com.horstmann.violet.product.diagram.abstracts.property.text.StyledTextLayout;
 import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
+import com.horstmann.violet.framework.util.LineThickness;
 
 /**
  * A rectangular area used to delimit a part of a diagram.
@@ -94,7 +95,7 @@ public class ContainerNode extends RectangularNode implements IResizableNode, IC
         {
             // Never too small for its title, kept off the border and the corners
             double titleTop = getTitleTop();
-            double titleSide = getBorderWidth() / 2.0 + getCornerInset(getAngleStyle().getRadius(), titleTop);
+            double titleSide = LineThickness.getDrawnWidth(getBorderWidth()) / 2.0 + getCornerInset(getAngleStyle().getRadius(), titleTop);
             width = Math.max(width, getTitle().getBoundsWithMargins().getWidth() + 2 * titleSide);
             height = Math.max(height, titleTop + getTitleHeight() + TITLE_TOP_MARGIN);
         }
@@ -106,7 +107,7 @@ public class ContainerNode extends RectangularNode implements IResizableNode, IC
      */
     private double getTitleTop()
     {
-        return getBorderWidth() / 2.0 + TITLE_TOP_MARGIN;
+        return LineThickness.getDrawnWidth(getBorderWidth()) / 2.0 + TITLE_TOP_MARGIN;
     }
 
     /**
@@ -123,7 +124,7 @@ public class ContainerNode extends RectangularNode implements IResizableNode, IC
         int radius = getAngleStyle().getRadius();
         // As getShape() rounds the corners
         double cornerRadius = Math.min(radius, Math.min(bounds.getWidth(), bounds.getHeight()) / 2);
-        double side = getBorderWidth() / 2.0 + getCornerInset(cornerRadius, top);
+        double side = LineThickness.getDrawnWidth(getBorderWidth()) / 2.0 + getCornerInset(cornerRadius, top);
         return new Rectangle2D.Double(bounds.getX() + side, bounds.getY() + top, Math.max(0, bounds.getWidth() - 2 * side),
                 getTitleHeight());
     }
@@ -217,7 +218,7 @@ public class ContainerNode extends RectangularNode implements IResizableNode, IC
             g2.fill(shape);
         }
         g2.setColor(getBorderColor());
-        g2.setStroke(getLineStyle().getStroke(getBorderWidth()));
+        g2.setStroke(getLineStyle().getStroke(LineThickness.getDrawnWidth(getBorderWidth())));
         g2.draw(shape);
 
         // The title, in the border color unless its characters have their own

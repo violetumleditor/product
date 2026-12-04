@@ -12,6 +12,7 @@ import com.horstmann.violet.product.diagram.abstracts.edge.SegmentedLineEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.abstracts.property.ArrowHead;
 import com.horstmann.violet.product.diagram.abstracts.property.LineStyle;
+import com.horstmann.violet.framework.util.LineThickness;
 
 /**
  * A BPMN message flow: a message exchanged by two pools, a dashed line starting with a small circle and ending with an open
@@ -60,7 +61,7 @@ public class ProcessMessageFlowEdge extends SegmentedLineEdge
         {
             return;
         }
-        double radius = CIRCLE_RADIUS + getBorderWidth();
+        double radius = CIRCLE_RADIUS + LineThickness.getDrawnWidth(getBorderWidth());
         double cx = start.getX() + (next.getX() - start.getX()) / length * radius;
         double cy = start.getY() + (next.getY() - start.getY()) / length * radius;
         Ellipse2D circle = new Ellipse2D.Double(cx - radius, cy - radius, 2 * radius, 2 * radius);
@@ -70,7 +71,7 @@ public class ProcessMessageFlowEdge extends SegmentedLineEdge
         g2.setColor(Color.WHITE);
         g2.fill(circle);
         g2.setColor(getBorderColor());
-        g2.setStroke(LineStyle.SOLID.getStroke(getBorderWidth()));
+        g2.setStroke(LineStyle.SOLID.getStroke(LineThickness.getDrawnWidth(getBorderWidth())));
         g2.draw(circle);
         g2.setStroke(oldStroke);
         g2.setColor(oldColor);

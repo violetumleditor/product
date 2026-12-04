@@ -27,10 +27,8 @@ import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 
 import com.horstmann.violet.product.diagram.abstracts.Direction;
-import com.horstmann.violet.product.diagram.abstracts.edge.AbstractEdge;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
-import com.horstmann.violet.product.diagram.abstracts.edge.SegmentedLineEdge;
-import com.horstmann.violet.product.diagram.abstracts.property.ArrowHead;
+import com.horstmann.violet.framework.util.LineThickness;
 
 /**
  * An elliptical (or circular) node.
@@ -63,22 +61,9 @@ public abstract class EllipticalNode extends RectangularNode
             double py = cy + y / t;
 
             // Offset outward so thick strokes don't overlap the node.
-            int nodeBorderWidth = getBorderWidth();
-            int edgeBorderWidth = (e instanceof AbstractEdge) ? ((AbstractEdge) e).getBorderWidth() : 1;
-            boolean hasArrowAtThisEnd = false;
-            if (e instanceof SegmentedLineEdge)
-            {
-                SegmentedLineEdge sle = (SegmentedLineEdge) e;
-                ArrowHead ah = this.equals(e.getStartNode()) ? sle.getStartArrowHead() : sle.getEndArrowHead();
-                hasArrowAtThisEnd = (ah != null && ah != ArrowHead.NONE);
-            }
-            double edgeOffset = hasArrowAtThisEnd ? 0 : edgeBorderWidth / 2.0;
-            double offset = nodeBorderWidth / 2.0 + edgeOffset;
-            if (offset > 0.5)
-            {
-                px += offset * d.getX();
-                py += offset * d.getY();
-            }
+            double offset = LineThickness.getLinkEndOffset(this, e);
+            px += offset * d.getX();
+            py += offset * d.getY();
 
             return new Point2D.Double(px, py);
         }
