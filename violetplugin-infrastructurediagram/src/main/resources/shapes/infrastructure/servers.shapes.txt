@@ -148,10 +148,10 @@ size: 36 x 50
 '--------------'
    [  name  ]
 
-=== Phone ===
-name_en: Phone
-name_fr: Téléphone
-name_de: Telefon
+=== Smartphone ===
+name_en: Smartphone
+name_fr: Smartphone
+name_de: Smartphone
 size: 26 x 46
 .----------.
 |:  ----   |
