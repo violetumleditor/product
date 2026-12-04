@@ -65,6 +65,8 @@ import com.horstmann.violet.product.diagram.common.ShapeNode;
 import com.horstmann.violet.workspace.Workspace;
 import com.horstmann.violet.workspace.editorpart.EditorPart;
 import com.horstmann.violet.workspace.editorpart.behavior.DragLinkFromPinBehavior;
+import com.horstmann.violet.workspace.editorpart.behavior.DragSelectedBehavior;
+import com.horstmann.violet.workspace.editorpart.behavior.MoveSegmentBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.ReconnectEdgeBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.RotateNodeBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.UndoRedoCompoundBehavior;
@@ -741,6 +743,146 @@ class ShapeDiagramTest
         // The panel gets fewer ports: the cable goes to the last one
         panel.setPorts(4);
         assertEquals(panel.getConnectionPins().get(3), cable.getEndLocationOnGraph());
+    }
+
+    @Test
+    void shouldLeaveThePinsAlongTheirLegsWhenASegmentIsDragged()
+    {
+        // As in the user's report: a cable from an uplink of a switch (leg up) to a port of a panel below (leg down)
+        InfrastructureDiagramGraph graph = new InfrastructureDiagramGraph();
+        RackEquipmentNode switch48 = new RackEquipmentNode(EquipmentKind.SWITCH);
+        RackEquipmentNode panel = new RackEquipmentNode(EquipmentKind.PATCH_PANEL);
+        assertTrue(graph.addNode(switch48, new Point2D.Double(20, 60)));
+        assertTrue(graph.addNode(panel, new Point2D.Double(0, 200)));
+        Point2D uplink = switch48.getConnectionPins().get(switch48.getConnectionPins().size() - 1);
+        Point2D port = panel.getConnectionPins().get(panel.getConnectionPins().size() - 1);
+        com.horstmann.violet.product.diagram.abstracts.edge.SegmentedLineEdge cable = (com.horstmann.violet.product.diagram.abstracts.edge.SegmentedLineEdge) GenericEdge
+                .createToolPrototypes().get(0).clone();
+        assertTrue(graph.connect(cable, switch48, relative(switch48, uplink), panel, relative(panel, port)));
+        assertWireLeavesItsPins(cable);
+        // Each segment dragged one way then the other: the ends stay on their pins, which the wire leaves in the direction the user
+        // gave it, across the equipment if so (user's choices: no detour, the leg only guides the automatic path), and the
+        // handles lie on the line drawn
+        com.horstmann.violet.product.diagram.abstracts.edge.SegmentRoute automatic = cable.getRoute();
+        assertNotNull(automatic);
+        // The user's case: the segment after the uplink, whose leg goes down, dragged above the switch: the wire leaves the pin
+        // upwards, straight to it
+        cable.setRoute(automatic.move(1, 30));
+        List<Point2D> upwards = assertWireOnItsPins(cable);
+        assertEquals(uplink.getX(), upwards.get(1).getX(), 0.01, upwards.toString());
+        assertEquals(30, upwards.get(1).getY(), 0.01, upwards.toString());
+        for (int i = 0; i < automatic.getSegmentCount(); i++)
+        {
+            for (double shift : new double[] { -150, -80, -30, 30, 80, 150 })
+            {
+                cable.setMovedSegments(null);
+                com.horstmann.violet.product.diagram.abstracts.edge.SegmentRoute route = cable.getRoute();
+                double wanted = route.getCoordinate(i) + shift;
+                boolean isHorizontal = route.isHorizontal(i);
+                cable.setRoute(route.move(i, wanted));
+                assertWireOnItsPins(cable);
+                // The segment goes where it is dragged, also above or below a pin
+                com.horstmann.violet.product.diagram.abstracts.edge.SegmentRoute moved = cable.getRoute();
+                boolean isReached = false;
+                for (int k = 0; k < moved.getSegmentCount(); k++)
+                {
+                    isReached |= moved.isHorizontal(k) == isHorizontal && Math.abs(moved.getCoordinate(k) - wanted) < 0.01;
+                }
+                assertTrue(isReached, "segment " + i + " shifted by " + shift + ": " + cable.getPoints());
+                List<Point2D> drawn = cable.getPoints();
+                List<Point2D> routePoints = moved.getPoints();
+                for (int k = 1; k < routePoints.size(); k++)
+                {
+                    Point2D aPoint = new Point2D.Double((routePoints.get(k - 1).getX() + routePoints.get(k).getX()) / 2,
+                            (routePoints.get(k - 1).getY() + routePoints.get(k).getY()) / 2);
+                    boolean isOnLine = false;
+                    for (int j = 1; j < drawn.size(); j++)
+                    {
+                        isOnLine |= new java.awt.geom.Line2D.Double(drawn.get(j - 1), drawn.get(j)).ptSegDist(aPoint) < 0.01;
+                    }
+                    assertTrue(isOnLine, "segment " + i + " shifted by " + shift + ": " + aPoint + " off " + drawn);
+                }
+                // Moved up or down, never around the equipment: the wire stays between the sides of both
+                for (Point2D aPoint : drawn)
+                {
+                    assertTrue(!isHorizontal || aPoint.getX() >= 0 && aPoint.getX() <= 340, drawn.toString());
+                }
+            }
+        }
+    }
+
+    @Test
+    void shouldDragTheHandleOfASegmentLyingInsideTheEquipment()
+    {
+        GraphFile graphFile = new GraphFile(InfrastructureDiagramGraph.class);
+        IGraph graph = graphFile.getGraph();
+        RackEquipmentNode switch48 = new RackEquipmentNode(EquipmentKind.SWITCH);
+        RackEquipmentNode panel = new RackEquipmentNode(EquipmentKind.PATCH_PANEL);
+        assertTrue(graph.addNode(switch48, new Point2D.Double(20, 60)));
+        assertTrue(graph.addNode(panel, new Point2D.Double(0, 200)));
+        Point2D uplink = switch48.getConnectionPins().get(switch48.getConnectionPins().size() - 1);
+        Point2D port = panel.getConnectionPins().get(panel.getConnectionPins().size() - 1);
+        com.horstmann.violet.product.diagram.abstracts.edge.SegmentedLineEdge cable = (com.horstmann.violet.product.diagram.abstracts.edge.SegmentedLineEdge) GenericEdge
+                .createToolPrototypes().get(0).clone();
+        assertTrue(graph.connect(cable, switch48, relative(switch48, uplink), panel, relative(panel, port)));
+        // The wire goes up across the switch, above it: its vertical segment, and its handle, lie inside the switch
+        com.horstmann.violet.product.diagram.abstracts.edge.SegmentRoute route = cable.getRoute();
+        cable.setRoute(route.move(1, 50));
+        route = cable.getRoute();
+        assertTrue(!route.isHorizontal(0), route.getCoordinates().toString());
+        List<Point2D> routePoints = route.getPoints();
+        Point2D handle = new Point2D.Double((routePoints.get(0).getX() + routePoints.get(1).getX()) / 2,
+                (routePoints.get(0).getY() + routePoints.get(1).getY()) / 2);
+        assertTrue(switch48.getBounds().contains(handle), handle.toString());
+
+        EditorPart editorPart = new EditorPart(graph);
+        editorPart.setSize(1200, 900);
+        editorPart.getSelectionHandler().setSelectedTool(GraphTool.SELECTION_TOOL);
+        IGraphToolsBar toolsBar = (IGraphToolsBar) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[] { IGraphToolsBar.class },
+                (proxy, method, args) -> "getSelectedTool".equals(method.getName()) ? GraphTool.SELECTION_TOOL : null);
+        editorPart.getBehaviorManager().addBehavior(new MoveSegmentBehavior(editorPart, toolsBar));
+        editorPart.getBehaviorManager().addBehavior(new DragSelectedBehavior(editorPart, toolsBar));
+        editorPart.getSelectionHandler().setSelectedElement(cable);
+        draw(graph);
+        Point2D switchLocation = switch48.getLocation();
+
+        // Dragged by that handle: the segment moves, not the switch
+        drag(editorPart, handle, new Point2D.Double(handle.getX() + 20, handle.getY()));
+
+        assertEquals(switchLocation, switch48.getLocation());
+        com.horstmann.violet.product.diagram.abstracts.edge.SegmentRoute moved = cable.getRoute();
+        boolean isReached = false;
+        for (int i = 0; i < moved.getSegmentCount(); i++)
+        {
+            isReached |= !moved.isHorizontal(i) && Math.abs(moved.getCoordinate(i) - (handle.getX() + 20)) < 0.01;
+        }
+        assertTrue(isReached, cable.getPoints().toString());
+    }
+
+    private void assertWireLeavesItsPins(com.horstmann.violet.product.diagram.abstracts.edge.SegmentedLineEdge wire)
+    {
+        List<Point2D> points = assertWireOnItsPins(wire);
+        int last = points.size() - 1;
+        // Out of each pin in the axis of its leg (vertical here)
+        assertEquals(0, wire.getStartNode().getConnectionDirection(wire).getX(), 0.01);
+        assertEquals(points.get(0).getX(), points.get(1).getX(), 0.01, points.toString());
+        assertEquals(points.get(last).getX(), points.get(last - 1).getX(), 0.01, points.toString());
+    }
+
+    private List<Point2D> assertWireOnItsPins(com.horstmann.violet.product.diagram.abstracts.edge.SegmentedLineEdge wire)
+    {
+        List<Point2D> points = wire.getPoints();
+        int last = points.size() - 1;
+        assertEquals(wire.getStartLocationOnGraph(), points.get(0));
+        assertEquals(wire.getEndLocationOnGraph(), points.get(last));
+        for (int i = 1; i < points.size(); i++)
+        {
+            Point2D a = points.get(i - 1);
+            Point2D b = points.get(i);
+            assertTrue(Math.abs(a.getX() - b.getX()) < 0.01 || Math.abs(a.getY() - b.getY()) < 0.01, points.toString());
+        }
+        return points;
     }
 
     private Point2D relative(INode node, Point2D pointOnGraph)

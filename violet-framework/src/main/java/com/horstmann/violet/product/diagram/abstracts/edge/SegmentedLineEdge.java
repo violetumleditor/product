@@ -939,11 +939,7 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
         {
             return;
         }
-        Point2D locationOnGraph = node.getLocationOnGraph();
-        Point2D location = node.getLocation();
-        Point2D connectionPoint = node.getConnectionPoint(this);
-        Point2D pin = new Point2D.Double(locationOnGraph.getX() - location.getX() + connectionPoint.getX(),
-                locationOnGraph.getY() - location.getY() + connectionPoint.getY());
+        Point2D pin = getConnectionPointOnGraph(node);
         int endIndex = isStart ? 0 : points.size() - 1;
         int nextIndex = isStart ? 1 : points.size() - 2;
         Point2D end = points.get(endIndex);
@@ -972,6 +968,45 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     }
 
     /**
+     * @return where this edge is connected to the node, on the graph
+     */
+    private Point2D getConnectionPointOnGraph(INode node)
+    {
+        Point2D locationOnGraph = node.getLocationOnGraph();
+        Point2D location = node.getLocation();
+        Point2D connectionPoint = node.getConnectionPoint(this);
+        return new Point2D.Double(locationOnGraph.getX() - location.getX() + connectionPoint.getX(),
+                locationOnGraph.getY() - location.getY() + connectionPoint.getY());
+    }
+
+    /**
+     * @return the direction of the leg of the pin this edge is attached to on the node, or null if it isn't attached to a pin
+     */
+    private Direction getPinDirection(INode node)
+    {
+        if (getStartNode() == getEndNode())
+        {
+            return null;
+        }
+        return node.getConnectionDirection(this);
+    }
+
+    /**
+     * @return what a path adapted by the user starts from on the node: its bounds on the graph, or its pin (an empty rectangle)
+     *         for an end attached to a pin, which the path leaves in any direction the user gave it (only the automatic path
+     *         follows the leg; user's choice)
+     */
+    private Rectangle2D getRouteBounds(INode node)
+    {
+        if (getPinDirection(node) == null)
+        {
+            return getBoundsOnGraph(node);
+        }
+        Point2D pin = getConnectionPointOnGraph(node);
+        return new Rectangle2D.Double(pin.getX(), pin.getY(), 0, 0);
+    }
+
+    /**
      * @return a copy of the list and of its points, which callers may change
      */
     private static ArrayList<Point2D> copyPoints(List<Point2D> points)
@@ -994,10 +1029,15 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
         {
             ArrayList<Point2D> points = new ArrayList<Point2D>(adaptedRoute.getPoints());
             int last = points.size() - 1;
-            Point2D start = getPointOnShape(getStartNode(), points.get(0), points.get(1), getStartArrowHead());
-            Point2D end = getPointOnShape(getEndNode(), points.get(last), points.get(last - 1), getEndArrowHead());
-            points.set(0, start);
-            points.set(last, end);
+            // An end attached to a pin is already the pin itself
+            if (getPinDirection(getStartNode()) == null)
+            {
+                points.set(0, getPointOnShape(getStartNode(), points.get(0), points.get(1), getStartArrowHead()));
+            }
+            if (getPinDirection(getEndNode()) == null)
+            {
+                points.set(last, getPointOnShape(getEndNode(), points.get(last), points.get(last - 1), getEndArrowHead()));
+            }
             return points;
         }
         Line2D connectionPoints = getConnectionPoints();
@@ -1196,7 +1236,12 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
         {
             return null;
         }
-        return new SegmentRoute(getBoundsOnGraph(getStartNode()), getBoundsOnGraph(getEndNode()), isFirstHorizontal, coordinates,
+        return createRoute(isFirstHorizontal, coordinates);
+    }
+
+    private SegmentRoute createRoute(boolean isFirstHorizontal, List<Double> coordinates)
+    {
+        return new SegmentRoute(getRouteBounds(getStartNode()), getRouteBounds(getEndNode()), isFirstHorizontal, coordinates,
                 getMinEndLength(getStartNode(), getStartArrowHead()), getMinEndLength(getEndNode(), getEndArrowHead()));
     }
 
@@ -1270,8 +1315,8 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
         {
             return null;
         }
-        Rectangle2D startBounds = getBoundsOnGraph(getStartNode());
-        Rectangle2D endBounds = getBoundsOnGraph(getEndNode());
+        Rectangle2D startBounds = getRouteBounds(getStartNode());
+        Rectangle2D endBounds = getRouteBounds(getEndNode());
         List<Double> coordinates = new ArrayList<Double>(segments.coordinates());
         int last = coordinates.size() - 1;
         if (last > 0)
@@ -1280,8 +1325,7 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
             coordinates.set(last, coordinates.get(last) + getOrigin(endBounds, isLastHorizontal));
         }
         coordinates.set(0, coordinates.get(0) + getOrigin(startBounds, segments.isFirstHorizontal()));
-        SegmentRoute route = new SegmentRoute(startBounds, endBounds, segments.isFirstHorizontal(), coordinates,
-                getMinEndLength(getStartNode(), getStartArrowHead()), getMinEndLength(getEndNode(), getEndArrowHead()));
+        SegmentRoute route = createRoute(segments.isFirstHorizontal(), coordinates);
         if (!route.keepSingleSegmentInFrontOfNodes())
         {
             return null;

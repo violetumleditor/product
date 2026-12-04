@@ -243,12 +243,14 @@ public class MoveSegmentBehavior extends AbstractEditorPartBehavior
         {
             return null;
         }
-        Point2D point = getPointOnGraph(event);
-        IEdge found = getGraph().findEdge(point);
-        if (found == null && getGraph().findNode(point) == null && isOnHandle(event))
+        // A handle of the selected edge first: drawn upon everything, it is also there where the segment crosses a node, which
+        // keeps its clicks otherwise (a wire going across its equipment)
+        if (isOnHandle(event))
         {
             return getSelectedEdge();
         }
+        Point2D point = getPointOnGraph(event);
+        IEdge found = getGraph().findEdge(point);
         if (found instanceof SegmentedLineEdge)
         {
             SegmentedLineEdge foundEdge = (SegmentedLineEdge) found;
