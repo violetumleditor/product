@@ -127,6 +127,49 @@ class DragLayerTest
         dragAndCompare(node, 7, 3, 8);
     }
 
+    /**
+     * A node dragged from the tool bar is drawn in layers and repaints only where it was and is (here across a note, drawn upon
+     * it), unselected until dropped (no handles, pencil nor link handle meanwhile); in an activity diagram, whose edges may change as it
+     * passes by, the whole view
+     */
+    @Test
+    void shouldRepaintOnlyWhereANodeDraggedFromTheToolBarWasAndIs()
+    {
+        NoteNode note = new NoteNode();
+        note.getText().setText("A note on the way");
+        assertTrue(this.editorPart.getGraph().addNode(note, new Point2D.Double(230, 180)));
+        dragFromToolBarAndCompare(com.horstmann.violet.product.diagram.classes.nodes.ClassNode.class, true);
+        createWorkspace(ActivityDiagramGraph.class);
+        RenderingOptimizationTest.fillActivityDiagram(this.editorPart.getGraph(), 4);
+        layOut();
+        dragFromToolBarAndCompare(com.horstmann.violet.product.diagram.activity.ActivityNode.class, false);
+    }
+
+    private void dragFromToolBarAndCompare(Class<?> nodeClass, boolean isPartial)
+    {
+        com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar tools = this.workspace.getSideBar().getGraphToolsBar();
+        GraphTool tool = tools.getNodeTools().stream().filter(t -> nodeClass.isInstance(t.getNodeOrEdge())).findFirst().get();
+        com.horstmann.violet.workspace.editorpart.behavior.AddNodeBehavior addNode = this.editorPart.getBehaviorManager()
+                .getBehaviors(com.horstmann.violet.workspace.editorpart.behavior.AddNodeBehavior.class).get(0);
+        int nodeCount = this.editorPart.getGraph().getAllNodes().size();
+        tools.setSelectedTool(tool);
+        tools.notifyMouseEvent(tool, toolMouse(MouseEvent.MOUSE_PRESSED, 1, 1));
+        assertRepaintedLikeAFullPaint("drag from the tool bar", 24, isPartial, i ->
+        {
+            addNode.onMouseToolDragged(toolMouse(MouseEvent.MOUSE_DRAGGED, 120 + i * 13, 120 + i * 7));
+            assertTrue(this.editorPart.getSelectionHandler().getSelectedElements().isEmpty(), "selected while dragged");
+        });
+        addNode.onMouseToolReleased(toolMouse(MouseEvent.MOUSE_RELEASED, 120 + 24 * 13, 120 + 24 * 7));
+        assertEquals(nodeCount + 1, this.editorPart.getGraph().getAllNodes().size());
+        assertEquals(1, this.editorPart.getSelectionHandler().getSelectedElements().size());
+        assertTrue(nodeClass.isInstance(this.editorPart.getSelectionHandler().getSelectedElements().get(0)));
+    }
+
+    private MouseEvent toolMouse(int id, int x, int y)
+    {
+        return new MouseEvent(this.diagram, id, 0, MouseEvent.BUTTON1_DOWN_MASK, x, y, 1, false, MouseEvent.BUTTON1);
+    }
+
     @Test
     void shouldDrawEachStepOfALasso()
     {
@@ -181,6 +224,11 @@ class DragLayerTest
      */
     private void assertRepaintedLikeAFullPaint(String name, int steps, java.util.function.IntConsumer step)
     {
+        assertRepaintedLikeAFullPaint(name, steps, true, step);
+    }
+
+    private void assertRepaintedLikeAFullPaint(String name, int steps, boolean isPartialExpected, java.util.function.IntConsumer step)
+    {
         java.util.List<Rectangle> dirty = new java.util.ArrayList<Rectangle>();
         javax.swing.RepaintManager former = javax.swing.RepaintManager.currentManager(this.diagram);
         javax.swing.RepaintManager.setCurrentManager(new javax.swing.RepaintManager()
@@ -221,7 +269,10 @@ class DragLayerTest
                 BufferedImage full = paint();
                 assertSameImage(name + " step " + i, full, shown);
             }
-            assertTrue(isPartial, name + ": always repainted the whole view");
+            if (isPartialExpected)
+            {
+                assertTrue(isPartial, name + ": always repainted the whole view");
+            }
         }
         finally
         {
