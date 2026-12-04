@@ -64,10 +64,10 @@ public class GenericEdge extends SegmentedLineEdge
         ResourceBundle rs = ResourceBundle.getBundle(STRINGS, Locale.getDefault());
         List<IEdge> prototypes = new ArrayList<IEdge>();
         prototypes.add(createToolPrototype(rs, "line", LineStyle.SOLID, AngleStyle.RAW, ArrowHead.NONE, ArrowHead.NONE));
-        prototypes.add(createToolPrototype(rs, "arrow", LineStyle.SOLID, AngleStyle.RAW, ArrowHead.NONE, ArrowHead.V));
-        prototypes.add(createToolPrototype(rs, "doublearrow", LineStyle.SOLID, AngleStyle.RAW, ArrowHead.V, ArrowHead.V));
+        prototypes.add(createToolPrototype(rs, "arrow", LineStyle.SOLID, AngleStyle.RAW, ArrowHead.NONE, ArrowHead.BLACK_TRIANGLE));
+        prototypes.add(createToolPrototype(rs, "doublearrow", LineStyle.SOLID, AngleStyle.RAW, ArrowHead.BLACK_TRIANGLE, ArrowHead.BLACK_TRIANGLE));
         prototypes.add(createToolPrototype(rs, "dotted", LineStyle.DOTTED, AngleStyle.RAW, ArrowHead.NONE, ArrowHead.NONE));
-        GenericEdge bent = createToolPrototype(rs, "bent", LineStyle.SOLID, AngleStyle.ROUNDED2, ArrowHead.NONE, ArrowHead.V);
+        GenericEdge bent = createToolPrototype(rs, "bent", LineStyle.SOLID, AngleStyle.ROUNDED2, ArrowHead.NONE, ArrowHead.BLACK_TRIANGLE);
         bent.bentToolIcon = true;
         prototypes.add(bent);
         return prototypes;

@@ -90,10 +90,10 @@ class GenericEdgeTest
         GenericEdge bent = (GenericEdge) links.get(4);
         assertEquals(LineStyle.SOLID, line.getLineStyle());
         assertEquals(ArrowHead.NONE, line.getEndArrowHead());
-        assertEquals(ArrowHead.V, arrow.getEndArrowHead());
+        assertEquals(ArrowHead.BLACK_TRIANGLE, arrow.getEndArrowHead());
         assertEquals(ArrowHead.NONE, arrow.getStartArrowHead());
-        assertEquals(ArrowHead.V, doubleArrow.getStartArrowHead());
-        assertEquals(ArrowHead.V, doubleArrow.getEndArrowHead());
+        assertEquals(ArrowHead.BLACK_TRIANGLE, doubleArrow.getStartArrowHead());
+        assertEquals(ArrowHead.BLACK_TRIANGLE, doubleArrow.getEndArrowHead());
         assertEquals(LineStyle.DOTTED, dotted.getLineStyle());
         for (IEdge link : links)
         {
@@ -119,7 +119,7 @@ class GenericEdgeTest
         GenericEdge reloaded = (GenericEdge) reload(write(graph)).getAllEdges().iterator().next();
         assertEquals(LineStyle.SOLID, reloaded.getLineStyle());
         assertEquals(BentStyle.AUTO, reloaded.getBentStyle());
-        assertEquals(ArrowHead.V, reloaded.getEndArrowHead());
+        assertEquals(ArrowHead.BLACK_TRIANGLE, reloaded.getEndArrowHead());
         assertNull(reloaded.getShortToolLabel());
     }
 

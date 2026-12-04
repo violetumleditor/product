@@ -49,9 +49,9 @@ public class LineStyle extends SerializableEnumeration
     }
 
     /**
-     * Gets a stroke with the given width. For dotted lines, the dash
-     * pattern is scaled proportionally to the width.
-     * 
+     * Gets a stroke with the given width. The dashes grow with the width, but much slower than it, so that a thick line keeps short
+     * dashes (as in office tools); their ends are flat, so a dash is exactly as long as told.
+     *
      * @param width the desired line width in pixels
      * @return the stroke object that strokes this line style at the given width
      */
@@ -62,17 +62,17 @@ public class LineStyle extends SerializableEnumeration
         {
             float[] dash = new float[]
             {
-                    3.0f * width,
-                    3.0f * width
+                    2.5f + 1.5f * width,
+                    1.5f + 1.0f * width
             };
-            return new BasicStroke(width, BasicStroke.CAP_SQUARE, BasicStroke.JOIN_MITER, 10.0f, dash, 0.0f);
+            return new BasicStroke(width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10.0f, dash, 0.0f);
         }
         if (this == DASHED)
         {
             float[] dash = new float[]
             {
-                    8.0f * width,
-                    5.0f * width
+                    5.0f + 3.0f * width,
+                    3.0f + 2.0f * width
             };
             return new BasicStroke(width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10.0f, dash, 0.0f);
         }

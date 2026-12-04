@@ -66,6 +66,7 @@ public class ArrowHeadEditor extends CustomPropertyEditorSupport
             "None",
             "Triangle",
             "V",
+            "Black Triangle",
             "Diamond",
             "Black Diamond"
     };
@@ -76,6 +77,7 @@ public class ArrowHeadEditor extends CustomPropertyEditorSupport
             ArrowHead.NONE,
             ArrowHead.TRIANGLE,
             ArrowHead.V,
+            ArrowHead.BLACK_TRIANGLE,
             ArrowHead.DIAMOND,
             ArrowHead.BLACK_DIAMOND
     };

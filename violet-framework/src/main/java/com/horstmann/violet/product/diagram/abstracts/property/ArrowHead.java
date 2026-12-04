@@ -152,32 +152,47 @@ public class ArrowHead extends SerializableEnumeration
 
     /**
      * The length depends on the line width only, whatever the length of the last segment, so that all the heads have the same size,
-     * and grows slower than it. Heads whose outline has the width of the line are a bit longer, so that they stay hollow, and the
-     * black diamond is as long as the white one.
+     * and grows much slower than it (see {@link #getHeadWidth(float)}). Heads whose outline has the width of the line are a bit
+     * longer, so that they stay hollow, and the black diamond is as long as the white one.
      *
      * @return the length of the head along its axis, outline included, 0 without head
      */
     public double getTotalLength(float lineWidth)
     {
         if (this == NONE || this == HALF_V) return 0;
+        double headWidth = getHeadWidth(lineWidth);
         if (this == V || this == BLACK_TRIANGLE)
         {
-            return 7 + 2 * lineWidth;
+            return BASE_LENGTH + 2 * headWidth;
         }
         else if (this == TRIANGLE)
         {
             // As long as the other arrows for a thin line
-            return 6.3 + 2.7 * lineWidth;
+            return BASE_LENGTH - 0.7 + 2.7 * headWidth;
         }
-        return 7 + 2.7 * lineWidth;
+        return BASE_LENGTH + 2.7 * headWidth;
     }
 
     /**
-     * @return the width of the outline: the one of the line, but thin around a black triangle, which is filled
+     * The width the head is drawn for: the width of the line up to 1, then growing at half its pace, so that a medium line doesn't get
+     * a big head, nor a hollow head a heavy outline; but never under 60 % of it, so that the head of a thick line still shows on both
+     * sides of the line.
+     *
+     * @param lineWidth the width of the line
+     * @return the width the size and the outline of the head follow
+     */
+    private double getHeadWidth(float lineWidth)
+    {
+        return lineWidth <= 1 ? lineWidth : Math.max(1 + HEAD_GROWTH * (lineWidth - 1), MIN_HEAD_WIDTH_RATIO * lineWidth);
+    }
+
+    /**
+     * @return the width of the outline: the one the head is drawn for, but thin around a black triangle, which is filled
      */
     private double getOutlineWidth(float lineWidth)
     {
-        return this == BLACK_TRIANGLE ? Math.min(lineWidth, 1.5) : lineWidth;
+        double headWidth = getHeadWidth(lineWidth);
+        return this == BLACK_TRIANGLE ? Math.min(headWidth, 1.5) : headWidth;
     }
 
     /**
@@ -193,12 +208,22 @@ public class ArrowHead extends SerializableEnumeration
     {
         if (this == NONE || this == HALF_V) return 0;
         double outline = getOutlineWidth(lineWidth);
-        // The end of the line is square: it extends by half of its width
-        return Math.min(p.distance(q), this == V ? outline : getTotalLength(lineWidth) - outline / 2);
+        // The end of the line is square: it extends by half of its width, which may be more than the outline's
+        double cut = this == V ? lineWidth : getTotalLength(lineWidth) - outline + lineWidth / 2;
+        return Math.min(p.distance(q), cut);
     }
 
     /** Same opening for the open, white and black arrows, in proportion to their length */
     private static final double HALF_HEIGHT = 0.5;
+
+    /** Length of a head, outline included, before it grows with the width (7 px for a line of 1, as office tools draw it) */
+    private static final double BASE_LENGTH = 5;
+
+    /** How fast the head grows with the width of the line, beyond 1 */
+    private static final double HEAD_GROWTH = 0.5;
+
+    /** The head of a thick line is drawn for 60 % of its width at least */
+    private static final double MIN_HEAD_WIDTH_RATIO = 0.6;
 
     /** Array head type : this head has no shape */
     public static final ArrowHead NONE = new ArrowHead();

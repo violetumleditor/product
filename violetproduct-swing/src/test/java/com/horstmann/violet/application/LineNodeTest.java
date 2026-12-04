@@ -371,7 +371,7 @@ class LineNodeTest
         line.setEndArrowHead(ArrowHead.BLACK_TRIANGLE);
         assertEquals(before, line.getPointsOnGraph());
         assertEquals(line.getLocation(), this.graph.getGridSticker().snap(line.getLocation()));
-        assertTrue(line.getBounds().contains(200, 290, 200, 20));
+        assertTrue(line.getBounds().contains(200, 293, 200, 14));
     }
 
     @Test

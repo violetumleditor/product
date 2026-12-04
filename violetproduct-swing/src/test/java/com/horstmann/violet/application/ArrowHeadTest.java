@@ -11,9 +11,10 @@ import java.awt.geom.Rectangle2D;
 import org.junit.jupiter.api.Test;
 
 import com.horstmann.violet.product.diagram.abstracts.property.ArrowHead;
+import com.horstmann.violet.product.diagram.abstracts.property.LineStyle;
 
 /**
- * The arrow heads keep their proportions whatever the thickness: exact tip, length, never more than half of the segment
+ * The arrow heads keep their proportions whatever the thickness: exact tip, length growing slower than the line; dashes stay short
  */
 class ArrowHeadTest
 {
@@ -27,11 +28,12 @@ class ArrowHeadTest
     {
         for (int width = 1; width <= 10; width++)
         {
-            checkLength(ArrowHead.BLACK_TRIANGLE, width, 7 + 2 * width, Math.min(width, 1.5f));
-            checkLength(ArrowHead.TRIANGLE, width, 6.3 + 2.7 * width, width);
+            float headWidth = headWidth(width);
+            checkLength(ArrowHead.BLACK_TRIANGLE, width, 5 + 2 * headWidth, Math.min(headWidth, 1.5f));
+            checkLength(ArrowHead.TRIANGLE, width, 4.3 + 2.7 * headWidth, headWidth);
             for (ArrowHead head : new ArrowHead[] { ArrowHead.DIAMOND, ArrowHead.BLACK_DIAMOND })
             {
-                checkLength(head, width, 7 + 2.7 * width, width);
+                checkLength(head, width, 5 + 2.7 * headWidth, headWidth);
             }
         }
     }
@@ -43,8 +45,8 @@ class ArrowHeadTest
         assertEquals(black, drawnBounds(ArrowHead.TRIANGLE, 1, 1));
         for (int width = 1; width <= 10; width++)
         {
-            black = drawnBounds(ArrowHead.BLACK_TRIANGLE, width, Math.min(width, 1.5f));
-            Rectangle2D open = drawnBounds(ArrowHead.V, width, width);
+            black = drawnBounds(ArrowHead.BLACK_TRIANGLE, width, Math.min(headWidth(width), 1.5f));
+            Rectangle2D open = drawnBounds(ArrowHead.V, width, headWidth(width));
             assertEquals(black.getHeight(), open.getHeight(), 0.1);
             assertEquals(black.getWidth(), open.getWidth(), 0.1);
         }
@@ -59,9 +61,38 @@ class ArrowHeadTest
             {
                 Rectangle2D b = head.getPath(this.start, this.end, width).getBounds2D();
                 double x = head == ArrowHead.DIAMOND ? b.getCenterX() : b.getX() + b.getWidth() / 3;
-                assertFalse(stroke(width).createStrokedShape(head.getPath(this.start, this.end, width)).contains(x, 0));
+                assertFalse(stroke(headWidth(width)).createStrokedShape(head.getPath(this.start, this.end, width)).contains(x, 0));
             }
         }
+    }
+
+    @Test
+    void shouldGrowSlowerThanTheLineButStayWiderThanIt()
+    {
+        assertEquals(7, ArrowHead.BLACK_TRIANGLE.getTotalLength(1), 0.01);
+        assertEquals(8, ArrowHead.BLACK_TRIANGLE.getTotalLength(2), 0.01);
+        assertEquals(10, ArrowHead.BLACK_TRIANGLE.getTotalLength(4), 0.01);
+        for (int width = 1; width <= 10; width++)
+        {
+            for (ArrowHead head : new ArrowHead[] { ArrowHead.V, ArrowHead.TRIANGLE, ArrowHead.BLACK_TRIANGLE, ArrowHead.DIAMOND,
+                    ArrowHead.BLACK_DIAMOND })
+            {
+                double size = head.getTotalLength(width);
+                assertTrue(size >= 1.5 * width, head + " at " + width + ": " + size);
+            }
+        }
+    }
+
+    @Test
+    void shouldKeepShortDashesOnAThickLine()
+    {
+        float[] dotted = ((BasicStroke) LineStyle.DOTTED.getStroke(4)).getDashArray();
+        assertEquals(8.5f, dotted[0], 0.01);
+        assertEquals(5.5f, dotted[1], 0.01);
+        assertEquals(BasicStroke.CAP_BUTT, ((BasicStroke) LineStyle.DOTTED.getStroke(4)).getEndCap());
+        float[] dashed = ((BasicStroke) LineStyle.DASHED.getStroke(4)).getDashArray();
+        assertEquals(17f, dashed[0], 0.01);
+        assertEquals(11f, dashed[1], 0.01);
     }
 
     @Test
@@ -99,6 +130,12 @@ class ArrowHeadTest
     private Rectangle2D drawnBounds(ArrowHead head, int width, float outline)
     {
         return stroke(outline).createStrokedShape(head.getPath(this.start, this.end, width)).getBounds2D();
+    }
+
+    /** The width a head is drawn for: half the pace of the line beyond 1, never under 60 % of it */
+    private float headWidth(int lineWidth)
+    {
+        return (float) Math.max(1 + 0.5 * (lineWidth - 1), 0.6 * lineWidth);
     }
 
     private BasicStroke stroke(float width)
