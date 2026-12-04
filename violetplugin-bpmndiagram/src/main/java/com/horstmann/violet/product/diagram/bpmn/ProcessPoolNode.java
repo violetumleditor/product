@@ -90,7 +90,7 @@ public class ProcessPoolNode extends ContainerNode implements ISplittableNode
         }
         Rectangle2D b = getBounds();
         Shape shape = getShape();
-        g2.setColor(getBackgroundColor());
+        g2.setColor(getContainerBackgroundColor());
         g2.fill(shape);
         g2.setColor(getBorderColor());
         g2.draw(shape);

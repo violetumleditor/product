@@ -225,7 +225,7 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
         }
         else
         {
-            Color background = getBackgroundColor();
+            Color background = isContaining() ? getContainerBackgroundColor() : getBackgroundColor();
             Color line = getLineColor(aShape);
             g2.setColor(background);
             g2.fill(outline);

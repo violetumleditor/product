@@ -343,6 +343,35 @@ public abstract class AbstractNode implements INode, IColorable
         return borderColor;
     }
 
+    /**
+     * Background drawn by a node holding others (grouping area, pool, package): much lighter than the tint of the palette the
+     * nodes inside it take, so that they stand out upon it, even when it is filled with its border color. Drawing only: the
+     * stored colors are left unchanged.
+     *
+     * @return the lighter of the background color blended with white and a faint tint of the border color
+     */
+    protected Color getContainerBackgroundColor()
+    {
+        Color background = getBackgroundColor();
+        Color fromBackground = blendWithWhite(background, CONTAINER_BACKGROUND_WHITE_RATIO);
+        Color fromBorder = blendWithWhite(getBorderColor(), CONTAINER_BORDER_WHITE_RATIO);
+        Color lighter = getLightness(fromBackground) >= getLightness(fromBorder) ? fromBackground : fromBorder;
+        return new Color(lighter.getRed(), lighter.getGreen(), lighter.getBlue(), background.getAlpha());
+    }
+
+    private Color blendWithWhite(Color color, double whiteRatio)
+    {
+        int red = (int) Math.round(color.getRed() + (255 - color.getRed()) * whiteRatio);
+        int green = (int) Math.round(color.getGreen() + (255 - color.getGreen()) * whiteRatio);
+        int blue = (int) Math.round(color.getBlue() + (255 - color.getBlue()) * whiteRatio);
+        return new Color(red, green, blue);
+    }
+
+    private int getLightness(Color color)
+    {
+        return color.getRed() + color.getGreen() + color.getBlue();
+    }
+
     @Override
     public void setTextColor(Color textColor)
     {
@@ -446,4 +475,10 @@ public abstract class AbstractNode implements INode, IColorable
 
     /** Name of the group of this node; null for none (not written in files) */
     private String group;
+
+    /** Part of white blended into the background color of a container (0 = chosen color, 1 = white) */
+    private static final double CONTAINER_BACKGROUND_WHITE_RATIO = 0.6;
+
+    /** Part of white blended into the border color of a container, for the faint tint drawn when it is filled with it */
+    private static final double CONTAINER_BORDER_WHITE_RATIO = 0.95;
 }

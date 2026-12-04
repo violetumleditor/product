@@ -97,7 +97,7 @@ public class PackageNode extends RectangularNode
         super.draw(g2);
         Rectangle2D topBounds = getTopRectangleBounds();
         Rectangle2D bottomBounds = getBottomRectangleBounds();
-        g2.setColor(getBackgroundColor());
+        g2.setColor(getContainerBackgroundColor());
         g2.fill(topBounds);
         g2.fill(bottomBounds);
         g2.setColor(getBorderColor());
