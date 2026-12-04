@@ -1,0 +1,135 @@
+# Walls, openings and rooms of a plan, at a scale of 50 px per meter
+# (one grid step = 20 cm). Stretch a wall to the length wanted and
+# turn it by 90° for a vertical wall; lay doors and windows on the
+# wall: their white background hides it.
+#   @  solid     %  medium tint        :  light tint
+library_en: Walls and openings
+library_fr: Murs et ouvertures
+library_de: Wände und Öffnungen
+
+=== Wall ===
+name_en: Wall
+name_fr: Mur
+name_de: Wand
+size: 200 x 10
++------------------------------------+
+|@                                   |
++------------------------------------+
+
+=== Partition ===
+name_en: Partition
+name_fr: Cloison
+name_de: Trennwand
+size: 200 x 6
++------------------------------------+
+|%                                   |
++------------------------------------+
+
+=== Door ===
+name_en: Door
+name_fr: Porte
+name_de: Tür
+size: 50 x 50
+smoothing: yes
++---.
+|    \
+|     \
+|      +
+|      |
+|      |
++------+
+
+=== Double door ===
+name_en: Double door
+name_fr: Porte double
+name_de: Doppeltür
+size: 100 x 50
+smoothing: yes
++---.       .---+
+|    \     /    |
+|     \   /     |
+|      + +      |
+|      | |      |
+|      | |      |
++------+-+------+
+
+=== Sliding door ===
+name_en: Sliding door
+name_fr: Porte coulissante
+name_de: Schiebetür
+size: 100 x 20
++-------------------------+
+|:                        |
++-------------+-----------+
+       |%                 |
+       +------------------+
+
+=== Window ===
+name_en: Window
+name_fr: Fenêtre
+name_de: Fenster
+size: 50 x 10
++--------------------+
+|                    |
++--------------------+
+|                    |
++--------------------+
+
+=== Bay window ===
+name_en: Bay window
+name_fr: Baie vitrée
+name_de: Fensterfront
+size: 120 x 10
++----------------------------------------+
+|                                        |
++----------------------------------------+
+|                                        |
++----------------------------------------+
+
+=== Stairs ===
+name_en: Stairs
+name_fr: Escalier
+name_de: Treppe
+size: 50 x 150
++--------------+
+|              |
++--------------+
+|              |
++--------------+
+|              |
++--------------+
+|      ^       |
++------+-------+
+|      |       |
++------+-------+
+|      |       |
++------+-------+
+|      |       |
++--------------+
+
+=== Room ===
+name_en: Room
+name_fr: Pièce
+name_de: Raum
+# A room: goes behind what it contains and carries it when moved. Its
+# name and area are written in the middle.
+size: 300 x 200
+background: yes
++-------------------------------+
+|                               |
+|                               |
+|        [     name     ]       |
+|        [   area       ]       |
+|                               |
+|                               |
++-------------------------------+
+
+=== Dimension ===
+name_en: Dimension
+name_fr: Cote
+name_de: Bemaßung
+size: 200 x 20
+          [   length     ]
+|                                    |
+|<---------------------------------->|
+|                                    |

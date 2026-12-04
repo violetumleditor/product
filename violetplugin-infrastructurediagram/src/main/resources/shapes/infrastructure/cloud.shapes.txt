@@ -1,36 +1,47 @@
-# Services cloud génériques (aucun fournisseur en particulier),
-# dessinés comme des icônes : le nom s'écrit sous l'icône.
-# Sans * sur le dessin, un lien s'attache n'importe où sur le bord.
-# Un N dans un tracé fermé en fait un nuage d'arcs de cercle.
-#   :  teinte claire     %  teinte moyenne    @  plein
-#   #  case pleine       o  point             > < ^ v  pointes de flèche
-bibliothèque: Cloud
+# Generic cloud services (no particular provider), drawn as icons: the
+# name is written below the icon. Without * in the drawing, a link
+# attaches anywhere on the border. An N inside a closed line makes it
+# a cloud of circle arcs.
+#   :  light tint        %  medium tint       @  solid
+#   #  filled cell       o  dot               > < ^ v  arrow heads
+library_en: Cloud
+library_fr: Cloud
+library_de: Cloud
 
-=== Nuage ===
-taille: 100 x 60
+=== Cloud ===
+name_en: Cloud
+name_fr: Nuage
+name_de: Cloud
+size: 100 x 60
 +--------------------+
 |: N                 |
 |                    |
 |                    |
 +--------------------+
-       [   nom   ]
+       [   name  ]
 
-=== Région ===
-# Une région ou un compte cloud : passe derrière ce qu'il contient et
-# l'emporte quand on le déplace.
-taille: 360 x 240
-pas: 6 x 10
-fond: oui
+=== Region ===
+name_en: Region
+name_fr: Région
+name_de: Region
+# A cloud region or account: goes behind what it contains and carries
+# it when moved.
+size: 360 x 240
+step: 6 x 10
+background: yes
 ~ ...........................................
 = .-----------------------------------------.
-= | [<nom                       ]           |
+= | [<name                      ]           |
   |                                         |
   |                                         |
   |                                         |
   '-----------------------------------------'
 
 === Instance ===
-taille: 50 x 50
+name_en: Instance
+name_fr: Instance
+name_de: Instanz
+size: 50 x 50
        |   |   |   |
     .--+---+---+---+--.
  ---+:                +---
@@ -41,10 +52,13 @@ taille: 50 x 50
     |                 |
     '--+---+---+---+--'
        |   |   |   |
-         [  nom  ]
+         [  name ]
 
-=== Stockage objet ===
-taille: 46 x 46
+=== Object storage ===
+name_en: Object storage
+name_fr: Stockage objet
+name_de: Objektspeicher
+size: 46 x 46
 +----------------------+
  \:                   /
   +------------------+
@@ -52,11 +66,14 @@ taille: 46 x 46
     \              /
      \            /
       +----------+
-       [  nom   ]
+       [  name  ]
 
-=== Base de données managée ===
-taille: 46 x 50
-lissage: oui
+=== Managed database ===
+name_en: Managed database
+name_fr: Base de données managée
+name_de: Verwaltete Datenbank
+size: 46 x 50
+smoothing: yes
   .-----------.
  / %           \
 +               +
@@ -68,10 +85,13 @@ lissage: oui
 +               +
  \             /
   '-----------'
-     [ nom  ]
+     [ name ]
 
 === CDN ===
-taille: 50 x 40
+name_en: CDN
+name_fr: CDN
+name_de: CDN
+size: 50 x 40
 .--------------------.
 |:                   |
 |                    |
@@ -79,10 +99,13 @@ taille: 50 x 40
 |                    |
 |                    |
 '--------------------'
-      [  nom  ]
+      [  name ]
 
 === DNS ===
-taille: 50 x 40
+name_en: DNS
+name_fr: DNS
+name_de: DNS
+size: 50 x 40
 .--------------------.
 |:                   |
 |                    |
@@ -90,10 +113,13 @@ taille: 50 x 40
 |                    |
 |                    |
 '--------------------'
-      [  nom  ]
+      [  name ]
 
-=== Supervision ===
-taille: 56 x 46
+=== Monitoring ===
+name_en: Monitoring
+name_fr: Supervision
+name_de: Überwachung
+size: 56 x 46
 .--------------------------.
 |:                         |
 | +----------------------+ |
@@ -107,4 +133,4 @@ taille: 56 x 46
              |
          .---+---.
          '-------'
-          [  nom  ]
+          [  name ]

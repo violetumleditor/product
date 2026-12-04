@@ -37,7 +37,7 @@ public class ElectricalDiagramGraph extends AbstractGraph
 
     /** The libraries of shapes, loaded in this order: one section of the side bar each */
     private static final List<ToolCategory> TOOL_CATEGORIES = ShapeLibraryFactory.createToolCategories(
-            ElectricalDiagramGraph.class.getResource("/shapes/electrical/electrique.shapes.txt"));
+            ElectricalDiagramGraph.class.getResource("/shapes/electrical/electrical.shapes.txt"));
 
     private static final List<INode> NODE_PROTOTYPES = ShapeLibraryFactory.createNodePrototypes(TOOL_CATEGORIES);
 

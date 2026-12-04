@@ -1,12 +1,17 @@
-# Applications et briques logicielles, dessinées comme des icônes :
-# le nom s'écrit sous l'icône.
-# Sans * sur le dessin, un lien s'attache n'importe où sur le bord.
-#   :  teinte claire     %  teinte moyenne    @  plein
-#   #  case pleine       o  point             > < ^ v  pointes de flèche
-bibliothèque: Applications
+# Applications and software building blocks, drawn as icons: the name
+# is written below the icon. Without * in the drawing, a link attaches
+# anywhere on the border.
+#   :  light tint        %  medium tint       @  solid
+#   #  filled cell       o  dot               > < ^ v  arrow heads
+library_en: Applications
+library_fr: Applications
+library_de: Anwendungen
 
 === Application ===
-taille: 56 x 44
+name_en: Application
+name_fr: Application
+name_de: Anwendung
+size: 56 x 44
 .--------------------------.
 |% o o o                   |
 +--------------------------+
@@ -16,10 +21,13 @@ taille: 56 x 44
 |  ##########   #########  |
 |                          |
 '--------------------------'
-        [    nom     ]
+        [    name    ]
 
-=== Application web ===
-taille: 56 x 44
+=== Web application ===
+name_en: Web application
+name_fr: Application web
+name_de: Webanwendung
+size: 56 x 44
 .--------------------------.
 |% o o o                   |
 +--------------------------+
@@ -29,10 +37,13 @@ taille: 56 x 44
 |:                         |
 |  ##########   #########  |
 '--------------------------'
-        [    nom     ]
+        [    name    ]
 
-=== Application mobile ===
-taille: 30 x 50
+=== Mobile application ===
+name_en: Mobile application
+name_fr: Application mobile
+name_de: Mobile Anwendung
+size: 30 x 50
 .------------.
 |:   ----    |
 | +--------+ |
@@ -44,10 +55,13 @@ taille: 30 x 50
 | +--------+ |
 |     o      |
 '------------'
-   [ nom  ]
+   [ name ]
 
 === Service ===
-taille: 50 x 44
+name_en: Service
+name_fr: Service
+name_de: Dienst
+size: 50 x 44
        +-----------+
       /:            \
      /               \
@@ -55,20 +69,26 @@ taille: 50 x 44
      \               /
       \             /
        +-----------+
-          [  nom  ]
+          [  name ]
 
-=== Conteneur ===
-taille: 60 x 36
+=== Container ===
+name_en: Container
+name_fr: Conteneur
+name_de: Container
+size: 60 x 36
 +--+--+--+--+--+--+--+--+--+
 |% |% |% |% |% |% |% |% |% |
 |  |  |  |  |  |  |  |  |  |
 |  |  |  |  |  |  |  |  |  |
 |  |  |  |  |  |  |  |  |  |
 +--+--+--+--+--+--+--+--+--+
-         [    nom    ]
+         [    name   ]
 
-=== Cluster de conteneurs ===
-taille: 64 x 50
+=== Container cluster ===
+name_en: Container cluster
+name_fr: Cluster de conteneurs
+name_de: Container-Cluster
+size: 64 x 50
 .--------------------------------.
 |:                               |
 |  +--+--+--+--+   +--+--+--+--+ |
@@ -79,10 +99,13 @@ taille: 64 x 50
 |  |% |% |% |% |   |% |% |% |% | |
 |  +--+--+--+--+   +--+--+--+--+ |
 '--------------------------------'
-          [    nom    ]
+          [    name   ]
 
-=== Fonction ===
-taille: 46 x 46
+=== Function ===
+name_en: Function
+name_fr: Fonction
+name_de: Funktion
+size: 46 x 46
 .------------------.
 |:                 |
 |                  |
@@ -90,11 +113,14 @@ taille: 46 x 46
 |                  |
 |                  |
 '------------------'
-     [  nom  ]
+     [  name ]
 
-=== Base de données ===
-taille: 40 x 50
-lissage: oui
+=== Database ===
+name_en: Database
+name_fr: Base de données
+name_de: Datenbank
+size: 40 x 50
+smoothing: yes
   .-----------.
  / %           \
 +               +
@@ -112,10 +138,13 @@ lissage: oui
 +   :           +
  \             /
   '-----------'
-     [ nom  ]
+     [ name ]
 
-=== File de messages ===
-taille: 64 x 36
+=== Message queue ===
+name_en: Message queue
+name_fr: File de messages
+name_de: Nachrichtenwarteschlange
+size: 64 x 36
 .------------------------------.
 |:                             |
 |  +--+ +--+ +--+ +--+         |
@@ -123,10 +152,13 @@ taille: 64 x 36
 |  +--+ +--+ +--+ +--+         |
 |                              |
 '------------------------------'
-          [    nom    ]
+          [    name   ]
 
-=== Passerelle API ===
-taille: 56 x 40
+=== API gateway ===
+name_en: API gateway
+name_fr: Passerelle API
+name_de: API-Gateway
+size: 56 x 40
 .------------------------.
 |:                       |
 |                        |
@@ -134,11 +166,14 @@ taille: 56 x 40
 |                        |
 |                        |
 '------------------------'
-       [    nom    ]
+       [    name   ]
 
 === Cache ===
-taille: 46 x 50
-lissage: oui
+name_en: Cache
+name_fr: Cache
+name_de: Cache
+size: 46 x 50
+smoothing: yes
   .-----------.
  / :           \
 +               +
@@ -150,11 +185,14 @@ lissage: oui
 +               +
  \             /
   '-----------'
-     [ nom  ]
+     [ name ]
 
-=== Identité ===
-taille: 50 x 44
-arrondi: 4
+=== Identity ===
+name_en: Identity
+name_fr: Identité
+name_de: Identität
+size: 50 x 44
+radius: 4
 .----------------------.
 |:                     |
 |   .--.   ----------  |
@@ -163,11 +201,14 @@ arrondi: 4
 |  .----.              |
 |  |%   |  ----------  |
 '----------------------'
-       [  nom  ]
+       [  name ]
 
-=== Tâche planifiée ===
-taille: 46 x 46
-lissage: oui
+=== Scheduled task ===
+name_en: Scheduled task
+name_fr: Tâche planifiée
+name_de: Geplante Aufgabe
+size: 46 x 46
+smoothing: yes
      .-------.
    .'    |    '.
   /      |      \
@@ -175,10 +216,13 @@ lissage: oui
   \             /
    '.         .'
      '-------'
-       [ nom ]
+       [ name]
 
-=== Fichier ===
-taille: 36 x 46
+=== File ===
+name_en: File
+name_fr: Fichier
+name_de: Datei
+size: 36 x 46
 +------------.
 |:            \
 |              +
@@ -188,4 +232,4 @@ taille: 36 x 46
 |  ------      |
 |              |
 +--------------+
-    [  nom  ]
+    [  name ]

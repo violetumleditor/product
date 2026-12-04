@@ -37,8 +37,8 @@ public class MockupDiagramGraph extends AbstractGraph
 
     /** The libraries of shapes, loaded in this order: one section of the side bar each */
     private static final List<ToolCategory> TOOL_CATEGORIES = ShapeLibraryFactory.createToolCategories(
-            MockupDiagramGraph.class.getResource("/shapes/mockup/fenetres.shapes.txt"),
-            MockupDiagramGraph.class.getResource("/shapes/mockup/controles.shapes.txt"));
+            MockupDiagramGraph.class.getResource("/shapes/mockup/windows.shapes.txt"),
+            MockupDiagramGraph.class.getResource("/shapes/mockup/controls.shapes.txt"));
 
     private static final List<INode> NODE_PROTOTYPES = ShapeLibraryFactory.createNodePrototypes(TOOL_CATEGORIES);
 

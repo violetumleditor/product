@@ -1,0 +1,161 @@
+# The shapes of a flowchart. Without * in the drawing, a link attaches
+# anywhere on the border.
+library_en: Flowchart
+library_fr: Logigramme
+library_de: Flussdiagramm
+
+=== Start / End ===
+name_en: Start / End
+name_fr: Début / Fin
+name_de: Start / Ende
+size: 120 x 40
+radius: 20
+.--------------.
+| [    name  ] |
+'--------------'
+
+=== Process ===
+name_en: Process
+name_fr: Processus
+name_de: Prozess
+size: 120 x 60
++----------------+
+|                |
+| [    name    ] |
+|                |
++----------------+
+
+=== Decision ===
+name_en: Decision
+name_fr: Décision
+name_de: Entscheidung
+size: 120 x 70
+     +
+    / \
+   /   \
+  +[   ]+
+   \   /
+    \ /
+     +
+
+=== Data ===
+name_en: Data
+name_fr: Données
+name_de: Daten
+size: 120 x 60
+handle a: 0%..40%
+~ ....a..........a....
+      +--------------+
+     /              /
+    / [   name   ] /
+   /              /
+  +--------------+
+
+=== Subprocess ===
+name_en: Subprocess
+name_fr: Sous-processus
+name_de: Unterprozess
+size: 120 x 60
+~ ===............===
+  +-+------------+-+
+  | |            | |
+  | | [   name ] | |
+  | |            | |
+  +-+------------+-+
+
+=== Document ===
+name_en: Document
+name_fr: Document
+name_de: Dokument
+size: 120 x 70
+smoothing: yes
++-----------------+
+|                 |
+|  [    name   ]  |
+|                 |
++.          .-----+
+  '--------'
+
+=== Database ===
+name_en: Database
+name_fr: Base de données
+name_de: Datenbank
+size: 60 x 70
+smoothing: yes
+  .-----------.
+ /             \
++               +
+|\             /|
+| '-----------' |
+|               |
+|               |
+|               |
+|               |
+|   [  name ]   |
+|               |
+|               |
+|               |
+|               |
++               +
+ \             /
+  '-----------'
+
+=== Preparation ===
+name_en: Preparation
+name_fr: Préparation
+name_de: Vorbereitung
+size: 120 x 60
+     +---------+
+    /           \
+   + [  name   ] +
+    \           /
+     +---------+
+
+=== Manual operation ===
+name_en: Manual operation
+name_fr: Opération manuelle
+name_de: Manuelle Operation
+size: 120 x 60
++------------------+
+ \                /
+  \ [   name   ] /
+   \            /
+    +----------+
+
+=== Delay ===
+name_en: Delay
+name_fr: Délai
+name_de: Verzögerung
+size: 100 x 60
+radius: 30
++-------------.
+|             |
+|  [  name ]  |
+|             |
++-------------'
+
+=== Connector ===
+name_en: Connector
+name_fr: Connecteur
+name_de: Verbinder
+size: 40 x 40
+  .----.
+ /      \
+(O[name] )
+ \      /
+  '----'
+
+=== Off-page connector ===
+name_en: Off-page connector
+name_fr: Renvoi de page
+name_de: Seitenverbinder
+size: 50 x 50
++-------+
+|       |
+|[ name]|
++       +
+ \     /
+  \   /
+   \ /
+    +
+

@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.ResourceBundle;
 import java.util.Set;
 
 import com.horstmann.violet.framework.util.GeometryUtils;
@@ -43,7 +44,7 @@ import com.horstmann.violet.framework.util.LineThickness;
  * that drawing ({@code definition}), so the diagram opens as it was without the library.
  * <p>
  * It can be resized, its salient points moved by handles ({@link IHandleNode}), turned around its center like a free text
- * ({@link IRotatableNode}); a shape lying in background ("fond: oui", a window) carries the nodes it surrounds
+ * ({@link IRotatableNode}); a shape lying in background ("background: yes", a window) carries the nodes it surrounds
  * ({@link IContainingNode}). Links attach to its pins, else anywhere on its contour; a link keeps the pin it was attached to.
  * Its text zones are the properties {@code text} (the main one, typed on the node) to {@code text4}.
  * </p>
@@ -70,7 +71,7 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
         node.parsedDefinition = node.definition;
         node.parsedShape = shape;
         node.setPreferredSize(new Rectangle2D.Double(0, 0, shape.getWidth(), shape.getHeight()));
-        node.setToolTip(shape.getName());
+        node.setToolTip(shape.getLocalizedName());
         return node;
     }
 
@@ -458,7 +459,7 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
                 MultiLineString text = new MultiLineString();
                 text.setSize(MultiLineString.FontSize.SMALL);
                 text.setJustification(MultiLineString.Justification.CENTER);
-                text.setText(aLabel.text().replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"));
+                text.setText(aShape.getLocalizedLabel(aLabel.text()).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"));
                 this.labelTexts.add(text);
             }
         }
@@ -585,6 +586,13 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
             return null;
         }
         String zoneName = aShape.getZones().get(index).name();
+        // The zones are named in French in the libraries; the usual names are translated
+        ResourceBundle rs = ResourceBundle.getBundle("properties.ShapeDiagramStrings", Locale.getDefault());
+        String key = "zone." + ShapeDefinition.normalizeKey(zoneName).replace(' ', '_');
+        if (rs.containsKey(key))
+        {
+            return rs.getString(key);
+        }
         return zoneName.substring(0, 1).toUpperCase(Locale.ROOT) + zoneName.substring(1);
     }
 

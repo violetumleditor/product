@@ -1,0 +1,145 @@
+# Controls of a screen mockup (wireframe). The [ name ] zone is the
+# text typed on the selected node; placed outside the drawing (above,
+# on the right), it is written outside the control, at the size of its
+# text.
+library_en: Controls
+library_fr: Contrôles
+library_de: Steuerelemente
+
+=== Button ===
+name_en: Button
+name_fr: Bouton
+name_de: Schaltfläche
+size: 100 x 30
+.------------------.
+|: [    name    ]  |
+'------------------'
+
+=== Text field ===
+name_en: Text field
+name_fr: Champ texte
+name_de: Textfeld
+size: 160 x 30
+[<name               ]
++-----------------------------+
+|                             |
+| [<value                   ] |
+|                             |
++-----------------------------+
+
+=== Check box ===
+name_en: Check box
+name_fr: Case à cocher
+name_de: Kontrollkästchen
+size: 16 x 16
+.-----.
+|   / |
+|\ /  | [<name     ]
+| +   |
+'-----'
+
+=== Radio button ===
+name_en: Radio button
+name_fr: Bouton radio
+name_de: Optionsfeld
+size: 16 x 16
+  .-----.
+ /       \
+(O .---.  )
+(  (O@ )  )  [<name     ]
+(  '---'  )
+ \       /
+  '-----'
+
+=== Toggle switch ===
+name_en: Toggle switch
+name_fr: Interrupteur
+name_de: Umschalter
+size: 36 x 20
+radius: 10
+.-----------.
+|%    .---. |
+|     |O  | |
+|     |   | |  [<name     ]
+|     |   | |
+|     '---' |
+'-----------'
+
+=== Drop-down list ===
+name_en: Drop-down list
+name_fr: Liste déroulante
+name_de: Dropdown-Liste
+size: 160 x 30
+[<name               ]
++-----------------------------------------------+
+|                                               |
+|                                       +---+   |
+| [<value                          ]     \@/    |
+|                                         +     |
+|                                               |
++-----------------------------------------------+
+
+=== Slider ===
+name_en: Slider
+name_fr: Curseur
+name_de: Schieberegler
+size: 160 x 20
+step: 5 x 5
+handle a: 5%..95%
+~ ...........===a===.......................
+  [<name      ]
+               .-.
+              (O% )
+  ###########(     ) -----------------------
+              (   )
+               '-'
+
+=== Progress bar ===
+name_en: Progress bar
+name_fr: Barre de progression
+name_de: Fortschrittsbalken
+size: 160 x 12
+radius: 6
+handle a: 2%..98%
+~ ..............a..............
+  [<name      ]
+  .-------------+-------------.
+  |%            |             |
+  '-------------+-------------'
+
+=== Search ===
+name_en: Search
+name_fr: Recherche
+name_de: Suche
+size: 160 x 30
+radius: 15
+.---------------------------------------.
+|                                       |
+|  .--.                                 |
+|  (O )  [<search                   ]   |
+|  '--'                                 |
+|      \                                |
+'---------------------------------------'
+
+=== List ===
+name_en: List
+name_fr: Liste
+name_de: Liste
+size: 160 x 100
++------------------------------+
+|%                             |
+| [<name                     ] |
+|                              |
++------------------------------+
+|                              |
+| [<item 2                   ] |
+|                              |
++------------------------------+
+|                              |
+| [<item 3                   ] |
+|                              |
++------------------------------+
+|                              |
+| [<item 4                   ] |
+|                              |
++------------------------------+

@@ -1,12 +1,17 @@
-# Équipements réseau, dessinés comme des icônes : le nom s'écrit
-# sous l'icône (la zone [ nom ] placée sous le dessin).
-# Sans * sur le dessin, un lien s'attache n'importe où sur le bord.
-#   :  teinte claire     %  teinte moyenne    @  plein
-#   #  case pleine       o  point             > < ^ v  pointes de flèche
-bibliothèque: Réseau
+# Network equipment, drawn as icons: the name is written below the
+# icon (the [ name ] zone placed below the drawing). Without * in the
+# drawing, a link attaches anywhere on the border.
+#   :  light tint        %  medium tint       @  solid
+#   #  filled cell       o  dot               > < ^ v  arrow heads
+library_en: Network
+library_fr: Réseau
+library_de: Netzwerk
 
 === Switch ===
-taille: 100 x 30
+name_en: Switch
+name_fr: Switch
+name_de: Switch
+size: 100 x 30
 .----------------------------------------------.
 |:                                             |
 |  o o   ## ## ## ## ## ## ## ##   ## ##       |
@@ -14,10 +19,13 @@ taille: 100 x 30
 |  o o   ## ## ## ## ## ## ## ##   ## ##       |
 |                                              |
 '----------------------------------------------'
-               [      nom      ]
+               [      name     ]
 
-=== Routeur ===
-taille: 60 x 44
+=== Router ===
+name_en: Router
+name_fr: Routeur
+name_de: Router
+size: 60 x 44
       |                    |
       |                    |
       |                    |
@@ -29,10 +37,13 @@ taille: 60 x 44
 |                     |@ | |@ |  |
 |                     +--+ +--+  |
 '--------------------------------'
-          [     nom      ]
+          [     name     ]
 
-=== Box internet ===
-taille: 60 x 36
+=== Internet box ===
+name_en: Internet box
+name_fr: Box internet
+name_de: Internet-Router
+size: 60 x 36
 .--------------------------------.
 |:                               |
 |   o  o  o  o                   |
@@ -40,10 +51,13 @@ taille: 60 x 36
 |                    |%       |  |
 |                    '--------'  |
 '--------------------------------'
-          [     nom      ]
+          [     name     ]
 
-=== Pare-feu ===
-taille: 56 x 44
+=== Firewall ===
+name_en: Firewall
+name_fr: Pare-feu
+name_de: Firewall
+size: 56 x 44
 +---------+---------+---------+
 |%        |%        |%        |
 +----+----+----+----+----+----+
@@ -53,11 +67,14 @@ taille: 56 x 44
 +----+----+----+----+----+----+
 |%   |%        |%        |%   |
 +----+---------+---------+----+
-          [    nom     ]
+          [    name    ]
 
-=== Passerelle VPN ===
-taille: 44 x 50
-arrondi: 6
+=== VPN gateway ===
+name_en: VPN gateway
+name_fr: Passerelle VPN
+name_de: VPN-Gateway
+size: 44 x 50
+radius: 6
        .-----------.
        |   .---.   |
        |   |   |   |
@@ -69,11 +86,14 @@ arrondi: 6
 |           '-'           |
 |                         |
 '-------------------------'
-          [  nom   ]
+          [  name  ]
 
-=== Point d'accès Wi-Fi ===
-taille: 50 x 46
-lissage: oui
+=== Wi-Fi access point ===
+name_en: Wi-Fi access point
+name_fr: Point d'accès Wi-Fi
+name_de: WLAN-Zugangspunkt
+size: 50 x 46
+smoothing: yes
    .-------------------.
   /                     \
        .-----------.
@@ -83,11 +103,14 @@ lissage: oui
 .-----------------------.
 |:          o           |
 '-----------------------'
-        [   nom   ]
+        [   name  ]
 
 === Internet ===
-taille: 50 x 50
-lissage: oui
+name_en: Internet
+name_fr: Internet
+name_de: Internet
+size: 50 x 50
+smoothing: yes
            .---+---.
         .-'    |    '-.
       .'    .--+--.    '.
@@ -99,10 +122,13 @@ lissage: oui
       '.    '--+--'    .'
         '-.    |    .-'
            '---+---'
-            [ nom ]
+            [ name]
 
-=== Répartiteur de charge ===
-taille: 60 x 40
+=== Load balancer ===
+name_en: Load balancer
+name_fr: Répartiteur de charge
+name_de: Load Balancer
+size: 60 x 40
 .--------------------------------.
 |:                               |
 |                    +------->   |
@@ -112,10 +138,13 @@ taille: 60 x 40
 |                    +------->   |
 |                                |
 '--------------------------------'
-          [     nom      ]
+          [     name     ]
 
-=== Baie ===
-taille: 40 x 70
+=== Rack ===
+name_en: Rack
+name_fr: Baie
+name_de: Rack
+size: 40 x 70
 .----------------.
 |:               |
 | +------------+ |
@@ -134,17 +163,20 @@ taille: 40 x 70
 |                |
 '-+------------+-'
   '            '
-     [  nom   ]
+     [  name  ]
 
-=== Zone réseau ===
-# Un sous-réseau, un VLAN, une DMZ : passe derrière ce qu'il contient
-# et l'emporte quand on le déplace.
-taille: 360 x 240
-pas: 6 x 10
-fond: oui
+=== Network zone ===
+name_en: Network zone
+name_fr: Zone réseau
+name_de: Netzwerkzone
+# A subnet, a VLAN, a DMZ: goes behind what it contains and carries it
+# when moved.
+size: 360 x 240
+step: 6 x 10
+background: yes
 ~ ...........................................
 = .-----------------------------------------.
-= |: [<nom                       ]          |
+= |: [<name                      ]          |
 = +-----------------------------------------+
   |                                         |
   |                                         |

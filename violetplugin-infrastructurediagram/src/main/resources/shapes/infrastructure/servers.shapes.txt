@@ -1,12 +1,17 @@
-# Serveurs, postes et appareils, dessinés comme des icônes : le nom
-# s'écrit sous l'icône (la zone [ nom ] placée sous le dessin).
-# Sans * sur le dessin, un lien s'attache n'importe où sur le bord.
-#   :  teinte claire     %  teinte moyenne    @  plein
-#   #  case pleine       o  point
-bibliothèque: Serveurs et postes
+# Servers, workstations and devices, drawn as icons: the name is
+# written below the icon (the [ name ] zone placed below the drawing).
+# Without * in the drawing, a link attaches anywhere on the border.
+#   :  light tint        %  medium tint       @  solid
+#   #  filled cell       o  dot
+library_en: Servers and devices
+library_fr: Serveurs et postes
+library_de: Server und Geräte
 
-=== Serveur ===
-taille: 40 x 60
+=== Server ===
+name_en: Server
+name_fr: Serveur
+name_de: Server
+size: 40 x 60
 .--------------.
 |:             |
 | +----------+ |
@@ -25,10 +30,13 @@ taille: 40 x 60
 |              |
 |     o  o     |
 '--------------'
-    [ nom  ]
+    [ name ]
 
-=== Serveur rack ===
-taille: 60 x 50
+=== Rack server ===
+name_en: Rack server
+name_fr: Serveur rack
+name_de: Rack-Server
+size: 60 x 50
 .--------------------------.
 |:                         |
 |  o o   ################  |
@@ -42,10 +50,13 @@ taille: 60 x 50
 |  o o   ################  |
 |                          |
 '--------------------------'
-      [     nom      ]
+      [     name     ]
 
-=== Machine virtuelle ===
-taille: 50 x 46
+=== Virtual machine ===
+name_en: Virtual machine
+name_fr: Machine virtuelle
+name_de: Virtuelle Maschine
+size: 50 x 46
 .----------------------.
 |:                     |
 |  +----------------+  |
@@ -57,10 +68,13 @@ taille: 50 x 46
 |  ################    |
 |                      |
 '----------------------'
-       [  nom  ]
+       [  name ]
 
-=== Stockage ===
-taille: 60 x 40
+=== Storage ===
+name_en: Storage
+name_fr: Stockage
+name_de: Speicher
+size: 60 x 40
 .-------------------------------.
 |:                              |
 |  +----+ +----+ +----+ +----+  |
@@ -72,10 +86,13 @@ taille: 60 x 40
 |                               |
 |  o o                          |
 '-------------------------------'
-       [       nom       ]
+       [       name      ]
 
-=== Ordinateur ===
-taille: 60 x 50
+=== Computer ===
+name_en: Computer
+name_fr: Ordinateur
+name_de: Computer
+size: 60 x 50
 .------------------------------.
 |:                             |
 | +--------------------------+ |
@@ -91,10 +108,13 @@ taille: 60 x 50
             |      |
        .----+------+----.
        '----------------'
-         [    nom     ]
+         [    name    ]
 
-=== Portable ===
-taille: 64 x 44
+=== Laptop ===
+name_en: Laptop
+name_fr: Portable
+name_de: Laptop
+size: 64 x 44
       .--------------------.
       |:                   |
       | +----------------+ |
@@ -107,10 +127,13 @@ taille: 64 x 44
  +----+--------------------+----+
  |:           +----+            |
  '------------------------------'
-          [      nom     ]
+          [      name    ]
 
-=== Tablette ===
-taille: 36 x 50
+=== Tablet ===
+name_en: Tablet
+name_fr: Tablette
+name_de: Tablet
+size: 36 x 50
 .--------------.
 |:             |
 | +----------+ |
@@ -123,10 +146,13 @@ taille: 36 x 50
 | +----------+ |
 |      o       |
 '--------------'
-   [  nom   ]
+   [  name  ]
 
-=== Téléphone ===
-taille: 26 x 46
+=== Phone ===
+name_en: Phone
+name_fr: Téléphone
+name_de: Telefon
+size: 26 x 46
 .----------.
 |:  ----   |
 | +------+ |
@@ -139,10 +165,13 @@ taille: 26 x 46
 | +------+ |
 |    o     |
 '----------'
- [  nom   ]
+ [  name  ]
 
-=== Imprimante ===
-taille: 56 x 50
+=== Printer ===
+name_en: Printer
+name_fr: Imprimante
+name_de: Drucker
+size: 56 x 50
        +--------------+
        |:             |
        |              |
@@ -156,11 +185,14 @@ taille: 56 x 50
       |  ------------  |
       |  ---------     |
       +----------------+
-           [   nom    ]
+           [   name   ]
 
-=== Utilisateur ===
-taille: 40 x 50
-lissage: oui
+=== User ===
+name_en: User
+name_fr: Utilisateur
+name_de: Benutzer
+size: 40 x 50
+smoothing: yes
          .---.
         /     \
        (%O     )
@@ -170,4 +202,4 @@ lissage: oui
    /%            \
   (               )
   '---------------'
-        [  nom  ]
+        [  name ]

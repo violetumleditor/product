@@ -1,16 +1,21 @@
-# Sources, masse et récepteurs. Chaque * est une broche : les liens
-# ne s'attachent que là et gardent leur broche. Un O dans un tracé
-# fermé en fait un cercle.
-bibliothèque: Sources
-liens: broches
-# Les textes restent droits quand on fait pivoter ces composants.
-textes: droits
-# Sans couleur choisie, les traits prennent celle des liens (gris foncé).
-couleur: liens
+# Sources, ground and loads. Each * is a pin: links attach only there
+# and keep their pin. An O inside a closed line makes it a circle.
+library_en: Sources
+library_fr: Sources
+library_de: Quellen
+links: pins
+# Texts stay upright when these components are turned.
+texts: upright
+# Without a chosen color, the lines take the color of the links (dark
+# grey).
+color: links
 
-=== Pile ===
-taille: 40 x 20
-      [ nom ]
+=== Battery ===
+name_en: Battery
+name_fr: Pile
+name_de: Batterie
+size: 40 x 20
+      [ name]
 ,               ,
        |
        |
@@ -20,10 +25,13 @@ taille: 40 x 20
        |
        |
 ,
-      [valeur]
+      [value ]
 
-=== Source de tension ===
-taille: 40 x 40
+=== Voltage source ===
+name_en: Voltage source
+name_fr: Source de tension
+name_de: Spannungsquelle
+size: 40 x 40
 ,       *       ,
         |
      .--+--.
@@ -32,7 +40,7 @@ taille: 40 x 40
   .    "+"    .
   |           |
   |           |
-  |  O        |    [ nom ]
+  |  O        |    [ name]
   |           |
   |           |
   '    "−"    '
@@ -42,9 +50,12 @@ taille: 40 x 40
         |
         *
 
-=== Source alternative ===
-taille: 40 x 40
-lissage: oui
+=== AC source ===
+name_en: AC source
+name_fr: Source alternative
+name_de: Wechselspannungsquelle
+size: 40 x 40
+smoothing: yes
 ,       *       ,
         |
      .--+--.
@@ -53,7 +64,7 @@ lissage: oui
   .           .
   |           |
   |  .-.      |
-  | /   \   / |    [ nom ]
+  | /   \   / |    [ name]
   |      '-'  |
   |           |
   '           '
@@ -63,8 +74,11 @@ lissage: oui
         |
         *
 
-=== Masse ===
-taille: 20 x 20
+=== Ground ===
+name_en: Ground
+name_fr: Masse
+name_de: Masse
+size: 20 x 20
     *
     |
     |
@@ -75,9 +89,12 @@ taille: 20 x 20
 ,
    ---
 
-=== Alimentation ===
-taille: 20 x 20
-     [ nom ]
+=== Power supply ===
+name_en: Power supply
+name_fr: Alimentation
+name_de: Versorgung
+size: 20 x 20
+     [ name]
 ,   ,   ,
   --+--
     |
@@ -88,9 +105,12 @@ taille: 20 x 20
     |
     *
 
-=== Lampe ===
-taille: 40 x 20
-       [ nom ]
+=== Lamp ===
+name_en: Lamp
+name_fr: Lampe
+name_de: Lampe
+size: 40 x 20
+       [ name]
       .---.
      /  O  \
     . \   / .
@@ -101,9 +121,12 @@ taille: 40 x 20
      \     /
       '---'
 
-=== Moteur ===
-taille: 40 x 20
-       [ nom ]
+=== Motor ===
+name_en: Motor
+name_fr: Moteur
+name_de: Motor
+size: 40 x 20
+       [ name]
       .---.
      /  O  \
     .       .
@@ -114,8 +137,11 @@ taille: 40 x 20
      \     /
       '---'
 
-=== Jonction ===
-# Une forme réduite à un * est un point de raccord.
-taille: 8 x 8
-liens: contour
+=== Junction ===
+name_en: Junction
+name_fr: Jonction
+name_de: Verbindungspunkt
+# A shape reduced to a * is a junction point.
+size: 8 x 8
+links: contour
 *

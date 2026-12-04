@@ -1,0 +1,230 @@
+# Electrical installation (IEC symbols): switchgear of the
+# distribution board, then layout symbols (sockets, switches, light
+# points). Each * is a pin: links attach only there and keep their
+# pin. Pins fall on the 10 px grid (the , widen the drawing without
+# drawing anything). The zone above the drawing is the reference (Q1),
+# the one below the rating (16 A): they are written outside the
+# symbol.
+library_en: Electrical installation
+library_fr: Installation électrique
+library_de: Elektroinstallation
+links: pins
+# Texts stay upright when these symbols are turned.
+texts: upright
+# Without a chosen color, the lines take the color of the links (dark
+# grey).
+color: links
+
+=== Circuit breaker ===
+name_en: Circuit breaker
+name_fr: Disjoncteur
+name_de: Leitungsschutzschalter
+size: 60 x 20
+          [  name  ]
+,
+              /
+             /
+            /
+*----------+    "×"+----------*
+,
+          [ value  ]
+
+=== Residual current device ===
+name_en: Residual current device
+name_fr: Interrupteur différentiel
+name_de: FI-Schutzschalter
+size: 60 x 30
+          [  name  ]
+,
+              /
+             /
+            /
+*----------+       +----------*
+,
+           "IΔn"
+,
+          [ value  ]
+
+=== Disconnector ===
+name_en: Disconnector
+name_fr: Sectionneur
+name_de: Trennschalter
+size: 60 x 20
+          [  name  ]
+,
+              /
+             /     |
+            /      |
+*----------+       +----------*
+                   |
+,
+          [ value  ]
+
+=== Relay coil ===
+name_en: Relay coil
+name_fr: Bobine de relais
+name_de: Relaisspule
+size: 40 x 40
+,       *       ,
+        |
+        |
+   +---------+
+   |         |
+   |         |    [ name]
+   |         |
+   +---------+
+        |
+        |
+,       *       ,
+
+=== Meter ===
+name_en: Meter
+name_fr: Compteur
+name_de: Zähler
+size: 60 x 30
+          [  name  ]
+,
+       +---------------+
+       |               |
+*------+     "kWh"     +------*
+       |               |
+       +---------------+
+,
+
+=== Transformer ===
+name_en: Transformer
+name_fr: Transformateur
+name_de: Transformator
+size: 40 x 60
+smoothing: yes
+,        *        ,
+         |
+      .--+--.
+     /       \
+    (O        )
+     \       /
+      '-----'         [ name]
+,
+      .-----.
+     /       \
+    (O        )
+     \       /
+      '--+--'
+         |
+,        *        ,
+
+=== Earth ===
+name_en: Earth
+name_fr: Terre
+name_de: Erde
+size: 20 x 20
+    *
+    |
+    |
+    |
++---+---+
+,
+  -----
+,
+   ---
+,
+    -
+
+=== Distribution board ===
+name_en: Distribution board
+name_fr: Tableau électrique
+name_de: Verteilerkasten
+size: 60 x 40
+links: contour
++-------------+--------------+
+|@            |              |
+|             |              |
+|             |              |
++-------------+--------------+
+          [   name   ]
+
+=== Socket outlet ===
+name_en: Socket outlet
+name_fr: Prise de courant
+name_de: Steckdose
+size: 30 x 30
+links: contour
+smoothing: yes
+     .-------.
+    /         \
+   |           |
+---+-----------+---
+          [ name]
+
+=== Earthed socket outlet ===
+name_en: Earthed socket outlet
+name_fr: Prise avec terre
+name_de: Schutzkontaktsteckdose
+size: 30 x 30
+links: contour
+smoothing: yes
+     .-------.
+    /    |    \
+   |     |     |
+---+-----+-----+---
+          [ name]
+
+=== Switch ===
+name_en: Switch
+name_fr: Interrupteur
+name_de: Schalter
+size: 30 x 30
+links: contour
+              .
+             /
+            /
+       .---+
+      /     \
+     (O      )
+      \     /
+       '---'
+        [ name]
+
+=== Two-way switch ===
+name_en: Two-way switch
+name_fr: Va-et-vient
+name_de: Wechselschalter
+size: 30 x 30
+links: contour
+     .         .
+      \       /
+       \     /
+       .+---+
+      /     \
+     (O      )
+      \     /
+       '---'
+        [ name]
+
+=== Light point ===
+name_en: Light point
+name_fr: Point lumineux
+name_de: Leuchte
+size: 30 x 30
+links: contour
+      .---.
+     /\   /\
+    (O \ /  )
+    |   +   |
+    (  / \  )
+     \/   \/
+      '---'
+      [ name]
+
+=== Radiator ===
+name_en: Radiator
+name_fr: Radiateur
+name_de: Heizkörper
+size: 50 x 30
+links: contour
++--+--+--+--+--+--+--+
+|  |  |  |  |  |  |  |
+|  |  |  |  |  |  |  |
+|  |  |  |  |  |  |  |
++--+--+--+--+--+--+--+
+       [  name ]

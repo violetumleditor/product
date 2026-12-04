@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -18,7 +19,7 @@ import java.util.regex.Pattern;
  * character cells. {@link ShapeGeometry} places them at a given size.
  * <p>
  * The drawing: {@code - | / \} lines, {@code +} sharp corner, {@code . '} rounded corner, {@code ( )} curve through the point
- * (with "lissage: oui", a closed line whose corners are all soft is a smooth curve: circles, ellipses), {@code *} pin;
+ * (with "smoothing: yes", a closed line whose corners are all soft is a smooth curve: circles, ellipses), {@code *} pin;
  * {@code [ name ]} a text zone ({@code [<name]} left, {@code [name>]} right, empty brackets below continue a zone); a zone outside
  * the drawing (above, below, beside) is drawn outside the node at the size of its text; {@code "text"} a fixed label. Fills:
  * {@code @} fills the area around it with the line color, {@code %} with a medium tint, {@code :} with a light tint; {@code #}
@@ -27,6 +28,14 @@ import java.util.regex.Pattern;
  * the pins on the grid of the diagram). An optional ruler line {@code ~ ...} above the drawing gives each column
  * a mode ({@code .} stretches, between two {@code =} keeps its size, a letter follows a handle), the first column of each line
  * then being the ruler of the rows.
+ * </p>
+ * <p>
+ * Properties, before the drawing: {@code size: 120 x 60}, {@code step}, {@code background: yes}, {@code texts: upright},
+ * {@code smoothing: yes}, {@code radius}, {@code handle a: 5%..45%}, {@code links: pins|contour}, {@code color: links}. The name
+ * of the shape is given in each language, {@code name_en: Rounded rectangle}, {@code name_fr: Rectangle arrondi},
+ * {@code name_de: Abgerundetes Rechteck}, a fixed label likewise ({@code label_fr "Cancel": Annuler}); the one of the language
+ * of the user interface is shown, else the English one. The libraries are written in English; the copies of the shapes that
+ * older diagrams keep were written in French ("taille", "fond: oui", zone "nom"), still read.
  * </p>
  */
 public class ShapeDefinition
@@ -139,9 +148,13 @@ public class ShapeDefinition
 
     private static final String VERTEX_CHARACTERS = "+.'()*";
     private static final String CONTOUR_CHARACTERS = "-|/\\+.'()*<>^v";
+    /** The keys of the properties as the libraries were first written, in French */
+    private static final Map<String, String> FRENCH_KEYS = Map.of("taille", "size", "pas", "step", "fond", "background", "textes",
+            "texts", "lissage", "smoothing", "arrondi", "radius", "liens", "links", "couleur", "color", "bibliotheque", "library");
     private static final int[][] DIRECTIONS = { { 0, -1 }, { 1, -1 }, { 1, 0 }, { 1, 1 }, { 0, 1 }, { -1, 1 }, { -1, 0 }, { -1, -1 } };
     private static final Pattern ZONE_OR_LABEL = Pattern.compile("\\[([<>]?)([^\\]\\[]*?)([<>]?)\\]|\"([^\"]*)\"");
-    private static final Pattern PROPERTY = Pattern.compile("^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9 ']*?)\\s*:\\s*(.*)$");
+    /** A property line: a key of words, maybe ending with a quoted label (the translation of a label: label_fr "Cancel": Annuler) */
+    private static final Pattern PROPERTY = Pattern.compile("^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9 '_]*?(?:\\s*\"[^\"]*\")?)\\s*:\\s*(.*)$");
     private static final Pattern SIZE = Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*[x×]\\s*(\\d+(?:[.,]\\d+)?)", Pattern.CASE_INSENSITIVE);
     private static final Pattern NUMBER = Pattern.compile("(\\d+(?:[.,]\\d+)?)");
     private static final Pattern LIMITS = Pattern.compile("(\\d+)\\s*%?\\s*\\.\\.\\s*(\\d+)");
@@ -173,7 +186,7 @@ public class ShapeDefinition
             {
                 break;
             }
-            this.properties.put(normalizeKey(m.group(1)), m.group(2).trim());
+            this.properties.put(toPropertyKey(m.group(1)), m.group(2).trim());
             i++;
         }
         List<String> art = new ArrayList<String>(lines.subList(i, lines.size()));
@@ -190,6 +203,20 @@ public class ShapeDefinition
     public static String normalizeKey(String key)
     {
         return Normalizer.normalize(key, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase().replaceAll("\\s+", " ").trim();
+    }
+
+    /**
+     * @return the key of a property, normalized, in English: the copies of the shapes older diagrams keep were written with
+     *         French keys ("taille" gives "size", "Poignée a" gives "handle a")
+     */
+    public static String toPropertyKey(String key)
+    {
+        String normalized = normalizeKey(key);
+        if (normalized.startsWith("poignee "))
+        {
+            return "handle " + normalized.substring("poignee ".length());
+        }
+        return FRENCH_KEYS.getOrDefault(normalized, normalized);
     }
 
     private void parseDrawing(List<String> art)
@@ -268,20 +295,47 @@ public class ShapeDefinition
                 {
                     continue;
                 }
-                this.zones.add(new Zone(zoneName.isEmpty() ? "texte" + (this.zones.size() + 1) : zoneName, justification, c1, c2, r, r,
-                        INSIDE));
+                this.zones.add(new Zone(zoneName, justification, c1, c2, r, r, INSIDE));
             }
         }
-        // The zone "nom" is the main text, typed on the node; else the first one
+        // The zone "name" is the main text, typed on the node; else the first one
         for (int i = 1; i < this.zones.size(); i++)
         {
-            if ("nom".equals(normalizeKey(this.zones.get(i).name())))
+            if (isMainZoneName(this.zones.get(i).name()))
             {
                 this.zones.add(0, this.zones.remove(i));
                 break;
             }
         }
+        nameUnnamedZones();
         return masked;
+    }
+
+    /**
+     * @return true for the name of the main zone: "name", or "nom" in the copies of the shapes older diagrams keep
+     */
+    private boolean isMainZoneName(String zoneName)
+    {
+        String key = normalizeKey(zoneName);
+        return key.equals("name") || key.equals("nom");
+    }
+
+    /**
+     * Empty brackets (no room for a name) are the main text "name" when first and no zone has that name, else "text2", "text3"...
+     */
+    private void nameUnnamedZones()
+    {
+        boolean mainNamed = this.zones.stream().anyMatch(z -> isMainZoneName(z.name()));
+        for (int i = 0; i < this.zones.size(); i++)
+        {
+            Zone z = this.zones.get(i);
+            if (z.name().isEmpty())
+            {
+                String zoneName = i == 0 && !mainNamed ? "name" : "text" + (i + 1);
+                this.zones.set(i, new Zone(zoneName, z.justification(), z.firstColumn(), z.lastColumn(), z.firstRow(), z.lastRow(),
+                        z.side()));
+            }
+        }
     }
 
     private boolean extendZoneAbove(int row, int c1, int c2)
@@ -1160,7 +1214,7 @@ public class ShapeDefinition
         boolean mirrored = kept.size() > 1;
         double low = 0.02;
         double high = mirrored ? 0.48 : 0.98;
-        Matcher m = LIMITS.matcher(this.properties.getOrDefault("poignee " + normalizeKey(String.valueOf(letter)), ""));
+        Matcher m = LIMITS.matcher(this.properties.getOrDefault("handle " + normalizeKey(String.valueOf(letter)), ""));
         if (m.find())
         {
             low = Integer.parseInt(m.group(1)) / 100.0;
@@ -1194,7 +1248,7 @@ public class ShapeDefinition
 
     private void readSize()
     {
-        Matcher size = SIZE.matcher(this.properties.getOrDefault("taille", ""));
+        Matcher size = SIZE.matcher(this.properties.getOrDefault("size", ""));
         if (size.find())
         {
             this.width = Double.parseDouble(size.group(1).replace(',', '.'));
@@ -1205,7 +1259,7 @@ public class ShapeDefinition
             this.width = Math.max(16, (this.lastColumn - this.firstColumn) * 8);
             this.height = Math.max(16, (this.lastRow - this.firstRow) * 14);
         }
-        Matcher unit = SIZE.matcher(this.properties.getOrDefault("pas", ""));
+        Matcher unit = SIZE.matcher(this.properties.getOrDefault("step", ""));
         if (unit.find())
         {
             this.unitX = Double.parseDouble(unit.group(1).replace(',', '.'));
@@ -1231,9 +1285,46 @@ public class ShapeDefinition
         return value.equals("oui") || value.equals("yes") || value.equals("true") || value.equals("ja");
     }
 
+    /**
+     * @return the name of the shape, from its "=== name ===" line: the name a diagram knows it by
+     */
     public String getName()
     {
         return this.name;
+    }
+
+    /**
+     * @return the name of the shape in the language of the user interface (its tool)
+     */
+    public String getLocalizedName()
+    {
+        return localize(this.properties, "name", "", this.name);
+    }
+
+    /**
+     * @param text a fixed label of the shape, as drawn in the library
+     * @return the label in the language of the user interface (its property label_de "text")
+     */
+    public String getLocalizedLabel(String text)
+    {
+        return localize(this.properties, "label", " \"" + text + "\"", text);
+    }
+
+    /**
+     * @param properties the properties holding the translations, keys normalized
+     * @param prefix what precedes the language in the key of a translation ("name" for name_de)
+     * @param suffix what follows the language in the key of a translation ("", or {@code  "label"} for a label)
+     * @param text the text as written in the library
+     * @return its translation in the language of the user interface, else in English, else the text itself
+     */
+    static String localize(Map<String, String> properties, String prefix, String suffix, String text)
+    {
+        String translation = properties.get(normalizeKey(prefix + "_" + Locale.getDefault().getLanguage() + suffix));
+        if (translation == null || translation.isEmpty())
+        {
+            translation = properties.get(normalizeKey(prefix + "_en" + suffix));
+        }
+        return translation == null || translation.isEmpty() ? text : translation;
     }
 
     /**
@@ -1266,53 +1357,55 @@ public class ShapeDefinition
     }
 
     /**
-     * @return true if the shape lies in background and carries what it surrounds (property "fond: oui")
+     * @return true if the shape lies in background and carries what it surrounds (property "background: yes")
      */
     public boolean isBackground()
     {
-        return isYes("fond");
+        return isYes("background");
     }
 
     /**
-     * @return true if its texts stay upright when the shape turns (property "textes: droits")
+     * @return true if its texts stay upright when the shape turns (property "texts: upright")
      */
     public boolean isUprightText()
     {
-        return normalizeKey(this.properties.getOrDefault("textes", "")).startsWith("droit");
+        String value = normalizeKey(this.properties.getOrDefault("texts", ""));
+        return value.startsWith("upright") || value.startsWith("droit");
     }
 
     /**
-     * @return true if the lines of the shape take the color of the links when no color was chosen (property "couleur: liens"):
+     * @return true if the lines of the shape take the color of the links when no color was chosen (property "color: links"):
      *         components and wires of a schematic then look alike
      */
     public boolean isLinkColored()
     {
-        return normalizeKey(this.properties.getOrDefault("couleur", "")).startsWith("lien");
+        String value = normalizeKey(this.properties.getOrDefault("color", ""));
+        return value.startsWith("link") || value.startsWith("lien");
     }
 
     /**
-     * @return true if the contour is a smooth curve through the middle of each line (property "lissage: oui")
+     * @return true if the contour is a smooth curve through the middle of each line (property "smoothing: yes")
      */
     public boolean isSmooth()
     {
-        return isYes("lissage");
+        return isYes("smoothing");
     }
 
     /**
-     * @return true if links attach anywhere on the contour: when the drawing has no pin, or with "liens: contour"
+     * @return true if links attach anywhere on the contour: when the drawing has no pin, or with "links: contour"
      */
     public boolean isContourLinked()
     {
-        return this.pins.isEmpty() || normalizeKey(this.properties.getOrDefault("liens", "")).contains("contour");
+        return this.pins.isEmpty() || normalizeKey(this.properties.getOrDefault("links", "")).contains("contour");
     }
 
     /**
-     * @return the radius of the rounded corners in pixels (property "arrondi"), or a negative value to take it from the size of
+     * @return the radius of the rounded corners in pixels (property "radius"), or a negative value to take it from the size of
      *         a cell
      */
     public double getCornerRadius()
     {
-        Matcher m = NUMBER.matcher(this.properties.getOrDefault("arrondi", ""));
+        Matcher m = NUMBER.matcher(this.properties.getOrDefault("radius", ""));
         return m.find() ? Double.parseDouble(m.group(1).replace(',', '.')) : -1;
     }
 

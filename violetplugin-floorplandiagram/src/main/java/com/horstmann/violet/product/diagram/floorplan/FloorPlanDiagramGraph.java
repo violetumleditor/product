@@ -37,9 +37,9 @@ public class FloorPlanDiagramGraph extends AbstractGraph
 
     /** The libraries of shapes, loaded in this order: one section of the side bar each */
     private static final List<ToolCategory> TOOL_CATEGORIES = ShapeLibraryFactory.createToolCategories(
-            FloorPlanDiagramGraph.class.getResource("/shapes/floorplan/murs.shapes.txt"),
-            FloorPlanDiagramGraph.class.getResource("/shapes/floorplan/mobilier.shapes.txt"),
-            FloorPlanDiagramGraph.class.getResource("/shapes/floorplan/cuisine.shapes.txt"));
+            FloorPlanDiagramGraph.class.getResource("/shapes/floorplan/walls.shapes.txt"),
+            FloorPlanDiagramGraph.class.getResource("/shapes/floorplan/furniture.shapes.txt"),
+            FloorPlanDiagramGraph.class.getResource("/shapes/floorplan/kitchen.shapes.txt"));
 
     private static final List<INode> NODE_PROTOTYPES = ShapeLibraryFactory.createNodePrototypes(TOOL_CATEGORIES);
 

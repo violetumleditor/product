@@ -1,34 +1,41 @@
-# Cadres d'une maquette d'écran.
-# fond: oui = la forme passe derrière les autres et emporte
-# ce qu'elle contient quand on la déplace (comme une zone).
-# pas: taille d'un caractère en pixels pour les parties fixes (==) :
-# la barre de titre garde sa hauteur quand on agrandit la fenêtre.
-bibliothèque: Fenêtres
+# Frames of a screen mockup. background: yes = the shape goes behind
+# the others and carries what it contains when moved (like a grouping
+# area). step: size of a character in pixels for the fixed parts (==):
+# the title bar keeps its height when the window is enlarged.
+library_en: Windows
+library_fr: Fenêtres
+library_de: Fenster
 
-=== Fenêtre ===
-taille: 400 x 260
-pas: 6 x 12
-fond: oui
+=== Window ===
+name_en: Window
+name_fr: Fenêtre
+name_de: Fenster
+size: 400 x 260
+step: 6 x 12
+background: yes
 ~ ==========...............................
 = .-----------------------------------------.
-= |: o o o  [<titre                       ] |
+= |: o o o  [<title                       ] |
 = +-----------------------------------------+
   |                                         |
   |                                         |
   |                                         |
   '-----------------------------------------'
 
-=== Navigateur ===
-taille: 400 x 260
-pas: 6 x 10
-fond: oui
+=== Browser ===
+name_en: Browser
+name_fr: Navigateur
+name_de: Browser
+size: 400 x 260
+step: 6 x 10
+background: yes
 ~ ==========...............................
 = .-----------------------------------------.
-= |: o o o  [<titre                       ] |
+= |: o o o  [<title                       ] |
 = +-----------------------------------------+
 = |:                                        |
 = |  .----------------------------------.   |
-= |  | [<adresse                      ] |   |
+= |  | [<address                      ] |   |
 = |  '----------------------------------'   |
 = |                                         |
 = +-----------------------------------------+
@@ -36,10 +43,13 @@ fond: oui
   |                                         |
   '-----------------------------------------'
 
-=== Téléphone ===
-taille: 180 x 340
-pas: 6 x 10
-fond: oui
+=== Phone ===
+name_en: Phone
+name_fr: Téléphone
+name_de: Telefon
+size: 180 x 340
+step: 6 x 10
+background: yes
 ~ ...........=========...........
 = .-----------------------------.
 = |:          ---------         |
@@ -51,40 +61,52 @@ fond: oui
 = |              o              |
 = '-----------------------------'
 
-=== Boîte de dialogue ===
-taille: 280 x 160
-pas: 6 x 10
-fond: oui
+=== Dialog box ===
+name_en: Dialog box
+name_fr: Boîte de dialogue
+name_de: Dialogfeld
+size: 280 x 160
+step: 6 x 10
+background: yes
+label_en "Cancel": Cancel
+label_fr "Cancel": Annuler
+label_de "Cancel": Abbrechen
 ~ ..........................=========================
 = .-------------------------------------------------.
-= |: [<titre                                     ]  |
+= |: [<title                                     ]  |
 = |                                                 |
 = +-------------------------------------------------+
   |                                                 |
   | [<message                                   ]   |
   |                                                 |
 = |                         .----------. .--------. |
-= |                         |:"Annuler"| |%"OK"   | |
+= |                         |:"Cancel" | |%"OK"   | |
 = |                         '----------' '--------' |
 = '-------------------------------------------------'
 
-=== Carte ===
-taille: 200 x 140
-pas: 6 x 10
-fond: oui
+=== Card ===
+name_en: Card
+name_fr: Carte
+name_de: Karte
+size: 200 x 140
+step: 6 x 10
+background: yes
 ~ ........................
 = .----------------------.
-= |% [<titre           ] |
+= |% [<title           ] |
 = |                      |
 = +----------------------+
   |                      |
-  | [<texte            ] |
+  | [<text             ] |
   | [                  ] |
   |                      |
   '----------------------'
 
 === Image ===
-taille: 120 x 80
+name_en: Image
+name_fr: Image
+name_de: Bild
+size: 120 x 80
 +------------------------+
 |:                       |
 |                 .--.   |
@@ -96,4 +118,4 @@ taille: 120 x 80
 |  /  %  +   \           |
 | /           \          |
 ++-------------+---------+
-            [ nom ]
+            [ name]

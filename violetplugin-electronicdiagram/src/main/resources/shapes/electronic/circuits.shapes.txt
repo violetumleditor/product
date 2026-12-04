@@ -1,14 +1,20 @@
-# Amplificateur, portes logiques et circuits intégrés. Chaque * est
-# une broche : les liens ne s'attachent que là et gardent leur broche.
-bibliothèque: Circuits intégrés
-liens: broches
-# Les textes restent droits quand on fait pivoter ces composants.
-textes: droits
-# Sans couleur choisie, les traits prennent celle des liens (gris foncé).
-couleur: liens
+# Amplifier, logic gates and integrated circuits. Each * is a pin:
+# links attach only there and keep their pin.
+library_en: Integrated circuits
+library_fr: Circuits intégrés
+library_de: Integrierte Schaltungen
+links: pins
+# Texts stay upright when these components are turned.
+texts: upright
+# Without a chosen color, the lines take the color of the links (dark
+# grey).
+color: links
 
-=== Ampli-op ===
-taille: 60 x 40
+=== Op-amp ===
+name_en: Op-amp
+name_fr: Ampli-op
+name_de: Operationsverstärker
+size: 60 x 40
   +
   |\
   | \
@@ -26,11 +32,14 @@ taille: 60 x 40
   | /
   |/
   +
-       [ nom ]
+       [ name]
 
-=== Porte ET ===
-taille: 60 x 40
-arrondi: 20
+=== AND gate ===
+name_en: AND gate
+name_fr: Porte ET
+name_de: UND-Gatter
+size: 60 x 40
+radius: 20
     +--------------.
     |              |
 *---+              |
@@ -40,11 +49,14 @@ arrondi: 20
 *---+              |
     |              |
     +--------------'
-        [ nom ]
+        [ name]
 
-=== Porte OU ===
-taille: 60 x 40
-lissage: oui
+=== OR gate ===
+name_en: OR gate
+name_fr: Porte OU
+name_de: ODER-Gatter
+size: 60 x 40
+smoothing: yes
     +-----------.
      )           \
 *----+            \
@@ -54,10 +66,13 @@ lissage: oui
 *----+            /
      )           /
     +-----------'
-        [ nom ]
+        [ name]
 
-=== Porte NON ===
-taille: 60 x 40
+=== NOT gate ===
+name_en: NOT gate
+name_fr: Porte NON
+name_de: NICHT-Gatter
+size: 60 x 40
  +
  |\
  | \
@@ -75,11 +90,14 @@ taille: 60 x 40
  | /
  |/
  +
-      [ nom ]
+      [ name]
 
-=== Porte NON-ET ===
-taille: 60 x 40
-arrondi: 18
+=== NAND gate ===
+name_en: NAND gate
+name_fr: Porte NON-ET
+name_de: NAND-Gatter
+size: 60 x 40
+radius: 18
     +-------------.
     |             |
 *---+             |
@@ -89,11 +107,14 @@ arrondi: 18
 *---+             |
     |             |
     +-------------'
-        [ nom ]
+        [ name]
 
-=== Porte OU exclusif ===
-taille: 60 x 40
-lissage: oui
+=== XOR gate ===
+name_en: XOR gate
+name_fr: Porte OU exclusif
+name_de: XOR-Gatter
+size: 60 x 40
+smoothing: yes
  \  +-----------.
   )  )           \
 *-+--+            \
@@ -103,10 +124,13 @@ lissage: oui
 *-+--+            /
   )  )           /
  /  +-----------'
-        [ nom ]
+        [ name]
 
-=== Circuit 8 broches ===
-taille: 60 x 50
+=== 8-pin IC ===
+name_en: 8-pin IC
+name_fr: Circuit 8 broches
+name_de: IC mit 8 Pins
+size: 60 x 50
   +--. .--+
   |:  '   |
 *-+"1" "8"+-*
@@ -118,16 +142,19 @@ taille: 60 x 50
 *-+"4" "5"+-*
   |       |
   +-------+
-     [nom]
+     [name]
 
 === NE555 ===
-taille: 100 x 50
+name_en: NE555
+name_fr: NE555
+name_de: NE555
+size: 100 x 50
      +---------. .---------+
  "1" |:         '          | "8"
 *----+"GND"           "VCC"+----*
  "2" |                     | "7"
 *----+"TRIG"          "DIS"+----*
- "3" |        [nom]        | "6"
+ "3" |        [name]       | "6"
 *----+"OUT"           "THR"+----*
  "4" |                     | "5"
 *----+"RESET"          "CV"+----*

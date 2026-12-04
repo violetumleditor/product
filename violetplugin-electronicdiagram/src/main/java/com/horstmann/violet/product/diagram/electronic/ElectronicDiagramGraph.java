@@ -37,8 +37,8 @@ public class ElectronicDiagramGraph extends AbstractGraph
 
     /** The libraries of shapes, loaded in this order: one section of the side bar each */
     private static final List<ToolCategory> TOOL_CATEGORIES = ShapeLibraryFactory.createToolCategories(
-            ElectronicDiagramGraph.class.getResource("/shapes/electronic/passifs.shapes.txt"),
-            ElectronicDiagramGraph.class.getResource("/shapes/electronic/semiconducteurs.shapes.txt"),
+            ElectronicDiagramGraph.class.getResource("/shapes/electronic/passives.shapes.txt"),
+            ElectronicDiagramGraph.class.getResource("/shapes/electronic/semiconductors.shapes.txt"),
             ElectronicDiagramGraph.class.getResource("/shapes/electronic/circuits.shapes.txt"),
             ElectronicDiagramGraph.class.getResource("/shapes/electronic/sources.shapes.txt"));
 

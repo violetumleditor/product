@@ -1,0 +1,109 @@
+# Semiconductors (IEC symbols). Each * is a pin: links attach only
+# there and keep their pin.
+library_en: Semiconductors
+library_fr: Semi-conducteurs
+library_de: Halbleiter
+links: pins
+# Texts stay upright when these components are turned.
+texts: upright
+# Without a chosen color, the lines take the color of the links (dark
+# grey).
+color: links
+
+=== Diode ===
+name_en: Diode
+name_fr: Diode
+name_de: Diode
+size: 60 x 20
+      [ name ]
+,
+    +  +
+    |\ |
+    | \|
+*---+@ +----*
+    | /|
+    |/ |
+    +  +
+,
+
+=== Zener diode ===
+name_en: Zener diode
+name_fr: Diode Zener
+name_de: Zener-Diode
+size: 60 x 20
+      [ name ]
+        /
+    +  +
+    |\ |
+    | \|
+*---+@ +----*
+    | /|
+    |/ |
+    +  +
+      /
+
+=== LED ===
+name_en: LED
+name_fr: LED
+name_de: LED
+size: 60 x 30
+      [ name ]
+,
+          ^ ^
+         / /
+        / /
+,
+    +  +
+    |\ |
+    | \|
+*---+@ +----*
+    | /|
+    |/ |
+    +  +
+,
+
+=== NPN transistor ===
+name_en: NPN transistor
+name_fr: Transistor NPN
+name_de: NPN-Transistor
+size: 40 x 40
+            *
+            +
+           +
+          /
+      #  /
+      # /
+      #/
+      #
+*-----#       [ name]
+      #
+      #\
+      # \
+      #  \
+          v
+           +
+            +
+            *
+
+=== PNP transistor ===
+name_en: PNP transistor
+name_fr: Transistor PNP
+name_de: PNP-Transistor
+size: 40 x 40
+            *
+            +
+           +
+          /
+      #  /
+      # /
+      #/
+      #
+*-----#       [ name]
+      #
+      #^
+      # \
+      #  \
+          \
+           +
+            +
+            *

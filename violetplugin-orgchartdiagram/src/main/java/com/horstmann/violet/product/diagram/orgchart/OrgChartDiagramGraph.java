@@ -37,7 +37,7 @@ public class OrgChartDiagramGraph extends AbstractGraph
 
     /** The libraries of shapes, loaded in this order: one section of the side bar each */
     private static final List<ToolCategory> TOOL_CATEGORIES = ShapeLibraryFactory.createToolCategories(
-            OrgChartDiagramGraph.class.getResource("/shapes/orgchart/organigramme.shapes.txt"));
+            OrgChartDiagramGraph.class.getResource("/shapes/orgchart/orgchart.shapes.txt"));
 
     private static final List<INode> NODE_PROTOTYPES = ShapeLibraryFactory.createNodePrototypes(TOOL_CATEGORIES);
 

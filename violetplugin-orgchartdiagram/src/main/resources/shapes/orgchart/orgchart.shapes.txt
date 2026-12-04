@@ -1,0 +1,85 @@
+# Cards of an organization chart: a person, their job title, their
+# department. Link the cards with the links (the automatic link leaves
+# the bottom of the manager and reaches the top of each person).
+#   :  light tint        %  medium tint
+library_en: Organization chart
+library_fr: Organigramme
+library_de: Organigramm
+
+=== Person ===
+name_en: Person
+name_fr: Personne
+name_de: Person
+size: 200 x 70
+radius: 6
+.---------------------------------------.
+|:                                      |
+|   .---.    [<name                  ]  |
+|  /     \   [<job title             ]  |
+| (%O     )  [<department            ]  |
+|  \     /                              |
+|   '---'                               |
+'---------------------------------------'
+
+=== Manager ===
+name_en: Manager
+name_fr: Responsable
+name_de: Leitung
+size: 200 x 70
+radius: 6
+.---------------------------------------.
+|%                                      |
+|   .---.    [<name                  ]  |
+|  /     \   [<job title             ]  |
+| (:O     )  [<department            ]  |
+|  \     /                              |
+|   '---'                               |
+'---------------------------------------'
+
+=== Simple card ===
+name_en: Simple card
+name_fr: Carte simple
+name_de: Einfache Karte
+size: 160 x 60
+radius: 6
+.-------------------------------.
+|:                              |
+|      [       name       ]     |
+|      [     job title    ]     |
+|                               |
+'-------------------------------'
+
+=== Open position ===
+name_en: Open position
+name_fr: Poste à pourvoir
+name_de: Offene Stelle
+size: 160 x 60
+radius: 6
+label_en "Open position": Open position
+label_fr "Open position": Poste à pourvoir
+label_de "Open position": Offene Stelle
+.-------------------------------.
+|                               |
+|       "Open position"         |
+|      [     job title    ]     |
+|                               |
+'-------------------------------'
+
+=== Team ===
+name_en: Team
+name_fr: Équipe
+name_de: Team
+# A department or a team: goes behind the cards it contains and
+# carries them when moved.
+size: 440 x 200
+step: 6 x 10
+background: yes
+radius: 8
+~ ...........................................
+= .-----------------------------------------.
+= |: [<name                      ]          |
+= +-----------------------------------------+
+  |                                         |
+  |                                         |
+  |                                         |
+  '-----------------------------------------'

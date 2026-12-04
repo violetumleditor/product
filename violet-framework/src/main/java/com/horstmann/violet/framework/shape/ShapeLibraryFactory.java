@@ -28,7 +28,7 @@ import com.horstmann.violet.product.diagram.common.ShapeNode;
  *
  * <pre>
  * private static final List&lt;ToolCategory&gt; TOOL_CATEGORIES = ShapeLibraryFactory.createToolCategories(
- *         ElectronicDiagramGraph.class.getResource("/shapes/electronic/passifs.shapes.txt"),
+ *         ElectronicDiagramGraph.class.getResource("/shapes/electronic/passives.shapes.txt"),
  *         ShapeLibraryFactory.class.getResource("/shapes/base.shapes.txt"));
  * private static final List&lt;INode&gt; NODE_PROTOTYPES = ShapeLibraryFactory.createNodePrototypes(TOOL_CATEGORIES);
  * </pre>
@@ -49,7 +49,7 @@ public class ShapeLibraryFactory
             {
                 prototypes.add(ShapeNode.createPrototype(aShape));
             }
-            categories.add(new ToolCategory(aLibrary.getName(), prototypes));
+            categories.add(new ToolCategory(aLibrary.getLocalizedName(), prototypes));
         }
         return categories;
     }

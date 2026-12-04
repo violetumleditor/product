@@ -1,10 +1,14 @@
-# Cuisine et salle d'eau vues de dessus, à l'échelle de 50 px par
-# mètre.
-#   :  teinte claire     %  teinte moyenne    o  point
-bibliothèque: Cuisine et salle d'eau
+# Kitchen and bathroom seen from above, at a scale of 50 px per meter.
+#   :  light tint        %  medium tint       o  dot
+library_en: Kitchen and bathroom
+library_fr: Cuisine et salle d'eau
+library_de: Küche und Bad
 
-=== Évier ===
-taille: 60 x 30
+=== Kitchen sink ===
+name_en: Kitchen sink
+name_fr: Évier
+name_de: Spüle
+size: 60 x 30
 +------------------------+
 | .---------.            |
 | |:        |   o        |
@@ -12,9 +16,12 @@ taille: 60 x 30
 | '---------'            |
 +------------------------+
 
-=== Plaque de cuisson ===
-taille: 30 x 30
-lissage: oui
+=== Cooktop ===
+name_en: Cooktop
+name_fr: Plaque de cuisson
+name_de: Kochfeld
+size: 30 x 30
+smoothing: yes
 +-----------------+
 |                 |
 |  .--.    .--.   |
@@ -27,19 +34,28 @@ lissage: oui
 |                 |
 +-----------------+
 
-=== Réfrigérateur ===
-taille: 30 x 30
+=== Refrigerator ===
+name_en: Refrigerator
+name_fr: Réfrigérateur
+name_de: Kühlschrank
+size: 30 x 30
+label_en "Fridge": Fridge
+label_fr "Fridge": Frigo
+label_de "Fridge": KS
 +------------+
 |:           |
 |            |
-|   "Frigo"  |
+|   "Fridge" |
 |            |
 |            |
 +------------+
 
-=== Lave-linge ===
-taille: 30 x 30
-lissage: oui
+=== Washing machine ===
+name_en: Washing machine
+name_fr: Lave-linge
+name_de: Waschmaschine
+size: 30 x 30
+smoothing: yes
 +-------------+
 |   .-----.   |
 |  /       \  |
@@ -48,9 +64,12 @@ lissage: oui
 |   '-----'   |
 +-------------+
 
-=== Baignoire ===
-taille: 85 x 35
-arrondi: 3
+=== Bathtub ===
+name_en: Bathtub
+name_fr: Baignoire
+name_de: Badewanne
+size: 85 x 35
+radius: 3
 .------------------------------.
 |  .------------------------.  |
 |  |:                       |  |
@@ -59,8 +78,11 @@ arrondi: 3
 |  '------------------------'  |
 '------------------------------'
 
-=== Douche ===
-taille: 45 x 45
+=== Shower ===
+name_en: Shower
+name_fr: Douche
+name_de: Dusche
+size: 45 x 45
 +------------------+
 |:                 |
 |                  |
@@ -72,9 +94,12 @@ taille: 45 x 45
 |                  |
 +------------------+
 
-=== WC ===
-taille: 20 x 35
-lissage: oui
+=== Toilet ===
+name_en: Toilet
+name_fr: WC
+name_de: WC
+size: 20 x 35
+smoothing: yes
 +--------+
 |:       |
 +--------+
@@ -85,9 +110,12 @@ lissage: oui
  \      /
   '----'
 
-=== Lavabo ===
-taille: 30 x 25
-lissage: oui
+=== Washbasin ===
+name_en: Washbasin
+name_fr: Lavabo
+name_de: Waschbecken
+size: 30 x 25
+smoothing: yes
 +-------------+
 |             |
 |  .-------.  |

@@ -1,6 +1,7 @@
 package com.horstmann.violet.framework.shape;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,7 +10,8 @@ import java.util.regex.Pattern;
 
 /**
  * A library of shapes: a text file whose shapes start with a line "=== Name ===". The lines before the first shape give its name
- * ("bibliothèque: Name") and properties shared by all its shapes ("textes: droits"); lines starting with # are comments.
+ * in each language ("library_en: Basic shapes", "library_fr: Formes de base", "library_de: Grundformen") and properties shared
+ * by all its shapes ("texts: upright"); lines starting with # are comments.
  */
 public class ShapeLibrary
 {
@@ -48,10 +50,20 @@ public class ShapeLibrary
             Matcher p = PROPERTY.matcher(line);
             if (p.matches())
             {
-                head.put(ShapeDefinition.normalizeKey(p.group(1)), p.group(2).trim());
+                head.put(ShapeDefinition.toPropertyKey(p.group(1)), p.group(2).trim());
             }
         }
-        String libraryName = head.remove("bibliotheque");
+        // Its names ("library_en") name the library only, they don't go with its shapes
+        head.keySet().removeIf(aKey ->
+        {
+            if (!aKey.startsWith("library"))
+            {
+                return false;
+            }
+            this.names.put(aKey, head.get(aKey));
+            return true;
+        });
+        String libraryName = this.names.getOrDefault("library_en", this.names.get("library"));
         this.name = libraryName == null || libraryName.isEmpty() ? fileName : libraryName;
         // The properties shared by its shapes go with each one, in the copy a diagram keeps
         StringBuilder headText = new StringBuilder();
@@ -89,9 +101,20 @@ public class ShapeLibrary
         return library.getShapes().isEmpty() ? null : library.getShapes().get(0);
     }
 
+    /**
+     * @return the English name of the library
+     */
     public String getName()
     {
         return this.name;
+    }
+
+    /**
+     * @return the name of the library in the language of the user interface (its section of the side bar)
+     */
+    public String getLocalizedName()
+    {
+        return ShapeDefinition.localize(this.names, "library", "", this.name);
     }
 
     /**
@@ -126,6 +149,8 @@ public class ShapeLibrary
     }
 
     private final String name;
+    /** Its names in each language, by key ("library_de") */
+    private final Map<String, String> names = new HashMap<String, String>();
     private final List<ShapeDefinition> shapes = new ArrayList<ShapeDefinition>();
     private final List<String> errors = new ArrayList<String>();
 }

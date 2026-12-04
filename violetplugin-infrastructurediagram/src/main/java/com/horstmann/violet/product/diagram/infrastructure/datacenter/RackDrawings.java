@@ -36,7 +36,7 @@ class RackDrawings
         g.vline(2, 2, rows - 2);
         g.vline(columns - 3, 2, rows - 2);
         g.put(1, 1, ":");
-        g.put(1, 4, "[ nom" + " ".repeat(columns - 11) + "]");
+        g.put(1, 4, "[ name" + " ".repeat(columns - 12) + "]");
         for (int r = 3; r < rows - 2; r++)
         {
             if (r % 2 == 0)
@@ -47,7 +47,7 @@ class RackDrawings
         }
         g.put(3, 1, "%");
         g.put(3, columns - 2, "%");
-        return "fond: oui\n\n=== Baie " + units + "U ===\ntaille: 360 x " + ((rows - 1) * 30) + "\n" + g.text();
+        return "background: yes\n\n=== Rack " + units + "U ===\nsize: 360 x " + ((rows - 1) * 30) + "\n" + g.text();
     }
 
     /**
@@ -160,9 +160,9 @@ class RackDrawings
         default:
             break;
         }
-        g.addOutsideZone(rows / 2, "[<nom          ]");
-        String head = area != null || kind == EquipmentKind.SERVER || kind == EquipmentKind.STORAGE ? "liens: broches\n\n" : "\n";
-        return head + "=== " + shapeName + " ===\ntaille: " + EQUIPMENT_WIDTH + " x " + (units * UNIT_HEIGHT) + "\n" + g.text();
+        g.addOutsideZone(rows / 2, "[<name         ]");
+        String head = area != null || kind == EquipmentKind.SERVER || kind == EquipmentKind.STORAGE ? "links: pins\n\n" : "\n";
+        return head + "=== " + shapeName + " ===\nsize: " + EQUIPMENT_WIDTH + " x " + (units * UNIT_HEIGHT) + "\n" + g.text();
     }
 
     /**
@@ -185,8 +185,8 @@ class RackDrawings
             g.put(r, 4, "-");
         }
         g.put(rows - 1, 3, "*");
-        g.addOutsideZone(rows / 2, "[<nom   ]");
-        return "liens: broches\n\n=== " + shapeName + " ===\ntaille: 30 x " + ((rows - 1) * 10) + "\n" + g.text();
+        g.addOutsideZone(rows / 2, "[<name  ]");
+        return "links: pins\n\n=== " + shapeName + " ===\nsize: 30 x " + ((rows - 1) * 10) + "\n" + g.text();
     }
 
     /**

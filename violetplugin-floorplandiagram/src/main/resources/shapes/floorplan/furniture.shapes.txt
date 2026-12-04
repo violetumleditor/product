@@ -1,10 +1,15 @@
-# Mobilier vu de dessus, à l'échelle de 50 px par mètre.
-#   :  teinte claire     %  teinte moyenne
-bibliothèque: Mobilier
+# Furniture seen from above, at a scale of 50 px per meter.
+#   :  light tint        %  medium tint
+library_en: Furniture
+library_fr: Mobilier
+library_de: Möbel
 
-=== Lit simple ===
-taille: 50 x 100
-arrondi: 3
+=== Single bed ===
+name_en: Single bed
+name_fr: Lit simple
+name_de: Einzelbett
+size: 50 x 100
+radius: 3
 .------------.
 |  .------.  |
 |  |:     |  |
@@ -18,9 +23,12 @@ arrondi: 3
 |            |
 '------------'
 
-=== Lit double ===
-taille: 70 x 100
-arrondi: 3
+=== Double bed ===
+name_en: Double bed
+name_fr: Lit double
+name_de: Doppelbett
+size: 70 x 100
+radius: 3
 .--------------------.
 | .------. .------.  |
 | |:     | |:     |  |
@@ -34,9 +42,12 @@ arrondi: 3
 |                    |
 '--------------------'
 
-=== Canapé ===
-taille: 100 x 45
-arrondi: 4
+=== Sofa ===
+name_en: Sofa
+name_fr: Canapé
+name_de: Sofa
+size: 100 x 45
+radius: 4
 .------------------------------.
 |%                             |
 +----+--------------------+----+
@@ -45,9 +56,12 @@ arrondi: 4
 |    |          |         |    |
 '----+----------+---------+----'
 
-=== Fauteuil ===
-taille: 40 x 40
-arrondi: 4
+=== Armchair ===
+name_en: Armchair
+name_fr: Fauteuil
+name_de: Sessel
+size: 40 x 40
+radius: 4
 .------------.
 |%           |
 +---+----+---+
@@ -55,9 +69,12 @@ arrondi: 4
 |   |    |   |
 '---+----+---'
 
-=== Chaise ===
-taille: 30 x 30
-arrondi: 3
+=== Chair ===
+name_en: Chair
+name_fr: Chaise
+name_de: Stuhl
+size: 30 x 30
+radius: 3
 .------------.
 |%           |
 '-+--------+-'
@@ -66,9 +83,12 @@ arrondi: 3
   |        |
   '--------'
 
-=== Chaise de bureau ===
-taille: 40 x 40
-lissage: oui
+=== Office chair ===
+name_en: Office chair
+name_fr: Chaise de bureau
+name_de: Bürostuhl
+size: 40 x 40
+smoothing: yes
    .---------.
   /%          \
  +-------------+
@@ -79,36 +99,51 @@ lissage: oui
     '-------'
 
 === Table ===
-taille: 80 x 45
-arrondi: 2
+name_en: Table
+name_fr: Table
+name_de: Tisch
+size: 80 x 45
+radius: 2
 .----------------------.
 |:                     |
 |                      |
 |                      |
 '----------------------'
 
-=== Table ronde ===
-taille: 50 x 50
-lissage: oui
+=== Round table ===
+name_en: Round table
+name_fr: Table ronde
+name_de: Runder Tisch
+size: 50 x 50
+smoothing: yes
    .------.
   /        \
  (:O        )
   \        /
    '------'
 
-=== Bureau ===
-taille: 70 x 35
+=== Desk ===
+name_en: Desk
+name_fr: Bureau
+name_de: Schreibtisch
+size: 70 x 35
 +--------------------+
 |:                   |
 |          +------+  |
 |          |%     |  |
 +----------+------+--+
 
-=== Armoire ===
-taille: 60 x 30
+=== Wardrobe ===
+name_en: Wardrobe
+name_fr: Armoire
+name_de: Schrank
+size: 60 x 30
+label_en "Wardrobe": Wardrobe
+label_fr "Wardrobe": Armoire
+label_de "Wardrobe": Schrank
 +----------------------+
 |:                     |
 |                      |
-|      "Armoire"       |
+|      "Wardrobe"      |
 |                      |
 +----------------------+

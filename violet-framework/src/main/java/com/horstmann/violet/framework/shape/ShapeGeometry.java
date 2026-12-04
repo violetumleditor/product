@@ -172,7 +172,7 @@ public class ShapeGeometry
     }
 
     /**
-     * @return true for a closed line whose soft corners become curves through the middle of their sides ("lissage: oui"); its
+     * @return true for a closed line whose soft corners become curves through the middle of their sides ("smoothing: yes"); its
      *         sharp corners ( + ) stay sharp
      */
     private boolean isSmoothLoop(List<Vertex> vertices)
@@ -181,7 +181,7 @@ public class ShapeGeometry
     }
 
     /**
-     * @return true for an open line whose soft turns become curves ("lissage: oui": waves, arcs)
+     * @return true for an open line whose soft turns become curves ("smoothing: yes": waves, arcs)
      */
     private boolean isSmoothLine(List<Vertex> vertices)
     {

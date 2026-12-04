@@ -1,0 +1,165 @@
+# Passive components (IEC symbols). Each * is a pin: links attach ONLY
+# there, and a link keeps its pin when the component moves. Pins fall
+# on the 10 px grid (the , widen the drawing without drawing anything,
+# to put them there). The zone above the drawing is the name (R1), the
+# one below the value (10 kΩ): they are written outside the symbol.
+library_en: Passive components
+library_fr: Composants passifs
+library_de: Passive Bauelemente
+links: pins
+# Texts stay upright when these components are turned.
+texts: upright
+# Without a chosen color, the lines take the color of the links (dark
+# grey).
+color: links
+
+=== Resistor ===
+name_en: Resistor
+name_fr: Résistance
+name_de: Widerstand
+size: 60 x 20
+          [  name  ]
+,
+        +-------------+
+*-------+             +-------*
+        +-------------+
+,
+          [ value  ]
+
+=== Resistor (US) ===
+name_en: Resistor (US)
+name_fr: Résistance (US)
+name_de: Widerstand (US)
+size: 60 x 20
+          [  name  ]
+,
+          +   +   +
+*--------+ \ / \ / \ +--------*
+            +   +   +
+,
+          [ value  ]
+
+=== Potentiometer ===
+name_en: Potentiometer
+name_fr: Potentiomètre
+name_de: Potentiometer
+size: 60 x 30
+               *
+               |
+               v
+        +-------------+
+*-------+             +-------*
+        +-------------+
+,
+     [ name]  [ value  ]
+
+=== Capacitor ===
+name_en: Capacitor
+name_fr: Condensateur
+name_de: Kondensator
+size: 40 x 20
+        [ name ]
+,
+           +-+ +-+
+           |@| |@|
+           |@| |@|
+*----------+@| |@+----------*
+           |@| |@|
+           |@| |@|
+           +-+ +-+
+,
+        [value ]
+
+=== Polarized capacitor ===
+name_en: Polarized capacitor
+name_fr: Condensateur polarisé
+name_de: Elektrolytkondensator
+size: 40 x 20
+        [ name ]
+,
+           +-+ +-+
+       "+" | | |@|
+           | | |@|
+*----------+ | |@+----------*
+           | | |@|
+           | | |@|
+           +-+ +-+
+,
+        [value ]
+
+=== Inductor ===
+name_en: Inductor
+name_fr: Bobine
+name_de: Spule
+size: 60 x 20
+          [  name  ]
+,
+        .-. .-. .-. .-.
+*------+   +   +   +   +------*
+,
+          [ value  ]
+
+=== Fuse ===
+name_en: Fuse
+name_fr: Fusible
+name_de: Sicherung
+size: 60 x 20
+          [  name  ]
+,
+        +-------------+
+*-------+-------------+-------*
+        +-------------+
+,
+          [ value  ]
+
+=== Switch ===
+name_en: Switch
+name_fr: Interrupteur
+name_de: Schalter
+size: 60 x 20
+     [ name]
+,
+       /
+      /
+     /
+*---+   +---*
+,
+,
+,
+
+=== Push button ===
+name_en: Push button
+name_fr: Bouton poussoir
+name_de: Taster
+size: 60 x 30
+     [ name]
+,
+     -+-
+      |
+      |
+      |
+    +-+-+
+,
+,
+*---+   +---*
+,
+,
+,
+,
+
+=== Crystal ===
+name_en: Crystal
+name_fr: Quartz
+name_de: Quarz
+size: 60 x 20
+          [  name  ]
+,
+           |       |
+           | +---+ |
+           | |   | |
+*----------+ |   | +----------*
+           | |   | |
+           | +---+ |
+           |       |
+,
+          [ value  ]

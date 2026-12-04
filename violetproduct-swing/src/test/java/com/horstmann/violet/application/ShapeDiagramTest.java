@@ -20,6 +20,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -86,19 +87,21 @@ class ShapeDiagramTest
     void shouldReadEveryLibraryOfEachKindOfShapeDiagramWithoutError()
     {
         Map<Class<? extends IGraph>, List<String>> expected = Map.of(
-                FreeDiagramGraph.class, List.of("Formes de base"),
-                InfrastructureDiagramGraph.class, List.of("Serveurs et postes", "Réseau", "Datacenter", "Cloud", "Applications"),
-                MockupDiagramGraph.class, List.of("Fenêtres", "Contrôles"),
-                OrgChartDiagramGraph.class, List.of("Organigramme"),
-                FloorPlanDiagramGraph.class, List.of("Murs et ouvertures", "Mobilier", "Cuisine et salle d'eau"),
-                FlowchartDiagramGraph.class, List.of("Logigramme"),
-                ElectricalDiagramGraph.class, List.of("Installation électrique"),
-                ElectronicDiagramGraph.class, List.of("Composants passifs", "Semi-conducteurs", "Circuits intégrés", "Sources"));
+                FreeDiagramGraph.class, List.of("Basic shapes"),
+                InfrastructureDiagramGraph.class, List.of("Servers and devices", "Network", "Datacenter", "Cloud", "Applications"),
+                MockupDiagramGraph.class, List.of("Windows", "Controls"),
+                OrgChartDiagramGraph.class, List.of("Organization chart"),
+                FloorPlanDiagramGraph.class, List.of("Walls and openings", "Furniture", "Kitchen and bathroom"),
+                FlowchartDiagramGraph.class, List.of("Flowchart"),
+                ElectricalDiagramGraph.class, List.of("Electrical installation"),
+                ElectronicDiagramGraph.class, List.of("Passive components", "Semiconductors", "Integrated circuits", "Sources"));
         for (Map.Entry<Class<? extends IGraph>, List<String>> anEntry : expected.entrySet())
         {
             IGraph graph = newGraph(anEntry.getKey());
             List<String> names = graph.getToolCategories().stream().map(ToolCategory::name).collect(Collectors.toList());
-            assertEquals(anEntry.getValue(), names, anEntry.getKey().getSimpleName());
+            // The side bar shows them in the language of the user interface
+            List<String> expectedNames = anEntry.getValue().stream().map(this::localizedLibraryName).collect(Collectors.toList());
+            assertEquals(expectedNames, names, anEntry.getKey().getSimpleName());
             for (ToolCategory aCategory : graph.getToolCategories())
             {
                 assertFalse(aCategory.prototypes().isEmpty(), aCategory.name());
@@ -114,14 +117,100 @@ class ShapeDiagramTest
     }
 
     @Test
+    void shouldShowTheLibrariesInTheLanguageOfTheUserInterface()
+    {
+        Locale former = Locale.getDefault();
+        try
+        {
+            ShapeLibrary windows = library("Windows");
+            ShapeDefinition dialog = windows.getShape("Dialog box");
+            ShapeNode card = ShapeNode.createPrototype(library("Organization chart").getShape("Person"));
+            Locale.setDefault(Locale.FRENCH);
+            assertEquals("Fenêtres", windows.getLocalizedName());
+            assertEquals("Boîte de dialogue", dialog.getLocalizedName());
+            assertEquals("Annuler", dialog.getLocalizedLabel("Cancel"));
+            assertEquals("OK", dialog.getLocalizedLabel("OK"));
+            assertEquals("Boîte de dialogue", ShapeNode.createPrototype(dialog).getToolTip());
+            assertEquals("Nom", card.getPropertyTitle("text"));
+            assertEquals("Fonction", card.getPropertyTitle("text2"));
+            Locale.setDefault(Locale.GERMAN);
+            assertEquals("Fenster", windows.getLocalizedName());
+            assertEquals("Dialogfeld", dialog.getLocalizedName());
+            assertEquals("Abbrechen", dialog.getLocalizedLabel("Cancel"));
+            assertEquals("Funktion", card.getPropertyTitle("text2"));
+            Locale.setDefault(Locale.ENGLISH);
+            assertEquals("Dialog box", dialog.getLocalizedName());
+            assertEquals("Cancel", dialog.getLocalizedLabel("Cancel"));
+            assertEquals("Job title", card.getPropertyTitle("text2"));
+            // A language without translation: English
+            Locale.setDefault(Locale.ITALIAN);
+            assertEquals("Rounded rectangle", library("Basic shapes").getShape("Rounded rectangle").getLocalizedName());
+            // The translations are properties, not lines of the drawing: its size and labels are those of the library
+            assertEquals(280, dialog.getWidth(), 0.01);
+            assertEquals(List.of("Cancel", "OK"), dialog.getLabels().stream().map(ShapeDefinition.Label::text).collect(Collectors.toList()));
+            // Every library and shape is named in English, French and German
+            for (URL aResource : RESOURCES)
+            {
+                String text = new String(aResource.openStream().readAllBytes(), StandardCharsets.UTF_8);
+                for (String aLanguage : List.of("en", "fr", "de"))
+                {
+                    assertTrue(text.contains("library_" + aLanguage + ":"), aResource + " library_" + aLanguage);
+                }
+                for (ShapeDefinition aShape : ShapeLibraryFactory.load(aResource).get(0).getShapes())
+                {
+                    for (String aLanguage : List.of("en", "fr", "de"))
+                    {
+                        assertTrue(aShape.getSource().contains("\nname_" + aLanguage + ":"), aShape.getName() + " name_" + aLanguage);
+                    }
+                }
+            }
+        }
+        catch (java.io.IOException e)
+        {
+            throw new java.io.UncheckedIOException(e);
+        }
+        finally
+        {
+            Locale.setDefault(former);
+        }
+    }
+
+    @Test
+    void shouldReadTheShapesOlderDiagramsKeptInFrench()
+    {
+        Locale former = Locale.getDefault();
+        try
+        {
+            Locale.setDefault(Locale.ENGLISH);
+            ShapeDefinition room = ShapeLibrary.parseSingleShape("fond: oui\ntextes: droits\n\n=== Pièce ===\ntaille: 200 x 100\narrondi: 4\n"
+                    + "+----------------+\n|:               |\n|  [   surface  ]|\n|  [   nom      ]|\n+----------------+\n");
+            assertNotNull(room);
+            assertTrue(room.isBackground());
+            assertTrue(room.isUprightText());
+            assertEquals(200, room.getWidth(), 0.01);
+            assertEquals(4, room.getCornerRadius(), 0.01);
+            // The zone "nom" is still the main text, typed on the node
+            assertEquals(List.of("nom", "surface"), room.getZones().stream().map(ShapeDefinition.Zone::name).collect(Collectors.toList()));
+            assertEquals("Pièce", room.getLocalizedName());
+            ShapeNode node = ShapeNode.createPrototype(room);
+            assertEquals("Name", node.getPropertyTitle("text"));
+            assertEquals("Area", node.getPropertyTitle("text2"));
+        }
+        finally
+        {
+            Locale.setDefault(former);
+        }
+    }
+
+    @Test
     void shouldNamePinsAfterTheLabelsOfTheDrawing()
     {
-        ShapeDefinition timer = library("Circuits intégrés").getShape("NE555");
+        ShapeDefinition timer = library("Integrated circuits").getShape("NE555");
         List<String> pins = timer.getPins().stream().map(p -> p.name() + "/" + p.role()).collect(Collectors.toList());
         assertEquals(List.of("1/GND", "8/VCC", "2/TRIG", "7/DIS", "3/OUT", "6/THR", "4/RESET", "5/CV"), pins);
         // Four pins on the left side, all going out to the left
         assertEquals(4, timer.getPins().stream().filter(p -> p.dx() == -1).count());
-        ShapeDefinition battery = library("Sources").getShape("Pile");
+        ShapeDefinition battery = library("Sources").getShape("Battery");
         assertEquals("+", battery.getPins().get(0).name());
         assertTrue(battery.isUprightText());
     }
@@ -129,7 +218,7 @@ class ShapeDiagramTest
     @Test
     void shouldKeepTheFixedPartsWhenStretched()
     {
-        ShapeDefinition subprocess = library("Logigramme").getShape("Sous-processus");
+        ShapeDefinition subprocess = library("Flowchart").getShape("Subprocess");
         ShapeGeometry normal = new ShapeGeometry(subprocess, 120, 60, Map.of());
         ShapeGeometry wide = new ShapeGeometry(subprocess, 300, 60, Map.of());
         // The side bars keep their width (columns between two "="), the middle gets wider
@@ -139,7 +228,7 @@ class ShapeDiagramTest
         assertEquals(120 - normalBars.getMaxX(), 300 - wideBars.getMaxX(), 0.001);
         assertTrue(wide.getZones().get(0).getWidth() > normal.getZones().get(0).getWidth() + 100);
         // The pins stay at the ends of the legs
-        ShapeDefinition resistor = library("Composants passifs").getShape("Résistance");
+        ShapeDefinition resistor = library("Passive components").getShape("Resistor");
         ShapeGeometry resistorGeometry = new ShapeGeometry(resistor, 200, 20, Map.of());
         assertEquals(0, resistorGeometry.getPins().get(0).location().getX(), 0.001);
         assertEquals(200, resistorGeometry.getPins().get(1).location().getX(), 0.001);
@@ -149,9 +238,9 @@ class ShapeDiagramTest
     @Test
     void shouldDrawItsNameOutsideWhenTheZoneLiesOutsideTheDrawing()
     {
-        ShapeDefinition server = library("Serveurs et postes").getShape("Serveur");
+        ShapeDefinition server = library("Servers and devices").getShape("Server");
         assertEquals(ShapeDefinition.BELOW, server.getZones().get(0).side());
-        ShapeNode node = shape("Serveurs et postes", "Serveur");
+        ShapeNode node = shape("Servers and devices", "Server");
         FreeDiagramGraph graph = new FreeDiagramGraph();
         graph.addNode(node, new Point2D.Double(100, 100));
         // The node is the icon only, its size at creation
@@ -170,15 +259,15 @@ class ShapeDiagramTest
     @Test
     void shouldReadFillsDotsArrowsAndEllipses()
     {
-        ShapeDefinition switchShape = library("Réseau").getShape("Switch");
+        ShapeDefinition switchShape = library("Network").getShape("Switch");
         assertEquals(1, switchShape.getFills().size());
         assertEquals(ShapeDefinition.FillKind.LIGHT, switchShape.getFills().get(0).kind());
         assertEquals(40, switchShape.getBlocks().size());
         assertEquals(4, switchShape.getDots().size());
-        ShapeDefinition balancer = library("Réseau").getShape("Répartiteur de charge");
+        ShapeDefinition balancer = library("Network").getShape("Load balancer");
         assertEquals(3, balancer.getArrows().size());
         assertTrue(balancer.getArrows().stream().allMatch(a -> a.dx() == 1 && a.dy() == 0));
-        ShapeDefinition lamp = library("Sources").getShape("Lampe");
+        ShapeDefinition lamp = library("Sources").getShape("Lamp");
         // The circle with its leads: the leads are not part of the contour, which is drawn as an ellipse
         assertTrue(lamp.isEllipse(lamp.getContour()));
         ShapeGeometry geometry = new ShapeGeometry(lamp, 40, 20, Map.of());
@@ -193,11 +282,11 @@ class ShapeDiagramTest
     {
         // A resistor with a link before and after it: the links must not cross
         FreeDiagramGraph graph = new FreeDiagramGraph();
-        ShapeNode resistor = shape("Composants passifs", "Résistance");
+        ShapeNode resistor = shape("Passive components", "Resistor");
         graph.addNode(resistor, new Point2D.Double(300, 200));
-        ShapeNode before = shape("Formes de base", "Rectangle");
+        ShapeNode before = shape("Basic shapes", "Rectangle");
         graph.addNode(before, new Point2D.Double(100, 180));
-        ShapeNode after = shape("Formes de base", "Rectangle");
+        ShapeNode after = shape("Basic shapes", "Rectangle");
         graph.addNode(after, new Point2D.Double(500, 180));
         // Both dropped on the middle of the resistor, on no pin; the outgoing one first
         GenericEdge outgoing = new GenericEdge();
@@ -213,7 +302,7 @@ class ShapeDiagramTest
         after.translate(-450, 0);
         assertPoint(360, 210, resistor.getConnectionPoint(outgoing));
         // A link dropped on a pin takes it, even if another pin faces its other end better
-        ShapeNode third = shape("Formes de base", "Rectangle");
+        ShapeNode third = shape("Basic shapes", "Rectangle");
         graph.addNode(third, new Point2D.Double(100, 400));
         GenericEdge dropped = new GenericEdge();
         assertTrue(graph.connect(dropped, resistor, new Point2D.Double(58, 10), third, new Point2D.Double(60, 30)));
@@ -224,7 +313,7 @@ class ShapeDiagramTest
     void shouldFindTheComponentAroundAPinLyingOnItsBorder()
     {
         FreeDiagramGraph graph = new FreeDiagramGraph();
-        ShapeNode resistor = shape("Composants passifs", "Résistance");
+        ShapeNode resistor = shape("Passive components", "Resistor");
         graph.addNode(resistor, new Point2D.Double(300, 200));
         // Right pin at (360, 210), on the right border: just outside the node, it is still the resistor
         assertEquals(2, resistor.getConnectionPins().size());
@@ -232,7 +321,7 @@ class ShapeDiagramTest
         assertSame(resistor, graph.findNodeUnderMarkers(new Point2D.Double(360, 210)));
         assertNull(graph.findNode(new Point2D.Double(380, 210)));
         // A shape without pin has none
-        assertTrue(shape("Formes de base", "Rectangle").getConnectionPins().isEmpty());
+        assertTrue(shape("Basic shapes", "Rectangle").getConnectionPins().isEmpty());
     }
 
     @Test
@@ -240,9 +329,9 @@ class ShapeDiagramTest
     {
         GraphFile graphFile = new GraphFile(FreeDiagramGraph.class);
         FreeDiagramGraph graph = (FreeDiagramGraph) graphFile.getGraph();
-        ShapeNode resistor = shape("Composants passifs", "Résistance");
+        ShapeNode resistor = shape("Passive components", "Resistor");
         graph.addNode(resistor, new Point2D.Double(300, 200));
-        ShapeNode other = shape("Formes de base", "Rectangle");
+        ShapeNode other = shape("Basic shapes", "Rectangle");
         graph.addNode(other, new Point2D.Double(100, 400));
         IEdge wire = GenericEdge.createToolPrototypes().get(0).clone();
         assertTrue(graph.connect(wire, other, new Point2D.Double(60, 30), resistor, new Point2D.Double(2, 10)));
@@ -283,9 +372,9 @@ class ShapeDiagramTest
     void shouldKeepTheEndsOfAPathOnThePins()
     {
         FreeDiagramGraph graph = new FreeDiagramGraph();
-        ShapeNode first = shape("Composants passifs", "Résistance");
+        ShapeNode first = shape("Passive components", "Resistor");
         graph.addNode(first, new Point2D.Double(100, 200));
-        ShapeNode second = shape("Composants passifs", "Résistance");
+        ShapeNode second = shape("Passive components", "Resistor");
         // Nearly aligned: the bent style would straighten the path by moving its start
         graph.addNode(second, new Point2D.Double(300, 204));
         com.horstmann.violet.product.diagram.abstracts.edge.SegmentedLineEdge wire = (com.horstmann.violet.product.diagram.abstracts.edge.SegmentedLineEdge) GenericEdge
@@ -310,9 +399,9 @@ class ShapeDiagramTest
     {
         GraphFile graphFile = new GraphFile(FreeDiagramGraph.class);
         FreeDiagramGraph graph = (FreeDiagramGraph) graphFile.getGraph();
-        ShapeNode first = shape("Composants passifs", "Résistance");
+        ShapeNode first = shape("Passive components", "Resistor");
         graph.addNode(first, new Point2D.Double(100, 200));
-        ShapeNode second = shape("Composants passifs", "Résistance");
+        ShapeNode second = shape("Passive components", "Resistor");
         graph.addNode(second, new Point2D.Double(300, 200));
         EditorPart editorPart = new EditorPart(graph);
         editorPart.setSize(1200, 900);
@@ -361,7 +450,7 @@ class ShapeDiagramTest
     void shouldShowThePinsOfTheComponentUnderTheMouse()
     {
         FreeDiagramGraph graph = new FreeDiagramGraph();
-        ShapeNode resistor = shape("Composants passifs", "Résistance");
+        ShapeNode resistor = shape("Passive components", "Resistor");
         graph.addNode(resistor, new Point2D.Double(300, 200));
         EditorPart editorPart = new EditorPart(graph);
         editorPart.setSize(1200, 900);
@@ -418,11 +507,11 @@ class ShapeDiagramTest
     @Test
     void shouldMoveASalientPointWithItsHandleWithinItsLimits()
     {
-        ShapeNode parallelogram = shape("Formes de base", "Parallélogramme");
+        ShapeNode parallelogram = shape("Basic shapes", "Parallelogram");
         Point2D handle = parallelogram.getHandles().get(0);
         parallelogram.moveHandle(0, new Point2D.Double(handle.getX() + 20, handle.getY()));
         assertTrue(parallelogram.getHandles().get(0).getX() > handle.getX());
-        // "poignée a: 0%..40%"
+        // "handle a: 0%..40%"
         parallelogram.moveHandle(0, new Point2D.Double(10000, handle.getY()));
         assertEquals("a=0.4", parallelogram.getHandlePositions());
     }
@@ -431,7 +520,7 @@ class ShapeDiagramTest
     void shouldTurnAroundItsCenterAndCatchTheMouseOnlyOnItself()
     {
         FreeDiagramGraph graph = new FreeDiagramGraph();
-        ShapeNode arrow = shape("Formes de base", "Flèche");
+        ShapeNode arrow = shape("Basic shapes", "Arrow");
         graph.addNode(arrow, new Point2D.Double(100, 100));
         Rectangle2D before = arrow.getBounds();
         arrow.setRotation(90.0);
@@ -449,11 +538,11 @@ class ShapeDiagramTest
     void shouldSaveAndReadItsShapes() throws Exception
     {
         ElectronicDiagramGraph graph = new ElectronicDiagramGraph();
-        ShapeNode timer = shape("Circuits intégrés", "NE555");
+        ShapeNode timer = shape("Integrated circuits", "NE555");
         timer.getText().setText("NE555");
         timer.setRotation(30.0);
         graph.addNode(timer, new Point2D.Double(200, 100));
-        ShapeNode parallelogram = shape("Formes de base", "Parallélogramme");
+        ShapeNode parallelogram = shape("Basic shapes", "Parallelogram");
         parallelogram.setHandlePositions("a=0.3");
         graph.addNode(parallelogram, new Point2D.Double(500, 100));
 
@@ -465,7 +554,7 @@ class ShapeDiagramTest
         assertEquals("NE555", timerAgain.getText().getPlainText().trim());
         assertEquals(30.0, timerAgain.getRotation());
         assertEquals(8, timerAgain.getShapeDefinition().getPins().size());
-        ShapeNode parallelogramAgain = shapes.stream().filter(s -> "Parallélogramme".equals(s.getShapeName())).findFirst().get();
+        ShapeNode parallelogramAgain = shapes.stream().filter(s -> "Parallelogram".equals(s.getShapeName())).findFirst().get();
         assertEquals("a=0.3", parallelogramAgain.getHandlePositions());
     }
 
@@ -474,9 +563,9 @@ class ShapeDiagramTest
     {
         GraphFile graphFile = new GraphFile(FreeDiagramGraph.class);
         FreeDiagramGraph graph = (FreeDiagramGraph) graphFile.getGraph();
-        ShapeNode window = shape("Fenêtres", "Fenêtre");
+        ShapeNode window = shape("Windows", "Window");
         graph.addNode(window, new Point2D.Double(100, 100));
-        ShapeNode button = shape("Contrôles", "Bouton");
+        ShapeNode button = shape("Controls", "Button");
         graph.addNode(button, new Point2D.Double(200, 300));
         assertTrue(window.isContaining());
         assertEquals(List.of(button), window.getContainedNodes());
@@ -521,9 +610,9 @@ class ShapeDiagramTest
     void shouldKeepTheLinkOnItsPinWhenTheShapeTurns()
     {
         FreeDiagramGraph graph = new FreeDiagramGraph();
-        ShapeNode timer = shape("Circuits intégrés", "NE555");
+        ShapeNode timer = shape("Integrated circuits", "NE555");
         graph.addNode(timer, new Point2D.Double(200, 200));
-        ShapeNode resistor = shape("Composants passifs", "Résistance");
+        ShapeNode resistor = shape("Passive components", "Resistor");
         graph.addNode(resistor, new Point2D.Double(600, 260));
         // Dropped on the OUT pin (left side of the timer), the 5th in reading order
         Point2D outPin = new Point2D.Double(200, 200 + 30);
@@ -547,12 +636,12 @@ class ShapeDiagramTest
     void shouldDrawTheShapesOfASchematicInTheColorOfTheLinksUntilAColorIsChosen()
     {
         // Every shape of the electrical and electronic libraries, and only them
-        for (String aName : List.of("Installation électrique", "Composants passifs", "Semi-conducteurs", "Circuits intégrés", "Sources"))
+        for (String aName : List.of("Electrical installation", "Passive components", "Semiconductors", "Integrated circuits", "Sources"))
         {
             assertTrue(library(aName).getShapes().stream().allMatch(ShapeDefinition::isLinkColored), aName);
         }
-        assertFalse(library("Serveurs et postes").getShapes().stream().anyMatch(ShapeDefinition::isLinkColored));
-        ShapeNode breaker = shape("Installation électrique", "Sectionneur");
+        assertFalse(library("Servers and devices").getShapes().stream().anyMatch(ShapeDefinition::isLinkColored));
+        ShapeNode breaker = shape("Electrical installation", "Disconnector");
         breaker.setLocation(new Point2D.Double(20, 20));
         assertTrue(drawnColors(breaker).contains(ColorChoice.DEFAULT_EDGE_COLOR.getRGB()));
         assertFalse(drawnColors(breaker).contains(ColorChoice.DEFAULT.getBorderColor().getRGB()));
@@ -561,7 +650,7 @@ class ShapeDiagramTest
         assertTrue(drawnColors(breaker).contains(Color.RED.getRGB()));
         assertFalse(drawnColors(breaker).contains(ColorChoice.DEFAULT_EDGE_COLOR.getRGB()));
         // The other shapes keep the default border color
-        ShapeNode server = shape("Serveurs et postes", "Serveur");
+        ShapeNode server = shape("Servers and devices", "Server");
         server.setLocation(new Point2D.Double(20, 20));
         assertTrue(drawnColors(server).contains(ColorChoice.DEFAULT.getBorderColor().getRGB()));
     }
@@ -694,6 +783,22 @@ class ShapeDiagramTest
     /**
      * @return the library of this name, among the library files of the plugins
      */
+    /**
+     * @return the name of the library in the language of the user interface; a category that isn't a library file (Datacenter)
+     *         as given
+     */
+    private String localizedLibraryName(String name)
+    {
+        for (ShapeLibrary aLibrary : ShapeLibraryFactory.load(RESOURCES))
+        {
+            if (aLibrary.getName().equals(name))
+            {
+                return aLibrary.getLocalizedName();
+            }
+        }
+        return name;
+    }
+
     private ShapeLibrary library(String name)
     {
         for (ShapeLibrary aLibrary : ShapeLibraryFactory.load(RESOURCES))
@@ -719,14 +824,14 @@ class ShapeDiagramTest
     }
 
     /** Every library file of the plugins and of the framework */
-    private static final URL[] RESOURCES = Stream.of("/shapes/base.shapes.txt", "/shapes/infrastructure/serveurs.shapes.txt",
-            "/shapes/infrastructure/reseau.shapes.txt", "/shapes/infrastructure/cloud.shapes.txt",
-            "/shapes/infrastructure/applicatif.shapes.txt", "/shapes/mockup/fenetres.shapes.txt", "/shapes/mockup/controles.shapes.txt",
-            "/shapes/flowchart/logigramme.shapes.txt", "/shapes/electrical/electrique.shapes.txt", "/shapes/electronic/passifs.shapes.txt",
-            "/shapes/electronic/semiconducteurs.shapes.txt", "/shapes/electronic/circuits.shapes.txt",
-            "/shapes/electronic/sources.shapes.txt", "/shapes/orgchart/organigramme.shapes.txt",
-            "/shapes/floorplan/murs.shapes.txt", "/shapes/floorplan/mobilier.shapes.txt",
-            "/shapes/floorplan/cuisine.shapes.txt").map(ShapeDiagramTest.class::getResource).toArray(URL[]::new);
+    private static final URL[] RESOURCES = Stream.of("/shapes/base.shapes.txt", "/shapes/infrastructure/servers.shapes.txt",
+            "/shapes/infrastructure/network.shapes.txt", "/shapes/infrastructure/cloud.shapes.txt",
+            "/shapes/infrastructure/applications.shapes.txt", "/shapes/mockup/windows.shapes.txt", "/shapes/mockup/controls.shapes.txt",
+            "/shapes/flowchart/flowchart.shapes.txt", "/shapes/electrical/electrical.shapes.txt", "/shapes/electronic/passives.shapes.txt",
+            "/shapes/electronic/semiconductors.shapes.txt", "/shapes/electronic/circuits.shapes.txt",
+            "/shapes/electronic/sources.shapes.txt", "/shapes/orgchart/orgchart.shapes.txt",
+            "/shapes/floorplan/walls.shapes.txt", "/shapes/floorplan/furniture.shapes.txt",
+            "/shapes/floorplan/kitchen.shapes.txt").map(ShapeDiagramTest.class::getResource).toArray(URL[]::new);
 
     private List<ShapeNode> shapes(IGraph graph)
     {

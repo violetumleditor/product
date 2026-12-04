@@ -1,104 +1,139 @@
-# Formes simples, chargées dans tout diagramme libre.
-# Sans * sur le dessin, un lien s'attache n'importe où sur le bord.
-# Un O dans un tracé fermé en fait une ellipse.
-bibliothèque: Formes de base
+# Simple shapes, loaded in every blank diagram. Without * in the
+# drawing, a link attaches anywhere on the border. An O inside a
+# closed line makes it an ellipse.
+library_en: Basic shapes
+library_fr: Formes de base
+library_de: Grundformen
 
 === Rectangle ===
-taille: 120 x 60
+name_en: Rectangle
+name_fr: Rectangle
+name_de: Rechteck
+size: 120 x 60
 +----------------+
 |                |
-| [    nom     ] |
+| [    name    ] |
 |                |
 +----------------+
 
-=== Rectangle arrondi ===
-taille: 120 x 60
+=== Rounded rectangle ===
+name_en: Rounded rectangle
+name_fr: Rectangle arrondi
+name_de: Abgerundetes Rechteck
+size: 120 x 60
 .----------------.
 |                |
-| [    nom     ] |
+| [    name    ] |
 |                |
 '----------------'
 
 === Ellipse ===
-taille: 120 x 70
+name_en: Ellipse
+name_fr: Ellipse
+name_de: Ellipse
+size: 120 x 70
     .--------.
   .'          '.
- (O [  nom   ]  )
+ (O [  name  ]  )
   '.          .'
     '--------'
 
-=== Cercle ===
-taille: 60 x 60
+=== Circle ===
+name_en: Circle
+name_fr: Cercle
+name_de: Kreis
+size: 60 x 60
   .----.
  /      \
-(O[nom ] )
+(O[name] )
  \      /
   '----'
 
-=== Losange ===
-taille: 100 x 70
+=== Diamond ===
+name_en: Diamond
+name_fr: Losange
+name_de: Raute
+size: 100 x 70
      +
     / \
    /   \
-  +[nom]+
+  +[   ]+
    \   /
     \ /
      +
 
 === Triangle ===
-taille: 80 x 70
+name_en: Triangle
+name_fr: Triangle
+name_de: Dreieck
+size: 80 x 70
     +
    / \
   /   \
- /[nom]\
+ /[   ]\
 +-------+
 
-=== Hexagone ===
-taille: 120 x 60
-poignée a: 0%..45%
+=== Hexagon ===
+name_en: Hexagon
+name_fr: Hexagone
+name_de: Sechseck
+size: 120 x 60
+handle a: 0%..45%
 ~ ...a.........a..
      +---------+
     /           \
-   + [  nom    ] +
+   + [  name   ] +
     \           /
      +---------+
 
-=== Parallélogramme ===
-taille: 120 x 60
-poignée a: 0%..40%
+=== Parallelogram ===
+name_en: Parallelogram
+name_fr: Parallélogramme
+name_de: Parallelogramm
+size: 120 x 60
+handle a: 0%..40%
 ~ ....a..........a....
       +--------------+
      /              /
-    / [   nom    ] /
+    / [   name   ] /
    /              /
   +--------------+
 
-=== Trapèze ===
-taille: 120 x 60
-poignée a: 0%..45%
+=== Trapezoid ===
+name_en: Trapezoid
+name_fr: Trapèze
+name_de: Trapez
+size: 120 x 60
+handle a: 0%..45%
 ~ ....a..........a....
       +----------+
      /            \
-    /  [  nom   ]  \
+    /  [  name  ]  \
    /                \
   +------------------+
 
-=== Flèche ===
-taille: 120 x 60
-poignée a: 30%..90%
-poignée b: 5%..45%
+=== Arrow ===
+name_en: Arrow
+name_fr: Flèche
+name_de: Pfeil
+size: 120 x 60
+handle a: 30%..90%
+handle b: 5%..45%
 ~ ..........a...
             +
             |\
 b +---------+ \
-  | [  nom   ] +
+  | [  name  ] +
 b +---------+ /
             |/
             +
 
-=== Cylindre ===
-taille: 60 x 80
-lissage: oui
+=== Cylinder ===
+name_en: Cylinder
+name_fr: Cylindre
+name_de: Zylinder
+size: 60 x 80
+smoothing: yes
   .-----------.
  /             \
 +               +
@@ -108,7 +143,7 @@ lissage: oui
 |               |
 |               |
 |               |
-|   [  nom  ]   |
+|   [  name ]   |
 |               |
 |               |
 |               |
@@ -117,23 +152,29 @@ lissage: oui
  \             /
   '-----------'
 
-=== Nuage ===
-taille: 120 x 70
-lissage: oui
+=== Cloud ===
+name_en: Cloud
+name_fr: Nuage
+name_de: Wolke
+size: 120 x 70
+smoothing: yes
             .----.
      .-----'      '-.
    .'                '---.
-  (   [     nom     ]     )
+  (   [     name    ]     )
    '.                   .'
      '-----------------'
 
-=== Bulle ===
-# La poignée a déplace la pointe.
-taille: 140 x 70
-poignée a: 8%..92%
+=== Speech bubble ===
+name_en: Speech bubble
+name_fr: Bulle
+name_de: Sprechblase
+# Handle a moves the tip.
+size: 140 x 70
+handle a: 8%..92%
 ~ ......a.........
   .--------------.
-  | [    nom   ] |
+  | [    name  ] |
   '---+   +------'
        \ /
         +
