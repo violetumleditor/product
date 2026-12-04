@@ -266,8 +266,8 @@ public class SelectByClickBehavior extends AbstractEditorPartBehavior
         }
         // Draw selection/resize handles (purple) and crop handles (teal)
     	for (ISelectable element : selectionHandler.getSelectedElements()) {
-    		if (element instanceof IResizableNode) {
-    			// Corner resize handles
+    		if (element instanceof IResizableNode && !((IResizableNode) element).getResizableDragPoints().isEmpty()) {
+    			// Corner resize handles (a node refusing them, a rack equipment, shows the selection squares instead)
     			IResizableNode resizable = (IResizableNode) element;
     			resizable.getResizableDragPoints().forEach((direction, rect) -> {
     				Point2D center = new Point2D.Double(rect.getCenterX(), rect.getCenterY());
