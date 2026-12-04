@@ -66,6 +66,32 @@ class LassoPerfBench
             this.editorPart.ensureVisible(new Rectangle2D.Double(0, 300, 10, 10));
         }
         paint();
+        javax.swing.RepaintManager.setCurrentManager(new javax.swing.RepaintManager()
+        {
+            @Override
+            public void addDirtyRegion(JComponent c, int x, int y, int w, int h)
+            {
+                if (c == diagram)
+                {
+                    Rectangle r = new Rectangle(x, y, w, h);
+                    dirty = dirty == null ? r : dirty.union(r);
+                }
+            }
+        });
+        {
+            com.horstmann.violet.product.diagram.abstracts.IGraph graph = this.editorPart.getGraph();
+            int total = graph.getAllEdges().size();
+            StringBuilder counts = new StringBuilder();
+            for (com.horstmann.violet.product.diagram.abstracts.node.INode aNode : graph.getAllNodes())
+            {
+                if (aNode instanceof com.horstmann.violet.product.diagram.bpmn.ProcessTaskNode)
+                {
+                    java.util.function.Predicate<Object> changing = graph.getChangingElements(java.util.List.of(aNode), java.util.List.of());
+                    counts.append(graph.getAllEdges().stream().filter(changing).count()).append(' ');
+                }
+            }
+            System.out.println("[perf] edges drawn again when one task moves, of " + total + ": " + counts);
+        }
         for (int round = 0; round < Integer.parseInt(System.getenv().getOrDefault("BENCH_ROUNDS", "4")); round++)
         {
             this.workspace.getSideBar().getGraphToolsBar().setSelectedTool(GraphTool.LASSO_TOOL);
@@ -79,9 +105,10 @@ class LassoPerfBench
             for (int i = 1; i <= steps; i++)
             {
                 long a = System.nanoTime();
+                this.dirty = null;
                 fire(MouseEvent.MOUSE_DRAGGED, new Point2D.Double(press.getX() + i * 15, press.getY() + i * 8));
                 long b = System.nanoTime();
-                paint();
+                paintDirty();
                 t[0] += b - a;
                 t[1] += System.nanoTime() - b;
             }
@@ -96,6 +123,7 @@ class LassoPerfBench
             Point2D nodeCenter = this.editorPart.toComponentPoint(new Point2D.Double(node.getLocationOnGraph().getX() + 10,
                     node.getLocationOnGraph().getY() + 10));
             long[] d = new long[2];
+            this.dirtyPixels = 0;
             long p0 = System.nanoTime();
             fire(MouseEvent.MOUSE_PRESSED, nodeCenter);
             paint();
@@ -107,15 +135,19 @@ class LassoPerfBench
             for (int i = 1; i <= steps; i++)
             {
                 long a = System.nanoTime();
+                this.dirty = null;
                 fire(MouseEvent.MOUSE_DRAGGED, new Point2D.Double(nodeCenter.getX() + i * 2, nodeCenter.getY() + i));
                 long b = System.nanoTime();
-                paint();
+                paintDirty();
                 d[0] += b - a;
                 d[1] += System.nanoTime() - b;
             }
             fire(MouseEvent.MOUSE_RELEASED, new Point2D.Double(nodeCenter.getX() + steps * 2, nodeCenter.getY() + steps));
             // back where it was
             this.workspace.getGraphFile();
+            Rectangle view = this.scrollPane.getViewport().getViewRect();
+            System.out.println(String.format(java.util.Locale.ROOT, "[perf] drag repainted %.0f %% of the view per step",
+                    100.0 * this.dirtyPixels / steps / ((double) view.width * view.height)));
             System.out.println(String.format(java.util.Locale.ROOT,
                     "[perf] lasso: event %.2f ms, paint %.2f ms per step (%d selected) | drag: event %.2f ms, paint %.2f ms", t[0] / 1e6 / steps,
                     t[1] / 1e6 / steps, selected, d[0] / 1e6 / steps, d[1] / 1e6 / steps));
@@ -155,10 +187,43 @@ class LassoPerfBench
         }
     }
 
+    private BufferedImage image;
+
+    private Rectangle dirty;
+
+    private long dirtyPixels;
+
+    /**
+     * Paints only what the editor asked to repaint, as Swing does
+     */
+    private void paintDirty()
+    {
+        if (this.dirty == null)
+        {
+            return;
+        }
+        Rectangle visible = this.scrollPane.getViewport().getViewRect();
+        Rectangle region = this.dirty.intersection(visible);
+        if (region.isEmpty())
+        {
+            return;
+        }
+        this.dirtyPixels += (long) region.width * region.height;
+        Graphics2D g2 = this.image.createGraphics();
+        g2.translate(-visible.x, -visible.y);
+        g2.setClip(region);
+        this.diagram.paint(g2);
+        g2.dispose();
+    }
+
     private BufferedImage paint()
     {
         Rectangle visible = this.scrollPane.getViewport().getViewRect();
-        BufferedImage image = new BufferedImage(visible.width, visible.height, BufferedImage.TYPE_INT_RGB);
+        if (this.image == null || this.image.getWidth() != visible.width || this.image.getHeight() != visible.height)
+        {
+            this.image = new BufferedImage(visible.width, visible.height, BufferedImage.TYPE_INT_RGB);
+        }
+        BufferedImage image = this.image;
         Graphics2D g2 = image.createGraphics();
         g2.setColor(Color.MAGENTA);
         g2.fillRect(0, 0, image.getWidth(), image.getHeight());

@@ -127,6 +127,41 @@ class DragLayerTest
         dragAndCompare(node, 7, 3, 8);
     }
 
+    /**
+     * In a BPMN diagram, only the edges near the dragged node are drawn again; dragged far beyond that reach, what may change is
+     * asked again and the rest drawn once again: each step must still look like a full paint
+     */
+    @Test
+    void shouldDrawEachStepOfAFarDragInALargeProcessDiagram()
+    {
+        createWorkspace(com.horstmann.violet.product.diagram.bpmn.ProcessDiagramGraph.class);
+        LayeredDrawingTest.fillLargeProcessDiagram(this.editorPart.getGraph(), 3);
+        layOut();
+        INode node = this.editorPart.getGraph().getAllNodes().stream()
+                .filter(n -> n instanceof com.horstmann.violet.product.diagram.bpmn.ProcessTaskNode).skip(2).findFirst().get();
+        dragAndCompare(node, 60, 25, 14);
+    }
+
+    /**
+     * A drag in a large BPMN diagram repaints only where the moving elements were and are, also once dragged beyond the reach of
+     * what the graph told (asked again then): each region painted alone over what the screen showed must look like a full paint
+     */
+    @Test
+    void shouldRepaintOnlyWhereTheMovingElementsAreInALargeProcessDiagram()
+    {
+        createWorkspace(com.horstmann.violet.product.diagram.bpmn.ProcessDiagramGraph.class);
+        LayeredDrawingTest.fillLargeProcessDiagram(this.editorPart.getGraph(), 3);
+        layOut();
+        INode node = this.editorPart.getGraph().getAllNodes().stream()
+                .filter(n -> n instanceof com.horstmann.violet.product.diagram.bpmn.ProcessTaskNode).skip(2).findFirst().get();
+        Point2D press = this.editorPart.toComponentPoint(new Point2D.Double(node.getLocationOnGraph().getX() + 15,
+                node.getLocationOnGraph().getY() + 8));
+        fire(MouseEvent.MOUSE_PRESSED, press);
+        assertRepaintedLikeAFullPaint("BPMN drag", 30, i -> fire(MouseEvent.MOUSE_DRAGGED, new Point2D.Double(press.getX() + i * 17,
+                press.getY() + i * 7)));
+        fire(MouseEvent.MOUSE_RELEASED, new Point2D.Double(press.getX() + 30 * 17, press.getY() + 30 * 7));
+    }
+
     @Test
     void shouldDrawEachStepOfALasso()
     {

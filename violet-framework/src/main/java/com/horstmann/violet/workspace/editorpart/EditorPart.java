@@ -56,6 +56,7 @@ import javax.swing.Timer;
 import com.horstmann.violet.framework.theme.ITheme;
 import com.horstmann.violet.framework.util.KeyModifierUtil;
 import com.horstmann.violet.framework.theme.ThemeManager;
+import com.horstmann.violet.product.diagram.abstracts.ChangingElements;
 import com.horstmann.violet.product.diagram.abstracts.GeometryCache;
 import com.horstmann.violet.product.diagram.abstracts.IColorable;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
@@ -382,7 +383,7 @@ public class EditorPart extends JPanel implements IEditorPart
             return getContentArea();
         }
         Rectangle2D bounds = null;
-        GeometryCache.begin();
+        GeometryCache.begin(getGeometrySnapshot()); // shared with the paint of this step: the same state of the graph
         try
         {
             for (INode aNode : this.graph.getAllNodes())
@@ -976,6 +977,51 @@ public class EditorPart extends JPanel implements IEditorPart
         return diagramGraphics;
     }
 
+    /**
+     * Repaints, after a step of a drag, only where the moving elements were drawn at the former step and are now, with the given
+     * places, when the graph told what may change within a reach ({@link ChangingElements}); else, at the first step, or when what
+     * may change has just been asked again, the whole view (user's report, 2026-12-04: a drag in a BPMN diagram painted the whole
+     * view at each step)
+     *
+     * @param otherPlaces what the behavior paints over the graph, at the former step and now, on the graph (null ones ignored)
+     */
+    public void repaintMovingElements(Rectangle2D... otherPlaces)
+    {
+        invalidate();
+        Predicate<Object> changing = getMovingElementsFilter();
+        List<Rectangle2D> region = changing instanceof ChangingElements ? getDrawnRegion(changing) : null;
+        Rectangle2D area = null;
+        if (region != null)
+        {
+            for (Rectangle2D aPlace : region)
+            {
+                area = area == null ? aPlace : area.createUnion(aPlace);
+            }
+        }
+        Rectangle2D former = changing == this.formerMovingChanging ? this.formerMovingArea : null;
+        this.formerMovingChanging = changing;
+        this.formerMovingArea = area;
+        if (area == null || former == null)
+        {
+            repaint();
+            return;
+        }
+        area = area.createUnion(former);
+        for (Rectangle2D aPlace : otherPlaces)
+        {
+            if (aPlace != null)
+            {
+                area = area.createUnion(new Rectangle2D.Double(aPlace.getX() * this.zoom, aPlace.getY() * this.zoom,
+                        aPlace.getWidth() * this.zoom, aPlace.getHeight() * this.zoom));
+            }
+        }
+        // Handles and buttons keep their size on the screen, whatever the zoom
+        int margin = SCREEN_MARGIN_OF_MOVING_ELEMENTS;
+        int x = (int) Math.floor(area.getX()) - this.origin.x - margin;
+        int y = (int) Math.floor(area.getY()) - this.origin.y - margin;
+        repaint(x, y, (int) Math.ceil(area.getWidth()) + 2 * margin + 1, (int) Math.ceil(area.getHeight()) + 2 * margin + 1);
+    }
+
     @Override
     public void startMoving(Collection<? extends INode> nodes, Collection<? extends IEdge> edges)
     {
@@ -1234,6 +1280,14 @@ public class EditorPart extends JPanel implements IEditorPart
         {
             return null;
         }
+        if (this.changingElements instanceof ChangingElements && !isStillValid((ChangingElements) this.changingElements))
+        {
+            // The moved nodes went beyond the reach of what the graph told: it is asked again, and what doesn't change any more
+            // is drawn once again, as at the start of a gesture
+            this.changingElements = null;
+            this.movingGesture++;
+            this.elementsBeforeGesture = null;
+        }
         if (this.changingElements == null)
         {
             if (this.movingNodes.isEmpty() && this.movingEdges.isEmpty())
@@ -1248,6 +1302,22 @@ public class EditorPart extends JPanel implements IEditorPart
             }
         }
         return this.changingElements == NOT_LAYERED ? null : this.changingElements;
+    }
+
+    /**
+     * @return true if what the graph told still holds for the graph as it is now (measured with the geometry of this state)
+     */
+    private boolean isStillValid(ChangingElements changing)
+    {
+        GeometryCache.begin(getGeometrySnapshot());
+        try
+        {
+            return changing.isValid();
+        }
+        finally
+        {
+            GeometryCache.end();
+        }
     }
 
     /**
@@ -1402,6 +1472,14 @@ public class EditorPart extends JPanel implements IEditorPart
     
     /** Where the top left corner of this component is on the diagram, in pixels (zoomed graph coordinates) */
     private Point origin = new Point();
+
+    /** What the graph told may change at the former step of a drag repainted by repaintMovingElements, and where it was drawn */
+    private Predicate<Object> formerMovingChanging;
+
+    private Rectangle2D formerMovingArea;
+
+    /** Room on the screen around the moving elements for their handles and buttons */
+    private static final int SCREEN_MARGIN_OF_MOVING_ELEMENTS = 48;
 
     private boolean isDrawingAreaInitialized;
 

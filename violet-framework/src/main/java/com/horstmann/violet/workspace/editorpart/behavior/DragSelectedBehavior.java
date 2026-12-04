@@ -20,6 +20,7 @@ import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.edge.ITransitionPoint;
 import com.horstmann.violet.product.diagram.abstracts.node.IContainingNode;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
+import com.horstmann.violet.workspace.editorpart.EditorPart;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
 import com.horstmann.violet.workspace.editorpart.IEditorPartSelectionHandler;
 import com.horstmann.violet.workspace.sidebar.graphtools.GraphTool;
@@ -261,6 +262,7 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
                     isYReached ? correctionY : null, isFree);
             result = null;
         }
+        INode formerParentOnDrop = this.newParentOnDrop;
         updateNewParentOnDrop(mousePoint);
         List<INode> topNodes = this.draggedNodes.stream().filter(n -> !this.draggedNodes.contains(n.getParent())).toList();
         if (result != null && topNodes.size() == 1) {
@@ -273,7 +275,14 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
             // The rest of the diagram is drawn once (layers), also when only the magnets shown change
             this.editorPart.startMoving(this.draggedNodes, Collections.<IEdge> emptyList());
         }
-        if (isAtLeastOneNodeMoved) {
+        if (isAtLeastOneNodeMoved && this.editorPart instanceof EditorPart) {
+            // Only where the moving elements were and are, with the magnets and the target of a drop
+            double zoom = this.editorPart.getZoomFactor();
+            ((EditorPart) this.editorPart).repaintMovingElements(formerResult != null ? formerResult.getDrawnBounds(zoom) : null,
+                    result != null ? result.getDrawnBounds(zoom) : null, getBoundsOnGraph(formerParentOnDrop),
+                    getBoundsOnGraph(this.newParentOnDrop));
+        }
+        else if (isAtLeastOneNodeMoved) {
             editorPart.getSwingComponent().invalidate();
             editorPart.getSwingComponent().repaint();
         }
@@ -281,6 +290,13 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
             // Nothing moved: only where the magnets were and are shown (each mouse move used to paint the whole view again)
             repaintMagnets(formerResult, result);
         }
+    }
+
+    /**
+     * @return the bounds of a node on the graph, null for none
+     */
+    private static Rectangle2D getBoundsOnGraph(INode node) {
+        return node != null ? BehaviorUtils.getBoundsOnGraph(node) : null;
     }
 
     /**

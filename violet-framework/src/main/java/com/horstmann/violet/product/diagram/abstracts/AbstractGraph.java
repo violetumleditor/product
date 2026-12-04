@@ -37,6 +37,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.IdentityHashMap;
 import java.util.function.Predicate;
@@ -379,45 +380,26 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
                 changing.add(aParent);
             }
         }
+        if (layeredDrawing == LayeredDrawing.ALL_EDGES)
+        {
+            // In one pass: the bounds of the edges are asked, and their routes then computed once
+            GeometryCache.begin();
+            try
+            {
+                return getChangingElementsAmongRoutedEdges(movingNodes, movingEdges, changing);
+            }
+            finally
+            {
+                GeometryCache.end();
+            }
+        }
         // Drawn upon the edges: they must stay upon the changing ones
         for (INode aNode : getAllNodes())
         {
-            if (aNode instanceof NoteNode || aNode instanceof FreeTextNode || aNode instanceof IStrokeNode)
+            if (isDrawnUponEdges(aNode))
             {
                 changing.add(aNode);
             }
-        }
-        if (layeredDrawing == LayeredDrawing.ALL_EDGES)
-        {
-            changing.addAll(this.edges);
-            // The nodes placed by their neighbors, and so on
-            boolean isGrowing = true;
-            while (isGrowing)
-            {
-                isGrowing = false;
-                for (IEdge anEdge : this.edges)
-                {
-                    INode start = anEdge.getStartNode();
-                    INode end = anEdge.getEndNode();
-                    if (changing.contains(start) && end != null && isPlacedByNeighbors(end) && changing.add(end))
-                    {
-                        isGrowing = true;
-                    }
-                    if (changing.contains(end) && start != null && isPlacedByNeighbors(start) && changing.add(start))
-                    {
-                        isGrowing = true;
-                    }
-                    if (isPlacedByNeighbors(start) && changing.contains(start) && end != null && changing.add(end))
-                    {
-                        isGrowing = true;
-                    }
-                    if (isPlacedByNeighbors(end) && changing.contains(end) && start != null && changing.add(start))
-                    {
-                        isGrowing = true;
-                    }
-                }
-            }
-            return changing::contains;
         }
         Set<INode> neighbors = Collections.newSetFromMap(new IdentityHashMap<INode, Boolean>());
         List<IEdge> changingEdges = new ArrayList<IEdge>();
@@ -442,6 +424,192 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
         }
         return changing::contains;
     }
+
+    /**
+     * What a gesture may change in a diagram whose edges are routed according to all the nodes ({@link LayeredDrawing#ALL_EDGES}),
+     * as long as the moved nodes stay near where they were (user's report, 2026-12-04: a drag in a BPMN diagram drew every edge
+     * again at each step). An automatic route only weighs the nodes lying in the box of its two nodes (its paths, one or two
+     * bends, never leave it); it is chosen together with the routes of the other edges of its nodes, and its ends are spread
+     * along their sides with theirs. So an edge may change only if an edge at most three edges away from it (two edges are
+     * neighbors when they share a node), itself included, touches a moved node, is moved, or has the box of its nodes in reach of
+     * the moved nodes. The answer is a {@link ChangingElements}, valid while the moved nodes stay in that reach: the editor asks it
+     * again once they leave it.
+     *
+     * @param changing the moved nodes with their descendants and ancestors, and the nodes drawn upon the edges; completed here
+     */
+    private Predicate<Object> getChangingElementsAmongRoutedEdges(Collection<INode> movingNodes, Collection<IEdge> movingEdges,
+            Set<Object> changing)
+    {
+        Set<INode> moved = Collections.newSetFromMap(new IdentityHashMap<INode, Boolean>());
+        for (INode aNode : movingNodes)
+        {
+            Set<Object> withDescendants = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+            addWithDescendants(aNode, withDescendants);
+            for (Object aDescendant : withDescendants)
+            {
+                moved.add((INode) aDescendant);
+            }
+            for (INode aParent = aNode.getParent(); aParent != null; aParent = aParent.getParent())
+            {
+                moved.add(aParent);
+            }
+        }
+        // The nodes placed by their neighbors, and so on (they change with them)
+        boolean isGrowing = true;
+        while (isGrowing)
+        {
+            isGrowing = false;
+            for (IEdge anEdge : this.edges)
+            {
+                INode start = anEdge.getStartNode();
+                INode end = anEdge.getEndNode();
+                if (start == null || end == null)
+                {
+                    continue;
+                }
+                boolean isStartChanging = moved.contains(start) || changing.contains(start);
+                boolean isEndChanging = moved.contains(end) || changing.contains(end);
+                if (isStartChanging && (isPlacedByNeighbors(end) || isPlacedByNeighbors(start)) && moved.add(end))
+                {
+                    isGrowing = true;
+                }
+                if (isEndChanging && (isPlacedByNeighbors(start) || isPlacedByNeighbors(end)) && moved.add(start))
+                {
+                    isGrowing = true;
+                }
+            }
+        }
+        changing.addAll(moved);
+        // Where the moved nodes may go before the answer has to be asked again
+        Rectangle2D reach = null;
+        for (INode aNode : moved)
+        {
+            Rectangle2D bounds = getBoundsOnGraph(aNode);
+            reach = reach == null ? bounds : reach.createUnion(bounds);
+        }
+        if (reach != null)
+        {
+            reach = new Rectangle2D.Double(reach.getX() - ChangingElements.REACH_MARGIN, reach.getY() - ChangingElements.REACH_MARGIN,
+                    reach.getWidth() + 2 * ChangingElements.REACH_MARGIN, reach.getHeight() + 2 * ChangingElements.REACH_MARGIN);
+        }
+        // The edges touching what changes, or whose route weighs what may lie in reach
+        Set<IEdge> movingEdgeSet = Collections.newSetFromMap(new IdentityHashMap<IEdge, Boolean>());
+        movingEdgeSet.addAll(movingEdges);
+        Set<IEdge> changingEdges = Collections.newSetFromMap(new IdentityHashMap<IEdge, Boolean>());
+        Map<INode, List<IEdge>> edgesOfNode = new IdentityHashMap<INode, List<IEdge>>();
+        for (IEdge anEdge : this.edges)
+        {
+            INode start = anEdge.getStartNode();
+            INode end = anEdge.getEndNode();
+            for (INode anEnd : new INode[] { start, end })
+            {
+                if (anEnd != null)
+                {
+                    edgesOfNode.computeIfAbsent(anEnd, n -> new ArrayList<IEdge>()).add(anEdge);
+                }
+            }
+            if (movingEdgeSet.contains(anEdge) || moved.contains(start) || moved.contains(end)
+                    || (reach != null && getRouteBox(anEdge).intersects(reach)))
+            {
+                changingEdges.add(anEdge);
+            }
+        }
+        // And those up to three edges away from them
+        Set<IEdge> frontier = new java.util.LinkedHashSet<IEdge>(changingEdges);
+        for (int hop = 0; hop < ROUTE_DEPENDENCY_HOPS && !frontier.isEmpty(); hop++)
+        {
+            Set<IEdge> next = new java.util.LinkedHashSet<IEdge>();
+            for (IEdge anEdge : frontier)
+            {
+                for (INode anEnd : new INode[] { anEdge.getStartNode(), anEdge.getEndNode() })
+                {
+                    for (IEdge aNeighbor : edgesOfNode.getOrDefault(anEnd, Collections.<IEdge> emptyList()))
+                    {
+                        if (changingEdges.add(aNeighbor))
+                        {
+                            next.add(aNeighbor);
+                        }
+                    }
+                }
+            }
+            frontier = next;
+        }
+        changing.addAll(changingEdges);
+        // The notes, free texts and markers are drawn upon the edges: those that the changing elements touch, or nearly, change
+        // too; the others stay drawn once as long as nothing that changes comes upon them (ChangingElements checks it)
+        List<Rectangle2D> changingAreas = new ArrayList<Rectangle2D>();
+        for (INode aNode : moved)
+        {
+            changingAreas.add(getBoundsOnGraph(aNode));
+        }
+        for (IEdge anEdge : changingEdges)
+        {
+            changingAreas.add(anEdge.getBounds());
+        }
+        List<Rectangle2D> staticOverlays = new ArrayList<Rectangle2D>();
+        for (INode aNode : getAllNodes())
+        {
+            if (!isDrawnUponEdges(aNode) || moved.contains(aNode))
+            {
+                continue;
+            }
+            Rectangle2D bounds = getBoundsOnGraph(aNode);
+            Rectangle2D near = new Rectangle2D.Double(bounds.getX() - OVERLAY_MARGIN, bounds.getY() - OVERLAY_MARGIN,
+                    bounds.getWidth() + 2 * OVERLAY_MARGIN, bounds.getHeight() + 2 * OVERLAY_MARGIN);
+            if (changingAreas.stream().anyMatch(near::intersects))
+            {
+                changing.add(aNode);
+            }
+            else
+            {
+                staticOverlays.add(bounds);
+            }
+        }
+        List<IEdge> watchedEdges = new ArrayList<IEdge>(changingEdges);
+        return new ChangingElements(changing, new ArrayList<INode>(moved), reach, watchedEdges, staticOverlays);
+    }
+
+    /**
+     * @return true for the nodes drawn upon the edges: notes, free texts, markers and lines
+     */
+    private static boolean isDrawnUponEdges(INode node)
+    {
+        return node instanceof NoteNode || node instanceof FreeTextNode || node instanceof IStrokeNode;
+    }
+
+    /** How near the changing elements a note, a free text or a marker must lie to be drawn again at each step, on the graph */
+    private static final double OVERLAY_MARGIN = 100;
+
+    /**
+     * @return the box of the nodes of an edge, their names drawn outside included: where its automatic paths lie
+     */
+    private static Rectangle2D getRouteBox(IEdge edge)
+    {
+        Rectangle2D box = null;
+        for (INode anEnd : new INode[] { edge.getStartNode(), edge.getEndNode() })
+        {
+            if (anEnd == null)
+            {
+                continue;
+            }
+            Rectangle2D bounds = getBoundsOnGraph(anEnd);
+            Rectangle2D outside = anEnd.getOutsideLabelBounds();
+            if (outside != null && !outside.isEmpty())
+            {
+                bounds.add(outside);
+            }
+            box = box == null ? bounds : box.createUnion(bounds);
+        }
+        if (box == null)
+        {
+            return new Rectangle2D.Double();
+        }
+        // A path may run along the border of the box: a node touching it counts
+        return new Rectangle2D.Double(box.getX() - 1, box.getY() - 1, box.getWidth() + 2, box.getHeight() + 2);
+    }
+
+    /** How far, in edges, the change of an edge's route may spread (routed together, then ends spread along the same side) */
+    private static final int ROUTE_DEPENDENCY_HOPS = 2;
 
     /**
      * @return true if one of the nodes, or of their descendants, is filled with its border color, or lies upon such a node

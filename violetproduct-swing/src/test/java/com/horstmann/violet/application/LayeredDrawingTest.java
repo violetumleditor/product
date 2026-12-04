@@ -72,6 +72,8 @@ class LayeredDrawingTest
         diagrams.add(Arguments.of("activity diagram with synchronization bars", createActivityDiagramWithBars()));
         diagrams.add(Arguments.of("BPMN diagram", createProcessDiagram()));
         diagrams.add(Arguments.of("database diagram", createDataDiagram()));
+        diagrams.add(Arguments.of("large activity diagram", RenderingOptimizationTest.createActivityDiagram(12)));
+        diagrams.add(Arguments.of("large BPMN diagram", createLargeProcessDiagram(6)));
         for (IGraph aGraph : new IGraph[] { new FreeDiagramGraph(), new InfrastructureDiagramGraph(), new MockupDiagramGraph(),
                 new FlowchartDiagramGraph(), new OrgChartDiagramGraph(), new FloorPlanDiagramGraph(), new ElectricalDiagramGraph(),
                 new ElectronicDiagramGraph() })
@@ -228,6 +230,116 @@ class LayeredDrawingTest
                     aLink[1].getLocationOnGraph()));
         }
         return graph;
+    }
+
+    /**
+     * Blocks side by side, each a task, a gateway splitting into two tasks above and below, joined by a task; the first blocks in
+     * a pool, a message to a task of a second pool below
+     */
+    static IGraph createLargeProcessDiagram(int blockCount)
+    {
+        return fillLargeProcessDiagram(new ProcessDiagramGraph(), blockCount);
+    }
+
+    static IGraph fillLargeProcessDiagram(IGraph graph, int blockCount)
+    {
+        com.horstmann.violet.product.diagram.bpmn.ProcessPoolNode pool = new com.horstmann.violet.product.diagram.bpmn.ProcessPoolNode();
+        pool.setPreferredSize(new Rectangle2D.Double(0, 0, 1400, 420));
+        assertTrue(graph.addNode(pool, new Point2D.Double(0, 0)));
+        com.horstmann.violet.product.diagram.bpmn.ProcessPoolNode other = new com.horstmann.violet.product.diagram.bpmn.ProcessPoolNode();
+        other.setPreferredSize(new Rectangle2D.Double(0, 0, 1400, 200));
+        assertTrue(graph.addNode(other, new Point2D.Double(0, 500)));
+        ProcessTaskNode receiver = addTask(graph, "Receive", 600, 560);
+        INode previous = null;
+        for (int k = 0; k < blockCount; k++)
+        {
+            double x = 60 + k * 560;
+            ProcessTaskNode first = addTask(graph, "Task " + k, x, 170);
+            ProcessGatewayNode gateway = new ProcessGatewayNode();
+            assertTrue(graph.addNode(gateway, new Point2D.Double(x + 160, 180)));
+            ProcessTaskNode up = addTask(graph, "Up " + k, x + 260, 60);
+            ProcessTaskNode down = addTask(graph, "Down " + k, x + 260, 290);
+            ProcessTaskNode join = addTask(graph, "Join " + k, x + 420, 170);
+            INode[][] links = previous == null
+                    ? new INode[][] { { first, gateway }, { gateway, up }, { gateway, down }, { up, join }, { down, join } }
+                    : new INode[][] { { previous, first }, { first, gateway }, { gateway, up }, { gateway, down }, { up, join }, { down, join } };
+            for (INode[] aLink : links)
+            {
+                assertTrue(graph.connect(new ProcessSequenceFlowEdge(), aLink[0], aLink[0].getLocationOnGraph(), aLink[1],
+                        aLink[1].getLocationOnGraph()));
+            }
+            if (k == 1)
+            {
+                assertTrue(graph.connect(new com.horstmann.violet.product.diagram.bpmn.ProcessMessageFlowEdge(), down,
+                        down.getLocationOnGraph(), receiver, receiver.getLocationOnGraph()));
+            }
+            previous = join;
+        }
+        return graph;
+    }
+
+    /**
+     * In a diagram whose edges are routed among all the nodes, what may change is told for the reach of the moved nodes: anywhere
+     * in it, the elements left out stay the same; and in a large diagram, the edges far away are left out
+     */
+    @ParameterizedTest(name = "{0}")
+    @org.junit.jupiter.params.provider.ValueSource(strings = { "large activity diagram", "large BPMN diagram",
+            "activity diagram with synchronization bars" })
+    void shouldLeaveTheOtherElementsUnchangedAnywhereInReach(String name)
+    {
+        IGraph graph = name.startsWith("large BPMN") ? createLargeProcessDiagram(6)
+                : name.startsWith("large activity") ? RenderingOptimizationTest.createActivityDiagram(12) : createActivityDiagramWithBars();
+        double far = com.horstmann.violet.product.diagram.abstracts.ChangingElements.REACH_MARGIN - 20;
+        List<INode> nodes = new ArrayList<INode>(graph.getAllNodes());
+        boolean isAnEdgeLeftOut = false;
+        for (int i = 0; i < nodes.size(); i += 3)
+        {
+            INode aNode = nodes.get(i);
+            Predicate<Object> changing = graph.getChangingElements(Collections.singletonList(aNode), Collections.<IEdge> emptyList());
+            assertTrue(changing instanceof com.horstmann.violet.product.diagram.abstracts.ChangingElements, name);
+            for (IEdge anEdge : graph.getAllEdges())
+            {
+                isAnEdgeLeftOut |= !changing.test(anEdge);
+            }
+            Point2D location = aNode.getLocation();
+            for (double[] aMove : new double[][] { { far, far / 3 }, { -far, -far / 2 }, { far / 2, -far }, { -far / 4, far } })
+            {
+                assertUnchangedWhile(name + ", " + aNode.getClass().getSimpleName() + " moved by " + aMove[0] + ", " + aMove[1], graph,
+                        changing, () ->
+                        {
+                            aNode.setLocation(new Point2D.Double(location.getX() + aMove[0], location.getY() + aMove[1]));
+                            assertTrue(((com.horstmann.violet.product.diagram.abstracts.ChangingElements) changing).isValid()
+                                    || !(aNode.getParent() == null), "still in reach");
+                        }, () -> aNode.setLocation(location));
+            }
+        }
+        if (!name.contains("bars"))
+        {
+            assertTrue(isAnEdgeLeftOut, name + ": every edge is drawn again at each step");
+        }
+    }
+
+    /**
+     * A node linked to nothing, moved onto the path of an edge, makes it take another route: that edge changes, though no edge
+     * links them
+     */
+    @org.junit.jupiter.api.Test
+    void shouldDrawAgainAnEdgeWhoseRouteAMovedNodeMayCross()
+    {
+        ProcessDiagramGraph graph = new ProcessDiagramGraph();
+        ProcessTaskNode a = addTask(graph, "A", 0, 0);
+        ProcessTaskNode b = addTask(graph, "B", 500, 300);
+        assertTrue(graph.connect(new ProcessSequenceFlowEdge(), a, a.getLocationOnGraph(), b, b.getLocationOnGraph()));
+        ProcessTaskNode alone = addTask(graph, "Alone", 300, 420);
+        Predicate<Object> changing = graph.getChangingElements(Collections.singletonList(alone), Collections.<IEdge> emptyList());
+        IEdge edge = graph.getAllEdges().iterator().next();
+        assertTrue(changing.test(edge), "the edge whose box is in reach");
+        for (double[] aPlace : new double[][] { { 150, 0 }, { 500, 120 }, { 250, 150 } })
+        {
+            assertUnchangedWhile("moved to " + aPlace[0] + ", " + aPlace[1], graph, changing,
+                    () -> alone.setLocation(new Point2D.Double(aPlace[0], aPlace[1])),
+                    () -> alone.setLocation(new Point2D.Double(300, 420)));
+        }
     }
 
     private static ProcessTaskNode addTask(IGraph graph, String name, double x, double y)
