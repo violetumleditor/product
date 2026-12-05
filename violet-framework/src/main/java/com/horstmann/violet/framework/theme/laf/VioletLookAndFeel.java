@@ -79,10 +79,31 @@ public abstract class VioletLookAndFeel extends BasicLookAndFeel
         return VioletRootPaneUI.isDecorated();
     }
 
+    private static javax.swing.PopupFactory formerPopupFactory;
+
+    /**
+     * Pop-ups always in windows of their own, as FlatLaf made them: lightweight pop-ups are panels of one layer of the window, and
+     * submenus folded back over their menu on a narrow screen (a phone) overlapped there so that a tap on a submenu item reached
+     * none, and closed the menus
+     */
+    private static class HeavyWeightPopupFactory extends javax.swing.PopupFactory
+    {
+        @Override
+        public javax.swing.Popup getPopup(java.awt.Component owner, java.awt.Component contents, int x, int y)
+        {
+            return getPopup(owner, contents, x, y, true);
+        }
+    }
+
     @Override
     public void initialize()
     {
         super.initialize();
+        if (!(javax.swing.PopupFactory.getSharedInstance() instanceof HeavyWeightPopupFactory))
+        {
+            formerPopupFactory = javax.swing.PopupFactory.getSharedInstance();
+            javax.swing.PopupFactory.setSharedInstance(new HeavyWeightPopupFactory());
+        }
         VioletStyle.installMnemonicHandler();
         if (VioletRootPaneUI.isDecorated())
         {
@@ -95,6 +116,11 @@ public abstract class VioletLookAndFeel extends BasicLookAndFeel
     public void uninitialize()
     {
         VioletStyle.uninstallMnemonicHandler();
+        if (formerPopupFactory != null && javax.swing.PopupFactory.getSharedInstance() instanceof HeavyWeightPopupFactory)
+        {
+            javax.swing.PopupFactory.setSharedInstance(formerPopupFactory);
+            formerPopupFactory = null;
+        }
         super.uninitialize();
     }
 
