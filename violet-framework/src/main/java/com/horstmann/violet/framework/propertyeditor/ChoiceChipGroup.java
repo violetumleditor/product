@@ -14,7 +14,7 @@ import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import javax.swing.UIManager;
 
-import com.formdev.flatlaf.FlatClientProperties;
+import com.horstmann.violet.framework.theme.laf.VioletStyle;
 import com.horstmann.violet.framework.propertyeditor.customeditor.ChoiceIcons;
 
 /**
@@ -72,7 +72,7 @@ public class ChoiceChipGroup extends JPanel
         {
             style.append("; selectedBackground: ").append(toHex(selectedBackground));
         }
-        chip.putClientProperty(FlatClientProperties.STYLE, style.toString());
+        chip.putClientProperty(VioletStyle.STYLE, style.toString());
     }
 
     /**

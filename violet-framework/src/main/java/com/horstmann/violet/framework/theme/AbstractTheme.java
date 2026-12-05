@@ -31,7 +31,7 @@ import javax.swing.UIDefaults;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
 
-import com.formdev.flatlaf.FlatLaf;
+import com.horstmann.violet.framework.theme.laf.VioletStyle;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjector;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
 import com.horstmann.violet.framework.userpreferences.UserPreferencesService;
@@ -90,7 +90,7 @@ public abstract class AbstractTheme implements ITheme
     }
 
     /**
-     * Colors the menu bar and the window title bar, which are merged by FlatLaf. Only FlatLaf reads these defaults, so the other
+     * Colors the menu bar and the window title bar, which are merged by the Violet look and feel. Only it reads these defaults, so the other
      * themes are not affected.
      *
      * @param menuBarColor as #RRGGBB
@@ -100,7 +100,7 @@ public abstract class AbstractTheme implements ITheme
      * @param menuSelectionColor background of the hovered menu items, as #RRGGBB
      * @param otherDefaults defaults specific to the theme
      */
-    protected void configureFlatLaf(String menuBarColor, String hoverColor, String pressedColor, String inactiveTitleColor,
+    protected void configureLaf(String menuBarColor, String hoverColor, String pressedColor, String inactiveTitleColor,
             String menuSelectionColor, Map<String, String> otherDefaults)
     {
         Map<String, String> defaults = new HashMap<String, String>();
@@ -126,7 +126,7 @@ public abstract class AbstractTheme implements ITheme
         defaults.put("TitlePane.buttonHoverBackground", hoverColor);
         defaults.put("TitlePane.buttonPressedBackground", pressedColor);
         defaults.putAll(otherDefaults);
-        FlatLaf.setGlobalExtraDefaults(defaults);
+        com.horstmann.violet.framework.theme.laf.VioletLookAndFeel.setExtraDefaults(defaults);
     }
 
     /**

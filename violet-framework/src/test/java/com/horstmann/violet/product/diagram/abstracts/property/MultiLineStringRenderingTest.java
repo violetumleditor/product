@@ -15,7 +15,7 @@ import javax.swing.UIManager;
 
 import org.junit.jupiter.api.Test;
 
-import com.formdev.flatlaf.FlatLightLaf;
+import com.horstmann.violet.framework.theme.laf.VioletLightLookAndFeel;
 import com.horstmann.violet.product.diagram.abstracts.property.text.HtmlTextParser;
 import com.horstmann.violet.product.diagram.abstracts.property.text.TextRun;
 import com.horstmann.violet.product.diagram.abstracts.property.text.TextStyle;
@@ -39,7 +39,7 @@ class MultiLineStringRenderingTest
     {
         Rectangle2D bounds = text("Hello world").getBounds();
         LookAndFeel previousLookAndFeel = UIManager.getLookAndFeel();
-        UIManager.setLookAndFeel(new FlatLightLaf());
+        UIManager.setLookAndFeel(new VioletLightLookAndFeel());
         try
         {
             assertEquals(bounds, text("Hello world").getBounds());

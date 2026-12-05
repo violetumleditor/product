@@ -29,7 +29,7 @@ import javax.swing.ButtonGroup;
 import javax.swing.JToggleButton;
 import javax.swing.UIManager;
 
-import com.formdev.flatlaf.FlatClientProperties;
+import com.horstmann.violet.framework.theme.laf.VioletStyle;
 
 /**
  * A row of small toggle buttons showing each value of a choice as an icon, so that the current value and the other ones are seen
@@ -67,8 +67,8 @@ public class ChoiceButtonGroup extends RoundedFieldPanel
      */
     public static void styleAsToolButton(AbstractButton button)
     {
-        button.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
-        button.putClientProperty(FlatClientProperties.STYLE,
+        button.putClientProperty(VioletStyle.BUTTON_TYPE, VioletStyle.BUTTON_TYPE_TOOLBAR_BUTTON);
+        button.putClientProperty(VioletStyle.STYLE,
                 "arc: 6; toolbar.margin: 2,3,2,3; toolbar.spacingInsets: 0,0,0,0; toolbar.selectedBackground: " + toHex(getSelectedBackground()));
     }
 

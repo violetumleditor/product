@@ -365,7 +365,7 @@ public class FullPageDialogSupport
     /** A page taller than this part of the window takes the whole window (a list, a form); shorter, it keeps its height */
     private static final double TALL_DIALOG_RATIO = 0.5;
 
-    /** Name given by BasicOptionPaneUI (and the look and feels extending it, FlatLaf included) to the area of the buttons */
+    /** Name given by BasicOptionPaneUI (and the look and feels extending it, Violet's included) to the area of the buttons */
     private static final String BUTTON_AREA_NAME = "OptionPane.buttonArea";
 
     private static final int SCROLL_UNIT = 16;

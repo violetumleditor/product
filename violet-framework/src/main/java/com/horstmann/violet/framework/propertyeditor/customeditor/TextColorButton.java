@@ -45,7 +45,7 @@ import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.UIManager;
 
-import com.formdev.flatlaf.FlatLaf;
+import com.horstmann.violet.framework.theme.laf.VioletStyle;
 import com.horstmann.violet.framework.theme.DarkDiagramGraphics2D;
 
 /**
@@ -139,7 +139,7 @@ class TextColorButton extends JButton
      */
     static Color toDisplayedColor(Color color)
     {
-        return FlatLaf.isLafDark() ? DarkDiagramGraphics2D.toDarkColor(color) : color;
+        return VioletStyle.isDark() ? DarkDiagramGraphics2D.toDarkColor(color) : color;
     }
 
     private void showPalette()

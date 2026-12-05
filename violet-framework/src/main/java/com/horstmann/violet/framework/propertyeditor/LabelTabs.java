@@ -33,8 +33,7 @@ import javax.swing.Icon;
 import javax.swing.JTabbedPane;
 import javax.swing.UIManager;
 
-import com.formdev.flatlaf.FlatClientProperties;
-import com.formdev.flatlaf.util.UIScale;
+import com.horstmann.violet.framework.theme.laf.VioletStyle;
 import com.horstmann.violet.framework.propertyeditor.customeditor.MultiLineStringEditor;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 
@@ -90,16 +89,16 @@ class LabelTabs extends JTabbedPane
      */
     int getTabRowHeight()
     {
-        return UIScale.scale(TAB_HEIGHT);
+        return VioletStyle.scale(TAB_HEIGHT);
     }
 
     @Override
     public void updateUI()
     {
         super.updateUI();
-        putClientProperty(FlatClientProperties.TABBED_PANE_SHOW_CONTENT_SEPARATOR, false);
-        putClientProperty(FlatClientProperties.TABBED_PANE_TAB_HEIGHT, TAB_HEIGHT);
-        putClientProperty(FlatClientProperties.TABBED_PANE_TAB_ICON_PLACEMENT, TRAILING);
+        putClientProperty(VioletStyle.TABBED_PANE_SHOW_CONTENT_SEPARATOR, false);
+        putClientProperty(VioletStyle.TABBED_PANE_TAB_HEIGHT, TAB_HEIGHT);
+        putClientProperty(VioletStyle.TABBED_PANE_TAB_ICON_PLACEMENT, TRAILING);
         setOpaque(false);
     }
 

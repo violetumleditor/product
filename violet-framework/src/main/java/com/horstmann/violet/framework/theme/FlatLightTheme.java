@@ -28,7 +28,7 @@ import java.util.Map;
 
 import javax.swing.LookAndFeel;
 
-import com.formdev.flatlaf.FlatLightLaf;
+import com.horstmann.violet.framework.theme.laf.VioletLightLookAndFeel;
 
 /**
  * Light theme of the application. Its colors are constants, as the application can switch to it from any other theme.
@@ -51,9 +51,9 @@ public class FlatLightTheme extends AbstractTheme
 	public ThemeInfo getThemeInfo() {
 		try {
 			// This cast is necessary as Class.forName returns Class<?>.
-			// FlatLightLaf.class.getName() ensures it's a LookAndFeel subclass.
+			// VioletLightLookAndFeel.class.getName() ensures it's a LookAndFeel subclass.
 			@SuppressWarnings("unchecked")
-			Class<? extends LookAndFeel> lnfClass = (Class<? extends LookAndFeel>) Class.forName(FlatLightLaf.class.getName());
+			Class<? extends LookAndFeel> lnfClass = (Class<? extends LookAndFeel>) Class.forName(VioletLightLookAndFeel.class.getName());
 			return new ThemeInfo("Flat Light", FlatLightTheme.class, lnfClass);
 		} catch (ClassNotFoundException e) {
 			throw new RuntimeException(e);
@@ -68,7 +68,7 @@ public class FlatLightTheme extends AbstractTheme
         // Text selections, focus borders and default buttons derive from it
         defaults.put("@accentColor", "#6C4EBE");
         defaults.put("CheckBoxMenuItem.icon.checkmarkColor", "#6C4EBE");
-        configureFlatLaf("#6C4EBE", "#7E62CC", "#5A3FA8", "#DDD6F3", "#6C4EBE", defaults);
+        configureLaf("#6C4EBE", "#7E62CC", "#5A3FA8", "#DDD6F3", "#6C4EBE", defaults);
     }
 
     public Color getBlackColor()

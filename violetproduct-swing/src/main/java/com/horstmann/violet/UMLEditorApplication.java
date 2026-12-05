@@ -90,6 +90,8 @@ public class UMLEditorApplication
         BeanFactory.getFactory().register(CheerpJInterfaceService.class, new CheerpJInterfaceService());
         // Before the main frame is injected: its menus (File > New) and side bars list the plugins
         BeanFactory.getFactory().getBean(PluginLoader.class).installPlugins();
+        // The look and feel first: it decides whether it draws the title bars of the windows created after it
+        BeanFactory.getFactory().getBean(com.horstmann.violet.framework.theme.ThemeManager.class);
         BeanInjector.getInjector().inject(this);
         
         if (this.launchingPreferences.isResetUserPreferences())
@@ -134,7 +136,12 @@ public class UMLEditorApplication
         this.versionChecker.checkJavaVersion();
         this.mainFrame.setSize(Toolkit.getDefaultToolkit().getScreenSize());
         this.mainFrame.setExtendedState(JFrame.MAXIMIZED_BOTH);
-        this.mainFrame.setUndecorated(this.launchingPreferences.isKioskMode());
+        if (this.launchingPreferences.isKioskMode())
+        {
+            // Neither the system's decorations nor those of the look and feel
+            this.mainFrame.setUndecorated(true);
+            this.mainFrame.getRootPane().setWindowDecorationStyle(javax.swing.JRootPane.NONE);
+        }
         SplashScreen.displayOverEditor(mainFrame, this.launchingPreferences.isKioskMode() ? 0 : 1000);
         List<IFile> fullList = new ArrayList<IFile>();
         List<IFile> lastSessionFiles = this.userPreferencesService.getOpenedFilesDuringLastSession();

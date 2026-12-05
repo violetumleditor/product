@@ -72,8 +72,7 @@ import javax.swing.text.html.CSS;
 import javax.swing.text.html.HTML;
 import javax.swing.text.html.HTMLDocument;
 
-import com.formdev.flatlaf.FlatClientProperties;
-import com.formdev.flatlaf.util.UIScale;
+import com.horstmann.violet.framework.theme.laf.VioletStyle;
 import com.horstmann.violet.framework.injection.resources.ResourceBundleInjector;
 import com.horstmann.violet.framework.injection.resources.annotation.ResourceBundleBean;
 import com.horstmann.violet.framework.propertyeditor.ChoiceButtonGroup;
@@ -382,14 +381,14 @@ public class MultiLineStringEditor extends PropertyEditorSupport {
                 { boldBtn, italicBtn, underlineBtn },
                 { leftAlignBtn, centerAlignBtn, rightAlignBtn, bulletBtn },
                 { fontButton, sizeButton, colorButton } };
-        int height = UIScale.scale(CONTROL_SIZE);
+        int height = VioletStyle.scale(CONTROL_SIZE);
         for (int i = 0; i < groups.length; i++) {
             if (i > 0) {
                 toolbar.add(new ToolbarSeparator());
             }
             for (AbstractButton button : groups[i]) {
                 ChoiceButtonGroup.styleAsToolButton(button);
-                button.putClientProperty(FlatClientProperties.STYLE, button.getClientProperty(FlatClientProperties.STYLE)
+                button.putClientProperty(VioletStyle.STYLE, button.getClientProperty(VioletStyle.STYLE)
                         + "; toolbar.margin: 0,4,0,4; minimumWidth: 0");
                 int width = button.getPreferredSize().width;
                 if (button == fontButton) {
@@ -400,7 +399,7 @@ public class MultiLineStringEditor extends PropertyEditorSupport {
                         width = Math.max(width, fontButton.getPreferredSize().width);
                     }
                     showFont(currentFont);
-                    width += UIScale.scale(2);
+                    width += VioletStyle.scale(2);
                 }
                 if (button == sizeButton) {
                     // Wide enough for every size, as the text follows the caret
@@ -412,7 +411,7 @@ public class MultiLineStringEditor extends PropertyEditorSupport {
                     sizeButton.setText(text);
                     // The text is measured in whole pixels but drawn with fractional widths on scaled screens: without some
                     // room, it would be cut to "..."
-                    width += UIScale.scale(4);
+                    width += VioletStyle.scale(4);
                 }
                 button.setPreferredSize(new Dimension(Math.max(width, height), height));
                 toolbar.add(button);
@@ -648,7 +647,7 @@ public class MultiLineStringEditor extends PropertyEditorSupport {
      */
     private static class ToolbarSeparator extends ToolbarWrapLayout.Separator {
         ToolbarSeparator() {
-            setPreferredSize(new Dimension(UIScale.scale(9), UIScale.scale(CONTROL_SIZE)));
+            setPreferredSize(new Dimension(VioletStyle.scale(9), VioletStyle.scale(CONTROL_SIZE)));
         }
 
         @Override

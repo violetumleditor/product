@@ -72,7 +72,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.JTextComponent;
 
-import com.formdev.flatlaf.FlatClientProperties;
+import com.horstmann.violet.framework.theme.laf.VioletStyle;
 import com.horstmann.violet.framework.dialog.FullPageDialogSupport;
 import com.horstmann.violet.framework.injection.resources.ResourceBundleConstant;
 import com.horstmann.violet.framework.propertyeditor.customeditor.AbstractDiagramLinkEditor;
@@ -366,7 +366,7 @@ public class CustomPropertyEditor implements ICustomPropertyEditor
                     {
                         ((JTextArea) field).setColumns(5);
                     }
-                    field.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, getShortTitle(member));
+                    field.putClientProperty(VioletStyle.PLACEHOLDER_TEXT, getShortTitle(member));
                     field.setToolTipText(member.title);
                     field.getAccessibleContext().setAccessibleName(member.title);
                 }

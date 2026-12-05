@@ -55,7 +55,7 @@ public class ResponsiveMenuBar extends JMenuBar
         {
             add(aMenu);
         }
-        // Embedded in the window title bar, FlatLaf extends the menu bar up to the window buttons only if it holds a glue
+        // Embedded in the window title bar, the look and feel extends the menu bar up to the window buttons only if it holds a glue
         add(getGlue());
         add(title);
         add(toolBar);

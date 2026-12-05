@@ -27,7 +27,7 @@ import java.awt.Graphics2D;
 import java.util.HashMap;
 import java.util.Map;
 
-import com.formdev.flatlaf.FlatDarkLaf;
+import com.horstmann.violet.framework.theme.laf.VioletDarkLookAndFeel;
 
 /**
  * Dark theme of the application : neutral surfaces with a slight violet tint, and the violet of the light theme as accent color.
@@ -50,7 +50,7 @@ public class DarkBlueTheme extends AbstractTheme
     @Override
     public ThemeInfo getThemeInfo()
     {
-        return new ThemeInfo("Flat Dark", DarkBlueTheme.class, FlatDarkLaf.class);
+        return new ThemeInfo("Flat Dark", DarkBlueTheme.class, VioletDarkLookAndFeel.class);
     }
 
     @Override
@@ -68,7 +68,7 @@ public class DarkBlueTheme extends AbstractTheme
         defaults.put("CheckBoxMenuItem.selectionForeground", "#FFFFFF");
         defaults.put("RadioButtonMenuItem.selectionForeground", "#FFFFFF");
         defaults.put("CheckBoxMenuItem.icon.checkmarkColor", "#B39DF5");
-        configureFlatLaf("#4B3699", "#5C46AD", "#3C2B7D", "#CFC6EE", "#6C4EBE", defaults);
+        configureLaf("#4B3699", "#5C46AD", "#3C2B7D", "#CFC6EE", "#6C4EBE", defaults);
     }
 
     @Override

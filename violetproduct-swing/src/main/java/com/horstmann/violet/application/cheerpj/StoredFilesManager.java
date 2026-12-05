@@ -58,7 +58,7 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.TableColumn;
 import javax.swing.table.TableColumnModel;
 
-import com.formdev.flatlaf.FlatLaf;
+import com.horstmann.violet.framework.theme.laf.VioletStyle;
 import com.horstmann.violet.application.gui.MainFrame;
 import com.horstmann.violet.application.menu.MenuFactory;
 import com.horstmann.violet.framework.dialog.DialogFactory;
@@ -994,7 +994,7 @@ class StoredFilesManager {
 				int pillHeight = metrics.getHeight() + 2;
 				int x = (getWidth() - pillWidth) / 2;
 				int y = (getHeight() - pillHeight) / 2;
-				boolean isDark = FlatLaf.isLafDark();
+				boolean isDark = VioletStyle.isDark();
 				g2.setColor(isDark ? DARK_BADGE_BACKGROUND : BADGE_BACKGROUND);
 				g2.fillRoundRect(x, y, pillWidth, pillHeight, pillHeight, pillHeight);
 				g2.setColor(isDark ? DARK_BADGE_FOREGROUND : BADGE_FOREGROUND);

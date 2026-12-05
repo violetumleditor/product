@@ -7,7 +7,7 @@ import java.awt.Rectangle;
 
 import javax.swing.JTextPane;
 
-import com.formdev.flatlaf.FlatLaf;
+import com.horstmann.violet.framework.theme.laf.VioletStyle;
 import com.horstmann.violet.framework.theme.DarkDiagramGraphics2D;
 
 /**
@@ -22,7 +22,7 @@ public class DiagramTextPane extends JTextPane {
     public DiagramTextPane() {
         setBackground(Color.WHITE);
         setCaretColor(Color.BLACK);
-        if (FlatLaf.isLafDark()) {
+        if (VioletStyle.isDark()) {
             setSelectionColor(DARK_THEME_SELECTION_COLOR);
             setSelectedTextColor(Color.BLACK);
         }
@@ -30,7 +30,7 @@ public class DiagramTextPane extends JTextPane {
 
     @Override
     protected void paintComponent(Graphics g) {
-        super.paintComponent(FlatLaf.isLafDark() ? new DarkDiagramGraphics2D((Graphics2D) g) : g);
+        super.paintComponent(VioletStyle.isDark() ? new DarkDiagramGraphics2D((Graphics2D) g) : g);
     }
 
     @Override

@@ -28,7 +28,7 @@ import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.extension.InvocationInterceptor;
 import org.junit.jupiter.api.extension.ReflectiveInvocationContext;
 
-import com.formdev.flatlaf.FlatDarkLaf;
+import com.horstmann.violet.framework.theme.laf.VioletDarkLookAndFeel;
 import com.horstmann.violet.framework.theme.DarkDiagramGraphics2D;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 import com.horstmann.violet.product.diagram.abstracts.property.text.DiagramFont;
@@ -314,7 +314,7 @@ class MultiLineStringEditorTest
     void textAreaFollowsTheDarkThemeWithoutChangingTheText() throws Exception
     {
         LookAndFeel previousLookAndFeel = UIManager.getLookAndFeel();
-        UIManager.setLookAndFeel(new FlatDarkLaf());
+        UIManager.setLookAndFeel(new VioletDarkLookAndFeel());
         try
         {
             MultiLineString text = plainText("HHHHHH");

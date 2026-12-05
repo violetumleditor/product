@@ -55,7 +55,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
 
-import com.formdev.flatlaf.FlatClientProperties;
+import com.horstmann.violet.framework.theme.laf.VioletStyle;
 import com.horstmann.violet.application.cheerpj.CheerpJInterfaceService;
 import com.horstmann.violet.application.help.AboutDialog;
 import com.horstmann.violet.application.menu.MenuBarToolBar;
@@ -171,8 +171,8 @@ public class MainFrame extends JFrame
         JLabel logo = Boolean.FALSE.equals(UIManager.get("TitlePane.showIcon")) ? createMenuBarLogo() : null;
         List<JMenu> menus = Arrays.asList(this.menuFactory.getFileMenu(this), this.menuFactory.getEditMenu(this),
                 this.menuFactory.getViewMenu(this), this.menuFactory.getDocumentMenu(this), this.menuFactory.getHelpMenu(this));
-        // This label replaces the title that FlatLaf draws in the window title bar, which can't be clicked
-        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_SHOW_TITLE, false);
+        // This label replaces the title that the look and feel draws in the window title bar, which can't be clicked
+        getRootPane().putClientProperty(VioletStyle.TITLE_BAR_SHOW_TITLE, false);
         JMenuBar menuBar = new ResponsiveMenuBar(logo, menus, getFrameTitleInMenuBarLabel(), getMenuBarToolBar());
         menuBar.setFont(this.themeManager.getTheme().getMenubarFont());
         setJMenuBar(menuBar);
@@ -335,7 +335,7 @@ public class MainFrame extends JFrame
             CheerpJInterfaceService.toggleFullScreen();
             return;
         }
-        // FlatLaf hides its title bar in full screen, the menu bar stays
+        // The look and feel hides its title bar in full screen, the menu bar stays
         GraphicsDevice device = getGraphicsConfiguration().getDevice();
         if (isFullScreen())
         {
