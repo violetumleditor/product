@@ -23,15 +23,14 @@ package com.horstmann.violet.framework.file.export;
 
 import com.horstmann.violet.framework.theme.DarkDiagramGraphics2D;
 import com.horstmann.violet.framework.util.ClipboardPipe;
-import com.horstmann.violet.framework.util.PDFGraphics2DStringWriter;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
-import org.freehep.graphicsbase.util.UserProperties;
-import org.freehep.graphicsio.pdf.PDFGraphics2D;
 
 import java.awt.*;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
+import java.io.IOException;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
 
 public class FileExportService
 {
@@ -121,21 +120,16 @@ public class FileExportService
     public static void exportToPdf(IGraph graph, OutputStream out)
     {
         Rectangle2D bounds = graph.getClipBounds();
-
-        UserProperties p = new UserProperties();
-        p.setProperty(PDFGraphics2D.PAGE_SIZE, PDFGraphics2D.CUSTOM_PAGE_SIZE);
-        p.setProperty(PDFGraphics2D.CUSTOM_PAGE_SIZE, new Dimension((int) bounds.getWidth(), (int) bounds.getHeight()));
-        p.setProperty(PDFGraphics2D.VERSION, PDFGraphics2D.VERSION6);
-        p.setProperty(PDFGraphics2D.FIT_TO_PAGE, "false");
-        p.setProperty(PDFGraphics2D.EMBED_FONTS, "true");
-
-        PDFGraphics2D g = new PDFGraphics2DStringWriter(out, bounds.getBounds().getSize());
-        g.setProperties(p);
-        g.startExport();
-
+        PdfGraphics2D g = new PdfGraphics2D(Math.max(1, bounds.getWidth()), Math.max(1, bounds.getHeight()));
         renderIGraphToGraphics2D(graph, g, 1);
-
-        g.endExport();
+        try
+        {
+            g.writePdf(out);
+        }
+        catch (IOException e)
+        {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private static Graphics2D renderIGraphToGraphics2D(IGraph graph, Graphics2D g2, double scale)

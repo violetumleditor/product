@@ -20,51 +20,9 @@
 			<scope>test</scope>
 		</dependency>
 		<dependency>
-			<groupId>net.java.dev.pgslookandfeel</groupId>
-			<artifactId>pgslookandfeel</artifactId>
-			<version>1.1.1</version>
-		</dependency>
-		<dependency>
 			<groupId>com.formdev</groupId>
 			<artifactId>flatlaf</artifactId>
 			<version>3.3</version>
-		</dependency>
-		<dependency>
-			<groupId>com.l2fprod.common</groupId>
-			<artifactId>l2fprod-common-tasks</artifactId>
-			<version>7.3</version>
-		</dependency>
-		<dependency>
-			<groupId>commons-vfs</groupId>
-			<artifactId>commons-vfs</artifactId>
-			<version>1.0</version>
-		</dependency>
-		<dependency>
-			<groupId>commons-codec</groupId>
-			<artifactId>commons-codec</artifactId>
-			<version>1.16.0</version>
-		</dependency>
-		<dependency>
-			<groupId>org.freehep</groupId>
-			<artifactId>freehep-graphicsio</artifactId>
-			<version>2.4</version>
-			<exclusions>
-				<exclusion>
-					<groupId>junit</groupId>
-					<artifactId>junit</artifactId>
-				</exclusion>
-			</exclusions>
-		</dependency>
-		<dependency>
-			<groupId>org.freehep</groupId>
-			<artifactId>freehep-graphicsio-pdf</artifactId>
-			<version>2.4</version>
-			<exclusions>
-				<exclusion>
-					<groupId>org.freehep</groupId>
-					<artifactId>freehep-graphicsio-tests</artifactId>
-				</exclusion>
-			</exclusions>
 		</dependency>
 	</dependencies>
 	<build>

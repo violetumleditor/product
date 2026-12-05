@@ -35,8 +35,6 @@ import com.formdev.flatlaf.FlatLaf;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjector;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
 import com.horstmann.violet.framework.userpreferences.UserPreferencesService;
-import com.l2fprod.common.swing.plaf.LookAndFeelAddons;
-import com.l2fprod.common.swing.plaf.windows.WindowsLookAndFeelAddons;
 
 /**
  * Abstract GUI theme with commons operations
@@ -143,11 +141,6 @@ public abstract class AbstractTheme implements ITheme
      */
     private void updateTaskPaneUI()
     {
-    	LookAndFeelAddons addons = new WindowsLookAndFeelAddons();
-    	if (LookAndFeelAddons.getAddon() == null) {
-    		LookAndFeelAddons.setAddon(addons);
-    	}
-
         UIDefaults defaults = UIManager.getDefaults();
         Map<String, Object> m = new HashMap<String, Object>();
         m.put("TaskPaneGroup.background", getSidebarElementBackgroundColor());

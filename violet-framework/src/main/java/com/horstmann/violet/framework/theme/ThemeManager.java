@@ -52,14 +52,10 @@ public class ThemeManager
     @PostConstruct
     public void initialize() {
         ITheme theme1 = new ClassicMetalTheme();
-        ITheme theme2 = new BlueAmbianceTheme();
-        ITheme theme3 = new DarkAmbianceTheme();
         ITheme theme4 = new DarkBlueTheme();
         ITheme theme5 = new FlatLightTheme();
         List<ITheme> themeList = new ArrayList<ITheme>();
         themeList.add(theme1);
-        themeList.add(theme2);
-        themeList.add(theme3);
         themeList.add(theme4);
         themeList.add(theme5);
         this.installedThemes = themeList;
@@ -152,6 +148,11 @@ public class ThemeManager
 
     private void switchToTheme(String themeClassName)
     {
+        // The former "Dark Ambiance" theme (removed with its look and feel library) gives way to the dark one
+        if (themeClassName.endsWith(".DarkAmbianceTheme"))
+        {
+            themeClassName = getThemeClassName(true);
+        }
         for (ITheme aTheme : this.installedThemes)
         {
             if (themeClassName.equals(aTheme.getClass().getName()))

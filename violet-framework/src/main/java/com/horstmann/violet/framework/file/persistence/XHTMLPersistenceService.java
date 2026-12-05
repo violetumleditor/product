@@ -9,11 +9,11 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.regex.Pattern;
 
 import javax.imageio.ImageIO;
 
-import org.apache.commons.codec.binary.Base64OutputStream;
 
 import com.horstmann.violet.framework.file.export.FileExportService;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
@@ -149,7 +149,7 @@ public class XHTMLPersistenceService implements IFilePersistenceService
     private String getInlineImage(BufferedImage image) throws IOException
     {
         ByteArrayOutputStream imageOutputStream = new ByteArrayOutputStream();
-        try (Base64OutputStream base64ImageOutputStream = new Base64OutputStream(imageOutputStream))
+        try (OutputStream base64ImageOutputStream = Base64.getMimeEncoder().wrap(imageOutputStream))
         {
             ImageIO.write(image, IMAGE_TYPE, base64ImageOutputStream);
         }

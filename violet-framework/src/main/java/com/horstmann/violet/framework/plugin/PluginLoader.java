@@ -5,17 +5,8 @@ import java.io.FileFilter;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLClassLoader;
-import java.util.ArrayList;
-import java.util.Enumeration;
-import java.util.List;
 import java.util.ServiceLoader;
-import java.util.jar.JarEntry;
-import java.util.jar.JarFile;
 
-import org.apache.commons.vfs.FileObject;
-import org.apache.commons.vfs.FileSystemManager;
-import org.apache.commons.vfs.VFS;
-import org.apache.commons.vfs.impl.VFSClassLoader;
 
 import com.horstmann.violet.framework.file.persistence.IFilePersistenceService;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
@@ -72,52 +63,6 @@ public class PluginLoader extends ClassLoader
         return new URLClassLoader(pluginJarUrls);
     }
 
-    @SuppressWarnings("unused")
-    private ClassLoader getJarInJarClassLoader()
-    {
-        try
-        {
-            FileSystemManager fsManager = VFS.getManager();
-            List<FileObject> innerJarFiles = new ArrayList<FileObject>();
-            String classPathContent = System.getProperty("java.class.path");
-            String[] classPathFiles = classPathContent.split(File.pathSeparator);
-            for (String aClassPathFile : classPathFiles)
-            {
-                File testingFile = new File(aClassPathFile);
-                if (!testingFile.exists())
-                {
-                    continue;
-                }
-                if (testingFile.isDirectory())
-                {
-                    continue;
-                }
-                if (testingFile.getName().toLowerCase().endsWith(".jar"))
-                {
-                    continue;
-                }
-                try (JarFile jarFile = new JarFile(testingFile))
-                {
-                    Enumeration<JarEntry> jarEntries = jarFile.entries();
-                    while (jarEntries.hasMoreElements())
-                    {
-                        JarEntry entry = jarEntries.nextElement();
-                        if (entry.isDirectory()) continue;
-                        if (!entry.getName().toLowerCase().endsWith(".jar")) continue;
-                        FileObject innetJarFile = fsManager.resolveFile("jar:" + entry.getName());
-                        innerJarFiles.add(innetJarFile);
-                    }
-                }
-            }
-            VFSClassLoader cl = new VFSClassLoader(innerJarFiles.toArray(new FileObject[innerJarFiles.size()]), fsManager);
-            return cl;
-        }
-        catch (Exception e1)
-        {
-            throw new RuntimeException(e1);
-        }
-    }
-    
     /** Registry where we register loaded plugins */
     @InjectedBean
     private PluginRegistry pluginRegistry;

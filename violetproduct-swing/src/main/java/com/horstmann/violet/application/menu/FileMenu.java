@@ -344,7 +344,7 @@ public class FileMenu extends JMenu
                         }
                         workspace.getGraphFile().exportToPdf(out);
                     }
-                    catch (IOException e1)
+                    catch (IOException | java.io.UncheckedIOException e1)
                     {
                         String message = MessageFormat.format(fileExportErrorMessage, e1.getMessage());
                         dialogFactory.showDialog(new JOptionPane(message, JOptionPane.ERROR_MESSAGE), fileExportError, true);
