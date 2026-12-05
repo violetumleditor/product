@@ -20,16 +20,6 @@
 			<scope>test</scope>
 		</dependency>
 		<dependency>
-			<groupId>antlr</groupId>
-			<artifactId>antlr</artifactId>
-			<version>2.7.5</version>
-		</dependency>
-		<dependency>
-			<groupId>jaxme</groupId>
-			<artifactId>jaxmejs</artifactId>
-			<version>0.5</version>
-		</dependency>
-		<dependency>
 			<groupId>net.java.dev.pgslookandfeel</groupId>
 			<artifactId>pgslookandfeel</artifactId>
 			<version>1.1.1</version>
@@ -58,11 +48,23 @@
 			<groupId>org.freehep</groupId>
 			<artifactId>freehep-graphicsio</artifactId>
 			<version>2.4</version>
+			<exclusions>
+				<exclusion>
+					<groupId>junit</groupId>
+					<artifactId>junit</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 		<dependency>
 			<groupId>org.freehep</groupId>
 			<artifactId>freehep-graphicsio-pdf</artifactId>
 			<version>2.4</version>
+			<exclusions>
+				<exclusion>
+					<groupId>org.freehep</groupId>
+					<artifactId>freehep-graphicsio-tests</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 	</dependencies>
 	<build>
