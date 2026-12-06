@@ -9,15 +9,20 @@ import static com.horstmann.violet.framework.theme.laf.VioletColors.tint;
 
 import java.awt.Color;
 import java.awt.Font;
+import java.awt.HeadlessException;
 import java.awt.Insets;
 import java.awt.Toolkit;
+import java.awt.event.InputEvent;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
 import javax.swing.BorderFactory;
+import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import javax.swing.UIDefaults;
+import javax.swing.text.DefaultEditorKit;
 import javax.swing.plaf.BorderUIResource;
 import javax.swing.plaf.ColorUIResource;
 import javax.swing.plaf.DimensionUIResource;
@@ -307,6 +312,7 @@ public abstract class VioletLookAndFeel extends BasicLookAndFeel
         table.put("TextPane.border", new VioletTextUI.MarginBorder());
         table.put("EditorPane.border", new VioletTextUI.MarginBorder());
         table.put("PasswordField.echoChar", '•');
+        putTextInputMaps(table);
 
         // ---------------------------------------------------------------- combo box and spinner
         put(table, "ComboBox.background", componentBg, "ComboBox.foreground", fg, "ComboBox.disabledBackground", bg,
@@ -507,6 +513,78 @@ public abstract class VioletLookAndFeel extends BasicLookAndFeel
                 }
             }
         }
+    }
+
+    /**
+     * The keys of the text components (select all, copy, paste, word and line moves, selection by Shift...), which
+     * BasicLookAndFeel leaves to its subclasses: without them Ctrl+A selected nothing in a text. The same bindings as
+     * Metal's, with the modifier of the menu shortcuts (Cmd on macOS, Ctrl elsewhere). Tab is left out: the rich texts
+     * use it to go to the next field.
+     */
+    private void putTextInputMaps(UIDefaults table)
+    {
+        String m = getMenuShortcutModifier();
+        String copy = DefaultEditorKit.copyAction;
+        String paste = DefaultEditorKit.pasteAction;
+        String cut = DefaultEditorKit.cutAction;
+        Object[] single = {
+                m + " C", copy, m + " V", paste, m + " X", cut, "COPY", copy, "PASTE", paste, "CUT", cut, "control INSERT", copy,
+                "shift INSERT", paste, "shift DELETE", cut,
+                m + " A", DefaultEditorKit.selectAllAction, m + " BACK_SLASH", "unselect",
+                "shift LEFT", DefaultEditorKit.selectionBackwardAction, "shift KP_LEFT", DefaultEditorKit.selectionBackwardAction,
+                "shift RIGHT", DefaultEditorKit.selectionForwardAction, "shift KP_RIGHT", DefaultEditorKit.selectionForwardAction,
+                "ctrl LEFT", DefaultEditorKit.previousWordAction, "ctrl KP_LEFT", DefaultEditorKit.previousWordAction,
+                "ctrl RIGHT", DefaultEditorKit.nextWordAction, "ctrl KP_RIGHT", DefaultEditorKit.nextWordAction,
+                "ctrl shift LEFT", DefaultEditorKit.selectionPreviousWordAction, "ctrl shift KP_LEFT",
+                DefaultEditorKit.selectionPreviousWordAction, "ctrl shift RIGHT", DefaultEditorKit.selectionNextWordAction,
+                "ctrl shift KP_RIGHT", DefaultEditorKit.selectionNextWordAction,
+                "HOME", DefaultEditorKit.beginLineAction, "END", DefaultEditorKit.endLineAction,
+                "shift HOME", DefaultEditorKit.selectionBeginLineAction, "shift END", DefaultEditorKit.selectionEndLineAction,
+                "BACK_SPACE", DefaultEditorKit.deletePrevCharAction, "shift BACK_SPACE", DefaultEditorKit.deletePrevCharAction,
+                "ctrl H", DefaultEditorKit.deletePrevCharAction, "DELETE", DefaultEditorKit.deleteNextCharAction,
+                "ctrl DELETE", DefaultEditorKit.deleteNextWordAction, "ctrl BACK_SPACE", DefaultEditorKit.deletePrevWordAction,
+                "RIGHT", DefaultEditorKit.forwardAction, "LEFT", DefaultEditorKit.backwardAction,
+                "KP_RIGHT", DefaultEditorKit.forwardAction, "KP_LEFT", DefaultEditorKit.backwardAction };
+        Object[] fieldOnly = { "ENTER", JTextField.notifyAction };
+        Object[] multiOnly = {
+                "UP", DefaultEditorKit.upAction, "KP_UP", DefaultEditorKit.upAction, "DOWN", DefaultEditorKit.downAction,
+                "KP_DOWN", DefaultEditorKit.downAction, "PAGE_UP", DefaultEditorKit.pageUpAction,
+                "PAGE_DOWN", DefaultEditorKit.pageDownAction, "shift PAGE_UP", "selection-page-up",
+                "shift PAGE_DOWN", "selection-page-down", "ctrl shift PAGE_UP", "selection-page-left",
+                "ctrl shift PAGE_DOWN", "selection-page-right", "shift UP", DefaultEditorKit.selectionUpAction,
+                "shift KP_UP", DefaultEditorKit.selectionUpAction, "shift DOWN", DefaultEditorKit.selectionDownAction,
+                "shift KP_DOWN", DefaultEditorKit.selectionDownAction, "ctrl HOME", DefaultEditorKit.beginAction,
+                "ctrl END", DefaultEditorKit.endAction, "ctrl shift HOME", DefaultEditorKit.selectionBeginAction,
+                "ctrl shift END", DefaultEditorKit.selectionEndAction, "ENTER", DefaultEditorKit.insertBreakAction };
+        Object fieldMap = new UIDefaults.LazyInputMap(concat(single, fieldOnly));
+        Object multilineMap = new UIDefaults.LazyInputMap(concat(single, multiOnly));
+        table.put("TextField.focusInputMap", fieldMap);
+        table.put("PasswordField.focusInputMap", fieldMap);
+        table.put("TextArea.focusInputMap", multilineMap);
+        table.put("TextPane.focusInputMap", multilineMap);
+        table.put("EditorPane.focusInputMap", multilineMap);
+    }
+
+    /**
+     * @return "meta" when the menu shortcuts use Cmd (macOS), else "ctrl" (also without a screen)
+     */
+    private String getMenuShortcutModifier()
+    {
+        try
+        {
+            return Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx() == InputEvent.META_DOWN_MASK ? "meta" : "ctrl";
+        }
+        catch (HeadlessException e)
+        {
+            return "ctrl";
+        }
+    }
+
+    private Object[] concat(Object[] first, Object[] second)
+    {
+        Object[] all = Arrays.copyOf(first, first.length + second.length);
+        System.arraycopy(second, 0, all, first.length, second.length);
+        return all;
     }
 
     /**
