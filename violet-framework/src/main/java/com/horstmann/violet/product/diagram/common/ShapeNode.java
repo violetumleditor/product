@@ -26,6 +26,7 @@ import com.horstmann.violet.framework.shape.ShapeDefinition;
 import com.horstmann.violet.framework.shape.ShapeGeometry;
 import com.horstmann.violet.framework.shape.ShapeLibrary;
 import com.horstmann.violet.product.diagram.abstracts.Direction;
+import com.horstmann.violet.product.diagram.abstracts.IMovableLabelElement;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.edge.ITransitionPoint;
 import com.horstmann.violet.product.diagram.abstracts.edge.SegmentedLineEdge;
@@ -48,14 +49,19 @@ import com.horstmann.violet.framework.util.LineThickness;
  * It can be resized, its salient points moved by handles ({@link IHandleNode}), turned around its center like a free text
  * ({@link IRotatableNode}); a shape lying in background ("background: yes", a window) carries the nodes it surrounds
  * ({@link IContainingNode}). Links attach to its pins, else anywhere on its contour; a link keeps the pin it was attached to.
- * Its text zones are the properties {@code text} (the main one, typed on the node) to {@code text4}.
+ * Its text zones are the properties {@code text} (the main one, typed on the node) to {@code text4}; each can be dragged
+ * ({@link IMovableLabelElement}: offset from its automatic place, {@code textOffset} to {@code text4Offset}), at once when it
+ * lies outside the shape, once the shape is selected when it lies upon it.
  * </p>
  */
 public class ShapeNode extends RectangularNode implements IRotatableNode, IResizableNode, IHandleNode, IContainingNode,
-        IDynamicPropertyBean
+        IDynamicPropertyBean, IMovableLabelElement
 {
     /** Most text zones a shape may have */
     public static final int MAX_ZONES = 4;
+
+    /** The properties of the texts of the zones, which are also their names for {@link IMovableLabelElement} */
+    private static final String[] ZONE_PROPERTIES = { "text", "text2", "text3", "text4" };
 
     public ShapeNode()
     {
@@ -250,13 +256,11 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
         List<Rectangle2D> zones = aGeometry.getZones();
         for (int i = 0; i < zones.size() && i < MAX_ZONES; i++)
         {
-            ShapeDefinition.Zone zone = aShape.getZones().get(i);
-            if (zone.isOutside())
-            {
-                drawOutsideText(g2, getZoneText(i), aGeometry, i, toGraph);
-                continue;
-            }
-            drawText(g2, getZoneText(i), zones.get(i), toGraph, aShape.isUprightText());
+            TextPlacement placement = getTextPlacement(i, aGeometry, toGraph);
+            AffineTransform oldTransform = g2.getTransform();
+            g2.transform(placement.toGraph());
+            getZoneText(i).draw(g2, placement.area());
+            g2.setTransform(oldTransform);
         }
         List<Rectangle2D> labelAreas = aGeometry.getLabels();
         List<MultiLineString> labels = getLabelTexts(aShape);
@@ -293,16 +297,57 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     }
 
     /**
-     * Draws a text of a zone lying outside the drawing (a name below an icon): at the size of the text, just outside the node
+     * Where the text of a zone is drawn: an area, and how it goes to the graph
+     *
+     * @param area the area given to the text
+     * @param toGraph from the coordinates of the area to the graph
      */
-    private void drawOutsideText(Graphics2D g2, MultiLineString text, ShapeGeometry aGeometry, int index, AffineTransform toGraph)
+    private record TextPlacement(Rectangle2D area, AffineTransform toGraph)
     {
-        if (aGeometry.getShape().isUprightText())
+    }
+
+    /**
+     * @return where the text of a zone is drawn, moved by its offset if the user dragged it
+     */
+    private TextPlacement getTextPlacement(int index, ShapeGeometry aGeometry, AffineTransform toGraph)
+    {
+        TextPlacement placement = getUnmovedTextPlacement(index, aGeometry, toGraph);
+        Point2D offset = getZoneOffset(index);
+        if (offset == null)
         {
-            text.draw(g2, getUprightOutsideArea(text, aGeometry, index, toGraph));
-            return;
+            return placement;
         }
-        drawText(g2, text, getOutsideArea(text, aGeometry, index), toGraph, false);
+        AffineTransform moved = AffineTransform.getTranslateInstance(offset.getX(), offset.getY());
+        moved.concatenate(placement.toGraph());
+        return new TextPlacement(placement.area(), moved);
+    }
+
+    /**
+     * @return where the text of a zone is drawn at its automatic place: in its zone, or at the size of the text just outside the
+     *         node for a zone lying outside the drawing (a name below an icon); turned with the node but never upside down, or
+     *         upright where the turned area lies for the shapes whose texts stay upright
+     */
+    private TextPlacement getUnmovedTextPlacement(int index, ShapeGeometry aGeometry, AffineTransform toGraph)
+    {
+        ShapeDefinition aShape = aGeometry.getShape();
+        ShapeDefinition.Zone zone = aShape.getZones().get(index);
+        MultiLineString text = getZoneText(index);
+        if (zone.isOutside() && aShape.isUprightText())
+        {
+            return new TextPlacement(getUprightOutsideArea(text, aGeometry, index, toGraph), new AffineTransform());
+        }
+        Rectangle2D area = zone.isOutside() ? getOutsideArea(text, aGeometry, index) : aGeometry.getZones().get(index);
+        if (aShape.isUprightText())
+        {
+            return new TextPlacement(toGraph.createTransformedShape(area).getBounds2D(), new AffineTransform());
+        }
+        AffineTransform transform = new AffineTransform(toGraph);
+        double degrees = getRotationDegrees();
+        if (degrees > 90 && degrees <= 270)
+        {
+            transform.rotate(Math.PI, area.getCenterX(), area.getCenterY());
+        }
+        return new TextPlacement(area, transform);
     }
 
     /**
@@ -387,7 +432,8 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     }
 
     /**
-     * The texts of the zones lying outside the drawing (a name below an icon) belong to the node for the mouse
+     * The texts of the zones lying outside the drawing (a name below an icon), and those the user moved, belong to the node for
+     * the mouse
      */
     @Override
     public Rectangle2D getOutsideLabelBounds()
@@ -398,18 +444,18 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
             return null;
         }
         List<ShapeDefinition.Zone> zones = aGeometry.getShape().getZones();
-        AffineTransform toGraph = null;
         Rectangle2D result = null;
         for (int i = 0; i < zones.size() && i < MAX_ZONES; i++)
         {
-            if (!zones.get(i).isOutside() || getZoneText(i).isBlank())
+            if (!zones.get(i).isOutside() && getZoneOffset(i) == null)
             {
                 continue;
             }
-            MultiLineString text = getZoneText(i);
-            toGraph = toGraph == null ? getToGraph() : toGraph;
-            Rectangle2D area = aGeometry.getShape().isUprightText() ? getUprightOutsideArea(text, aGeometry, i, toGraph)
-                    : toGraph.createTransformedShape(getOutsideArea(text, aGeometry, i)).getBounds2D();
+            Rectangle2D area = getLabelBounds(ZONE_PROPERTIES[i]);
+            if (area == null)
+            {
+                continue;
+            }
             if (result == null)
             {
                 result = area;
@@ -420,6 +466,208 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
             }
         }
         return result;
+    }
+
+    // ---------- Movable texts ----------
+
+    /**
+     * The text of a zone under the point, the smallest if several are; named after its property ({@code text} to {@code text4})
+     */
+    @Override
+    public String findLabel(Point2D aPoint)
+    {
+        ShapeDefinition aShape = getShapeDefinition();
+        if (aShape == null)
+        {
+            return null;
+        }
+        String found = null;
+        double foundArea = Double.MAX_VALUE;
+        for (int i = 0; i < aShape.getZones().size() && i < MAX_ZONES; i++)
+        {
+            Rectangle2D bounds = getLabelBounds(ZONE_PROPERTIES[i]);
+            if (bounds != null && bounds.contains(aPoint) && bounds.getWidth() * bounds.getHeight() < foundArea)
+            {
+                found = ZONE_PROPERTIES[i];
+                foundArea = bounds.getWidth() * bounds.getHeight();
+            }
+        }
+        return found;
+    }
+
+    /**
+     * A text lying upon the shape is dragged once the shape is selected (a first drag there moves the shape); one lying outside,
+     * at once, as the texts of the links
+     */
+    @Override
+    public boolean isLabelMovedOnlyOnceSelected(String labelName)
+    {
+        Rectangle2D bounds = getLabelBounds(labelName);
+        return bounds != null && getShape().intersects(bounds);
+    }
+
+    /**
+     * The box of the lines of the text, on the graph
+     */
+    @Override
+    public Rectangle2D getDefaultLabelBounds(String labelName)
+    {
+        int index = getZoneIndex(labelName);
+        ShapeGeometry aGeometry = getGeometry();
+        if (index < 0 || aGeometry == null || index >= aGeometry.getShape().getZones().size())
+        {
+            return null;
+        }
+        MultiLineString text = getZoneText(index);
+        if (text.isBlank())
+        {
+            return null;
+        }
+        TextPlacement placement = getUnmovedTextPlacement(index, aGeometry, getToGraph());
+        return placement.toGraph().createTransformedShape(getLinesArea(text, placement.area())).getBounds2D();
+    }
+
+    /**
+     * @return where the lines of a text are drawn in its area, aligned as {@link MultiLineString#draw} does
+     */
+    private Rectangle2D getLinesArea(MultiLineString text, Rectangle2D area)
+    {
+        Rectangle2D lines = text.getBounds();
+        double margin = (text.getBoundsWithMargins().getWidth() - lines.getWidth()) / 2;
+        margin = Math.min(margin, Math.max(0, (area.getWidth() - lines.getWidth()) / 2));
+        double x;
+        switch (text.getJustification())
+        {
+        case MultiLineString.Justification.LEFT:
+            x = area.getX() + margin;
+            break;
+        case MultiLineString.Justification.RIGHT:
+            x = area.getMaxX() - margin - lines.getWidth();
+            break;
+        default:
+            x = area.getCenterX() - lines.getWidth() / 2;
+            break;
+        }
+        double y = area.getY() + Math.round((area.getHeight() - lines.getHeight()) / 2);
+        return new Rectangle2D.Double(x, y, lines.getWidth(), lines.getHeight());
+    }
+
+    @Override
+    public Rectangle2D getLabelBounds(String labelName)
+    {
+        Rectangle2D bounds = getDefaultLabelBounds(labelName);
+        Point2D offset = getLabelOffset(labelName);
+        if (bounds == null || offset == null)
+        {
+            return bounds;
+        }
+        return new Rectangle2D.Double(bounds.getX() + offset.getX(), bounds.getY() + offset.getY(), bounds.getWidth(),
+                bounds.getHeight());
+    }
+
+    /**
+     * The center of its zone for a text drawn upon the shape, the center of the shape for one drawn outside
+     */
+    @Override
+    public Point2D getLabelAnchor(String labelName)
+    {
+        int index = getZoneIndex(labelName);
+        ShapeGeometry aGeometry = getGeometry();
+        AffineTransform toGraph = getToGraph();
+        if (index >= 0 && aGeometry != null && index < aGeometry.getZones().size()
+                && !aGeometry.getShape().getZones().get(index).isOutside())
+        {
+            Rectangle2D zone = aGeometry.getZones().get(index);
+            return toGraph.transform(new Point2D.Double(zone.getCenterX(), zone.getCenterY()), null);
+        }
+        return toGraph.transform(new Point2D.Double(getUnrotatedWidth() / 2, getUnrotatedHeight() / 2), null);
+    }
+
+    @Override
+    public Point2D.Double getLabelOffset(String labelName)
+    {
+        int index = getZoneIndex(labelName);
+        return index < 0 ? null : getZoneOffset(index);
+    }
+
+    @Override
+    public void setLabelOffset(String labelName, Point2D.Double offset)
+    {
+        switch (getZoneIndex(labelName))
+        {
+        case 0:
+            setTextOffset(offset);
+            break;
+        case 1:
+            setText2Offset(offset);
+            break;
+        case 2:
+            setText3Offset(offset);
+            break;
+        case 3:
+            setText4Offset(offset);
+            break;
+        default:
+            break;
+        }
+    }
+
+    /**
+     * @return the offset on the graph of the text of a zone from its automatic place, or null if it is there
+     */
+    private Point2D.Double getZoneOffset(int index)
+    {
+        switch (index)
+        {
+        case 0:
+            return getTextOffset();
+        case 1:
+            return getText2Offset();
+        case 2:
+            return getText3Offset();
+        default:
+            return getText4Offset();
+        }
+    }
+
+    public Point2D.Double getTextOffset()
+    {
+        return this.textOffset;
+    }
+
+    public void setTextOffset(Point2D.Double newValue)
+    {
+        this.textOffset = newValue;
+    }
+
+    public Point2D.Double getText2Offset()
+    {
+        return this.text2Offset;
+    }
+
+    public void setText2Offset(Point2D.Double newValue)
+    {
+        this.text2Offset = newValue;
+    }
+
+    public Point2D.Double getText3Offset()
+    {
+        return this.text3Offset;
+    }
+
+    public void setText3Offset(Point2D.Double newValue)
+    {
+        this.text3Offset = newValue;
+    }
+
+    public Point2D.Double getText4Offset()
+    {
+        return this.text4Offset;
+    }
+
+    public void setText4Offset(Point2D.Double newValue)
+    {
+        this.text4Offset = newValue;
     }
 
     /**
@@ -1218,6 +1466,10 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
         cloned.text2 = this.text2 == null ? null : this.text2.clone();
         cloned.text3 = this.text3 == null ? null : this.text3.clone();
         cloned.text4 = this.text4 == null ? null : this.text4.clone();
+        cloned.textOffset = copy(this.textOffset);
+        cloned.text2Offset = copy(this.text2Offset);
+        cloned.text3Offset = copy(this.text3Offset);
+        cloned.text4Offset = copy(this.text4Offset);
         // The shape read is shared (it never changes), its geometry isn't
         cloned.geometry = null;
         cloned.labelTexts = null;
@@ -1259,6 +1511,11 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
         getText().setText(toolName.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"));
     }
 
+    private Point2D.Double copy(Point2D.Double point)
+    {
+        return point == null ? null : new Point2D.Double(point.getX(), point.getY());
+    }
+
     private void setPreferredSizeUnturned(Rectangle2D size)
     {
         super.setPreferredSize(size);
@@ -1280,6 +1537,12 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     private MultiLineString text2;
     private MultiLineString text3;
     private MultiLineString text4;
+
+    /** Offsets on the graph of the texts the user moved from their automatic place; null where they are there (not written) */
+    private Point2D.Double textOffset;
+    private Point2D.Double text2Offset;
+    private Point2D.Double text3Offset;
+    private Point2D.Double text4Offset;
 
     private transient String parsedDefinition;
     private transient ShapeDefinition parsedShape;

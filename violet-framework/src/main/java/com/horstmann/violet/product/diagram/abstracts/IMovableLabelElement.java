@@ -63,4 +63,14 @@ public interface IMovableLabelElement
     {
         return false;
     }
+
+    /**
+     * @param labelName the name of a text of this element
+     * @return true if this text is dragged only once its element is selected (see {@link #isLabelMovedOnlyOnceSelected()}), for
+     *         an element some texts of which lie upon it and others outside it (the zones of a shape)
+     */
+    default boolean isLabelMovedOnlyOnceSelected(String labelName)
+    {
+        return isLabelMovedOnlyOnceSelected();
+    }
 }

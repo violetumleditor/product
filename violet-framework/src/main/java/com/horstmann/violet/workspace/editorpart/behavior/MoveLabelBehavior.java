@@ -28,8 +28,8 @@ import com.horstmann.violet.workspace.sidebar.graphtools.GraphTool;
 import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
 
 /**
- * A text of an edge (start, middle or end, or the one of a state transition), or the text a node draws outside (a BPMN event or
- * gateway), can be dragged anywhere with the selection tool. The element keeps its offset from the automatic place of the text,
+ * A text of an edge (start, middle or end, or the one of a state transition), the text a node draws outside (a BPMN event or
+ * gateway), or a text zone of a shape (at once outside it, once it is selected upon it), can be dragged anywhere with the selection tool. The element keeps its offset from the automatic place of the text,
  * which follows the element: the text follows when the nodes move. Its top left corner goes on the
  * grid; released near its automatic place, it goes back there (no offset). One drag is one undoable property edit.
  * <p>
@@ -208,12 +208,17 @@ public class MoveLabelBehavior extends AbstractEditorPartBehavior
         {
             found = getGraph().findNode(point);
         }
-        if (!(found instanceof IMovableLabelElement) || ((IMovableLabelElement) found).findLabel(point) == null)
+        if (!(found instanceof IMovableLabelElement))
         {
             return null;
         }
         IMovableLabelElement element = (IMovableLabelElement) found;
-        if (element.isLabelMovedOnlyOnceSelected() && !this.selectionBeforePress.contains(found))
+        String labelName = element.findLabel(point);
+        if (labelName == null)
+        {
+            return null;
+        }
+        if (element.isLabelMovedOnlyOnceSelected(labelName) && !this.selectionBeforePress.contains(found))
         {
             // A first drag moves the element
             return null;

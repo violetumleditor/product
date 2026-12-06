@@ -921,6 +921,16 @@ public class EditTextInPlaceBehavior extends AbstractEditorPartBehavior
             {
                 return IMovableLabelNode.NAME;
             }
+            if (this.element instanceof INode && this.element instanceof IMovableLabelElement)
+            {
+                // A text of a node named after its property (a zone of a shape), tied to its element once moved
+                String name = this.property.getName();
+                IMovableLabelElement movable = (IMovableLabelElement) this.element;
+                if (movable.getLabelOffset(name) != null && movable.getDefaultLabelBounds(name) != null)
+                {
+                    return name;
+                }
+            }
             return null;
         }
 
