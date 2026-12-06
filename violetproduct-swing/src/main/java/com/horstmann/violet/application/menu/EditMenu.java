@@ -170,6 +170,23 @@ public class EditMenu extends JMenu
         });
         this.add(paste);
 
+        duplicate.addActionListener(new ActionListener()
+        {
+            public void actionPerformed(ActionEvent event)
+            {
+                if (isThereAnyWorkspaceDisplayed()) {
+                    IEditorPart activeEditorPart = getActiveEditorPart();
+                    IEditorPartBehaviorManager behaviorManager = activeEditorPart.getBehaviorManager();
+                    List<CutCopyPasteBehavior> found = behaviorManager.getBehaviors(CutCopyPasteBehavior.class);
+                    if (found.size() != 1) {
+                        return;
+                    }
+                    found.get(0).duplicate();
+                }
+            }
+        });
+        this.add(duplicate);
+
         delete.addActionListener(new ActionListener()
         {
             public void actionPerformed(ActionEvent event)
@@ -268,6 +285,9 @@ public class EditMenu extends JMenu
 
     @ResourceBundleBean(key = "edit.paste")
     private JMenuItem paste;
+
+    @ResourceBundleBean(key = "edit.duplicate")
+    private JMenuItem duplicate;
 
     @ResourceBundleBean(key = "edit.delete")
     private JMenuItem delete;

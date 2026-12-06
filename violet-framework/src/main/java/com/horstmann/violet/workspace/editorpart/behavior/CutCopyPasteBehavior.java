@@ -94,6 +94,37 @@ public class CutCopyPasteBehavior extends AbstractEditorPartBehavior
      */
     public void copy()
     {
+        pushContentToSystemClipboard(writeSelection());
+    }
+
+    /**
+     * Duplicates the selected graph elements: a copy then a paste beside them, leaving the system clipboard as it was
+     */
+    public void duplicate()
+    {
+        if (editorPart.getSelectionHandler().getSelectedElements().isEmpty())
+        {
+            return;
+        }
+        try
+        {
+            pasteNodesAndEdges(editorPart.getGraph(), writeSelection());
+            editorPart.getSwingComponent().invalidate();
+            editorPart.getSwingComponent().repaint();
+        }
+        catch (IOException e)
+        {
+            // Nothing to do
+        }
+    }
+
+    /**
+     * Writes the selected graph elements as a graph of their own and places the next paste beside them
+     *
+     * @return the XML content of this graph
+     */
+    private String writeSelection()
+    {
         IGraph graph = editorPart.getGraph();
         Class<? extends IGraph> graphClass = graph.getClass();
         IGraphFile newGraphFile = new GraphFile(graphClass);
@@ -140,15 +171,13 @@ public class CutCopyPasteBehavior extends AbstractEditorPartBehavior
         }
         ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
         persistenceService.write(newGraph, byteArrayOutputStream);
-        byteArrayOutputStream.toString();
         String xmlContent = byteArrayOutputStream.toString();
-        pushContentToSystemClipboard(xmlContent);
         if (!newGraph.getAllNodes().isEmpty())
         {
             Rectangle2D copiedBounds = newGraph.getClipBounds();
             this.pasteLocation = getNextLocation(new Point2D.Double(copiedBounds.getX(), copiedBounds.getY()));
         }
-        
+        return xmlContent;
     }
 
     /**

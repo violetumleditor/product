@@ -1,12 +1,17 @@
 package com.horstmann.violet.application;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.datatransfer.Clipboard;
+import java.awt.datatransfer.DataFlavor;
+import java.awt.datatransfer.StringSelection;
 import java.awt.geom.Point2D;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +31,7 @@ import com.horstmann.violet.framework.theme.ThemeManager;
 import com.horstmann.violet.framework.userpreferences.DefaultUserPreferencesDao;
 import com.horstmann.violet.framework.userpreferences.IUserPreferencesDao;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
+import com.horstmann.violet.product.diagram.abstracts.ISelectable;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.classes.ClassDiagramGraph;
 import com.horstmann.violet.product.diagram.classes.nodes.ClassNode;
@@ -35,6 +41,7 @@ import com.horstmann.violet.workspace.editorpart.IEditorPart;
 import com.horstmann.violet.workspace.editorpart.behavior.CutCopyPasteBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.GroupBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.SendToBackBehavior;
+import com.horstmann.violet.workspace.editorpart.behavior.UndoRedoCompoundBehavior;
 
 /**
  * The file is marked to be saved by the changes recorded in the history of the undo, whatever behavior made them, and only by
@@ -107,6 +114,37 @@ class SaveRequiredTest
 
         assertEquals(3, this.graph.getAllNodes().size());
         assertTrue(this.graphFile.isSaveRequired());
+    }
+
+    @Test
+    void shouldDuplicateTheSelectionBesideItWithoutTouchingTheClipboard()
+    {
+        Clipboard clipboard = new Clipboard("test");
+        clipboard.setContents(new StringSelection("kept"), null);
+        CutCopyPasteBehavior clipboardBehavior = new CutCopyPasteBehavior((EditorPart) this.editorPart)
+        {
+            @Override
+            protected Clipboard getClipboard()
+            {
+                return clipboard;
+            }
+        };
+        select(this.first);
+
+        clipboardBehavior.duplicate();
+
+        assertEquals(3, this.graph.getAllNodes().size());
+        assertTrue(this.graphFile.isSaveRequired());
+        List<ISelectable> selected = this.editorPart.getSelectionHandler().getSelectedElements();
+        assertEquals(1, selected.size());
+        INode copy = (INode) selected.get(0);
+        assertNotSame(this.first, copy);
+        assertTrue(copy.getLocationOnGraph().getX() > this.first.getLocationOnGraph().getX(), "beside the original");
+        assertEquals("kept", assertDoesNotThrow(() -> clipboard.getData(DataFlavor.stringFlavor)));
+
+        this.editorPart.getBehaviorManager().getBehaviors(UndoRedoCompoundBehavior.class).get(0).undo();
+
+        assertEquals(2, this.graph.getAllNodes().size());
     }
 
     @Test
