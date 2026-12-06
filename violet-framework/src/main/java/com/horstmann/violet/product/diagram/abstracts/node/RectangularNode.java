@@ -236,21 +236,25 @@ public abstract class RectangularNode extends AbstractNode
 
         Direction d = e.getDirection(this);
         Direction nearestCardinalDirection = d.getNearestCardinalDirection();
+        Point2D location = getLocation();
+        Point2D locationOnGraph = getLocationOnGraph();
+        double shiftX = locationOnGraph.getX() - location.getX();
+        double shiftY = locationOnGraph.getY() - location.getY();
         if (Direction.NORTH.equals(nearestCardinalDirection)) {
-            x = b.getCenterX() + getOffsetOnSide(b.getWidth(), position, size);
+            x = b.getCenterX() + getOffsetOnSide(b.getCenterX() + shiftX, b.getWidth(), position, size);
             y = b.getMaxY();
         }
         if (Direction.SOUTH.equals(nearestCardinalDirection)) {
-            x = b.getCenterX() + getOffsetOnSide(b.getWidth(), position, size);
+            x = b.getCenterX() + getOffsetOnSide(b.getCenterX() + shiftX, b.getWidth(), position, size);
             y = b.getMinY();
         }
         if (Direction.EAST.equals(nearestCardinalDirection)) {
             x = b.getMinX();
-            y = b.getCenterY() + getOffsetOnSide(b.getHeight(), position, size);
+            y = b.getCenterY() + getOffsetOnSide(b.getCenterY() + shiftY, b.getHeight(), position, size);
         }
         if (Direction.WEST.equals(nearestCardinalDirection)) {
             x = b.getMaxX();
-            y = b.getCenterY() + getOffsetOnSide(b.getHeight(), position, size);
+            y = b.getCenterY() + getOffsetOnSide(b.getCenterY() + shiftY, b.getHeight(), position, size);
         }
         Point2D rawPoint = new Point2D.Double(x, y);
 
@@ -282,20 +286,22 @@ public abstract class RectangularNode extends AbstractNode
     
     
     /**
-     * Edges sharing a side are spread evenly along it. Their distance to the middle of the side, which is on the grid, is put on
-     * the grid too, so that a link to a node aligned on the grid can be straight. The even spread is kept when the side is too
-     * short for that, i.e. when two points would meet or one would leave the side.
+     * Edges sharing a side are spread evenly along it, each point then put on the grid of the graph (whether the middle of the
+     * side is on it or not), so that links between nodes aligned on the grid can be straight. The even spread is kept when the
+     * side is too short for that, i.e. when two points would meet or one would leave the side.
      *
+     * @param middleOnGraph the coordinate of the middle of the side on the graph, along the side
      * @param sideLength the width or height of the side
      * @param position the rank of the edge on the side
      * @param size the number of edges on the side
      * @return the distance from the middle of the side to the connection point (positive towards the side's maximum)
      */
-    private double getOffsetOnSide(double sideLength, int position, int size)
+    private double getOffsetOnSide(double middleOnGraph, double sideLength, int position, int size)
     {
-        double snapped = getSnappedOffsetOnSide(sideLength, position, size);
-        boolean meetsPrevious = position > 0 && snapped == getSnappedOffsetOnSide(sideLength, position - 1, size);
-        boolean meetsNext = position < size - 1 && snapped == getSnappedOffsetOnSide(sideLength, position + 1, size);
+        double snapped = getSnappedOffsetOnSide(middleOnGraph, sideLength, position, size);
+        boolean meetsPrevious = position > 0 && snapped == getSnappedOffsetOnSide(middleOnGraph, sideLength, position - 1, size);
+        boolean meetsNext = position < size - 1
+                && snapped == getSnappedOffsetOnSide(middleOnGraph, sideLength, position + 1, size);
         if (meetsPrevious || meetsNext || Math.abs(snapped) >= sideLength / 2)
         {
             return getEvenOffsetOnSide(sideLength, position, size);
@@ -303,7 +309,7 @@ public abstract class RectangularNode extends AbstractNode
         return snapped;
     }
 
-    private double getSnappedOffsetOnSide(double sideLength, int position, int size)
+    private double getSnappedOffsetOnSide(double middleOnGraph, double sideLength, int position, int size)
     {
         double offset = getEvenOffsetOnSide(sideLength, position, size);
         IGraph graph = getGraph();
@@ -311,7 +317,7 @@ public abstract class RectangularNode extends AbstractNode
         {
             return offset;
         }
-        return graph.getGridSticker().snap(new Point2D.Double(offset, 0)).getX();
+        return graph.getGridSticker().snap(new Point2D.Double(middleOnGraph + offset, 0)).getX() - middleOnGraph;
     }
 
     private double getEvenOffsetOnSide(double sideLength, int position, int size)
