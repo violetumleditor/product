@@ -12,7 +12,8 @@ import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.abstracts.node.RectangularNode;
 
 /**
- * Keeps apart the ends of the edges that share a side of a node, so that two edges are never mixed up. The paths adapted by the
+ * Keeps apart the ends of the edges that share a side of a node, so that two edges are never mixed up, unless the user dropped an
+ * end upon another one ({@link SegmentedLineEdge#isSharedEnd}): both then share that attachment point. The paths adapted by the
  * user are placed first, the oldest edge first, each end sliding along its side to the closest free place; the automatic ends then
  * keep off them (see RectangularNode), except on the nodes where automatic ends have a fixed place (diamond, ellipse...), that the
  * adapted paths keep off. The places are computed each time from the paths as the user left them, which don't depend on other edges, so
@@ -58,6 +59,22 @@ public class EndSeparator
     public boolean isFree(double place, List<Double> occupied)
     {
         return isFree(place, occupied, GAP);
+    }
+
+    /**
+     * @return true if the place is exactly one of the given ones: an end the user dropped upon another one
+     *         ({@link SegmentedLineEdge#isSharedEnd}) shares its attachment point, which nothing separates
+     */
+    public boolean isShared(double place, List<Double> occupied)
+    {
+        for (double aPlace : occupied)
+        {
+            if (Math.abs(aPlace - place) < TOLERANCE)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -194,7 +211,7 @@ public class EndSeparator
                     Point2D locationOnGraph = node.getLocationOnGraph();
                     boolean isVerticalSide = Direction.EAST.equals(side) || Direction.WEST.equals(side);
                     ends.add(new End(node, side, isVerticalSide ? point.getY() + locationOnGraph.getY() - location.getY()
-                            : point.getX() + locationOnGraph.getX() - location.getX()));
+                            : point.getX() + locationOnGraph.getX() - location.getX(), false));
                 }
             }
         }
@@ -204,8 +221,10 @@ public class EndSeparator
     private List<End> getEnds(SegmentedLineEdge edge, SegmentRoute route)
     {
         List<End> ends = new ArrayList<End>();
-        ends.add(new End(edge.getStartNode(), route.getStartDirection(), route.getCoordinate(0)));
-        ends.add(new End(edge.getEndNode(), route.getEndDirection(), route.getCoordinate(route.getSegmentCount() - 1)));
+        ends.add(new End(edge.getStartNode(), route.getStartDirection(), route.getCoordinate(0),
+                edge.isSharedEnd(edge.getStartNode())));
+        ends.add(new End(edge.getEndNode(), route.getEndDirection(), route.getCoordinate(route.getSegmentCount() - 1),
+                edge.isSharedEnd(edge.getEndNode())));
         return ends;
     }
 
@@ -216,18 +235,33 @@ public class EndSeparator
         if (last == 0)
         {
             // Both ends slide together
-            List<Double> places = getPlaces(ends.get(0), occupied);
-            places.addAll(getPlaces(ends.get(1), occupied));
-            return slide(route, 0, places, Math.max(getMin(route, 0, true), getMin(route, 0, false)),
+            List<Double> places = getPlaces(ends.get(0), occupied, false);
+            places.addAll(getPlaces(ends.get(1), occupied, false));
+            List<Double> sharedPlaces = getPlaces(ends.get(0), occupied, true);
+            sharedPlaces.addAll(getPlaces(ends.get(1), occupied, true));
+            return slide(route, 0, places, sharedPlaces, ends.get(0).isShared() || ends.get(1).isShared(),
+                    Math.max(getMin(route, 0, true), getMin(route, 0, false)),
                     Math.min(getMax(route, 0, true), getMax(route, 0, false)));
         }
-        SegmentRoute separated = slide(route, 0, getPlaces(ends.get(0), occupied), getMin(route, 0, true), getMax(route, 0, true));
-        return slide(separated, last, getPlaces(ends.get(1), occupied), getMin(route, last, false), getMax(route, last, false));
+        SegmentRoute separated = slide(route, 0, getPlaces(ends.get(0), occupied, false), getPlaces(ends.get(0), occupied, true),
+                ends.get(0).isShared(), getMin(route, 0, true), getMax(route, 0, true));
+        return slide(separated, last, getPlaces(ends.get(1), occupied, false), getPlaces(ends.get(1), occupied, true),
+                ends.get(1).isShared(), getMin(route, last, false), getMax(route, last, false));
     }
 
-    private SegmentRoute slide(SegmentRoute route, int index, List<Double> places, double min, double max)
+    /**
+     * @param places the places taken on the side
+     * @param sharedPlaces those of the ends the user dropped upon another one
+     * @param isShared true if the user dropped this end upon another one
+     */
+    private SegmentRoute slide(SegmentRoute route, int index, List<Double> places, List<Double> sharedPlaces, boolean isShared,
+            double min, double max)
     {
         double desired = route.getCoordinate(index);
+        if ((isShared && isShared(desired, places)) || isShared(desired, sharedPlaces))
+        {
+            return route;
+        }
         double place = findFreePlace(desired, min + CORNER, max - CORNER, places, candidate -> isKept(route, index, candidate));
         return place == desired ? route : route.withCoordinate(index, place);
     }
@@ -256,12 +290,15 @@ public class EndSeparator
                 && candidate.getEndDirection().equals(route.getEndDirection());
     }
 
-    private List<Double> getPlaces(End end, List<End> occupied)
+    /**
+     * @param isSharedOnly true for the ends the user dropped upon another one only
+     */
+    private List<Double> getPlaces(End end, List<End> occupied, boolean isSharedOnly)
     {
         List<Double> places = new ArrayList<Double>();
         for (End anEnd : occupied)
         {
-            if (anEnd.isOnSameSide(end))
+            if (anEnd.isOnSameSide(end) && (anEnd.isShared() || !isSharedOnly))
             {
                 places.add(anEnd.place());
             }
@@ -287,8 +324,9 @@ public class EndSeparator
      * @param node the node it is connected to
      * @param side the direction of the edge at this node
      * @param place its coordinate along this side, on the graph
+     * @param isShared true if the user dropped it upon another end, to share its attachment point
      */
-    private record End(INode node, Direction side, double place)
+    private record End(INode node, Direction side, double place, boolean isShared)
     {
         boolean isOnSameSide(End other)
         {

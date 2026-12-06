@@ -36,6 +36,7 @@ import com.horstmann.violet.product.diagram.abstracts.property.ArrowHead;
 import com.horstmann.violet.product.diagram.abstracts.property.BentStyle;
 import com.horstmann.violet.product.diagram.classes.ClassDiagramGraph;
 import com.horstmann.violet.product.diagram.classes.nodes.ClassNode;
+import com.horstmann.violet.product.diagram.common.BasicEllipseNode;
 import com.horstmann.violet.product.diagram.common.GenericEdge;
 import com.horstmann.violet.product.diagram.usecase.UseCaseDiagramGraph;
 import com.horstmann.violet.product.diagram.usecase.UseCaseNode;
@@ -299,6 +300,187 @@ class MoveSegmentTest
     }
 
     @Test
+    void shouldShareTheEndOfAnotherEdgeWhenDraggedUponIt()
+    {
+        GenericEdge other = connectAgain();
+        List<Point2D> otherPoints = other.getPoints();
+        Point2D middle = getMiddle(0);
+        assertTrue(Math.abs(middle.getY() - otherPoints.get(0).getY()) >= 9, "apart at first");
+
+        // Dropped near it: attracted, so exactly upon it
+        dragSegment(0, 0, (int) Math.round(otherPoints.get(0).getY() - middle.getY()) + 5);
+
+        assertTrue(this.edge.isPathAdapted());
+        assertEquals(otherPoints.get(0), this.edge.getPoints().get(0), "same attachment point");
+        assertEquals(otherPoints, other.getPoints(), "the other edge stays where it was");
+        this.start.translate(0, 20);
+        paint();
+        assertEquals(other.getPoints().get(0), this.edge.getPoints().get(0), "still shared once the node moved");
+        assertTrue(this.edge.getMovedSegments().toText().startsWith("H:="), this.edge.getMovedSegments().toText());
+
+        // Dragged away, apart again
+        dragSegment(0, 0, -30);
+        assertFalse(this.edge.isSharedEnd(this.start));
+        assertApart(this.edge, other);
+    }
+
+    @Test
+    void shouldUndoTheSharingInOneStep()
+    {
+        GenericEdge other = connectAgain();
+        List<Point2D> before = this.edge.getPoints();
+        dragSegment(0, 0, (int) Math.round(other.getPoints().get(0).getY() - getMiddle(0).getY()) + 3);
+        assertTrue(this.edge.isSharedEnd(this.start));
+
+        this.undoRedo.undo();
+        assertFalse(this.edge.isPathAdapted());
+        assertEquals(before, this.edge.getPoints());
+        this.undoRedo.redo();
+        assertEquals(other.getPoints().get(0), this.edge.getPoints().get(0));
+    }
+
+    @Test
+    void shouldKeepTheSharingWhenTheMiddleSegmentIsDragged()
+    {
+        GenericEdge other = connectAgain();
+        dragSegment(0, 0, (int) Math.round(other.getPoints().get(0).getY() - getMiddle(0).getY()) + 3);
+
+        dragSegment(1, 40, 0);
+
+        assertTrue(this.edge.isSharedEnd(this.start));
+        assertEquals(other.getPoints().get(0), this.edge.getPoints().get(0));
+    }
+
+    @Test
+    void shouldShareTheEndsOfTwoEdgesDraggedUponEachOther()
+    {
+        GenericEdge other = connectAgain();
+        double startY = this.start.getBounds().getCenterY();
+        this.edge.setMovedSegments(new MovedSegments(true, List.of(startY - 100, 350.0, 20.0)));
+        other.setMovedSegments(new MovedSegments(true, List.of(startY - 100, 420.0, 40.0), true, false));
+
+        assertEquals(this.edge.getPoints().get(0), other.getPoints().get(0));
+        assertTrue(this.edge.getPoints().get(3).distance(other.getPoints().get(3)) >= 9, "the other ends stay apart");
+    }
+
+    @Test
+    void shouldShareTheEndOfAnEllipse()
+    {
+        // As the user's example: three automatic links leaving the right of an ellipse, each at its own place
+        this.graph = new GraphFile(ClassDiagramGraph.class).getGraph();
+        BasicEllipseNode ellipse = new BasicEllipseNode();
+        assertTrue(this.graph.addNode(ellipse, new Point2D.Double(100, 200)));
+        GenericEdge[] links = new GenericEdge[3];
+        for (int i = 0; i < links.length; i++)
+        {
+            ClassNode endClass = new ClassNode();
+            assertTrue(this.graph.addNode(endClass, new Point2D.Double(500, 40 + 160 * i)));
+            links[i] = new GenericEdge();
+            links[i].setBentStyle(BentStyle.AUTO);
+            assertTrue(this.graph.connect(links[i], ellipse, new Point2D.Double(), endClass, new Point2D.Double()));
+        }
+        paint();
+        double y = links[1].getPoints().get(0).getY();
+        assertTrue(Math.abs(links[0].getPoints().get(0).getY() - y) > 5, "apart at first");
+        assertTrue(links[0].getRoute().isHorizontal(0));
+
+        // One after the other, as the user does: dragged upon where the middle one is now
+        for (int i : new int[] { 0, 2 })
+        {
+            links[i].setRoute(links[i].getRoute().move(0, links[i].getRoute().getCoordinate(0) + 1));
+            paint();
+            y = links[1].getPoints().get(0).getY();
+            links[i].setRoute(links[i].getRoute().move(0, y));
+            links[i].setSharedEnds(true, false);
+            paint();
+        }
+
+        for (int i : new int[] { 0, 2 })
+        {
+            assertEquals(links[1].getPoints().get(0).getX(), links[i].getPoints().get(0).getX(), 0.01,
+                    links[i].getPoints() + " / " + links[1].getPoints());
+            assertEquals(y, links[i].getPoints().get(0).getY(), 0.01, i + "");
+        }
+        assertEquals(y, links[1].getPoints().get(0).getY(), 0.01, "the automatic link stays where it was");
+    }
+
+    @Test
+    void shouldReadOlderPathsAndSaveTheSharedEnds() throws Exception
+    {
+        assertEquals(new MovedSegments(true, List.of(30.0, 250.0, 10.0)), MovedSegments.fromText("H:30.0;250.0;10.0"));
+        MovedSegments shared = new MovedSegments(false, List.of(30.0, 250.0, 10.0), true, true);
+        assertEquals("V:=30.0;250.0;=10.0", shared.toText());
+        assertEquals(shared, MovedSegments.fromText(shared.toText()));
+
+        GenericEdge other = connectAgain();
+        dragSegment(0, 0, (int) Math.round(other.getPoints().get(0).getY() - getMiddle(0).getY()) + 3);
+        IGraph reloaded = reload();
+        for (Object anEdge : reloaded.getAllEdges())
+        {
+            GenericEdge reloadedEdge = (GenericEdge) anEdge;
+            if (reloadedEdge.isPathAdapted())
+            {
+                assertTrue(reloadedEdge.isSharedEnd(reloadedEdge.getStartNode()));
+                assertEquals(this.edge.getPoints(), reloadedEdge.getPoints());
+            }
+        }
+    }
+
+    @Test
+    void shouldDrawTheSharedPartOfTwoEdgesOnlyOnce()
+    {
+        GenericEdge other = connectAgain();
+        double startY = this.start.getBounds().getCenterY();
+        for (GenericEdge anEdge : new GenericEdge[] { this.edge, other })
+        {
+            anEdge.setLineStyle(com.horstmann.violet.product.diagram.abstracts.property.LineStyle.SOLID);
+            anEdge.setBorderWidth(3);
+            anEdge.setEndArrowHead(ArrowHead.TRIANGLE);
+        }
+        // Same start, then apart; the same path entirely
+        this.edge.setMovedSegments(new MovedSegments(true, List.of(startY - 100, 350.0, 20.0), true, false));
+        other.setMovedSegments(new MovedSegments(true, List.of(startY - 100, 420.0, 40.0), true, false));
+        double y = other.getPoints().get(0).getY();
+        Rectangle2D shared = new Rectangle2D.Double(this.start.getBounds().getMaxX() + 3, y - 4,
+                350 - this.start.getBounds().getMaxX() - 10, 8);
+        BufferedImage both = render();
+        this.graph.removeEdge(this.edge);
+        BufferedImage alone = render();
+        assertSamePixels(alone, both, shared);
+
+        this.graph.connect(this.edge, this.start, new Point2D.Double(), this.end, new Point2D.Double());
+        this.edge.setMovedSegments(other.getMovedSegments().withSharedEnds(true, true));
+        assertEquals(other.getPoints(), this.edge.getPoints());
+        assertSamePixels(alone, render(), new Rectangle2D.Double(0, 0, 900, 600));
+    }
+
+    private BufferedImage render()
+    {
+        BufferedImage image = new BufferedImage(900, 600, BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D g2 = image.createGraphics();
+        g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+        this.graph.draw(g2);
+        g2.dispose();
+        return image;
+    }
+
+    private void assertSamePixels(BufferedImage expected, BufferedImage actual, Rectangle2D area)
+    {
+        int differences = 0;
+        for (int x = (int) area.getMinX(); x < area.getMaxX(); x++)
+        {
+            for (int y = (int) area.getMinY(); y < area.getMaxY(); y++)
+            {
+                if (expected.getRGB(x, y) != actual.getRGB(x, y))
+                {
+                    differences++;
+                }
+            }
+        }
+        assertEquals(0, differences, "pixels differing in " + area);
+    }
+
+    @Test
     void shouldStoreWhereADraggedEndIsShown()
     {
         GenericEdge other = connectAgain();
@@ -307,10 +489,12 @@ class MoveSegmentTest
         other.setMovedSegments(new MovedSegments(true, List.of(startY - 80, 420.0, 40.0)));
         Point2D middle = new Point2D.Double(400, other.getPoints().get(0).getY());
 
-        drag(middle, 0, -20);
+        drag(middle, 0, -15);
 
+        // Attracted by the end of the other edge: shares it
         List<Point2D> shown = other.getPoints();
-        assertApart(this.edge, other);
+        assertEquals(this.edge.getPoints().get(0), shown.get(0));
+        assertTrue(other.isSharedEnd(this.start));
         this.edge.setMovedSegments(null);
         this.edge.setBentStyle(BentStyle.VH);
         assertEquals(shown.get(0), other.getPoints().get(0));

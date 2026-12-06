@@ -27,6 +27,7 @@ import java.awt.Graphics2D;
 import java.awt.Shape;
 import java.awt.Stroke;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Area;
 import java.awt.geom.GeneralPath;
 import java.awt.geom.Line2D;
 import java.awt.geom.PathIterator;
@@ -328,11 +329,36 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     	ArrayList<Point2D> points = getPoints();
         Stroke oldStroke = g2.getStroke();
         g2.setStroke(getLineStyle().getStroke(LineThickness.getDrawnWidth(getBorderWidth())));
-        g2.draw(getSegmentPath());
+        // The parts lying upon another edge are drawn by that one only, else they would look thicker
+        SharedLineParts sharedParts = new SharedLineParts(this);
+        GeneralPath segmentPath = getSegmentPath();
+        Shape hiddenArea = sharedParts.getHiddenArea(g2);
+        if (hiddenArea == null)
+        {
+            g2.draw(segmentPath);
+        }
+        else
+        {
+            Shape oldClip = g2.getClip();
+            Rectangle2D around = g2.getStroke().createStrokedShape(segmentPath).getBounds2D();
+            around.setFrame(around.getX() - 2, around.getY() - 2, around.getWidth() + 4, around.getHeight() + 4);
+            Area visible = new Area(around);
+            visible.subtract(new Area(hiddenArea));
+            g2.clip(visible);
+            g2.draw(segmentPath);
+            g2.setClip(oldClip);
+        }
         g2.setStroke(oldStroke);
-        getStartArrowHead().draw(g2, (Point2D) points.get(1), (Point2D) points.get(0), LineThickness.getDrawnWidth(getBorderWidth()));
-        getEndArrowHead().draw(g2, (Point2D) points.get(points.size() - 2), (Point2D) points.get(points.size() - 1),
-                LineThickness.getDrawnWidth(getBorderWidth()));
+        if (!sharedParts.isArrowHeadHidden(true))
+        {
+            getStartArrowHead().draw(g2, (Point2D) points.get(1), (Point2D) points.get(0),
+                    LineThickness.getDrawnWidth(getBorderWidth()));
+        }
+        if (!sharedParts.isArrowHeadHidden(false))
+        {
+            getEndArrowHead().draw(g2, (Point2D) points.get(points.size() - 2), (Point2D) points.get(points.size() - 1),
+                    LineThickness.getDrawnWidth(getBorderWidth()));
+        }
 
         for (String labelName : LABEL_NAMES)
         {
@@ -1275,7 +1301,8 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     }
 
     /**
-     * Adapts the path; back to the automatic one if it is the same
+     * Adapts the path; back to the automatic one if it is the same. An end that stays where it was keeps sharing its attachment
+     * point, if it did.
      *
      * @param route the new path
      */
@@ -1293,7 +1320,41 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
             coordinates.set(last, coordinates.get(last) - getOrigin(route.getEndBounds(), route.isHorizontal(last)));
         }
         coordinates.set(0, coordinates.get(0) - getOrigin(route.getStartBounds(), route.isHorizontal(0)));
-        setMovedSegments(new MovedSegments(route.isHorizontal(0), coordinates));
+        MovedSegments former = getMovedSegments();
+        MovedSegments segments = new MovedSegments(route.isHorizontal(0), coordinates);
+        if (former != null)
+        {
+            segments = segments.withSharedEnds(former.isStartShared() && former.isSameStart(segments),
+                    former.isEndShared() && former.isSameEnd(segments));
+        }
+        setMovedSegments(segments);
+    }
+
+    /**
+     * @param node the start or end node of this edge
+     * @return true if the user dropped the end of this edge at this node upon the end of another edge, to share its attachment
+     *         point
+     */
+    public boolean isSharedEnd(INode node)
+    {
+        MovedSegments segments = getMovedSegments();
+        if (segments == null || node == null)
+        {
+            return false;
+        }
+        return node.equals(getStartNode()) ? segments.isStartShared() : node.equals(getEndNode()) && segments.isEndShared();
+    }
+
+    /**
+     * Marks the ends of the adapted path as sharing their attachment point with another edge or not
+     */
+    public void setSharedEnds(boolean isStartShared, boolean isEndShared)
+    {
+        MovedSegments segments = getMovedSegments();
+        if (segments != null)
+        {
+            setMovedSegments(segments.withSharedEnds(isStartShared, isEndShared));
+        }
     }
 
     /**
@@ -1325,7 +1386,8 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
             boolean isHorizontal = (i % 2 == 0) == segments.isFirstHorizontal();
             coordinates.set(i, coordinates.get(i) + (isHorizontal ? dy : dx));
         }
-        setMovedSegments(new MovedSegments(segments.isFirstHorizontal(), coordinates));
+        setMovedSegments(new MovedSegments(segments.isFirstHorizontal(), coordinates, segments.isStartShared(),
+                segments.isEndShared()));
     }
 
     /**

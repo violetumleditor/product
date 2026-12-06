@@ -43,6 +43,8 @@ import java.util.IdentityHashMap;
 import java.util.function.Predicate;
 
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
+import com.horstmann.violet.product.diagram.abstracts.edge.SegmentedLineEdge;
+import com.horstmann.violet.product.diagram.abstracts.edge.SharedLineParts;
 import com.horstmann.violet.product.diagram.abstracts.node.AbstractNode;
 import com.horstmann.violet.product.diagram.abstracts.node.IContainingNode;
 import com.horstmann.violet.product.diagram.abstracts.node.IMovableLabelNode;
@@ -422,7 +424,39 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
                 changing.add(anEdge);
             }
         }
+        addEdgesLyingUponChangingOnes(changing);
         return changing::contains;
+    }
+
+    /**
+     * An edge leaves to the edge before it the parts of its line lying upon it (SharedLineParts): what it draws changes with that
+     * edge
+     *
+     * @return the edges added
+     */
+    private List<IEdge> addEdgesLyingUponChangingOnes(Set<Object> changing)
+    {
+        Set<INode> nodes = Collections.newSetFromMap(new IdentityHashMap<INode, Boolean>());
+        for (IEdge anEdge : this.edges)
+        {
+            if (changing.contains(anEdge))
+            {
+                nodes.add(anEdge.getStartNode());
+                nodes.add(anEdge.getEndNode());
+            }
+        }
+        List<IEdge> added = new ArrayList<IEdge>();
+        for (IEdge anEdge : this.edges)
+        {
+            if (!changing.contains(anEdge) && anEdge instanceof SegmentedLineEdge
+                    && (nodes.contains(anEdge.getStartNode()) || nodes.contains(anEdge.getEndNode()))
+                    && new SharedLineParts((SegmentedLineEdge) anEdge).isLyingUpon(changing::contains))
+            {
+                added.add(anEdge);
+            }
+        }
+        changing.addAll(added);
+        return added;
     }
 
     /**
@@ -535,6 +569,7 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
             frontier = next;
         }
         changing.addAll(changingEdges);
+        changingEdges.addAll(addEdgesLyingUponChangingOnes(changing));
         // The notes, free texts and markers are drawn upon the edges: those that the changing elements touch, or nearly, change
         // too; the others stay drawn once as long as nothing that changes comes upon them (ChangingElements checks it)
         List<Rectangle2D> changingAreas = new ArrayList<Rectangle2D>();

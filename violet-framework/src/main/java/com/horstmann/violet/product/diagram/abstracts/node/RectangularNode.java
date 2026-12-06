@@ -179,7 +179,8 @@ public abstract class RectangularNode extends AbstractNode
     }
 
     /**
-     * Slides the end of an automatic edge along its side when it would meet the end of an edge whose path was adapted by the user
+     * Slides the end of an automatic edge along its side when it would meet the end of an edge whose path was adapted by the user,
+     * unless the user dropped that end exactly upon it, to share the attachment point ({@link SegmentedLineEdge#isSharedEnd})
      *
      * @param e the automatic edge
      * @param point where it would be connected
@@ -194,6 +195,7 @@ public abstract class RectangularNode extends AbstractNode
         Point2D locationOnGraph = getLocationOnGraph();
         double shift = isVertical ? locationOnGraph.getY() - location.getY() : locationOnGraph.getX() - location.getX();
         List<Double> places = new ArrayList<Double>();
+        List<Double> sharedPlaces = new ArrayList<Double>();
         for (IEdge anEdge : getConnectedEdges())
         {
             if (anEdge != e && isPathAdapted(anEdge) && side.equals(anEdge.getDirection(this)))
@@ -201,11 +203,15 @@ public abstract class RectangularNode extends AbstractNode
                 SegmentRoute route = ((SegmentedLineEdge) anEdge).getRoute();
                 int index = this.equals(anEdge.getStartNode()) ? 0 : route.getSegmentCount() - 1;
                 places.add(route.getCoordinate(index) - shift);
+                if (((SegmentedLineEdge) anEdge).isSharedEnd(this))
+                {
+                    sharedPlaces.add(route.getCoordinate(index) - shift);
+                }
             }
         }
         double desired = isVertical ? point.getY() : point.getX();
         EndSeparator separator = new EndSeparator();
-        if (separator.isFree(desired, places))
+        if (separator.isFree(desired, places) || separator.isShared(desired, sharedPlaces))
         {
             return point;
         }

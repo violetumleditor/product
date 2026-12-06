@@ -44,7 +44,9 @@ import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
  * Drags the segments of an automatic or bent edge ({@link SegmentedLineEdge#isSegmentsMovable()}) with the selection tool: a
  * horizontal segment up or down, a vertical one left or right. The bent style doesn't change; see {@link SegmentRoute} for what
  * happens near the nodes. A dragged segment goes on the grid, or on what attracts it: its automatic place, the next parallel
- * segment, the middle of the side of the node it is attached to (dashed line while dragging).
+ * segment, the middle of the side of the node it is attached to, a segment of another edge of the same nodes running along it
+ * (dashed line while dragging). Attracted by another edge, both segments lie upon each other: their ends then share their
+ * attachment point (see {@link com.horstmann.violet.product.diagram.abstracts.edge.EndSeparator#isShared}).
  * <p>
  * The selected edge shows a handle on each segment, and once adapted a button, beside the pencil, that gives its automatic path
  * back. One drag (or one tap on that button) is one undoable property edit; Escape gives up the drag.
@@ -134,6 +136,7 @@ public class MoveSegmentBehavior extends AbstractEditorPartBehavior
         // The editor draws the rest of the diagram once, not at each step
         this.editorPart.startMoving(Collections.<INode> emptyList(), Collections.singletonList(this.edge));
         this.edge.setRoute(this.route.move(this.segmentIndex, this.draggedCoordinate));
+        markSharedEnds();
         refresh();
     }
 
@@ -359,14 +362,95 @@ public class MoveSegmentBehavior extends AbstractEditorPartBehavior
         {
             candidates.add(getCenter(this.route.getEndBounds(), isHorizontal));
         }
-        for (Double aCandidate : candidates)
+        int ownCandidates = candidates.size();
+        candidates.addAll(getParallelSegmentsOfNeighbors(isHorizontal));
+        Double closest = null;
+        double closestDistance = ATTRACTION_PIXELS / this.editorPart.getZoomFactor();
+        this.isAttractedByOtherEdge = false;
+        for (int i = 0; i < candidates.size(); i++)
         {
-            if (Math.abs(aCandidate - coordinate) <= ATTRACTION_PIXELS / this.editorPart.getZoomFactor())
+            double distance = Math.abs(candidates.get(i) - coordinate);
+            if (distance <= closestDistance)
             {
-                return aCandidate;
+                closest = candidates.get(i);
+                closestDistance = distance;
+                this.isAttractedByOtherEdge = i >= ownCandidates;
             }
         }
-        return null;
+        return closest;
+    }
+
+    /**
+     * An end segment dropped upon a segment of another edge shares the attachment point of that edge; dragged elsewhere, it doesn't
+     * any more. The other end keeps what it had.
+     */
+    private void markSharedEnds()
+    {
+        int last = this.route.getSegmentCount() - 1;
+        if (this.segmentIndex != 0 && this.segmentIndex != last)
+        {
+            return;
+        }
+        boolean isShared = this.attraction != null && this.isAttractedByOtherEdge;
+        boolean isStartShared = this.segmentIndex == 0 ? isShared : this.edge.isSharedEnd(this.edge.getStartNode());
+        boolean isEndShared = this.segmentIndex == last ? isShared : this.edge.isSharedEnd(this.edge.getEndNode());
+        this.edge.setSharedEnds(isStartShared, isEndShared);
+    }
+
+    /**
+     * @return the coordinates of the segments of the other edges of the same nodes that run along the dragged one: attracted there,
+     *         both segments lie upon each other, sharing their attachment point at the end of an edge (user's request)
+     */
+    private List<Double> getParallelSegmentsOfNeighbors(boolean isHorizontal)
+    {
+        List<Double> coordinates = new ArrayList<Double>();
+        List<Point2D> ownPoints = this.route.getPoints();
+        double ownMin = getAlong(ownPoints.get(this.segmentIndex), isHorizontal);
+        double ownMax = getAlong(ownPoints.get(this.segmentIndex + 1), isHorizontal);
+        if (ownMin > ownMax)
+        {
+            double swap = ownMin;
+            ownMin = ownMax;
+            ownMax = swap;
+        }
+        for (IEdge anEdge : getGraph().getAllEdges())
+        {
+            if (anEdge == this.edge || !(anEdge instanceof SegmentedLineEdge) || !isSharingNode(anEdge))
+            {
+                continue;
+            }
+            List<Point2D> points = ((SegmentedLineEdge) anEdge).getPoints();
+            for (int i = 0; i + 1 < points.size(); i++)
+            {
+                Point2D p = points.get(i);
+                Point2D q = points.get(i + 1);
+                double across = isHorizontal ? p.getY() : p.getX();
+                if (Math.abs(across - (isHorizontal ? q.getY() : q.getX())) > PARALLEL_TOLERANCE)
+                {
+                    continue;
+                }
+                double min = Math.min(getAlong(p, isHorizontal), getAlong(q, isHorizontal));
+                double max = Math.max(getAlong(p, isHorizontal), getAlong(q, isHorizontal));
+                if (Math.min(max, ownMax) - Math.max(min, ownMin) > PARALLEL_TOLERANCE)
+                {
+                    coordinates.add(across);
+                }
+            }
+        }
+        return coordinates;
+    }
+
+    private boolean isSharingNode(IEdge anEdge)
+    {
+        INode start = this.edge.getStartNode();
+        INode end = this.edge.getEndNode();
+        return start == anEdge.getStartNode() || start == anEdge.getEndNode() || end == anEdge.getStartNode()
+                || end == anEdge.getEndNode();
+    }
+
+    private double getAlong(Point2D point, boolean isHorizontal)
+    {
+        return isHorizontal ? point.getX() : point.getY();
     }
 
     private double getCenter(Rectangle2D bounds, boolean isHorizontal)
@@ -558,6 +642,9 @@ public class MoveSegmentBehavior extends AbstractEditorPartBehavior
     /** What attracts the dragged segment now, or null */
     private Double attraction;
 
+    /** True if what attracts the dragged segment is a segment of another edge */
+    private boolean isAttractedByOtherEdge;
+
     private boolean isDragging;
 
     private boolean isPressConsumed;
@@ -577,6 +664,9 @@ public class MoveSegmentBehavior extends AbstractEditorPartBehavior
     private static final double DRAG_THRESHOLD = 4;
 
     private static final double ATTRACTION_PIXELS = 8;
+
+    /** Under this, a segment is horizontal or vertical, and two segments overlap only beyond it */
+    private static final double PARALLEL_TOLERANCE = 0.01;
 
     private static final double HANDLE_HIT_DISTANCE = 12;
 
