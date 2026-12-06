@@ -37,6 +37,7 @@ import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.ToolCategory;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
+import com.horstmann.violet.product.diagram.abstracts.property.BentStyle;
 import com.horstmann.violet.product.diagram.common.GenericEdge;
 import com.horstmann.violet.product.diagram.free.FreeDiagramGraph;
 import com.horstmann.violet.product.diagram.free.FreeDiagramPlugin;
@@ -524,6 +525,80 @@ class ShapeDiagramTest
             }
         }
         return count;
+    }
+
+    @Test
+    void shouldStopEveryLinkOnTheGeneralContourOfTheDrawingNeverUponIt()
+    {
+        // Every shape linked by its contour, a link coming from 16 directions, automatic then straight: the last segment never
+        // passes over a part of the drawing (not only its largest figure), and it reaches the drawing
+        List<String> failures = new ArrayList<String>();
+        ShapeNode rectangle = shape("Basic shapes", "Rectangle");
+        for (ShapeLibrary aLibrary : ShapeLibraryFactory.load(RESOURCES))
+        {
+            for (ShapeDefinition aDefinition : aLibrary.getShapes())
+            {
+                if (!aDefinition.isContourLinked() || aDefinition.isPoint())
+                {
+                    continue;
+                }
+                for (int angle = 0; angle < 360; angle += 360 / 16)
+                {
+                    for (boolean straight : new boolean[] { false, true })
+                    {
+                        String failure = checkLinkOffDrawing(aDefinition, rectangle.clone(), angle, straight);
+                        if (failure != null)
+                        {
+                            failures.add(aLibrary.getName() + " / " + aDefinition.getName() + " at " + angle + "°"
+                                    + (straight ? " straight" : " automatic") + ": " + failure);
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(failures.isEmpty(), failures.size() + " links upon a drawing:\n" + String.join("\n", failures));
+    }
+
+    /**
+     * @return what is wrong with a link to the shape coming from that angle, or null
+     */
+    private String checkLinkOffDrawing(ShapeDefinition definition, ShapeNode other, int angle, boolean straight)
+    {
+        FreeDiagramGraph graph = new FreeDiagramGraph();
+        ShapeNode node = ShapeNode.createPrototype(definition).clone();
+        graph.addNode(node, new Point2D.Double(1000, 1000));
+        Rectangle2D bounds = node.getBounds();
+        double distance = 200 + Math.max(bounds.getWidth(), bounds.getHeight());
+        graph.addNode(other, new Point2D.Double(
+                Math.round((1000 + bounds.getWidth() / 2 + distance * Math.cos(Math.toRadians(angle))) / 10) * 10,
+                Math.round((1000 + bounds.getHeight() / 2 + distance * Math.sin(Math.toRadians(angle))) / 10) * 10));
+        GenericEdge edge = new GenericEdge();
+        edge.setBentStyle(straight ? BentStyle.STRAIGHT : BentStyle.AUTO);
+        assertTrue(graph.connect(edge, other, null, node, null));
+        List<Point2D> points = edge.getPoints();
+        Point2D end = points.get(points.size() - 1);
+        Point2D next = points.get(points.size() - 2);
+        ShapeGeometry geometry = new ShapeGeometry(definition, node.getUnrotatedWidth(), node.getUnrotatedHeight(), Map.of());
+        java.awt.Shape drawing = java.awt.geom.AffineTransform.getTranslateInstance(1000, 1000)
+                .createTransformedShape(geometry.getDrawnArea());
+        double length = end.distance(next);
+        for (double t = 0.25; t < Math.min(length, 400); t += 0.5)
+        {
+            Point2D p = new Point2D.Double(end.getX() + (next.getX() - end.getX()) * t / length,
+                    end.getY() + (next.getY() - end.getY()) * t / length);
+            if (drawing.contains(p))
+            {
+                return "the line goes over the drawing at " + p + ", end " + end + ", next " + next + " hit " + node.getDrawingPointFrom(next, end);
+            }
+        }
+        java.awt.Shape hull = java.awt.geom.AffineTransform.getTranslateInstance(1000, 1000)
+                .createTransformedShape(geometry.getDrawnHull());
+        Rectangle2D near = new Rectangle2D.Double(end.getX() - 3, end.getY() - 3, 6, 6);
+        if (!hull.intersects(near))
+        {
+            return "the end " + end + " doesn't reach the drawing";
+        }
+        return null;
     }
 
     private void assertPoint(double x, double y, Point2D point)

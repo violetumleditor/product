@@ -83,13 +83,41 @@ public class GeometryUtils
         {
             return null;
         }
-        // Far enough to cross the whole shape
+        return getCrossing(outline, center, target, false);
+    }
+
+    /**
+     * @param outline a shape
+     * @param from a point outside it
+     * @param through a point the ray goes through
+     * @return the first point where the ray from the point, through the other one and on across the shape, meets the outline
+     *         (where a line coming from there reaches it), or null if it never does
+     */
+    public static Point2D getFirstPointToward(Shape outline, Point2D from, Point2D through)
+    {
+        if (from.distance(through) == 0)
+        {
+            return null;
+        }
+        return getCrossing(outline, from, through, true);
+    }
+
+    /**
+     * @return the crossing of the ray (origin, toward the target, far enough to cross the whole shape) with the outline the closest
+     *         to its origin if first, else the farthest; null if none
+     */
+    private static Point2D getCrossing(Shape outline, Point2D origin, Point2D target, boolean first)
+    {
+        double dx = target.getX() - origin.getX();
+        double dy = target.getY() - origin.getY();
         double length = Math.hypot(dx, dy);
         Rectangle2D outlineBounds = outline.getBounds2D();
-        double reach = Math.max(length, outlineBounds.getWidth() + outlineBounds.getHeight());
-        Line2D ray = new Line2D.Double(center.getX(), center.getY(), center.getX() + dx / length * reach,
-                center.getY() + dy / length * reach);
-        double bestDistance = -1;
+        double reach = Math.max(length, outlineBounds.getWidth() + outlineBounds.getHeight()
+                + Point2D.distance(origin.getX(), origin.getY(), outlineBounds.getCenterX(), outlineBounds.getCenterY()));
+        // Far enough to cross the whole shape
+        Line2D ray = new Line2D.Double(origin.getX(), origin.getY(), origin.getX() + dx / length * reach,
+                origin.getY() + dy / length * reach);
+        double bestDistance = first ? Double.MAX_VALUE : -1;
         Point2D best = null;
         PathIterator it = outline.getPathIterator(null, 0.5);
         double[] coords = new double[6];
@@ -110,9 +138,9 @@ public class GeometryUtils
                 double x = type == PathIterator.SEG_CLOSE ? startX : coords[0];
                 double y = type == PathIterator.SEG_CLOSE ? startY : coords[1];
                 Point2D p = getSegmentIntersection(ray, lastX, lastY, x, y);
-                if (p != null && p.distance(center) > bestDistance)
+                if (p != null && (first ? p.distance(origin) < bestDistance : p.distance(origin) > bestDistance))
                 {
-                    bestDistance = p.distance(center);
+                    bestDistance = p.distance(origin);
                     best = p;
                 }
                 lastX = x;
@@ -136,7 +164,8 @@ public class GeometryUtils
         }
         double t = ((x1 - ray.getX1()) * sy - (y1 - ray.getY1()) * sx) / den;
         double u = ((x1 - ray.getX1()) * ry - (y1 - ray.getY1()) * rx) / den;
-        if (t < 0 || t > 1 || u < 0 || u > 1)
+        // A little tolerance on the segment, so that a ray through a vertex never slips between its two segments
+        if (t < 0 || t > 1 || u < -1e-9 || u > 1 + 1e-9)
         {
             return null;
         }

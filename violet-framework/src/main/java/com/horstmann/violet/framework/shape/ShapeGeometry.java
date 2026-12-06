@@ -1,9 +1,12 @@
 package com.horstmann.violet.framework.shape;
 
+import java.awt.BasicStroke;
+import java.awt.Stroke;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
+import java.awt.geom.PathIterator;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
@@ -41,6 +44,12 @@ public class ShapeGeometry
 
     /** Radius of a dot ( o ), in cells */
     private static final double DOT_RADIUS_IN_CELLS = 0.6;
+
+    /** Width of a thin line, for the area a drawn line covers */
+    private static final float DRAWN_LINE_WIDTH = 1.5f;
+
+    /** Largest gap between the curves of the drawn area and the polygons links look for */
+    private static final double DRAWN_OUTLINE_FLATNESS = 0.1;
 
     /**
      * @param shape the shape
@@ -460,6 +469,123 @@ public class ShapeGeometry
     }
 
     /**
+     * @return all that is drawn of the shape, as one area: contour, inner lines (as wide as a thin line), fills, filled cells,
+     *         dots and arrow heads, but no text. Links stop on its outside, so that they never cover a part of the drawing.
+     */
+    public Area getDrawnArea()
+    {
+        if (this.drawnArea == null)
+        {
+            Area area = new Area(getOutline());
+            if (!this.shape.isPoint())
+            {
+                Stroke line = new BasicStroke(DRAWN_LINE_WIDTH, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+                area.add(new Area(line.createStrokedShape(getOutline())));
+                area.add(new Area(line.createStrokedShape(getInnerLines())));
+                for (Chain aChain : this.shape.getInnerLines())
+                {
+                    if (aChain.closed())
+                    {
+                        area.add(new Area(loop(aChain.vertices())));
+                    }
+                }
+                for (Area aFill : getFills())
+                {
+                    area.add(aFill);
+                }
+                area.add(getBlocks());
+                area.add(new Area(getDots()));
+            }
+            this.drawnArea = area;
+        }
+        return this.drawnArea;
+    }
+
+    /**
+     * @return {@link #getDrawnArea()} as polygons, finely enough that a link grazing a thin curved line still meets it: what
+     *         links look for, and fast to look through
+     */
+    public Path2D getDrawnOutline()
+    {
+        if (this.drawnOutline == null)
+        {
+            Path2D.Double outline = new Path2D.Double();
+            outline.append(getDrawnArea().getPathIterator(null, DRAWN_OUTLINE_FLATNESS), false);
+            this.drawnOutline = outline;
+        }
+        return this.drawnOutline;
+    }
+
+    /**
+     * @return the convex hull of {@link #getDrawnArea()}: the general contour of a drawing made of parts that don't touch, where
+     *         a link aiming between them stops (an empty path for an empty drawing)
+     */
+    public Path2D getDrawnHull()
+    {
+        if (this.drawnHull == null)
+        {
+            List<Point2D> points = new ArrayList<Point2D>();
+            double[] coords = new double[6];
+            for (PathIterator it = getDrawnOutline().getPathIterator(null); !it.isDone(); it.next())
+            {
+                if (it.currentSegment(coords) != PathIterator.SEG_CLOSE)
+                {
+                    points.add(new Point2D.Double(coords[0], coords[1]));
+                }
+            }
+            this.drawnHull = convexHull(points);
+        }
+        return this.drawnHull;
+    }
+
+    /**
+     * @return the convex hull of the points (Andrew's monotone chain)
+     */
+    private Path2D convexHull(List<Point2D> points)
+    {
+        Path2D.Double hull = new Path2D.Double();
+        if (points.size() < 3)
+        {
+            return hull;
+        }
+        points.sort((a, b) -> a.getX() != b.getX() ? Double.compare(a.getX(), b.getX()) : Double.compare(a.getY(), b.getY()));
+        Point2D[] chain = new Point2D[2 * points.size()];
+        int k = 0;
+        for (int i = 0; i < points.size(); i++)
+        {
+            while (k >= 2 && cross(chain[k - 2], chain[k - 1], points.get(i)) <= 0)
+            {
+                k--;
+            }
+            chain[k++] = points.get(i);
+        }
+        for (int i = points.size() - 2, lower = k + 1; i >= 0; i--)
+        {
+            while (k >= lower && cross(chain[k - 2], chain[k - 1], points.get(i)) <= 0)
+            {
+                k--;
+            }
+            chain[k++] = points.get(i);
+        }
+        if (k < 4)
+        {
+            return hull;
+        }
+        hull.moveTo(chain[0].getX(), chain[0].getY());
+        for (int i = 1; i < k - 1; i++)
+        {
+            hull.lineTo(chain[i].getX(), chain[i].getY());
+        }
+        hull.closePath();
+        return hull;
+    }
+
+    private double cross(Point2D o, Point2D a, Point2D b)
+    {
+        return (a.getX() - o.getX()) * (b.getY() - o.getY()) - (a.getY() - o.getY()) * (b.getX() - o.getX());
+    }
+
+    /**
      * @return the inner lines (compartments, folds...)
      */
     public Path2D getInnerLines()
@@ -542,4 +668,7 @@ public class ShapeGeometry
     private final List<Rectangle2D> labels = new ArrayList<Rectangle2D>();
     private final List<PlacedPin> pins = new ArrayList<PlacedPin>();
     private final List<Point2D> handles = new ArrayList<Point2D>();
+    private Area drawnArea;
+    private Path2D drawnOutline;
+    private Path2D drawnHull;
 }

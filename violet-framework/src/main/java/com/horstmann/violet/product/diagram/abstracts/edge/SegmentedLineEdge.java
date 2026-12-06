@@ -47,7 +47,9 @@ import com.horstmann.violet.product.diagram.abstracts.property.ArrowHead;
 import com.horstmann.violet.product.diagram.abstracts.property.BentStyle;
 import com.horstmann.violet.product.diagram.abstracts.property.LineStyle;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
+import com.horstmann.violet.product.diagram.common.ShapeNode;
 import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
+import com.horstmann.violet.framework.util.GeometryUtils;
 import com.horstmann.violet.framework.util.LineThickness;
 
 /**
@@ -791,6 +793,8 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
             cachedPoints = computePoints();
             keepOnPin(cachedPoints, true);
             keepOnPin(cachedPoints, false);
+            keepOffDrawing(cachedPoints, true);
+            keepOffDrawing(cachedPoints, false);
             if (!GeometryCache.isActive())
             {
                 return cachedPoints;
@@ -968,6 +972,31 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     }
 
     /**
+     * An end on a shape drawn in ASCII, but not on a pin, stops where its segment, coming from the next point, reaches the drawing
+     * (its general contour if the segment would pass between its parts): never upon a part of the drawing, whatever the path
+     * (automatic, bent style, dragged segments). It slides along its own segment, so the segments stay horizontal or vertical.
+     */
+    private void keepOffDrawing(ArrayList<Point2D> points, boolean isStart)
+    {
+        INode node = isStart ? getStartNode() : getEndNode();
+        if (!(node instanceof ShapeNode) || points.size() < 2 || getStartNode() == getEndNode()
+                || node.getConnectionDirection(this) != null)
+        {
+            return;
+        }
+        int endIndex = isStart ? 0 : points.size() - 1;
+        Point2D next = points.get(isStart ? 1 : points.size() - 2);
+        ShapeNode shapeNode = (ShapeNode) node;
+        Point2D onDrawing = shapeNode.getDrawingPointFrom(next, points.get(endIndex));
+        if (onDrawing == null)
+        {
+            return;
+        }
+        double offset = Math.min(LineThickness.getLinkEndOffset(shapeNode, this), next.distance(onDrawing));
+        points.set(endIndex, GeometryUtils.moveAwayFrom(next, onDrawing, -offset));
+    }
+
+    /**
      * @return where this edge is connected to the node, on the graph
      */
     private Point2D getConnectionPointOnGraph(INode node)
@@ -1029,12 +1058,12 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
         {
             ArrayList<Point2D> points = new ArrayList<Point2D>(adaptedRoute.getPoints());
             int last = points.size() - 1;
-            // An end attached to a pin is already the pin itself
-            if (getPinDirection(getStartNode()) == null)
+            // An end attached to a pin is already the pin itself; one on a drawn shape is placed by keepOffDrawing
+            if (getPinDirection(getStartNode()) == null && !(getStartNode() instanceof ShapeNode))
             {
                 points.set(0, getPointOnShape(getStartNode(), points.get(0), points.get(1), getStartArrowHead()));
             }
-            if (getPinDirection(getEndNode()) == null)
+            if (getPinDirection(getEndNode()) == null && !(getEndNode() instanceof ShapeNode))
             {
                 points.set(last, getPointOnShape(getEndNode(), points.get(last), points.get(last - 1), getEndArrowHead()));
             }

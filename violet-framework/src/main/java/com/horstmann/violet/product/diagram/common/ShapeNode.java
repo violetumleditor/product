@@ -28,6 +28,8 @@ import com.horstmann.violet.framework.shape.ShapeLibrary;
 import com.horstmann.violet.product.diagram.abstracts.Direction;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.edge.ITransitionPoint;
+import com.horstmann.violet.product.diagram.abstracts.edge.SegmentedLineEdge;
+import com.horstmann.violet.product.diagram.abstracts.property.BentStyle;
 import com.horstmann.violet.product.diagram.abstracts.node.IContainingNode;
 import com.horstmann.violet.product.diagram.abstracts.node.IHandleNode;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
@@ -814,7 +816,10 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     }
 
     /**
-     * The pin the link is attached to, else the point of the contour toward the other end of the link
+     * The pin the link is attached to, else the general contour of the drawing (all its parts, never only its largest figure,
+     * so that the link never covers a part of it): a link with horizontal and vertical segments leaves the side facing its other
+     * end, as on the other nodes, and goes on to the drawing; a straight link stops where the line toward its other end last
+     * leaves the drawing
      */
     @Override
     public Point2D getConnectionPoint(IEdge e)
@@ -830,11 +835,69 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
             int pin = getPinIndex(e, aGeometry, toGraph);
             return toGraph.transform(aGeometry.getPins().get(pin).location(), null);
         }
+        double offset = LineThickness.getLinkEndOffset(this, e);
+        if (isRoutedAlongSides(e))
+        {
+            Point2D onSide = super.getConnectionPoint(e);
+            Direction inward = e.getDirection(this).getNearestCardinalDirection();
+            Point2D outside = new Point2D.Double(onSide.getX() - inward.getX(), onSide.getY() - inward.getY());
+            Point2D onDrawing = getDrawingPointFrom(outside, onSide);
+            if (onDrawing == null)
+            {
+                return onSide;
+            }
+            return new Point2D.Double(onDrawing.getX() - inward.getX() * offset, onDrawing.getY() - inward.getY() * offset);
+        }
         Point2D center = toGraph.transform(new Point2D.Double(getUnrotatedWidth() / 2, getUnrotatedHeight() / 2), null);
         Point2D target = getOtherEnd(e);
-        Point2D onContour = GeometryUtils.getContourPointToward(toGraph.createTransformedShape(aGeometry.getOutline()), center,
+        Point2D onContour = GeometryUtils.getContourPointToward(toGraph.createTransformedShape(aGeometry.getDrawnOutline()), center,
                 target);
-        return onContour != null ? GeometryUtils.moveAwayFrom(center, onContour, LineThickness.getLinkEndOffset(this, e)) : center;
+        if (onContour == null)
+        {
+            onContour = GeometryUtils.getContourPointToward(toGraph.createTransformedShape(aGeometry.getDrawnHull()), center, target);
+        }
+        return onContour != null ? GeometryUtils.moveAwayFrom(center, onContour, offset) : center;
+    }
+
+    /**
+     * @return true for a link made of horizontal and vertical segments, which leaves a side of the node
+     */
+    private boolean isRoutedAlongSides(IEdge e)
+    {
+        if (!(e instanceof SegmentedLineEdge) || e.getStartNode() == e.getEndNode())
+        {
+            return false;
+        }
+        BentStyle style = ((SegmentedLineEdge) e).getBentStyle();
+        return !BentStyle.STRAIGHT.equals(style) && !BentStyle.FREE.equals(style);
+    }
+
+    /**
+     * @param from a point of a link, on the graph, outside this node's drawing
+     * @param through the next point of the link toward this node
+     * @return where the link, coming from the first point through the second and on, first reaches the drawing, or its general
+     *         contour (convex hull) if it would pass between its parts; null if it misses both, or if it comes from inside
+     */
+    public Point2D getDrawingPointFrom(Point2D from, Point2D through)
+    {
+        ShapeGeometry aGeometry = getGeometry();
+        if (aGeometry == null)
+        {
+            return null;
+        }
+        AffineTransform toGraph = getToGraph();
+        Shape drawing = toGraph.createTransformedShape(aGeometry.getDrawnOutline());
+        if (drawing.contains(from))
+        {
+            return null;
+        }
+        Point2D onDrawing = GeometryUtils.getFirstPointToward(drawing, from, through);
+        if (onDrawing != null)
+        {
+            return onDrawing;
+        }
+        Shape hull = toGraph.createTransformedShape(aGeometry.getDrawnHull());
+        return hull.contains(from) ? null : GeometryUtils.getFirstPointToward(hull, from, through);
     }
 
     /**
