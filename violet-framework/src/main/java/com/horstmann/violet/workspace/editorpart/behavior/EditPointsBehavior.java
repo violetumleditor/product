@@ -23,9 +23,7 @@ import javax.swing.text.JTextComponent;
 import javax.swing.undo.AbstractUndoableEdit;
 import javax.swing.undo.CannotRedoException;
 import javax.swing.undo.CannotUndoException;
-import javax.swing.undo.CompoundEdit;
 
-import com.horstmann.violet.framework.file.IGraphFile;
 import com.horstmann.violet.framework.injection.resources.ResourceBundleInjector;
 import com.horstmann.violet.framework.injection.resources.annotation.ResourceBundleBean;
 import com.horstmann.violet.framework.util.GrabberUtils;
@@ -63,12 +61,11 @@ import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
  */
 public class EditPointsBehavior extends AbstractEditorPartBehavior implements KeyEventDispatcher
 {
-    public EditPointsBehavior(IEditorPart editorPart, IGraphToolsBar graphToolsBar, IGraphFile graphFile)
+    public EditPointsBehavior(IEditorPart editorPart, IGraphToolsBar graphToolsBar)
     {
         ResourceBundleInjector.getInjector().inject(this);
         this.editorPart = editorPart;
         this.graphToolsBar = graphToolsBar;
-        this.graphFile = graphFile;
         // No mouse exit event for the behaviors: listen to the component itself
         editorPart.getSwingComponent().addMouseListener(new MouseAdapter()
         {
@@ -648,18 +645,8 @@ public class EditPointsBehavior extends AbstractEditorPartBehavior implements Ke
             {
                 return;
             }
-            graphFile.setSaveRequired();
-            List<UndoRedoCompoundBehavior> undoRedoBehaviors = editorPart.getBehaviorManager()
-                    .getBehaviors(UndoRedoCompoundBehavior.class);
-            if (undoRedoBehaviors.size() != 1)
-            {
-                return;
-            }
             final LineNode changedLine = this.line;
-            UndoRedoCompoundBehavior undoRedoBehavior = undoRedoBehaviors.get(0);
-            undoRedoBehavior.startHistoryCapture();
-            CompoundEdit capturedEdit = undoRedoBehavior.getCurrentCapturedEdit();
-            capturedEdit.addEdit(new AbstractUndoableEdit()
+            BehaviorUtils.recordUndoableEdit(editorPart, new AbstractUndoableEdit()
             {
                 @Override
                 public void undo() throws CannotUndoException
@@ -675,7 +662,6 @@ public class EditPointsBehavior extends AbstractEditorPartBehavior implements Ke
                     changedLine.setPointsOnGraph(after);
                 }
             });
-            undoRedoBehavior.stopHistoryCapture();
         }
 
         private final LineNode line;
@@ -750,11 +736,8 @@ public class EditPointsBehavior extends AbstractEditorPartBehavior implements Ke
         @Override
         void endChange(List<Point2D> before, List<Point2D> after)
         {
+            // Recorded, so the file is marked to be saved, by UndoRedoOnTransitionPointChangeBehavior when the points changed
             editorPart.getBehaviorManager().fireAfterChangingTransitionPointsOnEdge(this.edge);
-            if (!before.subList(1, before.size() - 1).equals(after.subList(1, after.size() - 1)))
-            {
-                graphFile.setSaveRequired();
-            }
         }
 
         private final IEdge edge;
@@ -792,8 +775,6 @@ public class EditPointsBehavior extends AbstractEditorPartBehavior implements Ke
     private final IEditorPart editorPart;
 
     private final IGraphToolsBar graphToolsBar;
-
-    private final IGraphFile graphFile;
 
     /** The element whose point is being dragged, null between two gestures */
     private EditedPoints dragged;

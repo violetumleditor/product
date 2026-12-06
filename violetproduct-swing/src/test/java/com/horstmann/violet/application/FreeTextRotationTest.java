@@ -85,12 +85,12 @@ class FreeTextRotationTest
         this.editorPart = new EditorPart(this.graph);
         this.editorPart.setSize(900, 600);
         this.editorPart.getSelectionHandler().setSelectedTool(GraphTool.SELECTION_TOOL);
-        this.undoRedo = new UndoRedoCompoundBehavior(this.editorPart);
+        this.undoRedo = new UndoRedoCompoundBehavior(this.editorPart, this.graphFile);
         IGraphToolsBar toolsBar = (IGraphToolsBar) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[] { IGraphToolsBar.class },
                 (proxy, method, args) -> "getSelectedTool".equals(method.getName()) ? GraphTool.SELECTION_TOOL : null);
         // Same order as in the workspace
-        this.editorPart.getBehaviorManager().addBehavior(new RotateNodeBehavior(this.editorPart, toolsBar, this.graphFile));
+        this.editorPart.getBehaviorManager().addBehavior(new RotateNodeBehavior(this.editorPart, toolsBar));
         this.editorPart.getBehaviorManager().addBehavior(new SelectByClickBehavior(this.editorPart, toolsBar));
         this.editorPart.getBehaviorManager().addBehavior(new DragSelectedBehavior(this.editorPart, toolsBar));
         this.editorPart.getBehaviorManager().addBehavior(this.undoRedo);

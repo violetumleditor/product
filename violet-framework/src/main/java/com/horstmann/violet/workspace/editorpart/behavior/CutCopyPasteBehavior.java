@@ -38,7 +38,6 @@ import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.common.ImageNode;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
-import com.horstmann.violet.workspace.editorpart.IEditorPartBehaviorManager;
 import com.horstmann.violet.workspace.editorpart.IEditorPartSelectionHandler;
 
 public class CutCopyPasteBehavior extends AbstractEditorPartBehavior
@@ -317,23 +316,18 @@ public class CutCopyPasteBehavior extends AbstractEditorPartBehavior
     }
 
     /**
-     * Adds Undo/Redo support to copy pastes
-     * 
+     * Adds Undo/Redo support to copy pastes (recorded, so the file is marked to be saved)
+     *
      * @param nodesPasted
      * @param edgesPasted
      */
     private void addUndoRedoSupport(List<INode> nodesPasted, List<IEdge> edgesPasted)
     {
-        IEditorPartBehaviorManager behaviorManager = this.editorPart.getBehaviorManager();
-        List<UndoRedoCompoundBehavior> found = behaviorManager.getBehaviors(UndoRedoCompoundBehavior.class);
-        if (found.size() != 1)
+        if (nodesPasted.isEmpty() && edgesPasted.isEmpty())
         {
             return;
         }
-        UndoRedoCompoundBehavior undoRedoBehavior = found.get(0);
-
-        undoRedoBehavior.startHistoryCapture();
-        CompoundEdit capturedEdit = undoRedoBehavior.getCurrentCapturedEdit();
+        CompoundEdit capturedEdit = new CompoundEdit();
         for (final INode aNode : nodesPasted)
         {
             UndoableEdit edit = new AbstractUndoableEdit()
@@ -379,7 +373,8 @@ public class CutCopyPasteBehavior extends AbstractEditorPartBehavior
             };
             capturedEdit.addEdit(edit);
         }
-        undoRedoBehavior.stopHistoryCapture();
+        capturedEdit.end();
+        BehaviorUtils.recordUndoableEdit(this.editorPart, capturedEdit);
     }
 
     private void selectPastedElements(List<INode> nodesPasted, List<IEdge> edgesPasted)

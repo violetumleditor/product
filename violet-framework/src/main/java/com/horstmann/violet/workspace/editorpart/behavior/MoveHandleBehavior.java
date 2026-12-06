@@ -20,9 +20,7 @@ import javax.swing.JComponent;
 import javax.swing.undo.AbstractUndoableEdit;
 import javax.swing.undo.CannotRedoException;
 import javax.swing.undo.CannotUndoException;
-import javax.swing.undo.CompoundEdit;
 
-import com.horstmann.violet.framework.file.IGraphFile;
 import com.horstmann.violet.product.diagram.abstracts.ISelectable;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.IHandleNode;
@@ -45,11 +43,10 @@ import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
 public class MoveHandleBehavior extends AbstractEditorPartBehavior
 {
 
-    public MoveHandleBehavior(IEditorPart editorPart, IGraphToolsBar graphToolsBar, IGraphFile graphFile)
+    public MoveHandleBehavior(IEditorPart editorPart, IGraphToolsBar graphToolsBar)
     {
         this.editorPart = editorPart;
         this.graphToolsBar = graphToolsBar;
-        this.graphFile = graphFile;
     }
 
     @Override
@@ -111,17 +108,7 @@ public class MoveHandleBehavior extends AbstractEditorPartBehavior
         {
             return;
         }
-        this.graphFile.setSaveRequired();
-        List<UndoRedoCompoundBehavior> undoRedoBehaviors = this.editorPart.getBehaviorManager()
-                .getBehaviors(UndoRedoCompoundBehavior.class);
-        if (undoRedoBehaviors.size() != 1)
-        {
-            return;
-        }
-        UndoRedoCompoundBehavior undoRedoBehavior = undoRedoBehaviors.get(0);
-        undoRedoBehavior.startHistoryCapture();
-        CompoundEdit capturedEdit = undoRedoBehavior.getCurrentCapturedEdit();
-        capturedEdit.addEdit(new AbstractUndoableEdit()
+        BehaviorUtils.recordUndoableEdit(this.editorPart, new AbstractUndoableEdit()
         {
             @Override
             public void undo() throws CannotUndoException
@@ -139,7 +126,6 @@ public class MoveHandleBehavior extends AbstractEditorPartBehavior
                 restoreBounds(movedNode, locationAfter, sizeAfter);
             }
         });
-        undoRedoBehavior.stopHistoryCapture();
     }
 
     @Override
@@ -325,8 +311,6 @@ public class MoveHandleBehavior extends AbstractEditorPartBehavior
     private final IEditorPart editorPart;
 
     private final IGraphToolsBar graphToolsBar;
-
-    private final IGraphFile graphFile;
 
     /** The node whose handle is being dragged, null between two gestures */
     private IHandleNode node;

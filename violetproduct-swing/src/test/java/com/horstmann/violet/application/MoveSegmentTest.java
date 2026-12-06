@@ -109,7 +109,7 @@ class MoveSegmentTest
         this.editorPart.getBehaviorManager().addBehavior(new SelectByClickBehavior(this.editorPart, toolsBar));
         this.editorPart.getBehaviorManager().addBehavior(new AddTransitionPointBehavior(this.editorPart, toolsBar));
         this.editorPart.getBehaviorManager().addBehavior(new DragSelectedBehavior(this.editorPart, toolsBar));
-        this.keyboard = new MoveSelectedByKeyboardBehavior(this.editorPart, graphFile);
+        this.keyboard = new MoveSelectedByKeyboardBehavior(this.editorPart);
         this.editorPart.getBehaviorManager().addBehavior(this.undoRedo);
         paint();
     }

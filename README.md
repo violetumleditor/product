@@ -127,7 +127,7 @@ How it works
 + **Input events.** `onMousePressed`, `onMouseDragged`, `onMouseReleased`, `onMouseClicked`, `onMouseMoved`, `onMouseWheelMoved`, plus `onToolSelected` when the user picks another tool in the side bar. Each behavior decides by itself whether the event concerns it (selected tool, modifier keys, what lies under the mouse…) and ignores it otherwise.
 + **The order matters.** A behavior that handles a mouse button event can call `event.consume()`: the manager then stops and the following behaviors never see it. This is how the pencil and link buttons drawn around the selection (`EditButtonBehavior`, `AddEdgeByDragBehavior`, registered first) keep their clicks from also selecting or moving the element below them.
 + **Painting.** After drawing the graph, the editor calls `onPaint(g2)` on every behavior, in diagram coordinates. Behaviors use it to draw their own feedback over the diagram: the lasso rectangle, selection handles, the dashed outline of a drop target, the "+" button, the edge being drawn… The graph itself is usually not drawn again: see [How the diagram is drawn](#how-the-diagram-is-drawn).
-+ **Change notifications.** When a behavior modifies the graph, it surrounds the change with a pair of `before…`/`after…` notifications sent through the manager: `beforeAddingNodeAtPoint` / `afterAddingNodeAtPoint`, `beforeAddingEdgeAtPoints`, `beforeEditingNode`, `beforeRemovingSelectedElements`, `beforeChangingTransitionPointsOnEdge`, `beforeChangingColorOnElement`… Other behaviors react to them without knowing who made the change. For instance `UndoRedoCompoundBehavior` records an undoable edit for each pair, and `AutoSaveBehavior` / `FileCouldBeSavedBehavior` mark the file as modified and save it 2 seconds later.
++ **Change notifications.** When a behavior modifies the graph, it surrounds the change with a pair of `before…`/`after…` notifications sent through the manager: `beforeAddingNodeAtPoint` / `afterAddingNodeAtPoint`, `beforeAddingEdgeAtPoints`, `beforeEditingNode`, `beforeRemovingSelectedElements`, `beforeChangingTransitionPointsOnEdge`, `beforeChangingColorOnElement`… Other behaviors react to them without knowing who made the change. For instance `UndoRedoCompoundBehavior` records an undoable edit for each pair. A change that has no notification of its own (a rotation, a group, the order of the nodes…) is recorded directly with `BehaviorUtils.recordUndoableEdit`. Every change recorded in this history marks the file as modified (undo and redo too), and `AutoSaveBehavior` saves it 2 seconds later: no behavior needs to know the file.
 + **Behaviors can find each other** with `getBehaviors(Class)`, for the rare cases where one needs another (the pencil button opens the properties dialog of `EditSelectedBehavior`).
 
 The main behaviors
@@ -141,7 +141,7 @@ The main behaviors
 | Editing | `EditButtonBehavior` (pencil), `EditSelectedBehavior` (properties dialog), `TypeTextOnSelectedNodeBehavior` (type to rename), `CutCopyPasteBehavior`, `ColorizeBehavior`, `ChangeThicknessBehavior`, `ShowSelectionStyleBehavior` |
 | Menus and keys | `ShowMenuOnRightClickBehavior`, `ResetGraphToolBarOnRightClickBehavior`, `EscapeKeyBehavior` |
 | Undo / redo | `UndoRedoCompoundBehavior`, which owns one sub-behavior per kind of change: `UndoRedoOnAddBehavior`, `UndoRedoOnDragBehavior`, `UndoRedoOnEditBehavior`, `UndoRedoOnRemoveBehavior`, `UndoRedoOnColorizeBehavior`, `UndoRedoOnResizeBehavior`… |
-| File and display | `FileCouldBeSavedBehavior`, `AutoSaveBehavior`, `SwingRepaintingBehavior` |
+| File and display | `AutoSaveBehavior`, `SwingRepaintingBehavior` |
 
 Writing a behavior
 ------------------
@@ -172,7 +172,7 @@ public class ZoomByWheelBehavior extends AbstractEditorPartBehavior
 }
 ```
 
-Then register it in `Workspace.getEditorPart()` with `behaviorManager.addBehavior(new ZoomByWheelBehavior(this.getEditorPart()))`, choosing its place in the list. If it modifies the graph, send the matching `before…`/`after…` notifications through the manager, and undo/redo and auto-save will work with no extra code.
+Then register it in `Workspace.getEditorPart()` with `behaviorManager.addBehavior(new ZoomByWheelBehavior(this.getEditorPart()))`, choosing its place in the list. If it modifies the graph, send the matching `before…`/`after…` notifications through the manager (or, for a change with no notification, record it with `BehaviorUtils.recordUndoableEdit`), and undo/redo and auto-save will work with no extra code. Never give a behavior the `IGraphFile`.
 
 Three rules keep the display right and fast (see the next section for the reasons):
 

@@ -74,7 +74,6 @@ import com.horstmann.violet.workspace.editorpart.behavior.EditSelectedBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.EscapeKeyBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.MoveSelectedByKeyboardBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.TypeTextOnSelectedNodeBehavior;
-import com.horstmann.violet.workspace.editorpart.behavior.FileCouldBeSavedBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.RemoveEmptyFreeTextBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.ResetGraphToolBarOnRightClickBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.CropNodeBehavior;
@@ -200,19 +199,15 @@ public class Workspace implements IWorkspace
             // the end of a selected wire, which lies on a pin
             behaviorManager.addBehavior(new DragLinkFromPinBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
             // Then, for the same reason: it consumes the gestures started on the handle that turns a free text
-            behaviorManager.addBehavior(new RotateNodeBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar(),
-                    this.getGraphFile()));
+            behaviorManager.addBehavior(new RotateNodeBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
             // Then, for the same reason: it consumes the gestures started on the handle of a salient point of a shape
-            behaviorManager.addBehavior(new MoveHandleBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar(),
-                    this.getGraphFile()));
+            behaviorManager.addBehavior(new MoveHandleBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
             // Then, for the same reason: it consumes the gestures started on a separator (between two lanes...)
-            behaviorManager.addBehavior(new MoveSeparatorBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar(),
-                    this.getGraphFile()));
+            behaviorManager.addBehavior(new MoveSeparatorBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
             // Then, as the next behaviors don't get the drag of a segment of an edge
             behaviorManager.addBehavior(new MoveSegmentBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
             // Then, for the same reason: it consumes the gestures started on a handle of the selected line or direct link
-            behaviorManager.addBehavior(new EditPointsBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar(),
-                    this.getGraphFile()));
+            behaviorManager.addBehavior(new EditPointsBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
             // Then, as it consumes the gestures of the line tool, upon any element, but not those on the pencil nor on a point
             behaviorManager.addBehavior(new DrawLineBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
             // Before the "+", which consumes the second press of a double tap: double tap and drag moves the view
@@ -238,7 +233,6 @@ public class Workspace implements IWorkspace
             // Before the dialog: a double click on a text edits it in place, and is consumed
             behaviorManager.addBehavior(new EditTextInPlaceBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
             behaviorManager.addBehavior(new EditSelectedBehavior(this.graphEditor));
-            behaviorManager.addBehavior(new FileCouldBeSavedBehavior(this.getGraphFile()));
             behaviorManager.addBehavior(new AutoSaveBehavior(this.getGraphFile()));
             behaviorManager.addBehavior(new ResizeNodeBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
             behaviorManager.addBehavior(new CropNodeBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
@@ -248,9 +242,10 @@ public class Workspace implements IWorkspace
             behaviorManager.addBehavior(new EscapeKeyBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
             behaviorManager.addBehavior(new TypeTextOnSelectedNodeBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
             // After the typing, whose key dispatcher keeps the arrow keys while a text is typed
-            behaviorManager.addBehavior(new MoveSelectedByKeyboardBehavior(this.graphEditor, this.getGraphFile()));
+            behaviorManager.addBehavior(new MoveSelectedByKeyboardBehavior(this.graphEditor));
             // Before the undo/redo, so that the removal is undone with the edit
             behaviorManager.addBehavior(new RemoveEmptyFreeTextBehavior(this.graphEditor));
+            // The only behavior that marks the file to be saved: each change recorded in the history, undo and redo
             behaviorManager.addBehavior(new UndoRedoCompoundBehavior(this.graphEditor, this.getGraphFile()));
             behaviorManager.addBehavior(new CutCopyPasteBehavior(this.graphEditor));
             behaviorManager.addBehavior(new SwingRepaintingBehavior(this.graphEditor));
@@ -258,9 +253,8 @@ public class Workspace implements IWorkspace
             behaviorManager.addBehavior(new ChangeThicknessBehavior(this, this.getSideBar().getThicknessChoiceBar()));
             behaviorManager.addBehavior(new ShowSelectionStyleBehavior(this.graphEditor, this.getSideBar().getColorChoiceBar(),
                     this.getSideBar().getThicknessChoiceBar()));
-            behaviorManager.addBehavior(new GroupBehavior(this.graphEditor, this.getGraphFile(), this.getSideBar().getGraphToolsBar()));
-            behaviorManager.addBehavior(new SendToBackBehavior(this.graphEditor, this.getGraphFile(),
-                    this.getSideBar().getGraphToolsBar()));
+            behaviorManager.addBehavior(new GroupBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
+            behaviorManager.addBehavior(new SendToBackBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
         }
         return this.graphEditor;
     }

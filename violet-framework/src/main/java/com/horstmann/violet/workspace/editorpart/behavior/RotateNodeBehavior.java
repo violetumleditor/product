@@ -24,9 +24,7 @@ import javax.swing.JComponent;
 import javax.swing.undo.AbstractUndoableEdit;
 import javax.swing.undo.CannotRedoException;
 import javax.swing.undo.CannotUndoException;
-import javax.swing.undo.CompoundEdit;
 
-import com.horstmann.violet.framework.file.IGraphFile;
 import com.horstmann.violet.framework.injection.resources.ResourceBundleInjector;
 import com.horstmann.violet.framework.injection.resources.annotation.ResourceBundleBean;
 import com.horstmann.violet.framework.util.GrabberUtils;
@@ -55,13 +53,12 @@ import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
 public class RotateNodeBehavior extends AbstractEditorPartBehavior
 {
 
-    public RotateNodeBehavior(IEditorPart editorPart, IGraphToolsBar graphToolsBar, IGraphFile graphFile)
+    public RotateNodeBehavior(IEditorPart editorPart, IGraphToolsBar graphToolsBar)
     {
         ResourceBundleInjector.getInjector().inject(this);
         this.editorPart = editorPart;
         this.selectionHandler = editorPart.getSelectionHandler();
         this.graphToolsBar = graphToolsBar;
-        this.graphFile = graphFile;
     }
 
     @Override
@@ -244,17 +241,7 @@ public class RotateNodeBehavior extends AbstractEditorPartBehavior
         {
             return;
         }
-        this.graphFile.setSaveRequired();
-        List<UndoRedoCompoundBehavior> undoRedoBehaviors = this.editorPart.getBehaviorManager()
-                .getBehaviors(UndoRedoCompoundBehavior.class);
-        if (undoRedoBehaviors.size() != 1)
-        {
-            return;
-        }
-        UndoRedoCompoundBehavior undoRedoBehavior = undoRedoBehaviors.get(0);
-        undoRedoBehavior.startHistoryCapture();
-        CompoundEdit capturedEdit = undoRedoBehavior.getCurrentCapturedEdit();
-        capturedEdit.addEdit(new AbstractUndoableEdit()
+        BehaviorUtils.recordUndoableEdit(this.editorPart, new AbstractUndoableEdit()
         {
             @Override
             public void undo() throws CannotUndoException
@@ -274,7 +261,6 @@ public class RotateNodeBehavior extends AbstractEditorPartBehavior
                 restore(carriedAfter, pointsAfter);
             }
         });
-        undoRedoBehavior.stopHistoryCapture();
     }
 
     /**
@@ -480,8 +466,6 @@ public class RotateNodeBehavior extends AbstractEditorPartBehavior
     private final IEditorPartSelectionHandler selectionHandler;
 
     private final IGraphToolsBar graphToolsBar;
-
-    private final IGraphFile graphFile;
 
     @ResourceBundleBean(key = "rotate.handle.tooltip")
     private String toolTip;

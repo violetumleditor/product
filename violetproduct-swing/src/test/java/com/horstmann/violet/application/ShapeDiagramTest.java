@@ -684,7 +684,7 @@ class ShapeDiagramTest
         IGraphToolsBar toolsBar = (IGraphToolsBar) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[] { IGraphToolsBar.class },
                 (proxy, method, args) -> "getSelectedTool".equals(method.getName()) ? GraphTool.SELECTION_TOOL : null);
-        editorPart.getBehaviorManager().addBehavior(new RotateNodeBehavior(editorPart, toolsBar, graphFile));
+        editorPart.getBehaviorManager().addBehavior(new RotateNodeBehavior(editorPart, toolsBar));
         editorPart.getBehaviorManager().addBehavior(undoRedo);
         editorPart.getSelectionHandler().setSelectedElement(window);
         draw(graph);

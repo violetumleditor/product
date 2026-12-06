@@ -69,9 +69,9 @@ class MoveSelectedByKeyboardTest
         this.cls = new ClassNode();
         assertTrue(this.graph.addNode(this.cls, new Point2D.Double(100, 100)));
         this.editorPart = new EditorPart(this.graph);
-        this.undoRedo = new UndoRedoCompoundBehavior(this.editorPart);
+        this.undoRedo = new UndoRedoCompoundBehavior(this.editorPart, this.graphFile);
         this.editorPart.getBehaviorManager().addBehavior(this.undoRedo);
-        this.behavior = new MoveSelectedByKeyboardBehavior(this.editorPart, this.graphFile);
+        this.behavior = new MoveSelectedByKeyboardBehavior(this.editorPart);
         this.editorPart.getBehaviorManager().addBehavior(this.behavior);
     }
 

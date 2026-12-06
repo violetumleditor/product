@@ -9,7 +9,6 @@ import javax.swing.undo.AbstractUndoableEdit;
 import javax.swing.undo.CannotRedoException;
 import javax.swing.undo.CannotUndoException;
 
-import com.horstmann.violet.framework.file.IGraphFile;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
@@ -26,10 +25,9 @@ import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
 public class SendToBackBehavior extends AbstractEditorPartBehavior
 {
 
-    public SendToBackBehavior(IEditorPart editorPart, IGraphFile graphFile, IGraphToolsBar graphToolsBar)
+    public SendToBackBehavior(IEditorPart editorPart, IGraphToolsBar graphToolsBar)
     {
         this.editorPart = editorPart;
-        this.graphFile = graphFile;
         this.graphToolsBar = graphToolsBar;
     }
 
@@ -65,7 +63,6 @@ public class SendToBackBehavior extends AbstractEditorPartBehavior
             return;
         }
         setTopLevelOrder(orderAfter);
-        this.graphFile.setSaveRequired();
         this.editorPart.getSwingComponent().repaint();
         BehaviorUtils.recordUndoableEdit(this.editorPart, new AbstractUndoableEdit()
         {
@@ -144,7 +141,6 @@ public class SendToBackBehavior extends AbstractEditorPartBehavior
     }
 
     private final IEditorPart editorPart;
-    private final IGraphFile graphFile;
     private final IGraphToolsBar graphToolsBar;
     /** Whether the action applied, as told to the side bar last; null before the first paint */
     private Boolean lastState;

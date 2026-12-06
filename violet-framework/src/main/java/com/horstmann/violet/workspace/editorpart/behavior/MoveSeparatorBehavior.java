@@ -13,9 +13,7 @@ import javax.swing.JComponent;
 import javax.swing.undo.AbstractUndoableEdit;
 import javax.swing.undo.CannotRedoException;
 import javax.swing.undo.CannotUndoException;
-import javax.swing.undo.CompoundEdit;
 
-import com.horstmann.violet.framework.file.IGraphFile;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.abstracts.node.ISplittableNode;
@@ -33,12 +31,11 @@ import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
 public class MoveSeparatorBehavior extends AbstractEditorPartBehavior
 {
 
-    public MoveSeparatorBehavior(IEditorPart editorPart, IGraphToolsBar graphToolsBar, IGraphFile graphFile)
+    public MoveSeparatorBehavior(IEditorPart editorPart, IGraphToolsBar graphToolsBar)
     {
         this.editorPart = editorPart;
         this.graph = editorPart.getGraph();
         this.graphToolsBar = graphToolsBar;
-        this.graphFile = graphFile;
     }
 
     @Override
@@ -96,17 +93,7 @@ public class MoveSeparatorBehavior extends AbstractEditorPartBehavior
         {
             return;
         }
-        this.graphFile.setSaveRequired();
-        List<UndoRedoCompoundBehavior> undoRedoBehaviors = this.editorPart.getBehaviorManager()
-                .getBehaviors(UndoRedoCompoundBehavior.class);
-        if (undoRedoBehaviors.size() != 1)
-        {
-            return;
-        }
-        UndoRedoCompoundBehavior undoRedoBehavior = undoRedoBehaviors.get(0);
-        undoRedoBehavior.startHistoryCapture();
-        CompoundEdit capturedEdit = undoRedoBehavior.getCurrentCapturedEdit();
-        capturedEdit.addEdit(new AbstractUndoableEdit()
+        BehaviorUtils.recordUndoableEdit(this.editorPart, new AbstractUndoableEdit()
         {
             @Override
             public void undo() throws CannotUndoException
@@ -122,7 +109,6 @@ public class MoveSeparatorBehavior extends AbstractEditorPartBehavior
                 movedNode.setSeparatorPositions(after);
             }
         });
-        undoRedoBehavior.stopHistoryCapture();
     }
 
     @Override
@@ -222,8 +208,6 @@ public class MoveSeparatorBehavior extends AbstractEditorPartBehavior
     private final IGraph graph;
 
     private final IGraphToolsBar graphToolsBar;
-
-    private final IGraphFile graphFile;
 
     /** The node whose separator is being dragged, null between two gestures */
     private ISplittableNode node;

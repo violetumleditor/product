@@ -20,7 +20,6 @@ import javax.swing.undo.AbstractUndoableEdit;
 import javax.swing.undo.CannotRedoException;
 import javax.swing.undo.CannotUndoException;
 
-import com.horstmann.violet.framework.file.IGraphFile;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
@@ -39,10 +38,9 @@ import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
 public class GroupBehavior extends AbstractEditorPartBehavior
 {
 
-    public GroupBehavior(IEditorPart editorPart, IGraphFile graphFile, IGraphToolsBar graphToolsBar)
+    public GroupBehavior(IEditorPart editorPart, IGraphToolsBar graphToolsBar)
     {
         this.editorPart = editorPart;
-        this.graphFile = graphFile;
         this.graphToolsBar = graphToolsBar;
     }
 
@@ -96,7 +94,6 @@ public class GroupBehavior extends AbstractEditorPartBehavior
             groupsBefore.put(aNode, aNode.getGroup());
         }
         setGroup(groupsBefore.keySet(), newGroup);
-        this.graphFile.setSaveRequired();
         this.editorPart.getSwingComponent().repaint();
         BehaviorUtils.recordUndoableEdit(this.editorPart, new AbstractUndoableEdit()
         {
@@ -214,7 +211,6 @@ public class GroupBehavior extends AbstractEditorPartBehavior
     private static final double GROUP_FRAME_ARC = 10;
 
     private final IEditorPart editorPart;
-    private final IGraphFile graphFile;
     private final IGraphToolsBar graphToolsBar;
     /** Whether the action applied and ungrouped, as told to the side bar last */
     private List<Boolean> lastState;

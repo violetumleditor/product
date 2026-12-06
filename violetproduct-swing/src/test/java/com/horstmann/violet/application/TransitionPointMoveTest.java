@@ -104,7 +104,7 @@ class TransitionPointMoveTest
         this.editorPart.getBehaviorManager().addBehavior(this.undoRedo);
         this.lassoBehavior = new SelectByLassoBehavior(this.editorPart, toolsBar);
         this.dragBehavior = new DragSelectedBehavior(this.editorPart, toolsBar);
-        this.keyboardBehavior = new MoveSelectedByKeyboardBehavior(this.editorPart, graphFile);
+        this.keyboardBehavior = new MoveSelectedByKeyboardBehavior(this.editorPart);
         this.editorPart.getBehaviorManager().addBehavior(this.keyboardBehavior);
         paint();
     }

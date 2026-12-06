@@ -28,7 +28,6 @@ import javax.swing.undo.CannotUndoException;
 import javax.swing.undo.CompoundEdit;
 import javax.swing.undo.UndoableEdit;
 
-import com.horstmann.violet.framework.file.IGraphFile;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.IGridSticker;
 import com.horstmann.violet.product.diagram.abstracts.edge.EdgeTransitionPoint;
@@ -55,12 +54,11 @@ import com.horstmann.violet.workspace.editorpart.PlainGrid;
 public class MoveSelectedByKeyboardBehavior extends AbstractEditorPartBehavior implements KeyEventDispatcher
 {
 
-    public MoveSelectedByKeyboardBehavior(IEditorPart editorPart, IGraphFile graphFile)
+    public MoveSelectedByKeyboardBehavior(IEditorPart editorPart)
     {
         this.editorPart = editorPart;
         this.graph = editorPart.getGraph();
         this.selectionHandler = editorPart.getSelectionHandler();
-        this.graphFile = graphFile;
         JComponent component = editorPart.getSwingComponent();
         component.addHierarchyListener(e -> {
             if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0)
@@ -230,7 +228,6 @@ public class MoveSelectedByKeyboardBehavior extends AbstractEditorPartBehavior i
             transitionPoint.setX(p.getX());
             transitionPoint.setY(p.getY());
         }
-        this.graphFile.setSaveRequired();
         JComponent component = this.editorPart.getSwingComponent();
         component.invalidate();
         component.repaint();
@@ -317,20 +314,17 @@ public class MoveSelectedByKeyboardBehavior extends AbstractEditorPartBehavior i
         getMovedSegmentsBeforeMove().clear();
         getLocationsBeforeMove().clear();
         getTransitionPointsBeforeMove().clear();
-        List<UndoRedoCompoundBehavior> undoRedoBehaviors = this.editorPart.getBehaviorManager()
-                .getBehaviors(UndoRedoCompoundBehavior.class);
-        if (edits.isEmpty() || undoRedoBehaviors.size() != 1)
+        if (edits.isEmpty())
         {
             return;
         }
-        UndoRedoCompoundBehavior undoRedoBehavior = undoRedoBehaviors.get(0);
-        undoRedoBehavior.startHistoryCapture();
-        CompoundEdit capturedEdit = undoRedoBehavior.getCurrentCapturedEdit();
+        CompoundEdit move = new CompoundEdit();
         for (UndoableEdit edit : edits)
         {
-            capturedEdit.addEdit(edit);
+            move.addEdit(edit);
         }
-        undoRedoBehavior.stopHistoryCapture();
+        move.end();
+        BehaviorUtils.recordUndoableEdit(this.editorPart, move);
     }
 
     @Override
@@ -392,7 +386,6 @@ public class MoveSelectedByKeyboardBehavior extends AbstractEditorPartBehavior i
     private IEditorPart editorPart;
     private IGraph graph;
     private IEditorPartSelectionHandler selectionHandler;
-    private IGraphFile graphFile;
     private boolean isListeningToKeys;
 
     /** Locations of all nodes when the arrow key was pressed, empty while no move is going on */

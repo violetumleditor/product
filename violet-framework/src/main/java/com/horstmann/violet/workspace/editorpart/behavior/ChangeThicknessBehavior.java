@@ -61,7 +61,7 @@ public class ChangeThicknessBehavior extends AbstractEditorPartBehavior
     }
 
     /**
-     * Records the change made since the last one recorded as one undoable edit, and marks the file to be saved
+     * Records the change made since the last one recorded as one undoable edit (which marks the file to be saved)
      */
     private void recordChange()
     {
@@ -96,7 +96,6 @@ public class ChangeThicknessBehavior extends AbstractEditorPartBehavior
                 changes.forEach((element, thicknesses) -> setThickness(element, thicknesses[1]));
             }
         });
-        this.workspace.getGraphFile().setSaveRequired();
     }
 
     private int getThickness(ISelectable element)

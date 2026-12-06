@@ -64,7 +64,8 @@ public class UndoRedoCompoundBehavior extends AbstractEditorPartBehavior
 
     /**
      * @param editorPart
-     * @param graphFile the file of the diagram, marked to be saved by each undo and redo (so the auto-save runs); null for none
+     * @param graphFile the file of the diagram, marked to be saved by each change recorded in the history, undo and redo (so the
+     *            auto-save runs); null for none
      */
     public UndoRedoCompoundBehavior(IEditorPart editorPart, IGraphFile graphFile)
     {
@@ -271,7 +272,7 @@ public class UndoRedoCompoundBehavior extends AbstractEditorPartBehavior
     }
 
     /**
-     * An undo or a redo changes the diagram, which must then be saved
+     * A recorded change, an undo or a redo changes the diagram, which must then be saved
      */
     private void markFileToBeSaved()
     {
@@ -325,13 +326,18 @@ public class UndoRedoCompoundBehavior extends AbstractEditorPartBehavior
     }
 
     /**
-     * Stops capturing actions on graph and adds an entry to history
+     * Stops capturing actions on graph and adds an entry to history. Any change recorded in the history is a change of the
+     * diagram, so the file is then marked to be saved: the behaviors never need the file for that.
      */
     protected void stopHistoryCapture()
     {
         if (this.currentCapturedEdit == null) return;
         this.currentCapturedEdit.end();
         this.undoManager.addEdit(this.currentCapturedEdit);
+        if (this.currentCapturedEdit.isSignificant())
+        {
+            markFileToBeSaved();
+        }
         this.currentCapturedEdit = null;
     }
     
