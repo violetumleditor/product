@@ -885,6 +885,10 @@
     function useLetterAsKeyCode(event) {
       if ((event.ctrlKey || event.metaKey) && !event.altKey && /^[a-z]$/i.test(event.key)) {
         Object.defineProperty(event, "code", { value: "Key" + event.key.toUpperCase() });
+        // Ctrl+D duplicates the selection: not the browser's bookmark dialog
+        if (event.type === "keydown" && event.key.toLowerCase() === "d" && !event.shiftKey) {
+          event.preventDefault();
+        }
       }
     }
     window.addEventListener("keydown", useLetterAsKeyCode, true);
