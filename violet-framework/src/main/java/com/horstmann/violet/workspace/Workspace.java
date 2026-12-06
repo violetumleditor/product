@@ -251,7 +251,7 @@ public class Workspace implements IWorkspace
             behaviorManager.addBehavior(new MoveSelectedByKeyboardBehavior(this.graphEditor, this.getGraphFile()));
             // Before the undo/redo, so that the removal is undone with the edit
             behaviorManager.addBehavior(new RemoveEmptyFreeTextBehavior(this.graphEditor));
-            behaviorManager.addBehavior(new UndoRedoCompoundBehavior(this.graphEditor));
+            behaviorManager.addBehavior(new UndoRedoCompoundBehavior(this.graphEditor, this.getGraphFile()));
             behaviorManager.addBehavior(new CutCopyPasteBehavior(this.graphEditor));
             behaviorManager.addBehavior(new SwingRepaintingBehavior(this.graphEditor));
             behaviorManager.addBehavior(new ColorizeBehavior(this, this.getSideBar().getColorChoiceBar()));

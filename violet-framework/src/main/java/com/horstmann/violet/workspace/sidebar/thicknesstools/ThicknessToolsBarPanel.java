@@ -95,6 +95,17 @@ public class ThicknessToolsBarPanel extends JPanel implements IThicknessChoiceBa
     }
 
     /**
+     * Tells the listeners that the thickness is settled (slider released)
+     */
+    public void fireThicknessChangeEnd()
+    {
+        for (IThicknessChangeListener aListener : this.thicknessChangeListenersList)
+        {
+            aListener.onThicknessChangeEnd();
+        }
+    }
+
+    /**
      * @return the title shown above the choices
      */
     public String getTitle()

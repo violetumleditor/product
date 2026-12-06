@@ -9,6 +9,7 @@ import java.util.List;
 import javax.swing.undo.CompoundEdit;
 import javax.swing.undo.UndoManager;
 
+import com.horstmann.violet.framework.file.IGraphFile;
 import com.horstmann.violet.product.diagram.abstracts.IColorable;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.ISelectable;
@@ -32,6 +33,11 @@ public class UndoRedoCompoundBehavior extends AbstractEditorPartBehavior
     private IEditorPart editorPart;
 
     /**
+     * The file of the diagram, null if none
+     */
+    private IGraphFile graphFile;
+
+    /**
      * Current composed undoable edit
      */
     private CompoundEdit currentCapturedEdit;
@@ -53,7 +59,17 @@ public class UndoRedoCompoundBehavior extends AbstractEditorPartBehavior
      */
     public UndoRedoCompoundBehavior(IEditorPart editorPart)
     {
+        this(editorPart, null);
+    }
+
+    /**
+     * @param editorPart
+     * @param graphFile the file of the diagram, marked to be saved by each undo and redo (so the auto-save runs); null for none
+     */
+    public UndoRedoCompoundBehavior(IEditorPart editorPart, IGraphFile graphFile)
+    {
         this.editorPart = editorPart;
+        this.graphFile = graphFile;
         behaviors.add(new UndoRedoOnAddBehavior(editorPart, this));
         behaviors.add(new UndoRedoOnDragBehavior(editorPart, this));
         behaviors.add(new UndoRedoOnEditBehavior(this));
@@ -233,6 +249,7 @@ public class UndoRedoCompoundBehavior extends AbstractEditorPartBehavior
         {
             undoManager.undo();
             removeDetachedElementsFromSelection();
+            markFileToBeSaved();
             editorPart.getSwingComponent().invalidate();
             editorPart.getSwingComponent().repaint();
         }
@@ -247,8 +264,20 @@ public class UndoRedoCompoundBehavior extends AbstractEditorPartBehavior
         {
             undoManager.redo();
             removeDetachedElementsFromSelection();
+            markFileToBeSaved();
             editorPart.getSwingComponent().invalidate();
             editorPart.getSwingComponent().repaint();
+        }
+    }
+
+    /**
+     * An undo or a redo changes the diagram, which must then be saved
+     */
+    private void markFileToBeSaved()
+    {
+        if (this.graphFile != null)
+        {
+            this.graphFile.setSaveRequired();
         }
     }
 

@@ -53,10 +53,19 @@ public class ThicknessToolsBarPanelUI extends PanelUI
         slider.setFocusable(false);
         slider.setToolTipText(this.thicknessToolsPanel.getTitle());
         slider.addChangeListener(e -> {
-            // Not when the slider is only moved to the thickness of the selected element
+            // Not when the slider is only moved to the thickness shown by the panel
+            if (this.refreshing)
+            {
+                return;
+            }
             if (slider.getValue() != this.thicknessToolsPanel.getShownThickness())
             {
                 this.thicknessToolsPanel.fireThicknessChanged(slider.getValue());
+            }
+            // A drag of the slider is one change, ended by its release
+            if (!slider.getValueIsAdjusting())
+            {
+                this.thicknessToolsPanel.fireThicknessChangeEnd();
             }
         });
         JComponent header = new JComponent()
@@ -81,7 +90,15 @@ public class ThicknessToolsBarPanelUI extends PanelUI
         }
         int thickness = this.thicknessToolsPanel.getShownThickness();
         this.valueLabel.setText(thickness + " px");
-        this.slider.setValue(thickness);
+        this.refreshing = true;
+        try
+        {
+            this.slider.setValue(thickness);
+        }
+        finally
+        {
+            this.refreshing = false;
+        }
     }
 
     private static final int TOP_GAP = 6;
@@ -93,4 +110,7 @@ public class ThicknessToolsBarPanelUI extends PanelUI
     private ThicknessToolsBarPanel thicknessToolsPanel;
     private JSlider slider;
     private JLabel valueLabel;
+
+    /** True while the slider is moved to the thickness shown, which is no change made by the user */
+    private boolean refreshing;
 }

@@ -4,6 +4,7 @@ import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
 
 import com.horstmann.violet.framework.file.IGraphFile;
+import com.horstmann.violet.product.diagram.abstracts.IColorable;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 
@@ -35,6 +36,12 @@ public class FileCouldBeSavedBehavior extends AbstractEditorPartBehavior
 
     @Override
     public void afterEditingNode(INode node)
+    {
+        graphFile.setSaveRequired();
+    }
+
+    @Override
+    public void afterChangingColorOnElement(IColorable element)
     {
         graphFile.setSaveRequired();
     }

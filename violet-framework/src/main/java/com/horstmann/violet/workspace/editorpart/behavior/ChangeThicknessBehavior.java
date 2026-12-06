@@ -1,6 +1,12 @@
 package com.horstmann.violet.workspace.editorpart.behavior;
 
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
+
+import javax.swing.undo.AbstractUndoableEdit;
+import javax.swing.undo.CannotRedoException;
+import javax.swing.undo.CannotUndoException;
 
 import com.horstmann.violet.product.diagram.abstracts.ISelectable;
 import com.horstmann.violet.product.diagram.abstracts.edge.AbstractEdge;
@@ -9,31 +15,114 @@ import com.horstmann.violet.workspace.IWorkspace;
 import com.horstmann.violet.workspace.sidebar.thicknesstools.IThicknessChangeListener;
 import com.horstmann.violet.workspace.sidebar.thicknesstools.IThicknessChoiceBar;
 
+/**
+ * Applies the thickness chosen in the side bar to the selected elements. A drag of the slider is one undoable edit, recorded at its
+ * release.
+ */
 public class ChangeThicknessBehavior extends AbstractEditorPartBehavior
 {
 
     public ChangeThicknessBehavior(final IWorkspace workspace, final IThicknessChoiceBar thicknessChoiceBar)
     {
+        this.workspace = workspace;
         thicknessChoiceBar.addThicknessChangeListener(new IThicknessChangeListener()
         {
             @Override
             public void onThicknessChange(int newThickness)
             {
-                List<ISelectable> selectedElements = workspace.getEditorPart().getSelectionHandler().getSelectedElements();
-                for (ISelectable element : selectedElements)
-                {
-                    if (element instanceof AbstractNode)
-                    {
-                        ((AbstractNode) element).setBorderWidth(newThickness);
-                    }
-                    if (element instanceof AbstractEdge)
-                    {
-                        ((AbstractEdge) element).setBorderWidth(newThickness);
-                    }
-                }
-                workspace.getEditorPart().getSwingComponent().repaint();
+                changeThickness(newThickness);
+            }
+
+            @Override
+            public void onThicknessChangeEnd()
+            {
+                recordChange();
             }
         });
     }
+
+    /**
+     * Changes the thickness of the selected elements, remembering the one each had before the current change
+     *
+     * @param newThickness
+     */
+    private void changeThickness(int newThickness)
+    {
+        List<ISelectable> selectedElements = this.workspace.getEditorPart().getSelectionHandler().getSelectedElements();
+        for (ISelectable element : selectedElements)
+        {
+            if (element instanceof AbstractNode || element instanceof AbstractEdge)
+            {
+                this.formerThicknesses.putIfAbsent(element, getThickness(element));
+                setThickness(element, newThickness);
+            }
+        }
+        this.workspace.getEditorPart().getSwingComponent().repaint();
+    }
+
+    /**
+     * Records the change made since the last one recorded as one undoable edit, and marks the file to be saved
+     */
+    private void recordChange()
+    {
+        final Map<ISelectable, int[]> changes = new IdentityHashMap<ISelectable, int[]>();
+        for (Map.Entry<ISelectable, Integer> anEntry : this.formerThicknesses.entrySet())
+        {
+            int former = anEntry.getValue();
+            int current = getThickness(anEntry.getKey());
+            if (former != current)
+            {
+                changes.put(anEntry.getKey(), new int[] { former, current });
+            }
+        }
+        this.formerThicknesses.clear();
+        if (changes.isEmpty())
+        {
+            return;
+        }
+        BehaviorUtils.recordUndoableEdit(this.workspace.getEditorPart(), new AbstractUndoableEdit()
+        {
+            @Override
+            public void undo() throws CannotUndoException
+            {
+                super.undo();
+                changes.forEach((element, thicknesses) -> setThickness(element, thicknesses[0]));
+            }
+
+            @Override
+            public void redo() throws CannotRedoException
+            {
+                super.redo();
+                changes.forEach((element, thicknesses) -> setThickness(element, thicknesses[1]));
+            }
+        });
+        this.workspace.getGraphFile().setSaveRequired();
+    }
+
+    private int getThickness(ISelectable element)
+    {
+        if (element instanceof AbstractNode)
+        {
+            return ((AbstractNode) element).getBorderWidth();
+        }
+        return ((AbstractEdge) element).getBorderWidth();
+    }
+
+    private void setThickness(ISelectable element, int thickness)
+    {
+        if (element instanceof AbstractNode)
+        {
+            ((AbstractNode) element).setBorderWidth(thickness);
+        }
+        else if (element instanceof AbstractEdge)
+        {
+            ((AbstractEdge) element).setBorderWidth(thickness);
+        }
+    }
+
+    private IWorkspace workspace;
+
+    /** Thickness of each element before the change not yet recorded */
+    private Map<ISelectable, Integer> formerThicknesses = new IdentityHashMap<ISelectable, Integer>();
 
 }
