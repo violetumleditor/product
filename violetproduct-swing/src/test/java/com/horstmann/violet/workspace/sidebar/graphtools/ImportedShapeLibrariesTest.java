@@ -174,7 +174,7 @@ class ImportedShapeLibrariesTest
     }
 
     @Test
-    void shouldOfferAFewTilesAndTheWholeLibraryInTheDialog() throws IOException
+    void shouldOfferAFewTilesThenAllTheShapesOfTheLibraryInTheSideBar() throws IOException
     {
         Workspace workspace = new Workspace(new GraphFile(ClassDiagramGraph.class));
         GraphToolsBar toolsBar = (GraphToolsBar) ((SideBar) workspace.getSideBar()).getGraphToolsBar();
@@ -186,20 +186,22 @@ class ImportedShapeLibrariesTest
         assertTrue(panel.hasLibraries());
         assertEquals("Network", panel.getChosenLibrary().getName());
         assertEquals(12, countTiles(panel.getTilesPanel()));
+        assertTrue(panel.getBrowseButton().isVisible());
 
+        // The link shows all the shapes as tiles, in the side bar, then a few of them again
+        panel.getBrowseButton().doClick();
+        assertTrue(panel.isExpanded());
+        assertEquals(SHAPE_COUNT, countTiles(panel.getTilesPanel()));
+        panel.getBrowseButton().doClick();
+        assertFalse(panel.isExpanded());
+        assertEquals(12, countTiles(panel.getTilesPanel()));
+
+        // The dialog searches all the shapes
         ImportedShapesDialog dialog = new ImportedShapesDialog(panel, "");
         assertEquals(SHAPE_COUNT, dialog.getItems().size());
         dialog.getSearchField().setText("swi");
         assertEquals(1, dialog.getItems().size());
-        dialog.getList().setSelectedIndex(0);
-        dialog.chooseSelected();
-
-        // The tool of the shape chosen is selected, its tile shown first
-        GraphTool selected = toolsBar.getSelectedTool();
-        assertTrue(selected.getNodeOrEdge() instanceof ShapeNode);
-        assertEquals("Switch", selected.getLabel());
-        assertSame(selected, panel.getTool(panel.getChosenLibrary(), panel.getChosenLibrary().getShapes().get(SHAPE_COUNT - 1)));
-        assertEquals("Switch", panel.getChosenLibrary().getRecentShapes().get(0).getName());
+        assertEquals("Switch", dialog.getItems().get(0).shape().getName());
     }
 
     @Test

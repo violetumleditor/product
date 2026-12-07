@@ -9,8 +9,6 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
-import java.awt.event.KeyAdapter;
-import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.AffineTransform;
@@ -52,8 +50,7 @@ import com.horstmann.violet.workspace.sidebar.SideBar;
 /**
  * All the shapes of the imported libraries, or of one of them, as a grid that only draws what it shows (a stencil may hold
  * hundreds of shapes), with a search by name. It opens on all the libraries. A shape is dragged from the grid onto the diagram
- * (the dialog stays open, so several shapes are dropped in a row), or chosen (button, double click or Enter): it then becomes the
- * tool of the side bar, and the next click on the diagram places it. A page on a phone, like the other dialogs.
+ * (the dialog stays open, so several shapes are dropped in a row). A page on a phone, like the other dialogs.
  */
 @ResourceBundleBean(resourceReference = SideBar.class)
 class ImportedShapesDialog
@@ -70,7 +67,7 @@ class ImportedShapesDialog
     }
 
     /**
-     * @param panel the section of the side bar, which selects the shape chosen
+     * @param panel the section of the side bar, through which a shape is dragged onto the diagram
      * @param text searched first
      */
     ImportedShapesDialog(ImportedShapesPanel panel, String text)
@@ -106,36 +103,12 @@ class ImportedShapesDialog
                 refresh();
             }
         });
-        this.searchField.addKeyListener(new KeyAdapter()
-        {
-            @Override
-            public void keyPressed(KeyEvent e)
-            {
-                if (e.getKeyCode() == KeyEvent.VK_DOWN && ImportedShapesDialog.this.model.getSize() > 0)
-                {
-                    ImportedShapesDialog.this.list.requestFocusInWindow();
-                    if (ImportedShapesDialog.this.list.getSelectedIndex() < 0)
-                    {
-                        ImportedShapesDialog.this.list.setSelectedIndex(0);
-                    }
-                }
-                else if (e.getKeyCode() == KeyEvent.VK_ENTER && ImportedShapesDialog.this.model.getSize() > 0)
-                {
-                    if (ImportedShapesDialog.this.list.getSelectedIndex() < 0)
-                    {
-                        ImportedShapesDialog.this.list.setSelectedIndex(0);
-                    }
-                    choose();
-                }
-            }
-        });
         this.list.setLayoutOrientation(JList.HORIZONTAL_WRAP);
         this.list.setVisibleRowCount(-1);
         this.list.setFixedCellWidth(CELL_WIDTH);
         this.list.setFixedCellHeight(CELL_HEIGHT);
         this.list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         this.list.setCellRenderer(new ItemRenderer());
-        this.list.addListSelectionListener(e -> this.chooseButton.setEnabled(this.list.getSelectedValue() != null));
         this.list.addMouseListener(new MouseAdapter()
         {
             @Override
@@ -143,38 +116,12 @@ class ImportedShapesDialog
             {
                 rememberPressedItem(e);
             }
-
-            @Override
-            public void mouseClicked(MouseEvent e)
-            {
-                if (e.getClickCount() >= 2 && ImportedShapesDialog.this.list.getSelectedValue() != null)
-                {
-                    choose();
-                }
-            }
         });
-        this.list.addKeyListener(new KeyAdapter()
-        {
-            @Override
-            public void keyPressed(KeyEvent e)
-            {
-                if (e.getKeyCode() == KeyEvent.VK_ENTER && ImportedShapesDialog.this.list.getSelectedValue() != null)
-                {
-                    choose();
-                }
-            }
-        });
-        this.chooseButton.setText(this.chooseText);
-        this.chooseButton.setEnabled(false);
-        this.chooseButton.addActionListener(e -> choose());
         this.closeButton.setText(this.closeText);
         this.closeButton.addActionListener(e -> this.optionPane.setValue(this.closeButton));
         refresh();
     }
 
-    /**
-     * Shows the dialog, until a shape is chosen or the dialog closed
-     */
     /**
      * Shows only the shapes of a library, chosen in the list of the dialog
      *
@@ -194,6 +141,9 @@ class ImportedShapesDialog
         }
     }
 
+    /**
+     * Shows the dialog, until it is closed
+     */
     void show(DialogFactory dialogFactory)
     {
         JPanel top = new JPanel(new BorderLayout(8, 0));
@@ -214,7 +164,7 @@ class ImportedShapesDialog
         content.add(scrollPane, BorderLayout.CENTER);
         content.add(bottom, BorderLayout.SOUTH);
         this.optionPane = new JOptionPane(content, JOptionPane.PLAIN_MESSAGE, JOptionPane.DEFAULT_OPTION, null,
-                new Object[] { this.chooseButton, this.closeButton }, this.chooseButton);
+                new Object[] { this.closeButton }, this.closeButton);
         dialogFactory.showDialog(this.optionPane, this.titleText, true);
     }
 
@@ -247,23 +197,6 @@ class ImportedShapesDialog
         if (!items.isEmpty())
         {
             this.list.ensureIndexIsVisible(0);
-        }
-    }
-
-    /**
-     * Makes the shape selected the tool of the side bar and closes the dialog
-     */
-    private void choose()
-    {
-        Item item = this.list.getSelectedValue();
-        if (item == null)
-        {
-            return;
-        }
-        this.panel.chooseShape(item.library(), item.shape());
-        if (this.optionPane != null)
-        {
-            this.optionPane.setValue(this.chooseButton);
         }
     }
 
@@ -353,11 +286,6 @@ class ImportedShapesDialog
     JList<Item> getList()
     {
         return this.list;
-    }
-
-    void chooseSelected()
-    {
-        choose();
     }
 
     /** A cell: the shape drawn above its name */
@@ -507,7 +435,6 @@ class ImportedShapesDialog
     /** Tool of the shape dragged toward the diagram, null while no shape is dragged */
     private GraphTool draggedTool;
     private final JLabel countLabel = new JLabel();
-    private final JButton chooseButton = new JButton();
     private final JButton closeButton = new JButton();
     private JOptionPane optionPane;
 
@@ -525,9 +452,6 @@ class ImportedShapesDialog
 
     @ResourceBundleBean(key = "imported.dialog.hint")
     private String hintText;
-
-    @ResourceBundleBean(key = "imported.dialog.choose")
-    private String chooseText;
 
     @ResourceBundleBean(key = "imported.dialog.close")
     private String closeText;

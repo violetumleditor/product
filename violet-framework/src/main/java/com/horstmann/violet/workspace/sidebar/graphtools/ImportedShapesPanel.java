@@ -41,8 +41,8 @@ import com.horstmann.violet.workspace.sidebar.SideBar;
  * The shapes of the libraries the user imported (Library &gt; Import from &gt; This device &gt; Visio library), in a section of the side bar of every
  * diagram. A library may hold hundreds of shapes, so the section shows only a few of them: the library chosen in a list, its
  * shapes used last then its first ones as tiles like the other tools (dragged onto the diagram, or chosen then placed by a click),
- * and a button opening all of them in {@link ImportedShapesDialog}, searchable. While the side bar searches, the section shows the
- * imported shapes found instead. Built by the {@link GraphToolsBar} of a diagram, it follows the libraries added or removed.
+ * and a link showing all of its shapes as tiles there (then fewer again). While the side bar searches, the section shows the
+ * imported shapes found instead, with a link opening all of them in {@link ImportedShapesDialog}. Built by the {@link GraphToolsBar} of a diagram, it follows the libraries added or removed.
  */
 @ResourceBundleBean(resourceReference = SideBar.class)
 public class ImportedShapesPanel extends JPanel
@@ -83,7 +83,7 @@ public class ImportedShapesPanel extends JPanel
         this.browseButton.setFocusable(false);
         this.browseButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         this.browseButton.setFont(this.browseButton.getFont().deriveFont(Font.BOLD));
-        this.browseButton.addActionListener(e -> openBrowser(this.searchText));
+        this.browseButton.addActionListener(e -> onBrowseButton());
         add(alignLeft(header));
         add(alignLeft(this.tilesHolder));
         add(alignLeft(this.browseButton));
@@ -227,7 +227,24 @@ public class ImportedShapesPanel extends JPanel
     }
 
     /**
-     * Shows as tiles the shapes found by the search, else the shapes used last then the first ones of the library chosen
+     * The link below the tiles: while searching, opens the shapes found in the dialog; else shows all the shapes of the library
+     * chosen as tiles, or only a few of them again
+     */
+    private void onBrowseButton()
+    {
+        if (!this.searchText.isEmpty())
+        {
+            openBrowser(this.searchText);
+            return;
+        }
+        ImportedLibrary library = getChosenLibrary();
+        this.expandedLibrary = this.expandedLibrary == library ? null : library;
+        refreshTiles();
+    }
+
+    /**
+     * Shows as tiles the shapes found by the search, else the shapes used last then the first ones of the library chosen, or all
+     * its shapes in their order once expanded (so that the tiles don't move when one is used)
      */
     private void refreshTiles()
     {
@@ -250,6 +267,15 @@ public class ImportedShapesPanel extends JPanel
                 }
             }
             this.foundCount = total;
+        }
+        else if (isExpanded())
+        {
+            ImportedLibrary library = getChosenLibrary();
+            total = library.getShapes().size();
+            for (ShapeDefinition aShape : library.getShapes())
+            {
+                tools.add(getTool(library, aShape));
+            }
         }
         else
         {
@@ -285,14 +311,23 @@ public class ImportedShapesPanel extends JPanel
         this.tilesPanel.addTiles(tools);
         this.tilesHolder.add(this.tilesPanel, BorderLayout.CENTER);
         this.header.setVisible(!isSearching && this.libraryChoice.getItemCount() > 0);
-        this.browseButton.setVisible(total > tools.size() || (isSearching && total > 0));
-        this.browseButton.setText(MessageFormat.format(isSearching ? this.resultsText : this.browseText, total));
+        this.browseButton.setVisible(isSearching ? total > 0 : total > MAX_TILES);
+        String text = isSearching ? this.resultsText : isExpanded() ? this.collapseText : this.expandText;
+        this.browseButton.setText(MessageFormat.format(text, total));
         revalidate();
         repaint();
         if (this.visibilityListener != null)
         {
             this.visibilityListener.run();
         }
+    }
+
+    /**
+     * @return true if all the shapes of the library chosen are shown as tiles
+     */
+    boolean isExpanded()
+    {
+        return this.expandedLibrary != null && this.expandedLibrary == getChosenLibrary();
     }
 
     /**
@@ -311,9 +346,13 @@ public class ImportedShapesPanel extends JPanel
     }
 
     /**
-     * Selects the tool of a shape chosen in the dialog: the next click on the diagram places it
+     * Starts dragging a shape of the dialog toward the diagram, as a tile of the side bar would: its library is chosen in this
+     * section, its tool selected and told the press, then the drags and the release go through
+     * {@link GraphToolsBar#notifyMouseEvent(GraphTool, java.awt.event.MouseEvent)}
+     *
+     * @return the tool of the shape, to which the next events of the gesture go
      */
-    void chooseShape(ImportedLibrary library, ShapeDefinition shape)
+    GraphTool startDraggingShape(ImportedLibrary library, ShapeDefinition shape, java.awt.event.MouseEvent press)
     {
         GraphTool tool = getTool(library, shape);
         library.markUsed(shape);
@@ -325,18 +364,6 @@ public class ImportedShapesPanel extends JPanel
         }
         refreshTiles();
         this.graphToolsBar.setSelectedTool(tool);
-    }
-
-    /**
-     * Starts dragging a shape of the dialog toward the diagram, as a tile of the side bar would: its tool is selected and told the
-     * press, then the drags and the release go through {@link GraphToolsBar#notifyMouseEvent(GraphTool, java.awt.event.MouseEvent)}
-     *
-     * @return the tool of the shape, to which the next events of the gesture go
-     */
-    GraphTool startDraggingShape(ImportedLibrary library, ShapeDefinition shape, java.awt.event.MouseEvent press)
-    {
-        chooseShape(library, shape);
-        GraphTool tool = getTool(library, shape);
         this.graphToolsBar.notifyMouseEvent(tool, press);
         return tool;
     }
@@ -471,6 +498,14 @@ public class ImportedShapesPanel extends JPanel
         return this.tilesPanel;
     }
 
+    /**
+     * @return the link below the tiles (tests)
+     */
+    JButton getBrowseButton()
+    {
+        return this.browseButton;
+    }
+
     private final GraphToolsBar graphToolsBar;
     private final JComboBox<LibraryItem> libraryChoice = new JComboBox<LibraryItem>();
     private final JButton menuButton = new JButton();
@@ -483,6 +518,8 @@ public class ImportedShapesPanel extends JPanel
     private int foundCount;
     private boolean isRefreshing;
     private String libraryToShow;
+    /** Library whose shapes are all shown as tiles, null if none: only while it stays the library chosen */
+    private ImportedLibrary expandedLibrary;
     private Runnable visibilityListener;
     private CustomLibraryActions actions;
     /** Kept as long as this panel: the libraries only keep a weak reference to it */
@@ -502,6 +539,12 @@ public class ImportedShapesPanel extends JPanel
 
     @ResourceBundleBean(key = "imported.browse")
     private String browseText;
+
+    @ResourceBundleBean(key = "imported.expand")
+    private String expandText;
+
+    @ResourceBundleBean(key = "imported.collapse")
+    private String collapseText;
 
     @ResourceBundleBean(key = "imported.results")
     private String resultsText;
