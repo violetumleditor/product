@@ -20,7 +20,9 @@ import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.beans.PropertyChangeEvent;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import javax.swing.JComponent;
@@ -45,7 +47,8 @@ import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
  * horizontal segment up or down, a vertical one left or right. The bent style doesn't change; see {@link SegmentRoute} for what
  * happens near the nodes. A dragged segment goes on the grid, or on what attracts it: its automatic place, the next parallel
  * segment, the middle of the side of the node it is attached to, a segment of another edge of the same nodes running along it
- * (dashed line while dragging). Attracted by another edge, both segments lie upon each other: their ends then share their
+ * (dashed line while dragging), within 8 px on screen but only if closer than the nearest grid point, so segments lying close
+ * together never hide the grid points between them; Alt places it freely. Attracted by another edge, both segments lie upon each other: their ends then share their
  * attachment point (see {@link com.horstmann.violet.product.diagram.abstracts.edge.EndSeparator#isShared}).
  * <p>
  * The selected edge shows a handle on each segment, and once adapted a button, beside the pencil, that gives its automatic path
@@ -126,13 +129,31 @@ public class MoveSegmentBehavior extends AbstractEditorPartBehavior
             }
             this.isDragging = true;
             KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(getEscapeKeyDispatcher());
+            keepNeighborsWhereShown();
         }
         Point2D point = getPointOnGraph(event);
         boolean isHorizontal = this.route.isHorizontal(this.segmentIndex);
         double distance = isHorizontal ? point.getY() - this.pressPoint.getY() : point.getX() - this.pressPoint.getX();
         double coordinate = this.route.getCoordinate(this.segmentIndex) + distance;
-        this.attraction = findAttraction(coordinate);
-        this.draggedCoordinate = this.attraction != null ? this.attraction : snap(coordinate, isHorizontal);
+        if (event.isAltDown())
+        {
+            // Neither magnet nor grid, as for a move or a resize
+            this.attraction = null;
+            this.draggedCoordinate = coordinate;
+        }
+        else
+        {
+            double onGrid = snap(coordinate, isHorizontal);
+            double reach = ATTRACTION_PIXELS / this.editorPart.getZoomFactor();
+            if (hasGrid())
+            {
+                // A magnet wins only over a farther grid point, so every grid point stays within reach between segments lying
+                // closer than the reach of their magnets (user's report: trapped between the magnets and the grid)
+                reach = Math.min(reach, Math.abs(onGrid - coordinate));
+            }
+            this.attraction = findAttraction(coordinate, reach);
+            this.draggedCoordinate = this.attraction != null ? this.attraction : onGrid;
+        }
         // The editor draws the rest of the diagram once, not at each step
         this.editorPart.startMoving(Collections.<INode> emptyList(), Collections.singletonList(this.edge));
         this.edge.setRoute(this.route.move(this.segmentIndex, this.draggedCoordinate));
@@ -147,7 +168,7 @@ public class MoveSegmentBehavior extends AbstractEditorPartBehavior
         {
             // Where it is shown, its ends maybe kept off those of other edges
             this.edge.setRoute(this.edge.getRoute());
-            fireChange(this.edge, this.segmentsBefore);
+            fireChange();
         }
         if (this.isPressConsumed)
         {
@@ -333,9 +354,10 @@ public class MoveSegmentBehavior extends AbstractEditorPartBehavior
     }
 
     /**
+     * @param reach how far from the coordinate a magnet attracts, in graph units
      * @return the coordinate that attracts the dragged segment, or null
      */
-    private Double findAttraction(double coordinate)
+    private Double findAttraction(double coordinate, double reach)
     {
         List<Double> candidates = new ArrayList<Double>();
         boolean isHorizontal = this.route.isHorizontal(this.segmentIndex);
@@ -365,7 +387,7 @@ public class MoveSegmentBehavior extends AbstractEditorPartBehavior
         int ownCandidates = candidates.size();
         candidates.addAll(getParallelSegmentsOfNeighbors(isHorizontal));
         Double closest = null;
-        double closestDistance = ATTRACTION_PIXELS / this.editorPart.getZoomFactor();
+        double closestDistance = reach;
         this.isAttractedByOtherEdge = false;
         for (int i = 0; i < candidates.size(); i++)
         {
@@ -465,20 +487,99 @@ public class MoveSegmentBehavior extends AbstractEditorPartBehavior
     }
 
     /**
-     * Tells undo/redo, auto-save and repainting that the path changed
+     * @return false if the graph has no grid (its sticker leaves the points where they are)
      */
+    private boolean hasGrid()
+    {
+        double offGrid = 0.37;
+        Point2D snapped = getGraph().getGridSticker().snap(new Point2D.Double(offGrid, offGrid));
+        return snapped.getX() != offGrid || snapped.getY() != offGrid;
+    }
+
+    /**
+     * Stores where the ends of the other adapted edges of the same nodes are shown. An end pushed off its place by the end of
+     * another edge (EndSeparator: the oldest edge keeps it) would otherwise go back there as soon as the dragged edge frees it,
+     * crossing all the edges in between (user's report). Their former paths are kept for the undo and for Escape.
+     */
+    private void keepNeighborsWhereShown()
+    {
+        this.neighborsBefore.clear();
+        Map<SegmentedLineEdge, SegmentRoute> shownRoutes = new LinkedHashMap<SegmentedLineEdge, SegmentRoute>();
+        for (IEdge anEdge : getGraph().getAllEdges())
+        {
+            if (anEdge != this.edge && anEdge instanceof SegmentedLineEdge && isSharingNode(anEdge)
+                    && ((SegmentedLineEdge) anEdge).isPathAdapted())
+            {
+                SegmentRoute shown = ((SegmentedLineEdge) anEdge).getRoute();
+                if (shown != null)
+                {
+                    shownRoutes.put((SegmentedLineEdge) anEdge, shown);
+                }
+            }
+        }
+        // All measured first: each stored path changes the separation of the others
+        for (Map.Entry<SegmentedLineEdge, SegmentRoute> entry : shownRoutes.entrySet())
+        {
+            SegmentedLineEdge neighbor = entry.getKey();
+            MovedSegments before = neighbor.getMovedSegments();
+            neighbor.setRoute(entry.getValue());
+            if (!Objects.equals(before, neighbor.getMovedSegments()))
+            {
+                this.neighborsBefore.put(neighbor, before);
+            }
+        }
+    }
+
+    private void restoreNeighbors()
+    {
+        for (Map.Entry<SegmentedLineEdge, MovedSegments> entry : this.neighborsBefore.entrySet())
+        {
+            entry.getKey().setMovedSegments(entry.getValue());
+        }
+        this.neighborsBefore.clear();
+    }
+
+    /**
+     * Tells undo/redo, auto-save and repainting that the path of the dragged edge changed, with those of its neighbors stored where
+     * they were shown: one undoable edit
+     */
+    private void fireChange()
+    {
+        Map<SegmentedLineEdge, MovedSegments> before = new LinkedHashMap<SegmentedLineEdge, MovedSegments>(this.neighborsBefore);
+        before.put(this.edge, this.segmentsBefore);
+        this.neighborsBefore.clear();
+        fireChange(before);
+    }
+
     private void fireChange(SegmentedLineEdge changedEdge, MovedSegments before)
     {
-        MovedSegments after = changedEdge.getMovedSegments();
-        if (Objects.equals(before, after))
+        fireChange(Collections.singletonMap(changedEdge, before));
+    }
+
+    private void fireChange(Map<SegmentedLineEdge, MovedSegments> before)
+    {
+        Map<SegmentedLineEdge, MovedSegments> changed = new LinkedHashMap<SegmentedLineEdge, MovedSegments>();
+        for (Map.Entry<SegmentedLineEdge, MovedSegments> entry : before.entrySet())
+        {
+            if (!Objects.equals(entry.getValue(), entry.getKey().getMovedSegments()))
+            {
+                changed.put(entry.getKey(), entry.getValue());
+            }
+        }
+        if (changed.isEmpty())
         {
             return;
         }
+        SegmentedLineEdge first = changed.keySet().iterator().next();
         IEditorPartBehaviorManager behaviorManager = this.editorPart.getBehaviorManager();
-        behaviorManager.fireBeforeEditingEdge(changedEdge);
-        behaviorManager.fireWhileEditingEdge(changedEdge,
-                new PropertyChangeEvent(changedEdge, SegmentedLineEdge.MOVED_SEGMENTS, before, after));
-        behaviorManager.fireAfterEditingEdge(changedEdge);
+        behaviorManager.fireBeforeEditingEdge(first);
+        for (Map.Entry<SegmentedLineEdge, MovedSegments> entry : changed.entrySet())
+        {
+            SegmentedLineEdge changedEdge = entry.getKey();
+            behaviorManager.fireWhileEditingEdge(changedEdge, new PropertyChangeEvent(changedEdge, SegmentedLineEdge.MOVED_SEGMENTS,
+                    entry.getValue(), changedEdge.getMovedSegments()));
+        }
+        behaviorManager.fireAfterEditingEdge(first);
     }
 
     /**
@@ -575,6 +676,7 @@ public class MoveSegmentBehavior extends AbstractEditorPartBehavior
                     return false;
                 }
                 this.edge.setMovedSegments(this.segmentsBefore);
+                restoreNeighbors();
                 reset();
                 this.isPressConsumed = true; // the rest of the gesture does nothing
                 refresh();
@@ -594,6 +696,7 @@ public class MoveSegmentBehavior extends AbstractEditorPartBehavior
         this.route = null;
         this.attraction = null;
         this.segmentsBefore = null;
+        this.neighborsBefore.clear();
         this.isDragging = false;
     }
 
@@ -638,6 +741,9 @@ public class MoveSegmentBehavior extends AbstractEditorPartBehavior
     private MovedSegments segmentsBefore;
 
     private double draggedCoordinate;
+
+    /** The adapted edges of the same nodes stored where they were shown at the start of the drag, with their former paths */
+    private final Map<SegmentedLineEdge, MovedSegments> neighborsBefore = new LinkedHashMap<SegmentedLineEdge, MovedSegments>();
 
     /** What attracts the dragged segment now, or null */
     private Double attraction;

@@ -325,6 +325,139 @@ class MoveSegmentTest
     }
 
     @Test
+    void shouldReachTheGridPointBetweenTwoCloseSegments()
+    {
+        // Two neighbors 14 px apart: their 8 px magnets used to cover the grid point between them
+        connectAgain().setRoute(this.edge.getRoute().move(1, 343));
+        connectAgain().setRoute(this.edge.getRoute().move(1, 357));
+        paint();
+        Point2D middle = getMiddle(1);
+
+        dragSegment(1, (int) Math.round(350 - middle.getX()), 0);
+        assertEquals(350, this.edge.getPoints().get(1).getX(), 0.01, "on the grid point, not on a neighbor");
+
+        // Nearer a neighbor than the grid: attracted by it
+        middle = getMiddle(1);
+        dragSegment(1, (int) Math.round(356 - middle.getX()), 0);
+        assertEquals(357, this.edge.getPoints().get(1).getX(), 0.01);
+    }
+
+    @Test
+    void shouldLeaveTheOtherEndsOfASideWhereTheyAreWhenAnEndIsDraggedUponAnother()
+    {
+        // User's report: an end dragged upon the one below it, the end at the bottom went up above all the others
+        this.graph.removeEdge(this.edge);
+        ClassNode hub = this.start;
+        List<GenericEdge> links = new java.util.ArrayList<GenericEdge>();
+        for (int i = 0; i < 4; i++)
+        {
+            ClassNode other = new ClassNode();
+            assertTrue(this.graph.addNode(other, new Point2D.Double(700 + 40 * i, 60 + 120 * i)));
+            GenericEdge link = new GenericEdge();
+            link.setBentStyle(BentStyle.AUTO);
+            assertTrue(this.graph.connect(link, other, new Point2D.Double(), hub, new Point2D.Double()));
+            links.add(link);
+        }
+        paint();
+        links.sort((a, b) -> Double.compare(getEnd(a).getY(), getEnd(b).getY()));
+        double x = getEnd(links.get(0)).getX();
+        for (GenericEdge link : links)
+        {
+            assertEquals(x, getEnd(link).getX(), 0.01, "all on the same side");
+        }
+        GenericEdge dragged = links.get(0);
+        List<Point2D> before = new java.util.ArrayList<Point2D>();
+        for (GenericEdge link : links)
+        {
+            before.add(getEnd(link));
+        }
+
+        List<Point2D> points = dragged.getPoints();
+        Point2D p = points.get(points.size() - 2);
+        Point2D q = points.get(points.size() - 1);
+        this.editorPart.getSelectionHandler().setSelectedElement(dragged);
+        paint();
+        drag(new Point2D.Double((p.getX() + q.getX()) / 2, q.getY()), 0, (int) Math.round(before.get(1).getY() - q.getY()));
+
+        assertEquals(before.get(1), getEnd(dragged), "shares the end below it");
+        for (int i = 1; i < links.size(); i++)
+        {
+            assertEquals(before.get(i), getEnd(links.get(i)), "end " + i + " stays where it was");
+        }
+    }
+
+    @Test
+    void shouldNotBringBackAnEndPushedOffItsPlaceWhenThePlaceIsFreed()
+    {
+        // User's report: the end at the bottom of a side went up above all the others, crossing them, when the end above was
+        // dragged down: it had been pushed off its place by an older edge wanting the same one, and went back once it was free
+        this.graph.removeEdge(this.edge);
+        ClassNode hub = this.start;
+        List<GenericEdge> links = new java.util.ArrayList<GenericEdge>();
+        for (int i = 0; i < 3; i++)
+        {
+            ClassNode other = new ClassNode();
+            assertTrue(this.graph.addNode(other, new Point2D.Double(600, 60 + 150 * i)));
+            GenericEdge link = new GenericEdge();
+            link.setBentStyle(BentStyle.HVH);
+            assertTrue(this.graph.connect(link, other, new Point2D.Double(), hub, new Point2D.Double()));
+            links.add(link);
+        }
+        paint();
+        double top = hub.getBounds().getMinY() + 10;
+        GenericEdge oldest = links.get(0);
+        GenericEdge middle = links.get(1);
+        GenericEdge youngest = links.get(2);
+        oldest.setRoute(oldest.getRoute().move(2, top));
+        middle.setRoute(middle.getRoute().move(2, top + 30));
+        youngest.setRoute(youngest.getRoute().move(2, top));
+        paint();
+        double pushed = getEnd(youngest).getY();
+        assertEquals(top, getEnd(oldest).getY(), 0.01);
+        assertTrue(Math.abs(pushed - top) >= 9, "pushed off the place of the oldest: " + pushed);
+
+        this.editorPart.getSelectionHandler().setSelectedElement(oldest);
+        paint();
+        List<Point2D> points = oldest.getPoints();
+        Point2D p = points.get(points.size() - 2);
+        Point2D q = points.get(points.size() - 1);
+        drag(new Point2D.Double((p.getX() + q.getX()) / 2, q.getY()), 0, (int) Math.round(top + 30 - q.getY()));
+
+        assertEquals(top + 30, getEnd(oldest).getY(), 0.01, "upon the middle one");
+        assertEquals(pushed, getEnd(youngest).getY(), 0.01, "stays where it was shown");
+
+        this.undoRedo.undo();
+        assertEquals(top, getEnd(oldest).getY(), 0.01, "one undo step");
+        assertEquals(pushed, getEnd(youngest).getY(), 0.01);
+        this.undoRedo.redo();
+        assertEquals(top + 30, getEnd(oldest).getY(), 0.01);
+        assertEquals(pushed, getEnd(youngest).getY(), 0.01);
+    }
+
+    private Point2D getEnd(GenericEdge link)
+    {
+        List<Point2D> points = link.getPoints();
+        return points.get(points.size() - 1);
+    }
+
+    @Test
+    void shouldPlaceASegmentFreelyWithAlt()
+    {
+        Point2D from = getMiddle(1);
+        double x = this.edge.getRoute().getCoordinate(1);
+        Point2D to = new Point2D.Double(from.getX() + 33, from.getY());
+        this.editorPart.getBehaviorManager().fireOnMousePressed(mouse(MouseEvent.MOUSE_PRESSED, from));
+        Point2D p = this.editorPart.toComponentPoint(to);
+        this.editorPart.getBehaviorManager().fireOnMouseDragged(new MouseEvent(this.editorPart, MouseEvent.MOUSE_DRAGGED, 0,
+                MouseEvent.BUTTON1_DOWN_MASK | MouseEvent.ALT_DOWN_MASK, (int) Math.round(p.getX()), (int) Math.round(p.getY()), 1,
+                false, MouseEvent.BUTTON1));
+        this.editorPart.getBehaviorManager().fireOnMouseReleased(mouse(MouseEvent.MOUSE_RELEASED, to));
+        paint();
+
+        assertEquals(x + 33, this.edge.getPoints().get(1).getX(), 0.6, "neither grid nor magnet");
+    }
+
+    @Test
     void shouldUndoTheSharingInOneStep()
     {
         GenericEdge other = connectAgain();
