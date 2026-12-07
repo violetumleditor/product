@@ -47,14 +47,14 @@ public class CheerpJFileMenuCustomizerCommand {
 
     private FileMenu fileMenu;
 
+    @ResourceBundleBean(key = "file.import")
+    private JMenu fileImportMenu;
+
     @ResourceBundleBean(key = "file.import_from_device")
     private JMenu fileImportFromDeviceMenu;
 
     @ResourceBundleBean(key = "file.import_diagram")
     private JMenuItem fileImportFromDiagramItem;
-
-    @ResourceBundleBean(key = "file.export_to_device")
-    private JMenu fileExportToDeviceMenu;
 
     @ResourceBundleBean(key = "file.export_to_diagram")
     private JMenuItem fileExportToDiagramItem;
@@ -114,14 +114,11 @@ public class CheerpJFileMenuCustomizerCommand {
         // Hide the "Exit" menu item
         this.fileMenu.getFileExitItem().setVisible(false);
 
-        // "Import from > This device > Diagram file / Visio library": the menu of the desktop, its items moved under "This device"
+        // "Import from > This device > Diagram file": copied into the browser storage
         this.fileImportFromDeviceMenu.add(this.fileImportFromDiagramItem);
         this.fileImportFromDiagramItem.addActionListener(e -> runImportFromLocalDrive());
-        this.fileImportFromDeviceMenu.add(this.fileMenu.getFileImportVisioLibraryItem());
-        JMenu importMenu = this.fileMenu.getFileImportMenu();
-        importMenu.removeAll();
-        importMenu.add(this.fileImportFromDeviceMenu);
-        this.fileMenu.add(importMenu, 1);
+        this.fileImportMenu.add(this.fileImportFromDeviceMenu);
+        this.fileMenu.add(this.fileImportMenu, 1);
 
         // "Manage files", right after "Recent files": lists the diagrams of the browser storage to delete them, or to export
         // or import them as an archive
@@ -129,13 +126,9 @@ public class CheerpJFileMenuCustomizerCommand {
         this.fileMenu.add(this.fileManageFilesItem, recentMenuIndex + 1);
         this.fileManageFilesItem.addActionListener(e -> runManageFiles());
 
-        // "Export to > This device > Diagram file / Image file / PDF file": every export downloaded to the device
-        // (the image and PDF items move there, adding them elsewhere takes them out of "Export to"), the clipboard staying beside
-        this.fileExportToDeviceMenu.add(this.fileExportToDiagramItem);
+        // "Export to > This device > Diagram file", before the image and PDF files of the desktop menu: downloaded
         this.fileExportToDiagramItem.addActionListener(e -> runExportToDiagram());
-        this.fileExportToDeviceMenu.add(this.fileMenu.getFileExportToImageItem());
-        this.fileExportToDeviceMenu.add(this.fileMenu.getFileExportToPdfItem());
-        this.fileMenu.getFileExportMenu().add(this.fileExportToDeviceMenu, 0);
+        this.fileMenu.getFileExportToDeviceMenu().add(this.fileExportToDiagramItem, 0);
 		
 		return this.fileMenu;
     }

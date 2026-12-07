@@ -89,7 +89,7 @@ public class UMLEditorApplication
                 ? new CheerpJFileChooserService()
                 : new JFileChooserService());
         BeanFactory.getFactory().register(CheerpJInterfaceService.class, new CheerpJInterfaceService());
-        // The libraries imported by the user (File > Import from > Visio library): in the browser storage, beside the diagrams
+        // The libraries imported by the user (Library > Import from > This device > Visio library): in the browser storage, beside the diagrams
         // (which only list their own files), else in a folder of the user
         ImportedShapeLibraries.getInstance().setStorageDirectory(isCheerpjMode ? new File("/files")
                 : new File(new File(System.getProperty("user.home"), ".violet"), "libraries"));

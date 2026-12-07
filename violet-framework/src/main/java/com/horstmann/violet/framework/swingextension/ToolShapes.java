@@ -23,6 +23,7 @@ public final class ToolShapes
     public static final Shape SAVE = saveShape();
     public static final Shape SAVE_AS = saveAsShape();
     public static final Shape EXPORT = exportShape();
+    public static final Shape IMPORT = importShape();
     public static final Shape PRINT = printShape();
     public static final Shape UNDO = undoShape();
     public static final Shape REDO = new AffineTransform(-1, 0, 0, 1, 24, 0).createTransformedShape(UNDO);
@@ -54,6 +55,7 @@ public final class ToolShapes
         SHAPES_BY_NAME.put("save", SAVE);
         SHAPES_BY_NAME.put("saveas", SAVE_AS);
         SHAPES_BY_NAME.put("export", EXPORT);
+        SHAPES_BY_NAME.put("import", IMPORT);
         SHAPES_BY_NAME.put("print", PRINT);
         SHAPES_BY_NAME.put("undo", UNDO);
         SHAPES_BY_NAME.put("redo", REDO);
@@ -235,6 +237,26 @@ public final class ToolShapes
         path.moveTo(7, 8);
         path.lineTo(12, 3);
         path.lineTo(17, 8);
+        path.moveTo(4, 15);
+        path.lineTo(4, 19);
+        path.quadTo(4, 21, 6, 21);
+        path.lineTo(18, 21);
+        path.quadTo(20, 21, 20, 19);
+        path.lineTo(20, 15);
+        return path;
+    }
+
+    /**
+     * The opposite of {@link #exportShape()}: an arrow going down into the tray
+     */
+    private static Shape importShape()
+    {
+        Path2D path = new Path2D.Double();
+        path.moveTo(12, 3);
+        path.lineTo(12, 15);
+        path.moveTo(7, 10);
+        path.lineTo(12, 15);
+        path.lineTo(17, 10);
         path.moveTo(4, 15);
         path.lineTo(4, 19);
         path.quadTo(4, 21, 6, 21);

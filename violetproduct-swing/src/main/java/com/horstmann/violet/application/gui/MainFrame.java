@@ -170,7 +170,7 @@ public class MainFrame extends JFrame
     {
         JLabel logo = Boolean.FALSE.equals(UIManager.get("TitlePane.showIcon")) ? createMenuBarLogo() : null;
         List<JMenu> menus = Arrays.asList(this.menuFactory.getFileMenu(this), this.menuFactory.getEditMenu(this),
-                this.menuFactory.getViewMenu(this), this.menuFactory.getDocumentMenu(this), this.menuFactory.getHelpMenu(this));
+                this.menuFactory.getDocumentMenu(this), this.menuFactory.getLibraryMenu(this), this.menuFactory.getHelpMenu(this));
         // This label replaces the title that the look and feel draws in the window title bar, which can't be clicked
         getRootPane().putClientProperty(VioletStyle.TITLE_BAR_SHOW_TITLE, false);
         JMenuBar menuBar = new ResponsiveMenuBar(logo, menus, getFrameTitleInMenuBarLabel(), getMenuBarToolBar());

@@ -39,7 +39,7 @@ import com.horstmann.violet.product.diagram.common.ShapeNode;
 import com.horstmann.violet.workspace.sidebar.SideBar;
 
 /**
- * The shapes of the libraries the user imported (File &gt; Import from &gt; Visio library), in a section of the side bar of every
+ * The shapes of the libraries the user imported (Library &gt; Import from &gt; This device &gt; Visio library), in a section of the side bar of every
  * diagram. A library may hold hundreds of shapes, so the section shows only a few of them: the library chosen in a list, its
  * shapes used last then its first ones as tiles like the other tools (dragged onto the diagram, or chosen then placed by a click),
  * and a button opening all of them in {@link ImportedShapesDialog}, searchable. While the side bar searches, the section shows the

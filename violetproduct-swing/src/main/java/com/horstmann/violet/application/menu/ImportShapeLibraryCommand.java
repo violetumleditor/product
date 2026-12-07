@@ -34,7 +34,7 @@ import com.horstmann.violet.workspace.sidebar.graphtools.GraphToolsBar;
 import com.horstmann.violet.application.gui.MainFrame;
 
 /**
- * File &gt; Import from &gt; Visio library: picks Visio stencils on the computer (or the phone, in the browser), several at once,
+ * Library &gt; Import from &gt; This device &gt; Visio library: picks Visio stencils on the computer (or the phone, in the browser), several at once,
  * also whole folders of them on the desktop, turns their masters
  * into shapes ({@link VisioLibraryImporter}) and keeps them as an imported library ({@link ImportedShapeLibraries}), offered from
  * then on in a section of the side bar of every diagram. The conversion runs out of the event thread (a stencil may hold hundreds

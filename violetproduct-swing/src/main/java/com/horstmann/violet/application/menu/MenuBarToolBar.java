@@ -10,6 +10,9 @@ import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.awt.RenderingHints;
 import java.awt.Shape;
+import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.beans.PropertyChangeListener;
@@ -20,6 +23,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
+import javax.swing.AbstractAction;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -27,8 +31,10 @@ import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.JRootPane;
 import javax.swing.JSeparator;
 import javax.swing.JToggleButton;
+import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -108,6 +114,32 @@ public class MenuBarToolBar extends JPanel
 
         getDisplayedGroups().addAll(Arrays.asList(cutGroup, copyGroup, pasteGroup, deleteGroup, zoomGroup, themeGroup, fullScreenGroup));
         getCollapseOrder().addAll(Arrays.asList(themeGroup, fullScreenGroup, zoomGroup, deleteGroup, pasteGroup, copyGroup, cutGroup));
+
+        // Zoom shortcuts, anywhere in the main window, with the + - 0 of the main keyboard and of the numeric keypad
+        Consumer<IWorkspace> resetZoom = workspace -> workspace.getEditorPart().resetZoom();
+        bindKey(KeyEvent.VK_MINUS, "zoomOut", zoomOut);
+        bindKey(KeyEvent.VK_SUBTRACT, "zoomOutFromKeypad", zoomOut);
+        bindKey(KeyEvent.VK_EQUALS, "zoomIn", zoomIn);
+        bindKey(KeyEvent.VK_ADD, "zoomInFromKeypad", zoomIn);
+        bindKey(KeyEvent.VK_0, "zoomReset", resetZoom);
+        bindKey(KeyEvent.VK_NUMPAD0, "zoomResetFromKeypad", resetZoom);
+    }
+
+    /**
+     * Binds Ctrl + a key to an action on the active diagram, anywhere in the main window
+     */
+    private void bindKey(int keyCode, String actionKey, Consumer<IWorkspace> action)
+    {
+        JRootPane rootPane = this.mainFrame.getRootPane();
+        rootPane.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(keyCode, InputEvent.CTRL_DOWN_MASK), actionKey);
+        rootPane.getActionMap().put(actionKey, new AbstractAction()
+        {
+            @Override
+            public void actionPerformed(ActionEvent event)
+            {
+                runOnActiveWorkspace(action);
+            }
+        });
     }
 
     /**

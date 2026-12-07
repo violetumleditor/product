@@ -85,15 +85,15 @@ public class MenuFactory
 
     /**
      * @param editorFrame
-     * @return view menu
+     * @return library menu
      */
-    public ViewMenu getViewMenu(MainFrame editorFrame)
+    public LibraryMenu getLibraryMenu(MainFrame editorFrame)
     {
-        if (this.viewMenu == null)
+        if (this.libraryMenu == null)
         {
-            this.viewMenu = new ViewMenu(editorFrame);
+            this.libraryMenu = new LibraryMenu(editorFrame);
         }
-        return this.viewMenu;
+        return this.libraryMenu;
     }
 
     /**
@@ -116,7 +116,7 @@ public class MenuFactory
     private EditMenu editMenu;
     private FileMenu fileMenu;
     private HelpMenu helpMenu;
-    private ViewMenu viewMenu;
+    private LibraryMenu libraryMenu;
     private DocumentMenu documentMenu;
 
 }
