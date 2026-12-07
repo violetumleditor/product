@@ -415,12 +415,8 @@ public final class VisioLibraryImporter
             }
             int w = Math.max(1, (int) Math.round(image.getWidth() * scale));
             int h = Math.max(1, (int) Math.round(image.getHeight() * scale));
-            java.awt.image.BufferedImage smaller = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-            java.awt.Graphics2D g2 = smaller.createGraphics();
-            g2.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-            g2.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY);
-            g2.drawImage(image, 0, 0, w, h, null);
-            g2.dispose();
+            // Halved step by step, so that every pixel counts (a one step shrink skips pixels and looks jagged)
+            java.awt.image.BufferedImage smaller = new com.horstmann.violet.framework.util.SmoothImage(image).createScaledCopy(w, h);
             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
             javax.imageio.ImageIO.write(smaller, "png", out);
             return out.toByteArray();

@@ -38,6 +38,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 
+import com.horstmann.violet.framework.dialog.ImageSizeChooser;
 import com.horstmann.violet.framework.file.IFile;
 import com.horstmann.violet.framework.file.chooser.IFileChooserService;
 import com.horstmann.violet.framework.file.naming.ExtensionFilter;
@@ -109,7 +110,9 @@ public class ImageEditor extends PropertyEditorSupport
                 // Load pixels – path is NOT kept (intentional). Not new ImageIcon(fullPath): it caches
                 // by path, so another image with the same name would give the previous pixels.
                 ImageIcon loaded = new ImageIcon(Toolkit.getDefaultToolkit().createImage(fullPath));
-                Image img = loaded.getImage();
+                // A large image: the user chooses the size it takes in the diagram (and in the file), or keeps the former one
+                Image img = new ImageSizeChooser().choose(loaded.getImage());
+                if (img == null) return;
 
                 setValue(img);             // updates the bean property
                 refreshThumbnail(thumbnailLabel);

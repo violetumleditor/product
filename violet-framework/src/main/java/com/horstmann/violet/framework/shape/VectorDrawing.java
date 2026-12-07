@@ -13,6 +13,8 @@ import java.util.Locale;
 
 import javax.imageio.ImageIO;
 
+import com.horstmann.violet.framework.util.SmoothImage;
+
 /**
  * The drawing of a shape given by vector paths instead of an ASCII drawing (property "vector: yes"): what a library imported
  * from another tool (a Visio stencil) is converted to. Each line of the drawing is one figure:
@@ -86,6 +88,18 @@ public class VectorDrawing
         }
 
         /**
+         * @return the picture drawn smoothly at any size, null if it can't be decoded
+         */
+        public synchronized SmoothImage getSmoothImage()
+        {
+            if (this.smoothImage == null && getImage() != null)
+            {
+                this.smoothImage = new SmoothImage(getImage());
+            }
+            return this.smoothImage;
+        }
+
+        /**
          * @return the PNG
          */
         public byte[] getPng()
@@ -95,6 +109,7 @@ public class VectorDrawing
 
         private final byte[] png;
         private BufferedImage image;
+        private SmoothImage smoothImage;
         private boolean isDecoded;
     }
 

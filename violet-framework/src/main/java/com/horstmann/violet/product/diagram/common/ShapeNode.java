@@ -42,6 +42,7 @@ import com.horstmann.violet.product.diagram.abstracts.property.LineStyle;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
 import com.horstmann.violet.framework.util.LineThickness;
+import com.horstmann.violet.framework.util.SmoothImage;
 
 /**
  * The node of the diagrams of shapes (free diagram, electronic schematic...): it draws whatever shape it is given, read from an
@@ -299,7 +300,7 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
             Shape path = toGraph.createTransformedShape(paths.get(i));
             if (aFigure.image() != null)
             {
-                drawPicture(g2, aFigure.image().getImage(), paths.get(i).getBounds2D(), toGraph);
+                drawPicture(g2, aFigure.image().getSmoothImage(), paths.get(i).getBounds2D(), toGraph);
                 continue;
             }
             if (aFigure.fill() != null)
@@ -342,22 +343,17 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     /**
      * Draws a picture of a vector shape (imported from a stencil) stretched to its box
      */
-    private void drawPicture(Graphics2D g2, java.awt.image.BufferedImage image, Rectangle2D box, AffineTransform toGraph)
+    private void drawPicture(Graphics2D g2, SmoothImage image, Rectangle2D box, AffineTransform toGraph)
     {
         if (image == null || box.getWidth() <= 0 || box.getHeight() <= 0)
         {
             return;
         }
-        AffineTransform transform = new AffineTransform(toGraph);
-        transform.translate(box.getX(), box.getY());
-        transform.scale(box.getWidth() / image.getWidth(), box.getHeight() / image.getHeight());
-        Object interpolation = g2.getRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION);
-        g2.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-        g2.drawImage(image, transform, null);
-        if (interpolation != null)
-        {
-            g2.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, interpolation);
-        }
+        // Shrunk smoothly to the pixels it covers on the device (a one step shrink skips pixels and looks jagged)
+        AffineTransform saved = g2.getTransform();
+        g2.transform(toGraph);
+        image.draw(g2, box);
+        g2.setTransform(saved);
     }
 
     /**

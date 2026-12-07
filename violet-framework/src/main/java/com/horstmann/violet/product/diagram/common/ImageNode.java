@@ -43,6 +43,7 @@ import java.util.Map;
 
 import javax.swing.ImageIcon;
 
+import com.horstmann.violet.framework.util.SmoothImage;
 import com.horstmann.violet.product.diagram.abstracts.Direction;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
@@ -106,7 +107,6 @@ public class ImageNode extends RectangularNode implements IResizableNode, ICropp
      */
     public void setImage(Image img)
     {
-        this.imageIcon = null; // invalidate scaled-icon cache
         if (img == null)
         {
             this.image = null;
@@ -289,52 +289,52 @@ public class ImageNode extends RectangularNode implements IResizableNode, ICropp
     }
     
     
-    private ImageIcon getImageIcon() {
-    	if (this.imageIcon == null) 
-    	{
-            this.imageIcon = new ImageIcon(image);
-    		Rectangle2D preferredSize = getPreferredSize();
-    		if (preferredSize != null) {
-    			int iconHeight = this.imageIcon.getIconHeight();
-    			int iconWidth = this.imageIcon.getIconWidth();
-    			if (iconWidth <= 0 || iconHeight <= 0) {
-    				return this.imageIcon;
-    			}
-    			double iconRatio = (double) iconHeight / iconWidth;
-    			double preferredWidth = preferredSize.getWidth();
-    			double preferredHeight = preferredSize.getHeight();
-    			double preferredRatio = preferredHeight / preferredWidth;
-    			int targetWidth, targetHeight;
-    			if (preferredRatio >= iconRatio) 
-    			{
-    				targetWidth = (int) Math.round((double) iconWidth * preferredHeight / iconHeight);
-    				targetHeight = (int) preferredHeight;
-    			}
-    			else 
-    			{
-    				targetWidth = (int) preferredWidth;
-    				targetHeight = (int) Math.round((double) iconHeight * preferredWidth / iconWidth);
-    			}
-    			if (targetWidth > 0 && targetHeight > 0) {
-				this.imageIcon.setImage(scaleImageHighQuality(this.imageIcon.getImage(), iconWidth, iconHeight, targetWidth, targetHeight));
-			}
-    		}
-    	}
-		return this.imageIcon;
-	}
+    /**
+     * @return the image, drawn smoothly at any size (its halves and its last size on screen kept)
+     */
+    private SmoothImage getSmoothImage()
+    {
+        if (this.smoothImage == null || this.smoothImage.getSource() != this.image)
+        {
+            this.smoothImage = new SmoothImage(this.image);
+        }
+        return this.smoothImage;
+    }
 
-	private Image scaleImageHighQuality(Image img, int srcWidth, int srcHeight, int targetWidth, int targetHeight) {
-		targetWidth = Math.max(1, targetWidth);
-		targetHeight = Math.max(1, targetHeight);
-		BufferedImage result = new BufferedImage(targetWidth, targetHeight, BufferedImage.TYPE_INT_ARGB);
-		Graphics2D g2d = result.createGraphics();
-		g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-		g2d.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-		g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		g2d.drawImage(img, 0, 0, targetWidth, targetHeight, null);
-		g2d.dispose();
-		return result;
-	}
+    /**
+     * @return the size of the image once fitted into the preferred size, keeping its ratio (its own size without preferred
+     *         size), in whole pixels
+     */
+    private java.awt.Dimension getScaledSize()
+    {
+        int iconWidth = this.image.getWidth(null);
+        int iconHeight = this.image.getHeight(null);
+        Rectangle2D preferredSize = getPreferredSize();
+        if (preferredSize == null || iconWidth <= 0 || iconHeight <= 0)
+        {
+            return new java.awt.Dimension(iconWidth, iconHeight);
+        }
+        double iconRatio = (double) iconHeight / iconWidth;
+        double preferredWidth = preferredSize.getWidth();
+        double preferredHeight = preferredSize.getHeight();
+        double preferredRatio = preferredHeight / preferredWidth;
+        int targetWidth, targetHeight;
+        if (preferredRatio >= iconRatio)
+        {
+            targetWidth = (int) Math.round((double) iconWidth * preferredHeight / iconHeight);
+            targetHeight = (int) preferredHeight;
+        }
+        else
+        {
+            targetWidth = (int) preferredWidth;
+            targetHeight = (int) Math.round((double) iconHeight * preferredWidth / iconWidth);
+        }
+        if (targetWidth <= 0 || targetHeight <= 0)
+        {
+            return new java.awt.Dimension(iconWidth, iconHeight);
+        }
+        return new java.awt.Dimension(targetWidth, targetHeight);
+    }
 
 
 	
@@ -352,7 +352,6 @@ public class ImageNode extends RectangularNode implements IResizableNode, ICropp
 			size = new Rectangle2D.Double(size.getX(), size.getY(), targetWidth, targetHeight);
 		}
 		super.setPreferredSize(size);
-		this.imageIcon = null;
 	}
 
 	/**
@@ -396,12 +395,8 @@ public class ImageNode extends RectangularNode implements IResizableNode, ICropp
         // Draw image
         Rectangle2D bounds = getUncroppedBounds();
         if (this.image != null) {
-            g2.drawImage(this.getImageIcon().getImage(),
-                    (int) bounds.getX(),
-                    (int) bounds.getY(),
-                    (int) bounds.getWidth(),
-                    (int) bounds.getHeight(),
-                    this.getImageIcon().getImageObserver());
+            // Shrunk smoothly to the pixels it covers on the device: a one step shrink skips pixels and looks jagged
+            getSmoothImage().draw(g2, bounds);
         } else {
             drawPlaceholder(g2, bounds);
         }
@@ -495,11 +490,10 @@ public class ImageNode extends RectangularNode implements IResizableNode, ICropp
     @SuppressWarnings("unused")
     private String getImageContent() throws InterruptedException
     {
-        Image img = this.getImageIcon().getImage();
-        
-        
-        int width = this.getImageIcon().getIconWidth();
-        int height = this.getImageIcon().getIconHeight();
+        java.awt.Dimension size = getScaledSize();
+        int width = size.width;
+        int height = size.height;
+        Image img = getSmoothImage().getScaled(width, height);
         int[] pixels = new int[width * height];
         PixelGrabber pg = new PixelGrabber(img, 0, 0, width, height, pixels, 0, width);
         pg.grabPixels();
@@ -522,7 +516,7 @@ public class ImageNode extends RectangularNode implements IResizableNode, ICropp
         {
             return PLACEHOLDER_SIZE;
         }
-        return this.getImageIcon().getIconWidth();
+        return getScaledSize().width;
     }
 
     /**
@@ -534,7 +528,7 @@ public class ImageNode extends RectangularNode implements IResizableNode, ICropp
         {
             return PLACEHOLDER_SIZE;
         }
-        return this.getImageIcon().getIconHeight();
+        return getScaledSize().height;
     }
 
     /**
@@ -587,7 +581,8 @@ public class ImageNode extends RectangularNode implements IResizableNode, ICropp
     private static final Stroke PLACEHOLDER_FRAME_STROKE = new BasicStroke(4);
     private static final Stroke PLACEHOLDER_SUN_STROKE = new BasicStroke(3);
 
-    private transient ImageIcon imageIcon;
+    /** The image drawn smoothly, made again when the image changes */
+    private transient SmoothImage smoothImage;
 
     /** Crop offsets applied to the displayed image area. */
     private CropInsets cropInsets = new CropInsets();

@@ -27,6 +27,7 @@ import javax.swing.undo.CannotUndoException;
 import javax.swing.undo.CompoundEdit;
 import javax.swing.undo.UndoableEdit;
 
+import com.horstmann.violet.framework.dialog.ImageSizeChooser;
 import com.horstmann.violet.framework.file.GraphFile;
 import com.horstmann.violet.framework.file.IGraphFile;
 import com.horstmann.violet.framework.file.persistence.IFilePersistenceService;
@@ -194,6 +195,11 @@ public class CutCopyPasteBehavior extends AbstractEditorPartBehavior
             	pasteNodesAndEdges(graph, xmlContent);
             }
             Image imageContent = getContentFromSystemClipboard(Image.class);
+            if (imageContent != null)
+            {
+                // A large image: the user chooses the size it takes in the diagram (and in the file), or gives up the paste
+                imageContent = new ImageSizeChooser().choose(imageContent);
+            }
             if (imageContent != null)
             {
             	ImageNode imageNode = new ImageNode(imageContent);
