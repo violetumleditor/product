@@ -50,7 +50,8 @@ import com.horstmann.violet.workspace.sidebar.SideBar;
 /**
  * All the shapes of the imported libraries, or of one of them, as a grid that only draws what it shows (a stencil may hold
  * hundreds of shapes), with a search by name. It opens on all the libraries. A shape is dragged from the grid onto the diagram
- * (the dialog stays open, so several shapes are dropped in a row). A page on a phone, like the other dialogs.
+ * (the dialog stays open, so several shapes are dropped in a row); a right click on a shape renames or removes it. A page on a
+ * phone, like the other dialogs.
  */
 @ResourceBundleBean(resourceReference = SideBar.class)
 class ImportedShapesDialog
@@ -74,12 +75,13 @@ class ImportedShapesDialog
     {
         ResourceBundleInjector.getInjector().inject(this);
         this.panel = panel;
-        this.libraryChoice.addItem(this.allLibrariesText);
-        for (ImportedLibrary aLibrary : ImportedShapeLibraries.getInstance().getLibraries())
-        {
-            this.libraryChoice.addItem(new ImportedShapesPanel.LibraryItem(aLibrary));
-        }
-        this.libraryChoice.addActionListener(e -> refresh());
+        fillLibraryChoice();
+        this.libraryChoice.addActionListener(e -> {
+            if (!this.isFillingChoice)
+            {
+                refresh();
+            }
+        });
         this.searchField.setText(text == null ? "" : text);
         this.searchField.putClientProperty(VioletStyle.PLACEHOLDER_TEXT, this.searchPlaceholder);
         this.searchField.putClientProperty(VioletStyle.SHOW_CLEAR_BUTTON, Boolean.TRUE);
@@ -119,6 +121,44 @@ class ImportedShapesDialog
         });
         this.closeButton.setText(this.closeText);
         this.closeButton.addActionListener(e -> this.optionPane.setValue(this.closeButton));
+        refresh();
+    }
+
+    /**
+     * Fills the list of the libraries, keeping the library chosen (by name: a library is replaced at each change)
+     */
+    private void fillLibraryChoice()
+    {
+        Object item = this.libraryChoice.getSelectedItem();
+        String chosenName = item instanceof ImportedShapesPanel.LibraryItem ? ((ImportedShapesPanel.LibraryItem) item).library().getName()
+                : null;
+        this.isFillingChoice = true;
+        try
+        {
+            this.libraryChoice.removeAllItems();
+            this.libraryChoice.addItem(this.allLibrariesText);
+            for (ImportedLibrary aLibrary : ImportedShapeLibraries.getInstance().getLibraries())
+            {
+                ImportedShapesPanel.LibraryItem libraryItem = new ImportedShapesPanel.LibraryItem(aLibrary);
+                this.libraryChoice.addItem(libraryItem);
+                if (aLibrary.getName().equals(chosenName))
+                {
+                    this.libraryChoice.setSelectedItem(libraryItem);
+                }
+            }
+        }
+        finally
+        {
+            this.isFillingChoice = false;
+        }
+    }
+
+    /**
+     * Reads the libraries again, once a shape was renamed or removed
+     */
+    private void reload()
+    {
+        fillLibraryChoice();
         refresh();
     }
 
@@ -207,12 +247,20 @@ class ImportedShapesDialog
     {
         this.pressedItem = null;
         this.draggedTool = null;
-        if (!SwingUtilities.isLeftMouseButton(event))
+        if (!SwingUtilities.isLeftMouseButton(event) && !SwingUtilities.isRightMouseButton(event))
         {
             return;
         }
         int index = this.list.locationToIndex(event.getPoint());
         Rectangle cell = index < 0 ? null : this.list.getCellBounds(index, index);
+        if (cell != null && cell.contains(event.getPoint()) && (event.isPopupTrigger() || SwingUtilities.isRightMouseButton(event)))
+        {
+            // The menu of the shape: rename, remove
+            Item item = this.model.get(index);
+            this.list.setSelectedIndex(index);
+            this.panel.createShapeMenu(item.library(), item.shape(), this::reload).show(this.list, event.getX(), event.getY());
+            return;
+        }
         if (cell != null && cell.contains(event.getPoint()))
         {
             this.pressedItem = this.model.get(index);
@@ -434,6 +482,7 @@ class ImportedShapesDialog
     private java.awt.Point pressPoint;
     /** Tool of the shape dragged toward the diagram, null while no shape is dragged */
     private GraphTool draggedTool;
+    private boolean isFillingChoice;
     private final JLabel countLabel = new JLabel();
     private final JButton closeButton = new JButton();
     private JOptionPane optionPane;

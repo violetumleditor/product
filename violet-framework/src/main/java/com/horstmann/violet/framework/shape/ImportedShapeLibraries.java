@@ -79,6 +79,14 @@ public final class ImportedShapeLibraries
         }
 
         /**
+         * @return its shape of this name (the one of its "=== name ===" line), or null
+         */
+        public ShapeDefinition findShape(String name)
+        {
+            return this.library.getShape(name);
+        }
+
+        /**
          * @return the shapes used last, the most recent first
          */
         public List<ShapeDefinition> getRecentShapes()
@@ -175,11 +183,8 @@ public final class ImportedShapeLibraries
                         {
                             text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
                         }
-                        ImportedLibrary library = new ImportedLibrary(aFile.getName(), text);
-                        if (!library.getShapes().isEmpty())
-                        {
-                            this.libraries.add(library);
-                        }
+                        // An empty library is kept: one the user made, waiting for shapes dragged onto it
+                        this.libraries.add(new ImportedLibrary(aFile.getName(), text));
                     }
                     catch (IOException | RuntimeException e)
                     {
@@ -303,33 +308,248 @@ public final class ImportedShapeLibraries
             {
                 throw new IllegalArgumentException("name taken: " + newName);
             }
-            String text = renameInText(library.getText(), newName);
-            if (this.directory != null)
-            {
-                try (OutputStream out = new FileOutputStream(new File(this.directory, library.getFileName())))
-                {
-                    out.write(text.getBytes(StandardCharsets.UTF_8));
-                }
-            }
-            renamed = new ImportedLibrary(library.getFileName(), text);
-            List<ShapeDefinition> recent = new ArrayList<ShapeDefinition>(library.getRecentShapes());
-            for (int i = recent.size() - 1; i >= 0; i--)
-            {
-                for (ShapeDefinition aShape : renamed.getShapes())
-                {
-                    if (aShape.getName().equals(recent.get(i).getName()))
-                    {
-                        renamed.markUsed(aShape);
-                        break;
-                    }
-                }
-            }
-            this.libraries.remove(library);
-            this.libraries.add(renamed);
-            sort();
+            renamed = replace(library, renameInText(library.getText(), newName), null, null);
         }
         fireChange();
         return renamed;
+    }
+
+    /**
+     * Creates an empty library, to which the user then drags elements of a diagram
+     *
+     * @param name of the library, not empty
+     * @return the library created
+     * @throws IllegalArgumentException if the name is empty or another library has it
+     * @throws IOException if its file can't be written
+     */
+    public ImportedLibrary create(String name) throws IOException
+    {
+        String newName = name == null ? "" : name.replaceAll("[\r\n]+", " ").trim();
+        if (newName.isEmpty())
+        {
+            throw new IllegalArgumentException("empty name");
+        }
+        if (findLibrary(newName) != null)
+        {
+            throw new IllegalArgumentException("name taken: " + newName);
+        }
+        return add(newName, "# Custom library made in Violet\nlibrary: " + newName + "\nlibrary_en: " + newName + "\nvector: yes\n");
+    }
+
+    /**
+     * Adds a shape at the end of a library
+     *
+     * @param library where it goes
+     * @param name wanted for it; a number is added if a shape of the library already has it
+     * @param block the lines of the shape after its "=== name ===" line
+     * @return the library with the shape (a new object, which replaces the former one); the shape is the one named
+     *         {@link #getLastAddedShapeName()}, and is remembered as used last
+     * @throws IOException if its file can't be written
+     */
+    public ImportedLibrary addShape(ImportedLibrary library, String name, String block) throws IOException
+    {
+        ImportedLibrary result;
+        synchronized (this)
+        {
+            getLibraries();
+            String shapeName = createShapeName(library, name);
+            StringBuilder text = new StringBuilder(library.getText());
+            while (text.length() > 0 && text.charAt(text.length() - 1) == '\n')
+            {
+                text.setLength(text.length() - 1);
+            }
+            text.append("\n\n=== ").append(shapeName).append(" ===\n").append(block);
+            if (!block.endsWith("\n"))
+            {
+                text.append('\n');
+            }
+            result = replace(library, text.toString(), null, null);
+            ShapeDefinition added = result.findShape(shapeName);
+            if (added == null)
+            {
+                // Not readable: the library stays as it was
+                replace(result, library.getText(), null, null);
+                throw new IOException("unreadable shape");
+            }
+            result.markUsed(added);
+            this.lastAddedShapeName = shapeName;
+        }
+        fireChange();
+        return result;
+    }
+
+    /**
+     * @return the name given to the shape added last by {@link #addShape}
+     */
+    public String getLastAddedShapeName()
+    {
+        return this.lastAddedShapeName;
+    }
+
+    /**
+     * Gives a shape of a library another name, in every language
+     *
+     * @return the library renamed (a new object, which replaces the former one)
+     * @throws IllegalArgumentException if the name is empty or another shape of the library has it
+     * @throws IOException if its file can't be written
+     */
+    public ImportedLibrary renameShape(ImportedLibrary library, ShapeDefinition shape, String name) throws IOException
+    {
+        String newName = cleanShapeName(name);
+        if (newName.isEmpty())
+        {
+            throw new IllegalArgumentException("empty name");
+        }
+        ImportedLibrary result;
+        synchronized (this)
+        {
+            getLibraries();
+            ShapeDefinition other = library.findShape(newName);
+            if (other != null && other != shape)
+            {
+                throw new IllegalArgumentException("name taken: " + newName);
+            }
+            List<String> lines = new ArrayList<String>(Arrays.asList(library.getText().split("\n", -1)));
+            int start = findBlock(lines, shape.getName());
+            if (start < 0)
+            {
+                throw new IllegalArgumentException("unknown shape: " + shape.getName());
+            }
+            lines.set(start, "=== " + newName + " ===");
+            // Its names in other languages would hide the new one
+            for (int i = start + 1; i < lines.size() && !isBlockStart(lines.get(i)); )
+            {
+                if (lines.get(i).trim().matches("(?i)name_[a-z]{2}\\s*:.*"))
+                {
+                    lines.remove(i);
+                }
+                else
+                {
+                    i++;
+                }
+            }
+            result = replace(library, String.join("\n", lines), shape.getName(), newName);
+        }
+        fireChange();
+        return result;
+    }
+
+    /**
+     * Removes a shape of a library; the diagrams using it keep their copies
+     *
+     * @return the library without it (a new object, which replaces the former one)
+     * @throws IOException if its file can't be written
+     */
+    public ImportedLibrary removeShape(ImportedLibrary library, ShapeDefinition shape) throws IOException
+    {
+        ImportedLibrary result;
+        synchronized (this)
+        {
+            getLibraries();
+            List<String> lines = new ArrayList<String>(Arrays.asList(library.getText().split("\n", -1)));
+            int start = findBlock(lines, shape.getName());
+            if (start < 0)
+            {
+                throw new IllegalArgumentException("unknown shape: " + shape.getName());
+            }
+            int end = start + 1;
+            while (end < lines.size() && !isBlockStart(lines.get(end)))
+            {
+                end++;
+            }
+            lines.subList(start, end).clear();
+            while (start > 0 && start <= lines.size() && lines.get(start - 1).trim().isEmpty()
+                    && (start == lines.size() || lines.get(start).trim().isEmpty() || isBlockStart(lines.get(start))))
+            {
+                lines.remove(start - 1);
+                start--;
+            }
+            String text = String.join("\n", lines);
+            result = replace(library, text.endsWith("\n") ? text : text + "\n", null, null);
+        }
+        fireChange();
+        return result;
+    }
+
+    /**
+     * Writes the new text of a library and puts the library read from it in place of the former one, keeping the shapes used last
+     *
+     * @param oldShapeName a shape renamed, null if none
+     * @param newShapeName its new name
+     */
+    private ImportedLibrary replace(ImportedLibrary library, String text, String oldShapeName, String newShapeName)
+            throws IOException
+    {
+        if (this.directory != null)
+        {
+            // Plain streams: the only operations known to work on the storage of the browser
+            try (OutputStream out = new FileOutputStream(new File(this.directory, library.getFileName())))
+            {
+                out.write(text.getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        ImportedLibrary replaced = new ImportedLibrary(library.getFileName(), text);
+        List<ShapeDefinition> recent = new ArrayList<ShapeDefinition>(library.getRecentShapes());
+        for (int i = recent.size() - 1; i >= 0; i--)
+        {
+            String name = recent.get(i).getName();
+            ShapeDefinition aShape = replaced.findShape(name.equals(oldShapeName) ? newShapeName : name);
+            if (aShape != null)
+            {
+                replaced.markUsed(aShape);
+            }
+        }
+        this.libraries.remove(library);
+        this.libraries.add(replaced);
+        sort();
+        return replaced;
+    }
+
+    /**
+     * @return the index of the "=== name ===" line of a shape, -1 if none
+     */
+    private int findBlock(List<String> lines, String shapeName)
+    {
+        for (int i = 0; i < lines.size(); i++)
+        {
+            java.util.regex.Matcher m = BLOCK.matcher(lines.get(i));
+            if (m.matches() && m.group(1).equals(shapeName))
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private boolean isBlockStart(String line)
+    {
+        return BLOCK.matcher(line).matches();
+    }
+
+    /**
+     * @return a name of shape on one line, without the marks of a block
+     */
+    private String cleanShapeName(String name)
+    {
+        return name == null ? "" : name.replaceAll("[\r\n]+", " ").replace("===", "=").trim();
+    }
+
+    /**
+     * @return the name, or the name followed by a number, that no shape of the library has
+     */
+    private String createShapeName(ImportedLibrary library, String name)
+    {
+        String base = cleanShapeName(name);
+        if (base.isEmpty())
+        {
+            base = "Shape";
+        }
+        String result = base;
+        for (int i = 2; library.findShape(result) != null || findBlock(Arrays.asList(library.getText().split("\n", -1)), result) >= 0; i++)
+        {
+            result = base + " " + i;
+        }
+        return result;
     }
 
     /**
@@ -504,10 +724,13 @@ public final class ImportedShapeLibraries
         return text == null ? "" : ShapeDefinition.normalizeKey(text);
     }
 
+    private static final java.util.regex.Pattern BLOCK = java.util.regex.Pattern.compile("^===\\s*(.+?)\\s*===\\s*$");
+
     private static final ImportedShapeLibraries INSTANCE = new ImportedShapeLibraries();
 
     private File directory;
     private List<ImportedLibrary> libraries;
     private volatile boolean shownInTools = true;
+    private String lastAddedShapeName;
     private final List<WeakReference<Runnable>> listeners = new ArrayList<WeakReference<Runnable>>();
 }

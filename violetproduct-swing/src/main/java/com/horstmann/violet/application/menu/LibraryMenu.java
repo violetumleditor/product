@@ -28,7 +28,8 @@ import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
 import com.horstmann.violet.workspace.sidebar.graphtools.ImportedShapesPanel;
 
 /**
- * Library menu, the same on the desktop and in the browser: "Import from &gt; This device &gt; Visio library" and "Export to &gt;
+ * Library menu, the same on the desktop and in the browser: "New library" (empty, filled by dragging elements of a diagram onto
+ * its section of the side bar), "Import from &gt; This device &gt; Visio library" and "Export to &gt;
  * This device &gt; Visio library", then the custom libraries (a click opens its shapes, the cross at the right end removes it once
  * confirmed), then "Show in tools", which shows or hides their section in every side bar (remembered). The list is read again
  * each time the menu opens.
@@ -54,6 +55,7 @@ public class LibraryMenu extends JMenu
      */
     private void createMenu()
     {
+        this.newLibraryItem.addActionListener(e -> createLibrary());
         this.importVisioLibraryItem.addActionListener(e -> new ImportShapeLibraryCommand(this.mainFrame).execute());
         this.importFromDeviceMenu.add(this.importVisioLibraryItem);
         this.importMenu.add(this.importFromDeviceMenu);
@@ -94,6 +96,8 @@ public class LibraryMenu extends JMenu
     private void refresh()
     {
         removeAll();
+        add(this.newLibraryItem);
+        addSeparator();
         add(this.importMenu);
         add(this.exportMenu);
         List<ImportedLibrary> libraries = ImportedShapeLibraries.getInstance().getLibraries();
@@ -116,6 +120,22 @@ public class LibraryMenu extends JMenu
         if (getPopupMenu().isVisible())
         {
             getPopupMenu().pack();
+        }
+    }
+
+    /**
+     * Creates an empty library, chosen in the side bar of the diagram shown
+     */
+    private void createLibrary()
+    {
+        ImportedShapesPanel panel = getImportedShapesPanel();
+        if (panel != null)
+        {
+            panel.createLibrary();
+        }
+        else
+        {
+            getActions().create();
         }
     }
 
@@ -179,6 +199,9 @@ public class LibraryMenu extends JMenu
 
     @InjectedBean
     private UserPreferencesService userPreferencesService;
+
+    @ResourceBundleBean(key = "library.new")
+    private JMenuItem newLibraryItem;
 
     @ResourceBundleBean(key = "library.import")
     private JMenu importMenu;

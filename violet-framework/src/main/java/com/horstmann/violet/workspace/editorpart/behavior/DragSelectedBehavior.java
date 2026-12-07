@@ -1,6 +1,7 @@
 package com.horstmann.violet.workspace.editorpart.behavior;
 
 import com.horstmann.violet.product.diagram.abstracts.edge.SegmentedLineEdge;
+import com.horstmann.violet.product.diagram.abstracts.edge.MovedSegments;
 import java.util.Map;
 import java.awt.Cursor;
 import java.awt.Graphics2D;
@@ -68,6 +69,7 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
             this.draggedTransitionPoints = BehaviorUtils.getTransitionPointsToMove(this.graph, this.draggedNodes,
                     this.selectionHandler.getSelectedElements());
             this.wantedLocations.clear();
+            rememberPlacesAtPress();
             prepareMagnets(mousePoint);
             this.isReadyForDragging = true;
             this.newParentOnDrop = null;
@@ -186,6 +188,63 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
         this.draggedNodes = new ArrayList<>();
         this.wantedLocations.clear();
         this.draggedTransitionPoints = new ArrayList<>();
+        this.locationsAtPress.clear();
+        this.transitionPointsAtPress.clear();
+        this.movedSegmentsAtPress.clear();
+    }
+
+    /**
+     * @return true while nodes follow the mouse (between the press on a node and the release)
+     */
+    public boolean isDraggingNodes() {
+        return this.isReadyForDragging && !this.draggedNodes.isEmpty();
+    }
+
+    /**
+     * @return the nodes dragged now (the selection and the content of the selected grouping areas), empty if none
+     */
+    public List<INode> getDraggedNodes() {
+        return Collections.unmodifiableList(this.draggedNodes);
+    }
+
+    /**
+     * Puts the dragged nodes, the transition points and the dragged segments moved with them back where they were at the
+     * press, and leaves the nodes where they were: the release that follows changes nothing (elements dropped onto a library,
+     * see DragToLibraryBehavior). Nothing is recorded, as nothing changed.
+     */
+    public void cancelDrag() {
+        if (!this.isReadyForDragging) {
+            return;
+        }
+        this.locationsAtPress.forEach((node, location) -> node.setLocation(location));
+        this.transitionPointsAtPress.forEach((point, place) -> {
+            point.setX(place.getX());
+            point.setY(place.getY());
+        });
+        this.movedSegmentsAtPress.forEach((edge, segments) -> edge.setMovedSegments(segments));
+        this.newParentOnDrop = null;
+        this.magnetResult = null;
+        this.wantedLocations.clear();
+        this.editorPart.getSwingComponent().invalidate();
+        this.editorPart.getSwingComponent().repaint();
+    }
+
+    /**
+     * Remembers where the dragged elements are at the press, for {@link #cancelDrag()}
+     */
+    private void rememberPlacesAtPress() {
+        this.locationsAtPress.clear();
+        for (INode aNode : this.draggedNodes) {
+            this.locationsAtPress.put(aNode, aNode.getLocation());
+        }
+        this.transitionPointsAtPress.clear();
+        for (ITransitionPoint aPoint : this.draggedTransitionPoints) {
+            this.transitionPointsAtPress.put(aPoint, new Point2D.Double(aPoint.getX(), aPoint.getY()));
+        }
+        this.movedSegmentsAtPress.clear();
+        for (SegmentedLineEdge anEdge : BehaviorUtils.getAdaptedEdgesToMove(this.graph, this.draggedNodes).keySet()) {
+            this.movedSegmentsAtPress.put(anEdge, anEdge.getMovedSegments());
+        }
     }
 
     /**
@@ -503,6 +562,15 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
     private List<ITransitionPoint> draggedTransitionPoints = new ArrayList<>();
 
     private Cursor initialCursor = null;
+
+    /** Locations of the dragged nodes at the press, by identity, see {@link #cancelDrag()} */
+    private final Map<INode, Point2D> locationsAtPress = new java.util.IdentityHashMap<>();
+
+    /** Places of the dragged transition points at the press, by identity (their hash code follows their place) */
+    private final Map<ITransitionPoint, Point2D> transitionPointsAtPress = new java.util.IdentityHashMap<>();
+
+    /** Dragged segments, at the press, of the edges following the dragged nodes */
+    private final Map<SegmentedLineEdge, MovedSegments> movedSegmentsAtPress = new java.util.IdentityHashMap<>();
 
     /** Magnets of the current drag, null when the grid alone places the nodes (see {@link #prepareMagnets}) */
     private NodeMagnets magnets = null;

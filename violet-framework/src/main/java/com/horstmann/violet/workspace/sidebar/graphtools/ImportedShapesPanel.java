@@ -1,6 +1,13 @@
 package com.horstmann.violet.workspace.sidebar.graphtools;
 
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.io.IOException;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
@@ -32,6 +39,7 @@ import com.horstmann.violet.framework.shape.ImportedShapeLibraries.ImportedLibra
 import com.horstmann.violet.framework.shape.ShapeDefinition;
 import com.horstmann.violet.framework.swingextension.ShapeIcon;
 import com.horstmann.violet.framework.theme.ITheme;
+import com.horstmann.violet.framework.userpreferences.LaunchingPreferences;
 import com.horstmann.violet.framework.theme.ThemeManager;
 import com.horstmann.violet.framework.theme.laf.VioletStyle;
 import com.horstmann.violet.product.diagram.common.ShapeNode;
@@ -43,12 +51,20 @@ import com.horstmann.violet.workspace.sidebar.SideBar;
  * shapes used last then its first ones as tiles like the other tools (dragged onto the diagram, or chosen then placed by a click),
  * and a link showing all of its shapes as tiles there (then fewer again). While the side bar searches, the section shows the
  * imported shapes found instead, with a link opening all of them in {@link ImportedShapesDialog}. Built by the {@link GraphToolsBar} of a diagram, it follows the libraries added or removed.
+ * <p>
+ * Elements of the diagram dragged onto this section are added to the library chosen, as a vector shape
+ * ({@link #isDropPoint(Point)}, {@link #addShape(String, String)}, from DragToLibraryBehavior); the menu of a tile (right click,
+ * long press on a touch screen) renames or removes its shape.
+ * </p>
  */
 @ResourceBundleBean(resourceReference = SideBar.class)
 public class ImportedShapesPanel extends JPanel
 {
     /** Tiles shown at most, as many as four rows of the side bar */
     private static final int MAX_TILES = 12;
+
+    /** Violet of the drop targets of the diagram (BehaviorUtils.drawDropTarget) */
+    private static final Color DROP_COLOR = new Color(0.7f, 0.4f, 0.7f);
 
     ImportedShapesPanel(GraphToolsBar graphToolsBar)
     {
@@ -84,7 +100,10 @@ public class ImportedShapesPanel extends JPanel
         this.browseButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         this.browseButton.setFont(this.browseButton.getFont().deriveFont(Font.BOLD));
         this.browseButton.addActionListener(e -> onBrowseButton());
+        this.emptyHint.setBorder(new EmptyBorder(6, 6, 8, 6));
+        this.emptyHint.setFont(ThemeManager.getInstance().getTheme().getToggleButtonFont());
         add(alignLeft(header));
+        add(alignLeft(this.emptyHint));
         add(alignLeft(this.tilesHolder));
         add(alignLeft(this.browseButton));
         ImportedShapeLibraries.getInstance().addChangeListener(this.librariesListener);
@@ -308,7 +327,12 @@ public class ImportedShapesPanel extends JPanel
         }
         this.tilesPanel = new GraphToolsBarPanel(this.graphToolsBar);
         this.tilesPanel.setOpaque(false);
+        this.tilesPanel.setTileMenu(this::showTileMenu, this.launchingPreferences != null && this.launchingPreferences.isTouchScreen());
         this.tilesPanel.addTiles(tools);
+        ImportedLibrary chosen = getChosenLibrary();
+        boolean isEmpty = !isSearching && chosen != null && chosen.getShapes().isEmpty();
+        this.emptyHint.setText("<html>" + escape(this.emptyText) + "</html>");
+        this.emptyHint.setVisible(isEmpty);
         this.tilesHolder.add(this.tilesPanel, BorderLayout.CENTER);
         this.header.setVisible(!isSearching && this.libraryChoice.getItemCount() > 0);
         this.browseButton.setVisible(isSearching ? total > 0 : total > MAX_TILES);
@@ -342,6 +366,7 @@ public class ImportedShapesPanel extends JPanel
             tool = new GraphTool(prototype, shape.getLocalizedName());
             this.tools.put(prototype, tool);
         }
+        this.toolItems.put(tool, new ImportedShapesDialog.Item(library, shape));
         return tool;
     }
 
@@ -407,6 +432,181 @@ public class ImportedShapesPanel extends JPanel
         dialog.show(this.dialogFactory);
     }
 
+    /**
+     * The menu of a tile: rename or remove its shape
+     */
+    private void showTileMenu(GraphTool tool, Component tile, int x, int y)
+    {
+        ImportedShapesDialog.Item item = this.toolItems.get(tool);
+        if (item == null)
+        {
+            return;
+        }
+        createShapeMenu(item.library(), item.shape(), null).show(tile, x, y);
+    }
+
+    /**
+     * @param afterChange run once the shape was renamed or removed, null for nothing
+     * @return the menu of a shape of a library: rename it, remove it
+     */
+    JPopupMenu createShapeMenu(ImportedLibrary library, ShapeDefinition shape, Runnable afterChange)
+    {
+        JPopupMenu menu = new JPopupMenu();
+        JMenuItem renameItem = new JMenuItem(this.renameShapeText);
+        renameItem.addActionListener(e -> {
+            if (getActions().renameShape(library, shape) != null && afterChange != null)
+            {
+                afterChange.run();
+            }
+        });
+        menu.add(renameItem);
+        JMenuItem removeItem = new JMenuItem(this.removeShapeText);
+        removeItem.addActionListener(e -> {
+            if (getActions().removeShape(library, shape) != null && afterChange != null)
+            {
+                afterChange.run();
+            }
+        });
+        menu.add(removeItem);
+        return menu;
+    }
+
+    /**
+     * Asks the name of a new library, creates it and chooses it in this section
+     */
+    public void createLibrary()
+    {
+        ImportedLibrary created = getActions().create();
+        if (created != null)
+        {
+            chooseLibrary(created);
+        }
+    }
+
+    /**
+     * Chooses a library in this section
+     */
+    public void chooseLibrary(ImportedLibrary library)
+    {
+        ImportedLibrary current = ImportedShapeLibraries.getInstance().findLibrary(library.getName());
+        if (current != null)
+        {
+            selectRenamedLibrary(current);
+        }
+    }
+
+    /**
+     * @param screenPoint a point on the screen
+     * @return true if elements of the diagram released there are added to the library chosen: the point is on the visible part of
+     *         this section, which shows a library
+     */
+    public boolean isDropPoint(Point screenPoint)
+    {
+        if (!isShowing() || !isShownInTools() || getChosenLibrary() == null || !this.searchText.isEmpty())
+        {
+            return false;
+        }
+        Point p = new Point(screenPoint);
+        SwingUtilities.convertPointFromScreen(p, this);
+        return getVisibleRect().contains(p);
+    }
+
+    /**
+     * @param isHighlighted true while elements of the diagram dragged over this section would be added to its library
+     */
+    public void setDropHighlighted(boolean isHighlighted)
+    {
+        if (this.isDropHighlighted != isHighlighted)
+        {
+            this.isDropHighlighted = isHighlighted;
+            repaint();
+        }
+    }
+
+    /**
+     * @return true while this section shows that elements released now would be added to its library
+     */
+    public boolean isDropHighlighted()
+    {
+        return this.isDropHighlighted;
+    }
+
+    /**
+     * Adds a shape made of elements of the diagram to the library chosen; it then shows first among the tiles
+     *
+     * @param block the lines of the shape (see DiagramShapeCapture)
+     * @param name wanted for it, null for a default name
+     * @return true if it was added
+     */
+    public boolean addShape(String block, String name)
+    {
+        ImportedLibrary library = getChosenLibrary();
+        if (library == null)
+        {
+            return false;
+        }
+        try
+        {
+            ImportedLibrary result = ImportedShapeLibraries.getInstance().addShape(library,
+                    name == null || name.isBlank() ? this.newShapeName : name, block);
+            chooseLibrary(result);
+            return true;
+        }
+        catch (IOException | RuntimeException e)
+        {
+            this.dialogFactory.showErrorDialog(MessageFormat.format(this.addErrorText, e.getMessage()));
+            return false;
+        }
+    }
+
+    @Override
+    public void paint(java.awt.Graphics g)
+    {
+        super.paint(g);
+        if (!this.isDropHighlighted)
+        {
+            return;
+        }
+        Graphics2D g2 = (Graphics2D) g.create();
+        try
+        {
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            Rectangle area = getVisibleRect();
+            Color accent = DROP_COLOR;
+            g2.setColor(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 28));
+            g2.fillRoundRect(area.x + 2, area.y + 2, area.width - 4, area.height - 4, 12, 12);
+            g2.setColor(accent);
+            g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10f, new float[] { 5f, 4f }, 0f));
+            g2.drawRoundRect(area.x + 2, area.y + 2, area.width - 5, area.height - 5, 12, 12);
+            // A pill telling where the elements go
+            ImportedLibrary library = getChosenLibrary();
+            String text = MessageFormat.format(this.dropText, library == null ? "" : library.getName());
+            g2.setFont(getFont().deriveFont(Font.BOLD));
+            java.awt.FontMetrics metrics = g2.getFontMetrics();
+            int maxWidth = area.width - 24;
+            while (metrics.stringWidth(text) > maxWidth && text.length() > 2)
+            {
+                text = text.substring(0, text.length() - 2) + "\u2026";
+            }
+            int width = metrics.stringWidth(text) + 20;
+            int height = metrics.getHeight() + 8;
+            int x = area.x + (area.width - width) / 2;
+            int y = area.y + (area.height - height) / 2;
+            g2.fillRoundRect(x, y, width, height, height, height);
+            g2.setColor(Color.WHITE);
+            g2.drawString(text, x + 10, y + 4 + metrics.getAscent());
+        }
+        finally
+        {
+            g2.dispose();
+        }
+    }
+
+    private static String escape(String text)
+    {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
     private void showMenu()
     {
         JPopupMenu menu = new JPopupMenu();
@@ -414,6 +614,9 @@ public class ImportedShapesPanel extends JPanel
         JMenuItem browseItem = new JMenuItem(MessageFormat.format(this.browseText, library == null ? 0 : library.getShapes().size()));
         browseItem.addActionListener(e -> openBrowser(""));
         menu.add(browseItem);
+        JMenuItem createItem = new JMenuItem(this.createText);
+        createItem.addActionListener(e -> createLibrary());
+        menu.add(createItem);
         menu.addSeparator();
         JMenuItem renameItem = new JMenuItem(this.renameText);
         renameItem.setEnabled(library != null);
@@ -514,6 +717,11 @@ public class ImportedShapesPanel extends JPanel
     private final JButton browseButton = new JButton();
     private GraphToolsBarPanel tilesPanel;
     private final Map<ShapeNode, GraphTool> tools = new IdentityHashMap<ShapeNode, GraphTool>();
+    /** The shape of each tool, for the menu of its tile */
+    private final Map<GraphTool, ImportedShapesDialog.Item> toolItems = new IdentityHashMap<GraphTool, ImportedShapesDialog.Item>();
+    /** Shown instead of the tiles while the library chosen is empty */
+    private final javax.swing.JLabel emptyHint = new javax.swing.JLabel();
+    private boolean isDropHighlighted;
     private String searchText = "";
     private int foundCount;
     private boolean isRefreshing;
@@ -536,6 +744,30 @@ public class ImportedShapesPanel extends JPanel
 
     @InjectedBean
     private DialogFactory dialogFactory;
+
+    @InjectedBean
+    private LaunchingPreferences launchingPreferences;
+
+    @ResourceBundleBean(key = "imported.create")
+    private String createText;
+
+    @ResourceBundleBean(key = "imported.empty")
+    private String emptyText;
+
+    @ResourceBundleBean(key = "imported.drop")
+    private String dropText;
+
+    @ResourceBundleBean(key = "imported.drop.name")
+    private String newShapeName;
+
+    @ResourceBundleBean(key = "imported.drop.error")
+    private String addErrorText;
+
+    @ResourceBundleBean(key = "imported.shape.rename")
+    private String renameShapeText;
+
+    @ResourceBundleBean(key = "imported.shape.remove")
+    private String removeShapeText;
 
     @ResourceBundleBean(key = "imported.browse")
     private String browseText;

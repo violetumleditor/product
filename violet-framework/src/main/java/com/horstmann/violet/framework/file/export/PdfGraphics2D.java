@@ -92,7 +92,10 @@ public class PdfGraphics2D extends Graphics2D
         g.dispose();
     }
 
-    private PdfGraphics2D(PdfGraphics2D other)
+    /**
+     * A copy sharing the page, as {@link #create()} makes; for subclasses overriding {@link #create()}
+     */
+    protected PdfGraphics2D(PdfGraphics2D other)
     {
         this.page = other.page;
         this.transform = new AffineTransform(other.transform);
@@ -193,7 +196,10 @@ public class PdfGraphics2D extends Graphics2D
         }
     }
 
-    private void fillWithColor(Shape deviceShape, Color c)
+    /**
+     * Fills a shape already in device space with a plain color; subclasses may record it instead
+     */
+    protected void fillWithColor(Shape deviceShape, Color c)
     {
         float alpha = c.getAlpha() / 255f * getExtraAlpha();
         if (alpha <= 0 || isOutsideClip(deviceShape.getBounds2D()))
@@ -263,7 +269,7 @@ public class PdfGraphics2D extends Graphics2D
     /**
      * @param toDevice maps the pixels of the image to the page
      */
-    private void placeImage(BufferedImage image, AffineTransform toDevice, float alpha)
+    protected void placeImage(BufferedImage image, AffineTransform toDevice, float alpha)
     {
         if (alpha <= 0 || isOutsideClip(toDevice.createTransformedShape(new Rectangle(image.getWidth(), image.getHeight())).getBounds2D()))
         {
@@ -392,7 +398,10 @@ public class PdfGraphics2D extends Graphics2D
         return it.getWindingRule() == PathIterator.WIND_EVEN_ODD;
     }
 
-    private float getExtraAlpha()
+    /**
+     * @return the alpha of the current composite, 1 if it has none
+     */
+    protected float getExtraAlpha()
     {
         return this.composite instanceof AlphaComposite ? ((AlphaComposite) this.composite).getAlpha() : 1f;
     }
@@ -418,6 +427,14 @@ public class PdfGraphics2D extends Graphics2D
         g.drawImage(img, 0, 0, null);
         g.dispose();
         return image;
+    }
+
+    /**
+     * @return the clip in device space, null if none (not a copy: don't change it)
+     */
+    protected Area getDeviceClip()
+    {
+        return this.clip;
     }
 
     // ---------------------------------------------------------------- texts: filled outlines

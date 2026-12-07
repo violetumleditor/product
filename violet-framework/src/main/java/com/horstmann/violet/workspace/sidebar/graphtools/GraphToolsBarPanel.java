@@ -418,15 +418,28 @@ public class GraphToolsBarPanel extends JPanel
             @Override
             public void mousePressed(MouseEvent event)
             {
+                stopLongPress();
+                if (tileMenu != null && (event.isPopupTrigger() || SwingUtilities.isRightMouseButton(event)))
+                {
+                    // The menu of the tile, not the tool
+                    isPressCancelled = true;
+                    tileMenu.show(tool, button, event.getX(), event.getY());
+                    return;
+                }
                 toolBeforePress = graphToolsBar.getSelectedTool();
                 isPressCancelled = false;
                 graphToolsBar.setSelectedTool(tool);
                 graphToolsBar.notifyMouseEvent(tool, event);
+                if (tileMenu != null && isTileMenuOnLongPress && SwingUtilities.isLeftMouseButton(event))
+                {
+                    startLongPress(button, tool, event);
+                }
             }
 
             @Override
             public void mouseReleased(MouseEvent event)
             {
+                stopLongPress();
                 if (isPressCancelled)
                 {
                     return;
@@ -439,6 +452,10 @@ public class GraphToolsBarPanel extends JPanel
             @Override
             public void mouseDragged(MouseEvent event)
             {
+                if (longPressEvent != null && longPressEvent.getPoint().distance(event.getPoint()) > LONG_PRESS_SLOP)
+                {
+                    stopLongPress();
+                }
                 if (isPressCancelled)
                 {
                     return;
@@ -479,6 +496,60 @@ public class GraphToolsBarPanel extends JPanel
      * Undoes what the press started once the gesture turns out to be a scroll: ends the drag toward the diagram in the side bar,
      * which removes the node it prepared, and selects the former tool again
      */
+    /**
+     * @param tileMenu shows the menu of a tile on a right click, null for none
+     * @param isOnLongPress true to show it on a long press too (touch screens, where there is no right click)
+     */
+    public void setTileMenu(TileMenu tileMenu, boolean isOnLongPress)
+    {
+        this.tileMenu = tileMenu;
+        this.isTileMenuOnLongPress = isOnLongPress;
+    }
+
+    /**
+     * Shows the menu of a tile
+     */
+    public interface TileMenu
+    {
+        /**
+         * @param tool the tool of the tile
+         * @param tile the tile
+         * @param x where to show it, in the tile
+         * @param y where to show it, in the tile
+         */
+        void show(GraphTool tool, Component tile, int x, int y);
+    }
+
+    /**
+     * Shows the menu of the tile if the press lasts without moving: the press given to the tool is then cancelled
+     */
+    private void startLongPress(Component button, GraphTool tool, MouseEvent press)
+    {
+        this.longPressEvent = press;
+        this.longPressTimer = new javax.swing.Timer(LONG_PRESS_DELAY, e -> {
+            MouseEvent event = this.longPressEvent;
+            stopLongPress();
+            if (event == null || this.isPressCancelled || this.tileMenu == null)
+            {
+                return;
+            }
+            cancelPress(button, tool, event);
+            this.tileMenu.show(tool, button, event.getX(), event.getY());
+        });
+        this.longPressTimer.setRepeats(false);
+        this.longPressTimer.start();
+    }
+
+    private void stopLongPress()
+    {
+        if (this.longPressTimer != null)
+        {
+            this.longPressTimer.stop();
+            this.longPressTimer = null;
+        }
+        this.longPressEvent = null;
+    }
+
     private void cancelPress(Component button, GraphTool tool, MouseEvent event)
     {
         this.isPressCancelled = true;
@@ -733,6 +804,14 @@ public class GraphToolsBarPanel extends JPanel
     private static final int SEPARATOR_SIDE_GAP = 6;
     /** Tiles per row in a group of tools */
     private static final int TILE_COLUMNS = 3;
+    /** Duration of a press showing the menu of a tile, in milliseconds */
+    private static final int LONG_PRESS_DELAY = 600;
+    /** Distance the finger may move during a long press, in pixels */
+    private static final int LONG_PRESS_SLOP = 8;
+    private TileMenu tileMenu;
+    private boolean isTileMenuOnLongPress;
+    private javax.swing.Timer longPressTimer;
+    private MouseEvent longPressEvent;
     /** Width of a tile label, in pixels: a longer name goes on several lines */
     private static final int TILE_LABEL_WIDTH = 60;
     /** Tools per row in the choice opened by the button of a group: it stays narrower than a phone screen */
