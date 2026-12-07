@@ -574,16 +574,29 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
         }
         List<ShapeDefinition.Zone> zones = aGeometry.getShape().getZones();
         Rectangle2D result = null;
+        Rectangle2D frame = null;
         for (int i = 0; i < zones.size() && i < MAX_ZONES; i++)
         {
-            if (!zones.get(i).isOutside() && getZoneOffset(i) == null)
-            {
-                continue;
-            }
             Rectangle2D area = getLabelBounds(ZONE_PROPERTIES[i]);
             if (area == null)
             {
                 continue;
+            }
+            if (!zones.get(i).isOutside() && getZoneOffset(i) == null)
+            {
+                // A text inside the shape counts only where it overflows it: a long name in a small symbol of an imported
+                // library (user's report: it left trails while dragged, as it lay beyond what the node tells it draws)
+                if (frame == null)
+                {
+                    Point2D locationOnGraph = getLocationOnGraph();
+                    Rectangle2D bounds = getBounds();
+                    frame = new Rectangle2D.Double(locationOnGraph.getX(), locationOnGraph.getY(), bounds.getWidth(),
+                            bounds.getHeight());
+                }
+                if (frame.contains(area))
+                {
+                    continue;
+                }
             }
             if (result == null)
             {

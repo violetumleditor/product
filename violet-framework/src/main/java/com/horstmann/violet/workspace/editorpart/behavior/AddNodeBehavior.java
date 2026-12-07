@@ -335,19 +335,32 @@ public class AddNodeBehavior extends AbstractEditorPartBehavior implements IGrap
         if (newNodeLocation.equals(draggedNodeFromTools.getLocation())) {
             return; // still on the same grid point: nothing to compute nor to paint
         }
-        Rectangle2D formerBounds = BehaviorUtils.getBoundsOnGraph(draggedNodeFromTools);
+        Rectangle2D formerBounds = getDrawnBoundsOnGraph(draggedNodeFromTools);
         INode formerParent = this.newParentOfDraggedNode;
         draggedNodeFromTools.setLocation(newNodeLocation);
         INode newParent = graph.findNewParentOnDrop(draggedNodeFromTools, newNodeLocation);
         this.newParentOfDraggedNode = (newParent == draggedNodeFromTools.getParent()) ? null : newParent;
         if (editorPart instanceof EditorPart) {
             // Only where the node was and is, with the node that would take it
-            ((EditorPart) editorPart).repaintNodeMovedFromTools(formerBounds, BehaviorUtils.getBoundsOnGraph(draggedNodeFromTools),
+            ((EditorPart) editorPart).repaintNodeMovedFromTools(formerBounds, getDrawnBoundsOnGraph(draggedNodeFromTools),
                     getBoundsOnGraph(formerParent), getBoundsOnGraph(this.newParentOfDraggedNode));
             return;
         }
         editorPart.getSwingComponent().invalidate();
         editorPart.getSwingComponent().repaint();
+	}
+
+	/**
+	 * @return where a node is drawn on the graph: its bounds and the texts it draws outside them (the name below a shape of an
+	 *         imported library, often longer than the shape: left out, it left trails while dragged from the tools)
+	 */
+	private Rectangle2D getDrawnBoundsOnGraph(INode node) {
+		Rectangle2D bounds = BehaviorUtils.getBoundsOnGraph(node);
+		Rectangle2D labelBounds = node.getOutsideLabelBounds();
+		if (labelBounds != null) {
+			bounds.add(labelBounds);
+		}
+		return bounds;
 	}
 
 	private static Rectangle2D getBoundsOnGraph(INode node) {

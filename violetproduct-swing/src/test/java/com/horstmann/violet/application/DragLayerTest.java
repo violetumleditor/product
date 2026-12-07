@@ -230,10 +230,33 @@ class DragLayerTest
         dragFromToolBarAndCompare(com.horstmann.violet.product.diagram.activity.ActivityNode.class, false);
     }
 
+    /**
+     * The name of a shape of an imported library, much wider than the shape, below it or overflowing it, is repainted with it
+     * while it is dragged from the tools (user's report: it left trails until released)
+     */
+    @ParameterizedTest
+    @ValueSource(strings = { "size: 40 x 40\n", "size: 40 x 10\ntext: inside\n" })
+    void shouldRepaintTheLongNameOfAnImportedShapeDraggedFromTheToolBar(String properties)
+    {
+        com.horstmann.violet.framework.shape.ShapeDefinition shape = com.horstmann.violet.framework.shape.ShapeLibrary
+                .parseSingleShape("library: Imported\nvector: yes\n\n=== A shape with a very very long name ===\n" + properties
+                        + "figure fill=#ffcc00 line=#333333 weight=1 dash=no : M 0 0 L 1 0 L 1 1 L 0 1 Z\n");
+        com.horstmann.violet.product.diagram.common.ShapeNode prototype = com.horstmann.violet.product.diagram.common.ShapeNode
+                .createPrototype(shape);
+        dragFromToolBarAndCompare(new GraphTool(prototype, shape.getLocalizedName()),
+                com.horstmann.violet.product.diagram.common.ShapeNode.class, true);
+    }
+
     private void dragFromToolBarAndCompare(Class<?> nodeClass, boolean isPartial)
     {
         com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar tools = this.workspace.getSideBar().getGraphToolsBar();
         GraphTool tool = tools.getNodeTools().stream().filter(t -> nodeClass.isInstance(t.getNodeOrEdge())).findFirst().get();
+        dragFromToolBarAndCompare(tool, nodeClass, isPartial);
+    }
+
+    private void dragFromToolBarAndCompare(GraphTool tool, Class<?> nodeClass, boolean isPartial)
+    {
+        com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar tools = this.workspace.getSideBar().getGraphToolsBar();
         com.horstmann.violet.workspace.editorpart.behavior.AddNodeBehavior addNode = this.editorPart.getBehaviorManager()
                 .getBehaviors(com.horstmann.violet.workspace.editorpart.behavior.AddNodeBehavior.class).get(0);
         int nodeCount = this.editorPart.getGraph().getAllNodes().size();
