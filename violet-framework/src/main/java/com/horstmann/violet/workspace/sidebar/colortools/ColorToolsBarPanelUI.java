@@ -141,7 +141,7 @@ public class ColorToolsBarPanelUI extends PanelUI
 
         /**
          * A small node in the colors it would get: background tint, border in the border color. The default choice is an empty
-         * square crossed by a stripe, like the default color of the text palette.
+         * square crossed by a stripe, like the default color of the text palette; so is a choice shown without background.
          */
         @Override
         public void paint(Graphics g)
@@ -157,6 +157,8 @@ public class ColorToolsBarPanelUI extends PanelUI
             boolean isShown = this.colorChoice.equals(shownColorChoice);
             boolean isShownWithoutBackground = !isShown && !isDefault && this.colorChoice.withoutBackground().equals(shownColorChoice);
             boolean isShownFilled = !isShown && !isDefault && this.colorChoice.filled().equals(shownColorChoice);
+            boolean isShownTransparent = !isShown && !isDefault
+                    && this.colorChoice.withTransparentBackground().equals(shownColorChoice);
             RoundRectangle2D square = new RoundRectangle2D.Double(INSET, INSET, side - 2 * INSET, side - 2 * INSET,
                     CORNER_ARC, CORNER_ARC);
             RoundRectangle2D outline = new RoundRectangle2D.Double(INSET + BORDER_WIDTH / 2, INSET + BORDER_WIDTH / 2,
@@ -168,6 +170,17 @@ public class ColorToolsBarPanelUI extends PanelUI
                 RoundRectangle2D thinOutline = new RoundRectangle2D.Double(INSET + 0.5, INSET + 0.5, side - 2 * INSET - 1,
                         side - 2 * INSET - 1, CORNER_ARC, CORNER_ARC);
                 g2.draw(thinOutline);
+                Graphics2D clipped = (Graphics2D) g2.create();
+                clipped.clip(square);
+                clipped.draw(new Line2D.Double(INSET, side - INSET, side - INSET, INSET));
+                clipped.dispose();
+            }
+            else if (isShownTransparent)
+            {
+                // No background: an empty square in the border color crossed by a stripe, like the default choice
+                g2.setColor(this.colorChoice.getBorderColor());
+                g2.setStroke(new BasicStroke(BORDER_WIDTH));
+                g2.draw(outline);
                 Graphics2D clipped = (Graphics2D) g2.create();
                 clipped.clip(square);
                 clipped.draw(new Line2D.Double(INSET, side - INSET, side - INSET, INSET));
@@ -185,7 +198,7 @@ public class ColorToolsBarPanelUI extends PanelUI
                 g2.draw(outline);
             }
             RoundRectangle2D ring = new RoundRectangle2D.Double(1, 1, side - 2, side - 2, RING_ARC, RING_ARC);
-            if (isShown || isShownWithoutBackground || isShownFilled)
+            if (isShown || isShownWithoutBackground || isShownFilled || isShownTransparent)
             {
                 // The color chosen last, or the one of the selected element
                 g2.setColor(theme.getToggleButtonSelectedBorderColor());

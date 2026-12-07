@@ -388,7 +388,9 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
         double ratio = 1 - lightness;
         return new Color((int) Math.round(background.getRed() + (line.getRed() - background.getRed()) * ratio),
                 (int) Math.round(background.getGreen() + (line.getGreen() - background.getGreen()) * ratio),
-                (int) Math.round(background.getBlue() + (line.getBlue() - background.getBlue()) * ratio), original.getAlpha());
+                (int) Math.round(background.getBlue() + (line.getBlue() - background.getBlue()) * ratio),
+                // A transparent background lets the lightest parts of the figure show what lies behind
+                (int) Math.round(original.getAlpha() * (ratio + (1 - ratio) * background.getAlpha() / 255.0)));
     }
 
     /**

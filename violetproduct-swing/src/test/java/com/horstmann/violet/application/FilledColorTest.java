@@ -61,6 +61,9 @@ class FilledColorTest
         this.palette.toggleColorChoice(blue);
         this.palette.toggleColorChoice(blue);
         this.palette.toggleColorChoice(blue);
+        // Third click: no background at all
+        assertEquals(0, node.getBackgroundColor().getAlpha());
+        this.palette.toggleColorChoice(blue);
 
         assertEquals(blue.getBorderColor(), node.getBackgroundColor());
         assertEquals(blue.getBorderColor(), node.getBorderColor());

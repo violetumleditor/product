@@ -104,8 +104,16 @@ public class ColorToolsBarPanel extends JPanel implements IColorChoiceBar
         {
             return paletteChoice.withoutBackground();
         }
-        boolean isShownWithoutBackground = paletteChoice.withoutBackground().equals(this.shownColorChoice);
-        if (isShownWithoutBackground && !ColorChoice.DEFAULT.equals(paletteChoice))
+        if (ColorChoice.DEFAULT.equals(paletteChoice))
+        {
+            return paletteChoice;
+        }
+        // Own colors, then white background, then no background at all, then filled with the border color, then again
+        if (paletteChoice.withoutBackground().equals(this.shownColorChoice))
+        {
+            return paletteChoice.withTransparentBackground();
+        }
+        if (paletteChoice.withTransparentBackground().equals(this.shownColorChoice))
         {
             return paletteChoice.filled();
         }

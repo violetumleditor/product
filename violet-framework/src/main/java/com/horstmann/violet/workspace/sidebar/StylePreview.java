@@ -50,6 +50,12 @@ class StylePreview extends JComponent
         g2.setColor(colorChoice.getBorderColor());
         g2.setStroke(new BasicStroke(borderWidth));
         g2.drawRoundRect(x + inset, y + inset, swatchSize, swatchSize, CORNER_ARC, CORNER_ARC);
+        if (colorChoice.isTransparent())
+        {
+            // No background: crossed by a stripe, as its swatch in the palette
+            g2.setStroke(new BasicStroke(1f));
+            g2.drawLine(x + inset, y + inset + swatchSize, x + inset + swatchSize, y + inset);
+        }
         g2.dispose();
     }
 

@@ -16,7 +16,8 @@ import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
 import com.horstmann.violet.workspace.sidebar.colortools.ColorToolsBarPanel;
 
 /**
- * A color chosen again loses its background, then is filled with its border color, then gets its own colors back
+ * A color chosen again loses its background (white), then any background (transparent), then is filled with its border color,
+ * then gets its own colors back
  */
 class ColorToggleTest
 {
@@ -47,8 +48,11 @@ class ColorToggleTest
         panel.toggleColorChoice(red);
         panel.toggleColorChoice(red);
         panel.toggleColorChoice(red);
+        panel.toggleColorChoice(red);
         panel.toggleColorChoice(blue);
-        assertEquals(Arrays.asList(red, red.withoutBackground(), red.filled(), red, blue), applied);
+        assertEquals(Arrays.asList(red, red.withoutBackground(), red.withTransparentBackground(), red.filled(), red, blue), applied);
+        assertEquals(0, red.withTransparentBackground().getBackgroundColor().getAlpha());
+        assertEquals(red.getBorderColor(), red.withTransparentBackground().getBorderColor());
     }
 
     @Test
@@ -56,6 +60,8 @@ class ColorToggleTest
     {
         ColorToolsBarPanel panel = new ColorToolsBarPanel();
         panel.setShownColorChoice(ColorChoice.PASTEL_RED.withoutBackground());
+        panel.toggleColorChoice(ColorChoice.PASTEL_RED);
+        assertEquals(ColorChoice.PASTEL_RED.withTransparentBackground(), panel.getShownColorChoice());
         panel.toggleColorChoice(ColorChoice.PASTEL_RED);
         assertEquals(ColorChoice.PASTEL_RED.filled(), panel.getShownColorChoice());
         panel.toggleColorChoice(ColorChoice.PASTEL_RED);
@@ -72,4 +78,24 @@ class ColorToggleTest
         assertEquals(ColorChoice.DEFAULT, panel.getShownColorChoice());
     }
 
+
+    @Test
+    void shouldLetWhatLiesBehindShowThroughATransparentBackground()
+    {
+        com.horstmann.violet.product.diagram.abstracts.IGraph graph = new com.horstmann.violet.product.diagram.classes.ClassDiagramGraph();
+        com.horstmann.violet.product.diagram.classes.nodes.ClassNode node = new com.horstmann.violet.product.diagram.classes.nodes.ClassNode();
+        graph.addNode(node, new java.awt.geom.Point2D.Double(0, 0));
+        ColorChoice transparent = ColorChoice.PASTEL_RED.withTransparentBackground();
+        node.setBackgroundColor(transparent.getBackgroundColor());
+        node.setBorderColor(transparent.getBorderColor());
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(200, 200, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.awt.Graphics2D g2 = image.createGraphics();
+        g2.setColor(java.awt.Color.GREEN);
+        g2.fillRect(0, 0, 200, 200);
+        node.draw(g2);
+        g2.dispose();
+        java.awt.geom.Rectangle2D bounds = node.getBounds();
+        // Inside the class, away from its texts and lines: the green behind it
+        assertEquals(java.awt.Color.GREEN.getRGB(), image.getRGB((int) bounds.getMaxX() - 4, (int) bounds.getMaxY() - 4));
+    }
 }

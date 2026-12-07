@@ -18,6 +18,9 @@ public class ColorChoice
      * that has the default colors.
      */
     public static final ColorChoice DEFAULT = new ColorChoice(Color.WHITE, new Color(191,191,191));
+
+    /** Background of a transparent choice: white without opacity, saved with its alpha */
+    public static final Color TRANSPARENT_BACKGROUND = new Color(255, 255, 255, 0);
     // Each choice: a very light tint as background, a deep and frank border of the same hue, readable as a text color.
     // The grey keeps its border: it is the default color of the texts and the links.
     public static final ColorChoice PASTEL_GREY = new ColorChoice(new Color(241,243,246), new Color(91,91,91));
@@ -96,6 +99,22 @@ public class ColorChoice
     public ColorChoice withoutBackground()
     {
         return new ColorChoice(DEFAULT.getBackgroundColor(), this.borderColor);
+    }
+
+    /**
+     * @return this choice with its border color only and no background at all: what lies behind the element shows through
+     */
+    public ColorChoice withTransparentBackground()
+    {
+        return new ColorChoice(TRANSPARENT_BACKGROUND, this.borderColor);
+    }
+
+    /**
+     * @return true if the background lets what lies behind show through (see {@link #withTransparentBackground()})
+     */
+    public boolean isTransparent()
+    {
+        return this.backgroundColor != null && this.backgroundColor.getAlpha() == 0;
     }
 
     /**
