@@ -133,7 +133,7 @@ public abstract class RectangularNode extends AbstractNode
         List<Point2D> points = new ArrayList<Point2D>();
         for (IEdge anEdge : getEdgesOnSameSide(e))
         {
-            if (!isPathAdapted(anEdge) && !automaticEdges.contains(anEdge))
+            if (!isPlacedByUser(anEdge) && !automaticEdges.contains(anEdge))
             {
                 automaticEdges.add(anEdge);
                 points.add(getConnectionPointOnSide(anEdge));
@@ -166,11 +166,28 @@ public abstract class RectangularNode extends AbstractNode
         return e instanceof SegmentedLineEdge && ((SegmentedLineEdge) e).isPathAdapted();
     }
 
+    /**
+     * @return true if the end of the edge on this node is where the user put it: its path was adapted, or the user attached it
+     *         there
+     */
+    private boolean isPlacedByUser(IEdge e)
+    {
+        return isPathAdapted(e) || getAnchorPoint(e) != null;
+    }
+
+    /**
+     * @return where the user attached the edge on this node, on the graph, if that applies now; null otherwise
+     */
+    private Point2D getAnchorPoint(IEdge e)
+    {
+        return e instanceof SegmentedLineEdge ? ((SegmentedLineEdge) e).getActiveAnchorPoint(this) : null;
+    }
+
     private boolean hasAdaptedEdges()
     {
         for (IEdge anEdge : getConnectedEdges())
         {
-            if (isPathAdapted(anEdge))
+            if (isPlacedByUser(anEdge))
             {
                 return true;
             }
@@ -198,6 +215,12 @@ public abstract class RectangularNode extends AbstractNode
         List<Double> sharedPlaces = new ArrayList<Double>();
         for (IEdge anEdge : getConnectedEdges())
         {
+            Point2D anchorPoint = anEdge != e ? getAnchorPoint(anEdge) : null;
+            if (anchorPoint != null && side.equals(anEdge.getDirection(this)))
+            {
+                places.add((isVertical ? anchorPoint.getY() : anchorPoint.getX()) - shift);
+                continue;
+            }
             if (anEdge != e && isPathAdapted(anEdge) && side.equals(anEdge.getDirection(this)))
             {
                 SegmentRoute route = ((SegmentedLineEdge) anEdge).getRoute();

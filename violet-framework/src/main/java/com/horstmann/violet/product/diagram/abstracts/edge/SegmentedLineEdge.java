@@ -895,6 +895,25 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     }
 
     /**
+     * @return the direction an end leaves its node: the side of its anchor, else the leg of its pin, else the side where its node
+     *         put it
+     */
+    private Direction getOutwards(INode node, EdgeAnchor anchor)
+    {
+        if (anchor != null)
+        {
+            return anchor.side();
+        }
+        Direction pinDirection = getPinDirection(node);
+        if (pinDirection != null)
+        {
+            return pinDirection;
+        }
+        Direction entering = getDirection(node).getNearestCardinalDirection();
+        return new Direction(-entering.getX(), -entering.getY());
+    }
+
+    /**
      * @return the point a little out of a pin along its leg (the pin itself for an end that has no direction)
      */
     private Point2D stub(Point2D pin, Direction outwards)
@@ -1117,6 +1136,17 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
         	return path;
         }
         
+
+        // An end attached by the user leaves its side like a pin, the path staying automatic (a straight or free line simply
+        // starts there)
+        boolean isFree = BentStyle.FREE.equals(getBentStyle()) || BentStyle.STRAIGHT.equals(getBentStyle());
+        EdgeAnchor startAnchor = isFree ? null : getActiveAnchor(getStartNode());
+        EdgeAnchor endAnchor = isFree ? null : getActiveAnchor(getEndNode());
+        if (startAnchor != null || endAnchor != null)
+        {
+            return getPinRoute(startingPoint, getOutwards(getStartNode(), startAnchor), endingPoint,
+                    getOutwards(getEndNode(), endAnchor));
+        }
 
         // Automatic based path
         if (!BentStyle.AUTO.equals(getBentStyle()))
@@ -1371,6 +1401,118 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     }
 
     /**
+     * @return where the user attached the start, or null for an automatic start
+     */
+    public EdgeAnchor getStartAnchor()
+    {
+        return EdgeAnchor.fromText(this.startAnchor);
+    }
+
+    public void setStartAnchor(EdgeAnchor newValue)
+    {
+        this.startAnchor = newValue == null ? null : newValue.toText();
+    }
+
+    /**
+     * @return where the user attached the end, or null for an automatic end
+     */
+    public EdgeAnchor getEndAnchor()
+    {
+        return EdgeAnchor.fromText(this.endAnchor);
+    }
+
+    public void setEndAnchor(EdgeAnchor newValue)
+    {
+        this.endAnchor = newValue == null ? null : newValue.toText();
+    }
+
+    /**
+     * @param node the start or end node of this edge
+     * @return true if the user may attach this edge where they want on this node: not a loop, not a node with pins (they are the
+     *         attachment points)
+     */
+    public boolean isAnchorSupported(INode node)
+    {
+        INode start = getStartNode();
+        INode end = getEndNode();
+        return node != null && start != null && end != null && !start.equals(end) && (node.equals(start) || node.equals(end))
+                && node.getConnectionPins().isEmpty();
+    }
+
+    /**
+     * @param node the start or end node of this edge
+     * @return true if the attachment point the user chose on this node would apply where the nodes are now
+     */
+    public boolean isAnchorApplicable(INode node, EdgeAnchor anchor)
+    {
+        if (anchor == null || !isAnchorSupported(node))
+        {
+            return false;
+        }
+        INode other = node.equals(getStartNode()) ? getEndNode() : getStartNode();
+        return anchor.isFacing(getBoundsOnGraph(node), getBoundsOnGraph(other));
+    }
+
+    /**
+     * @param node the start or end node of this edge
+     * @return the attachment point the user chose on this node, if it applies now: the other node reaches beyond its side (else
+     *         the automatic end comes back until it does again) and the path wasn't adapted by dragging its segments (it holds its
+     *         own ends); null otherwise
+     */
+    public EdgeAnchor getActiveAnchor(INode node)
+    {
+        if (node == null)
+        {
+            return null;
+        }
+        String text = node.equals(getStartNode()) ? this.startAnchor : node.equals(getEndNode()) ? this.endAnchor : null;
+        if (text == null)
+        {
+            return null;
+        }
+        EdgeAnchor anchor = EdgeAnchor.fromText(text);
+        if (!isAnchorApplicable(node, anchor) || isPathAdapted())
+        {
+            return null;
+        }
+        return anchor;
+    }
+
+    /**
+     * @param node the start or end node of this edge
+     * @return where the attachment point the user chose on this node lies on its bounds, on the graph, if it applies now; null
+     *         otherwise
+     */
+    public Point2D getActiveAnchorPoint(INode node)
+    {
+        EdgeAnchor anchor = getActiveAnchor(node);
+        return anchor == null ? null : anchor.getPoint(getBoundsOnGraph(node));
+    }
+
+    /**
+     * @return true if an end of this edge is where the user attached it
+     */
+    public boolean hasActiveAnchor()
+    {
+        return getActiveAnchor(getStartNode()) != null || getActiveAnchor(getEndNode()) != null;
+    }
+
+    /**
+     * @return the end attached by the user, on the shape of its node, as an end of an adapted path is
+     */
+    private Point2D getAnchoredEnd(INode node, EdgeAnchor anchor, ArrowHead arrowHead)
+    {
+        Point2D onBounds = anchor.getPoint(getBoundsOnGraph(node));
+        if (node instanceof ShapeNode)
+        {
+            return onBounds; // placed by keepOffDrawing
+        }
+        Point2D outside = new Point2D.Double(onBounds.getX() + anchor.side().getX() * PIN_STUB,
+                onBounds.getY() + anchor.side().getY() * PIN_STUB);
+        return getPointOnShape(node, onBounds, outside, arrowHead);
+    }
+
+    /**
      * The segments between the ends stay in place when a node moves, but follow when both nodes move together
      */
     public void translateMovedSegments(double dx, double dy)
@@ -1555,7 +1697,17 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
             List<Point2D> points = getPoints();
             return new Line2D.Double(points.get(0), points.get(points.size() - 1));
         }
-        return super.getConnectionPoints();
+        Line2D connectionPoints = super.getConnectionPoints();
+        EdgeAnchor startAnchor = getActiveAnchor(getStartNode());
+        EdgeAnchor endAnchor = getActiveAnchor(getEndNode());
+        if (startAnchor == null && endAnchor == null)
+        {
+            return connectionPoints;
+        }
+        Point2D start = startAnchor != null ? getAnchoredEnd(getStartNode(), startAnchor, getStartArrowHead())
+                : connectionPoints.getP1();
+        Point2D end = endAnchor != null ? getAnchoredEnd(getEndNode(), endAnchor, getEndArrowHead()) : connectionPoints.getP2();
+        return new Line2D.Double(start, end);
     }
 
     @Override
@@ -1569,6 +1721,11 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
         if (adaptedRoute != null && node.equals(getEndNode()))
         {
             return adaptedRoute.getEndDirection();
+        }
+        Direction anchoredDirection = getAnchoredDirection(node);
+        if (anchoredDirection != null)
+        {
+            return anchoredDirection;
         }
         Direction straightDirection = super.getDirection(node);
         double x = straightDirection.getX();
@@ -1598,6 +1755,35 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
         return straightDirection;
     }
 
+    /**
+     * @return the direction of this edge at the node when an end is attached by the user: by the side of its anchor at that end,
+     *         else from the anchor of the other end (a little out of its side) toward the center of the node; null when no anchor
+     *         applies
+     */
+    private Direction getAnchoredDirection(INode node)
+    {
+        if (getStartNode() == null || getEndNode() == null || !(node.equals(getStartNode()) || node.equals(getEndNode())))
+        {
+            return null;
+        }
+        EdgeAnchor anchor = getActiveAnchor(node);
+        if (anchor != null)
+        {
+            return anchor.getEnteringDirection();
+        }
+        INode other = node.equals(getStartNode()) ? getEndNode() : getStartNode();
+        EdgeAnchor otherAnchor = getActiveAnchor(other);
+        if (otherAnchor == null)
+        {
+            return null;
+        }
+        Point2D otherPoint = otherAnchor.getPoint(getBoundsOnGraph(other));
+        Point2D stub = new Point2D.Double(otherPoint.getX() + otherAnchor.side().getX() * PIN_STUB,
+                otherPoint.getY() + otherAnchor.side().getY() * PIN_STUB);
+        Rectangle2D bounds = getBoundsOnGraph(node);
+        return new Direction(stub, new Point2D.Double(bounds.getCenterX(), bounds.getCenterY()));
+    }
+
     private LineStyle lineStyle;
     private AngleStyle angleStyle;
     private ArrowHead startArrowHead;
@@ -1623,6 +1809,14 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
 
     /** Name of the property of the path adapted by the user */
     public static final String MOVED_SEGMENTS = "movedSegments";
+
+    /** Where the user attached the start and the end, as EdgeAnchor writes it, or null for automatic ends (not saved then) */
+    private String startAnchor;
+    private String endAnchor;
+
+    /** Names of the properties of the ends attached by the user */
+    public static final String START_ANCHOR = "startAnchor";
+    public static final String END_ANCHOR = "endAnchor";
 
     /** Distance under which two points are on the same horizontal or vertical line */
     private static final double STRAIGHTNESS = 0.5;

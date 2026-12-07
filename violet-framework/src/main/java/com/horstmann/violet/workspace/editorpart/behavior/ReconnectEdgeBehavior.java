@@ -6,6 +6,8 @@ import java.awt.Cursor;
 import java.awt.Graphics2D;
 import java.awt.Stroke;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Rectangle2D;
+import java.beans.PropertyChangeEvent;
 import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
 import java.util.Collections;
@@ -19,7 +21,9 @@ import com.horstmann.violet.framework.util.GrabberUtils;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.ISelectable;
 import com.horstmann.violet.product.diagram.abstracts.Id;
+import com.horstmann.violet.product.diagram.abstracts.edge.EdgeAnchor;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
+import com.horstmann.violet.product.diagram.abstracts.edge.MovedSegments;
 import com.horstmann.violet.product.diagram.abstracts.edge.SegmentedLineEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
@@ -36,7 +40,15 @@ import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
  * step to undo; anywhere else, nothing changes. So no edge ever breaks the rules of UML or BPMN.
  * <p>
  * The edge is replaced by a copy of it (texts, style, moved texts kept), whose path is computed again: its transition points and
- * moved segments only made sense between the former nodes. Not for the edges whose ends make other elements
+ * moved segments only made sense between the former nodes, and so did the attachment point chosen on the former node.
+ * <p>
+ * Dragged along the border of its own node instead (inside it, or just outside), the end chooses where it is attached
+ * ({@link EdgeAnchor}): the point on the nearest side is shown, the node outlined in violet if the other node reaches beyond that
+ * side, in red if not; released, the end stays there and the rest of the path is automatic, as one step to undo. The edge forgets
+ * that point by itself while the other node doesn't reach beyond its side (the automatic end comes back), so the user never has
+ * to undo a choice to let the nodes move around each other.
+ * <p>
+ * Not for the edges whose ends make other elements
  * ({@link IGraph#isReconnectable}: the messages of a sequence diagram).
  * <p>
  * It consumes the events of its gesture, so it comes before the behaviors that move segments, transition points and nodes.
@@ -100,8 +112,90 @@ public class ReconnectEdgeBehavior extends AbstractEditorPartBehavior
         this.editorPart.startMoving(Collections.<INode> emptyList(), Collections.<IEdge> emptyList());
         Point2D mouse = this.editorPart.toGraphPoint(event.getPoint());
         this.targetNode = this.graph.findNodeUnderMarkers(mouse);
+        this.anchor = findAnchor(this.targetNode, mouse);
+        if (this.anchor != null)
+        {
+            INode node = getMovedNode();
+            this.targetNode = node;
+            this.isTargetAccepted = ((SegmentedLineEdge) this.edge).isAnchorApplicable(node, this.anchor);
+            this.currentPoint = this.anchor.getPoint(getBoundsOnGraph(node));
+            repaint();
+            return;
+        }
         this.isTargetAccepted = isAccepted(this.targetNode);
         this.currentPoint = BehaviorUtils.snapToPin(this.targetNode, mouse);
+        repaint();
+    }
+
+    /**
+     * The end dragged along the border of its own node (inside it, or just outside with no other node there) chooses where it is
+     * attached, the rest of the path staying automatic
+     *
+     * @param nodeUnderMouse the node under the mouse, or null
+     * @param mouse the mouse on the graph
+     * @return the attachment point the end would get there, or null if the end isn't over its own node
+     */
+    private EdgeAnchor findAnchor(INode nodeUnderMouse, Point2D mouse)
+    {
+        INode node = getMovedNode();
+        if (!(this.edge instanceof SegmentedLineEdge) || !((SegmentedLineEdge) this.edge).isAnchorSupported(node))
+        {
+            return null;
+        }
+        Rectangle2D bounds = getBoundsOnGraph(node);
+        double margin = ANCHOR_REACH / this.editorPart.getZoomFactor();
+        Rectangle2D reach = new Rectangle2D.Double(bounds.getX() - margin, bounds.getY() - margin, bounds.getWidth() + 2 * margin,
+                bounds.getHeight() + 2 * margin);
+        boolean isOverNode = node.equals(nodeUnderMouse) || (nodeUnderMouse == null && reach.contains(mouse));
+        return isOverNode ? EdgeAnchor.at(bounds, mouse) : null;
+    }
+
+    /**
+     * @return the node at the dragged end
+     */
+    private INode getMovedNode()
+    {
+        return this.isStartMoved ? this.edge.getStartNode() : this.edge.getEndNode();
+    }
+
+    private Rectangle2D getBoundsOnGraph(INode node)
+    {
+        Point2D location = node.getLocationOnGraph();
+        Rectangle2D bounds = node.getBounds();
+        return new Rectangle2D.Double(location.getX(), location.getY(), bounds.getWidth(), bounds.getHeight());
+    }
+
+    /**
+     * Attaches the end where the user dropped it on its own node, as one step to undo. A path adapted by dragging its segments
+     * becomes automatic again, from there.
+     */
+    private void attach(IEdge movedEdge, boolean isStart, EdgeAnchor newAnchor)
+    {
+        SegmentedLineEdge segmentedEdge = (SegmentedLineEdge) movedEdge;
+        EdgeAnchor former = isStart ? segmentedEdge.getStartAnchor() : segmentedEdge.getEndAnchor();
+        MovedSegments formerSegments = segmentedEdge.getMovedSegments();
+        if (newAnchor.equals(former) && formerSegments == null)
+        {
+            return;
+        }
+        if (isStart)
+        {
+            segmentedEdge.setStartAnchor(newAnchor);
+        }
+        else
+        {
+            segmentedEdge.setEndAnchor(newAnchor);
+        }
+        segmentedEdge.setMovedSegments(null);
+        this.behaviorManager.fireBeforeEditingEdge(segmentedEdge);
+        this.behaviorManager.fireWhileEditingEdge(segmentedEdge, new PropertyChangeEvent(segmentedEdge,
+                isStart ? SegmentedLineEdge.START_ANCHOR : SegmentedLineEdge.END_ANCHOR, former, newAnchor));
+        if (formerSegments != null)
+        {
+            this.behaviorManager.fireWhileEditingEdge(segmentedEdge,
+                    new PropertyChangeEvent(segmentedEdge, SegmentedLineEdge.MOVED_SEGMENTS, formerSegments, null));
+        }
+        this.behaviorManager.fireAfterEditingEdge(segmentedEdge);
         repaint();
     }
 
@@ -119,8 +213,19 @@ public class ReconnectEdgeBehavior extends AbstractEditorPartBehavior
         boolean isStart = this.isStartMoved;
         INode formerNode = isStart ? movedEdge.getStartNode() : movedEdge.getEndNode();
         boolean isAccepted = isAccepted(node);
+        // The release point decides, as the mouse may have moved since the last drag step
+        EdgeAnchor droppedAnchor = this.isDragged ? findAnchor(this.graph.findNodeUnderMarkers(point), point) : null;
         reset();
         setHoveredEnd(null, null);
+        if (droppedAnchor != null)
+        {
+            // Along the border of its own node: the end is attached there, if the other node reaches beyond that side
+            if (((SegmentedLineEdge) movedEdge).isAnchorApplicable(formerNode, droppedAnchor))
+            {
+                attach(movedEdge, isStart, droppedAnchor);
+            }
+            return;
+        }
         // Another node, or another pin of the same node (an electronic component): the pin is where the link attaches
         Point2D pin = BehaviorUtils.findPin(node, point);
         boolean isOtherPin = pin != null && pin.distance(this.formerPointOfGesture) > 1;
@@ -260,6 +365,15 @@ public class ReconnectEdgeBehavior extends AbstractEditorPartBehavior
         if (newEdge instanceof SegmentedLineEdge)
         {
             ((SegmentedLineEdge) newEdge).setMovedSegments(null);
+            // The attachment point chosen on the former node means nothing on the new one
+            if (isStart)
+            {
+                ((SegmentedLineEdge) newEdge).setStartAnchor(null);
+            }
+            else
+            {
+                ((SegmentedLineEdge) newEdge).setEndAnchor(null);
+            }
         }
         Point2D nodeLocation = node.getLocationOnGraph();
         Point2D relativePoint = new Point2D.Double(point.getX() - nodeLocation.getX(), point.getY() - nodeLocation.getY());
@@ -370,6 +484,7 @@ public class ReconnectEdgeBehavior extends AbstractEditorPartBehavior
         this.formerPoint = null;
         this.currentPoint = null;
         this.targetNode = null;
+        this.anchor = null;
         this.isDragged = false;
         repaint();
     }
@@ -436,6 +551,12 @@ public class ReconnectEdgeBehavior extends AbstractEditorPartBehavior
 
     /** The copy of the edge added in place of the former one, while it is added */
     private IEdge replacingEdge;
+
+    /** Where the end dragged along the border of its own node would be attached, null if it isn't over its node */
+    private EdgeAnchor anchor;
+
+    /** Distance on screen, in pixels, around the node of the dragged end where it still chooses its attachment point */
+    private static final double ANCHOR_REACH = 16;
 
     /** Where the moved end was attached when the gesture started (kept after reset, for the release) */
     private Point2D formerPointOfGesture;

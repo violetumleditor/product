@@ -267,6 +267,7 @@ public abstract class AutoRouteChooser
 
     /**
      * @return true for an automatic edge of a routed kind, between two distinct nodes, whose segments weren't dragged by the user
+     *         and whose ends are not attached where the user chose (the edge then routes itself from there)
      */
     private boolean isRouted(IEdge anEdge)
     {
@@ -278,7 +279,7 @@ public abstract class AutoRouteChooser
         INode end = anEdge.getEndNode();
         return start != null && end != null && !start.equals(end)
                 && BentStyle.AUTO.equals(((SegmentedLineEdge) anEdge).getBentStyle()) && isRoutedKind(anEdge)
-                && !((SegmentedLineEdge) anEdge).isPathAdapted();
+                && !((SegmentedLineEdge) anEdge).isPathAdapted() && !((SegmentedLineEdge) anEdge).hasActiveAnchor();
     }
 
     /**
