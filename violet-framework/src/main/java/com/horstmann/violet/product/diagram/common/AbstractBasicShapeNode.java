@@ -42,7 +42,7 @@ import com.horstmann.violet.framework.util.LineThickness;
  * library like a {@link ShapeNode}.
  * <p>
  * Its text is a title: centered horizontally and vertically, bold and a little larger than the standard text, all of which the
- * text editor can change. Once the shape is selected, the text can be dragged anywhere, even outside it ({@link
+ * text editor can change. The text can be dragged anywhere, even outside it (once the shape is selected where it lies upon it; {@link
  * IMovableLabelElement}: offset from its automatic place, saved as {@code textOffset}); released near its place, it goes back
  * there. The border is chosen like the one of a grouping area: line style and angle style, color and thickness from the style
  * tools. Every shape can be resized; some have salient points moved by amber handles ({@link IHandleNode}, positions saved as one
@@ -410,15 +410,6 @@ public abstract class AbstractBasicShapeNode extends RectangularNode
     {
         Rectangle2D bounds = getLabelBounds(TEXT);
         return bounds != null && bounds.contains(aPoint) ? TEXT : null;
-    }
-
-    /**
-     * The text is dragged once the shape is selected: a first drag on it moves the shape
-     */
-    @Override
-    public boolean isLabelMovedOnlyOnceSelected()
-    {
-        return true;
     }
 
     @Override

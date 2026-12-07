@@ -54,23 +54,4 @@ public interface IMovableLabelElement
     {
         return labelName + "Offset";
     }
-
-    /**
-     * @return true if a text is dragged only once its element is selected, as it lies upon the element and a first drag there
-     *         moves the element (the title of a basic shape); false to drag it at once (edge texts, names drawn outside a node)
-     */
-    default boolean isLabelMovedOnlyOnceSelected()
-    {
-        return false;
-    }
-
-    /**
-     * @param labelName the name of a text of this element
-     * @return true if this text is dragged only once its element is selected (see {@link #isLabelMovedOnlyOnceSelected()}), for
-     *         an element some texts of which lie upon it and others outside it (the zones of a shape)
-     */
-    default boolean isLabelMovedOnlyOnceSelected(String labelName)
-    {
-        return isLabelMovedOnlyOnceSelected();
-    }
 }

@@ -496,17 +496,6 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     }
 
     /**
-     * A text lying upon the shape is dragged once the shape is selected (a first drag there moves the shape); one lying outside,
-     * at once, as the texts of the links
-     */
-    @Override
-    public boolean isLabelMovedOnlyOnceSelected(String labelName)
-    {
-        Rectangle2D bounds = getLabelBounds(labelName);
-        return bounds != null && getShape().intersects(bounds);
-    }
-
-    /**
      * The box of the lines of the text, on the graph
      */
     @Override

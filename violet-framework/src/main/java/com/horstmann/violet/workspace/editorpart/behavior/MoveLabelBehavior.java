@@ -29,11 +29,13 @@ import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
 
 /**
  * A text of an edge (start, middle or end, or the one of a state transition), the text a node draws outside (a BPMN event or
- * gateway), or a text zone of a shape (at once outside it, once it is selected upon it), can be dragged anywhere with the selection tool. The element keeps its offset from the automatic place of the text,
+ * gateway), or a text zone of a shape, can be dragged anywhere with the selection tool. The element keeps its offset from the automatic place of the text,
  * which follows the element: the text follows when the nodes move. Its top left corner goes on the
  * grid; released near its automatic place, it goes back there (no offset). One drag is one undoable property edit.
  * <p>
  * The move cursor shows over a text; while dragging, a dashed violet line ties the text to the point of the element it belongs to.
+ * A text is dragged at once where it lies off its node, whether drawn there by default or moved there; pressed where it lies
+ * upon its node, the first drag moves the node and the text is dragged once the node is selected (same rule for every node).
  * Comes before DragSelectedBehavior, which doesn't get the drags of a text.
  */
 public class MoveLabelBehavior extends AbstractEditorPartBehavior
@@ -213,14 +215,13 @@ public class MoveLabelBehavior extends AbstractEditorPartBehavior
             return null;
         }
         IMovableLabelElement element = (IMovableLabelElement) found;
-        String labelName = element.findLabel(point);
-        if (labelName == null)
+        if (element.findLabel(point) == null)
         {
             return null;
         }
-        if (element.isLabelMovedOnlyOnceSelected(labelName) && !this.selectionBeforePress.contains(found))
+        if (found instanceof INode && ((INode) found).contains(point) && !this.selectionBeforePress.contains(found))
         {
-            // A first drag moves the element
+            // Pressed upon the node itself, whatever text lies there: a first drag moves the node, as anywhere else on it
             return null;
         }
         return element;

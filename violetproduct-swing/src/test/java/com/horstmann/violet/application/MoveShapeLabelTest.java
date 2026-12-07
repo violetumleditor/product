@@ -34,6 +34,7 @@ import com.horstmann.violet.framework.userpreferences.DefaultUserPreferencesDao;
 import com.horstmann.violet.framework.userpreferences.IUserPreferencesDao;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
+import com.horstmann.violet.product.diagram.common.BasicRectangleNode;
 import com.horstmann.violet.product.diagram.common.ShapeNode;
 import com.horstmann.violet.product.diagram.free.FreeDiagramGraph;
 import com.horstmann.violet.workspace.editorpart.EditorPart;
@@ -140,6 +141,27 @@ class MoveShapeLabelTest
         assertEquals(location, this.process.getLocation());
         assertNotNull(this.process.getTextOffset());
         assertEquals(text.getY() + 120, this.process.getLabelBounds("text").getY(), 10);
+    }
+
+    @Test
+    void shouldMoveAtOnceTheTextOfARectangleMovedBelowIt()
+    {
+        BasicRectangleNode rectangle = new BasicRectangleNode();
+        assertTrue(this.graph.addNode(rectangle, new Point2D.Double(100, 300)));
+        rectangle.getText().setText("Box");
+        Rectangle2D home = rectangle.getLabelBounds(BasicRectangleNode.TEXT);
+        rectangle.setTextOffset(new Point2D.Double(0, 100));
+        this.editorPart.getSelectionHandler().clearSelection();
+        paint();
+        Rectangle2D before = rectangle.getLabelBounds(BasicRectangleNode.TEXT);
+        assertEquals(home.getY() + 100, before.getY(), 0.01);
+        Point2D location = rectangle.getLocation();
+
+        // Off the shape, like the name below a server: dragged without selecting the shape first
+        drag(center(before), 50, 30);
+
+        assertEquals(location, rectangle.getLocation());
+        assertEquals(before.getX() + 50, rectangle.getLabelBounds(BasicRectangleNode.TEXT).getX(), 10);
     }
 
     @Test
