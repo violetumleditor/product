@@ -249,4 +249,55 @@ class ImportedShapeLibrariesTest
         }
         return count;
     }
+
+    @Test
+    void shouldMakeAnImportedShapeAContainerWithItsOwnLineStyle() throws IOException
+    {
+        ImportedLibrary library = ImportedShapeLibraries.getInstance().add("Network", createLibrary("Network"));
+        IGraph graph = new ClassDiagramGraph();
+        ShapeNode frame = (ShapeNode) library.getPrototype(library.getShapes().get(0)).clone();
+        frame.setPreferredSize(new java.awt.geom.Rectangle2D.Double(0, 0, 300, 200));
+        assertTrue(graph.addNode(frame, new Point2D.Double(100, 100)));
+        assertTrue(frame.isPropertyShown("container"));
+        assertTrue(frame.isPropertyShown("lineStyle"));
+        assertFalse(frame.getContainer());
+        assertTrue(frame.getContainedNodes().isEmpty());
+
+        frame.setContainer(Boolean.TRUE);
+        // A class dropped upon a container goes on the graph, the container carrying it
+        com.horstmann.violet.product.diagram.classes.nodes.ClassNode inside = new com.horstmann.violet.product.diagram.classes.nodes.ClassNode();
+        assertTrue(graph.addNode(inside, new Point2D.Double(150, 150)));
+        frame.setLineStyle(com.horstmann.violet.product.diagram.abstracts.property.LineStyle.DOTTED);
+        assertTrue(frame.isContaining());
+        assertEquals(List.of(inside), frame.getContainedNodes());
+        // Found last, like a grouping area: a click in it selects what it carries
+        assertSame(inside, graph.findNode(new Point2D.Double(160, 160)));
+
+        XHTMLPersistenceService persistence = new XHTMLPersistenceService();
+        BeanInjector.getInjector().inject(persistence);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        persistence.write(graph, out);
+        IGraph reloaded = persistence.read(new ByteArrayInputStream(out.toByteArray()));
+        ShapeNode reloadedFrame = null;
+        for (INode aNode : reloaded.getAllNodes())
+        {
+            if (aNode instanceof ShapeNode)
+            {
+                reloadedFrame = (ShapeNode) aNode;
+            }
+        }
+        assertTrue(reloadedFrame.isContaining());
+        assertEquals(com.horstmann.violet.product.diagram.abstracts.property.LineStyle.DOTTED, reloadedFrame.getLineStyle());
+    }
+
+    @Test
+    void shouldLeaveTheRoleOfTheBuiltInShapesAlone()
+    {
+        ShapeDefinition builtIn = com.horstmann.violet.framework.shape.ShapeLibraryFactory
+                .load(com.horstmann.violet.framework.shape.ShapeLibraryFactory.class.getResource("/shapes/base.shapes.txt")).get(0)
+                .getShapes().get(0);
+        ShapeNode node = ShapeNode.createPrototype(builtIn);
+        assertFalse(node.isPropertyShown("container"));
+        assertFalse(node.isPropertyShown("lineStyle"));
+    }
 }

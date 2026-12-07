@@ -5,8 +5,8 @@ import java.beans.PropertyDescriptor;
 import java.beans.SimpleBeanInfo;
 
 /**
- * Properties of a shape in its dialog: its text zones only (those its shape has, titled with their names: see
- * {@link ShapeNode#isPropertyShown(String)}). A shape is turned by its handle only (user's choice: an angle in the dialog was
+ * Properties of a shape in its dialog: its text zones (those its shape has, titled with their names: see
+ * {@link ShapeNode#isPropertyShown(String)}), and for an imported shape its role (shape or container) and line style. A shape is turned by its handle only (user's choice: an angle in the dialog was
  * of no use)
  */
 public class ShapeNodeBeanInfo extends SimpleBeanInfo
@@ -21,7 +21,9 @@ public class ShapeNodeBeanInfo extends SimpleBeanInfo
                     getDescriptor("text", 0),
                     getDescriptor("text2", 1),
                     getDescriptor("text3", 2),
-                    getDescriptor("text4", 3)
+                    getDescriptor("text4", 3),
+                    getDescriptor("container", 4, com.horstmann.violet.framework.propertyeditor.customeditor.ShapeRoleEditor.class),
+                    getDescriptor("lineStyle", 5, com.horstmann.violet.framework.propertyeditor.customeditor.LineStyleEditor.class)
             };
         }
         catch (IntrospectionException exception)
@@ -34,6 +36,13 @@ public class ShapeNodeBeanInfo extends SimpleBeanInfo
     {
         PropertyDescriptor descriptor = new PropertyDescriptor(name, ShapeNode.class);
         descriptor.setValue("priority", priority);
+        return descriptor;
+    }
+
+    private PropertyDescriptor getDescriptor(String name, int priority, Class<?> editorClass) throws IntrospectionException
+    {
+        PropertyDescriptor descriptor = getDescriptor(name, priority);
+        descriptor.setPropertyEditorClass(editorClass);
         return descriptor;
     }
 }

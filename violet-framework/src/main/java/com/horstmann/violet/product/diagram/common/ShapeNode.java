@@ -38,6 +38,7 @@ import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.abstracts.node.IResizableNode;
 import com.horstmann.violet.product.diagram.abstracts.node.IRotatableNode;
 import com.horstmann.violet.product.diagram.abstracts.node.RectangularNode;
+import com.horstmann.violet.product.diagram.abstracts.property.LineStyle;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
 import com.horstmann.violet.framework.util.LineThickness;
@@ -285,7 +286,8 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     {
         boolean isOwnColors = ColorChoice.DEFAULT.getBorderColor().equals(getBorderColor())
                 && ColorChoice.DEFAULT.getBackgroundColor().equals(getBackgroundColor());
-        Color background = getBackgroundColor();
+        // A container keeps the lighter background of the grouping areas, so that what it carries stands out
+        Color background = isContaining() ? getContainerBackgroundColor() : getBackgroundColor();
         Color line = getBorderColor();
         Stroke base = g2.getStroke();
         float baseWidth = base instanceof BasicStroke ? ((BasicStroke) base).getLineWidth() : 1f;
@@ -320,9 +322,17 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
             {
                 g2.setColor(isOwnColors ? aFigure.line() : line);
                 float width = (float) Math.max(0.25, baseWidth * aFigure.weight());
-                g2.setStroke(aFigure.dashed()
-                        ? new BasicStroke(width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10f, new float[] { 3 * width, 2 * width }, 0f)
-                        : new BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                if (this.lineStyle != null)
+                {
+                    // Chosen by the user for every line, as for the basic shapes
+                    g2.setStroke(this.lineStyle.getStroke(width));
+                }
+                else
+                {
+                    g2.setStroke(aFigure.dashed()
+                            ? new BasicStroke(width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10f, new float[] { 3 * width, 2 * width }, 0f)
+                            : new BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                }
                 g2.draw(path);
                 g2.setStroke(base);
             }
@@ -447,6 +457,13 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
             return new TextPlacement(getUprightOutsideArea(text, aGeometry, index, toGraph), new AffineTransform());
         }
         Rectangle2D area = zone.isOutside() ? getOutsideArea(text, aGeometry, index) : aGeometry.getZones().get(index);
+        if (!zone.isOutside() && aShape.isVector() && isContaining())
+        {
+            // A container keeps its middle for what it carries: its title at the top, as a grouping area's
+            double textHeight = Math.max(text.getBounds().getHeight(), 1);
+            area = new Rectangle2D.Double(area.getX(), Math.min(4, area.getHeight()), area.getWidth(),
+                    Math.min(textHeight, area.getHeight()));
+        }
         if (aShape.isUprightText())
         {
             return new TextPlacement(toGraph.createTransformedShape(area).getBounds2D(), new AffineTransform());
@@ -916,6 +933,12 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     @Override
     public boolean isPropertyShown(String propertyName)
     {
+        if ("container".equals(propertyName) || "lineStyle".equals(propertyName))
+        {
+            // Imported shapes only: those of the built-in libraries are drawn for their role
+            ShapeDefinition aShape = getShapeDefinition();
+            return aShape != null && aShape.isVector();
+        }
         int index = getZoneIndex(propertyName);
         if (index < 0)
         {
@@ -1107,7 +1130,45 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     public boolean isContaining()
     {
         ShapeDefinition aShape = getShapeDefinition();
+        if (aShape != null && aShape.isVector() && this.container != null)
+        {
+            // An imported shape the user made a container, or not
+            return this.container.booleanValue();
+        }
         return aShape != null && aShape.isBackground();
+    }
+
+    /**
+     * @return true if this imported shape is a container: drawn in background, it carries what it surrounds like a grouping area
+     *         (its library decides until the user chooses)
+     */
+    public Boolean getContainer()
+    {
+        return Boolean.valueOf(isContaining());
+    }
+
+    /**
+     * @param newValue true to make this imported shape a container
+     */
+    public void setContainer(Boolean newValue)
+    {
+        this.container = newValue;
+    }
+
+    /**
+     * @return the style of the lines of this imported shape: solid unless chosen (its figures keep their own dashes then)
+     */
+    public LineStyle getLineStyle()
+    {
+        return this.lineStyle == null ? LineStyle.SOLID : this.lineStyle;
+    }
+
+    /**
+     * @param newValue the style of every line of this imported shape
+     */
+    public void setLineStyle(LineStyle newValue)
+    {
+        this.lineStyle = newValue;
     }
 
     @Override
@@ -1622,6 +1683,10 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
 
     /** Copy of its shape, a library of one shape */
     private String definition;
+    /** Imported shape made a container (true) or not (false) by the user; null = as its library says */
+    private Boolean container;
+    /** Style of the lines of an imported shape chosen by the user; null = the figures' own */
+    private LineStyle lineStyle;
 
     /** True for the prototype of a tool, whose copies are named after the tool */
     private transient boolean toolPrototype;
