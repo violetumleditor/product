@@ -179,6 +179,7 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
         this.pressPoint = null;
         this.initialLocations.clear();
         this.initialTransitionPoints.clear();
+        this.gridReferenceNode = null;
         this.lastMousePoint = null;
         this.isReadyForDragging = false;
         this.initialCursor = null;
@@ -233,8 +234,34 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
         for (ITransitionPoint aTransitionPoint : this.draggedTransitionPoints) {
             this.initialTransitionPoints.put(aTransitionPoint, new Point2D.Double(aTransitionPoint.getX(), aTransitionPoint.getY()));
         }
+        this.gridReferenceNode = findGridReferenceNode();
         // The magnets themselves are found at the first step of a drag (see dragWithMagnets): a click selects without them
         this.pressPoint = mousePoint;
+    }
+
+    /**
+     * @return the dragged node the grid places, the others following it by the same move: the largest container carrying
+     *         the others, else the largest node (the frame of what is dragged)
+     */
+    private INode findGridReferenceNode() {
+        INode reference = null;
+        double referenceArea = -1;
+        boolean isReferenceContaining = false;
+        for (INode aNode : this.draggedNodes) {
+            if (this.draggedNodes.contains(aNode.getParent())) {
+                continue; // carried by its parent
+            }
+            Rectangle2D bounds = this.initialBounds.get(aNode);
+            double area = bounds.getWidth() * bounds.getHeight();
+            boolean isContaining = IContainingNode.isContaining(aNode);
+            if (reference == null || (isContaining && !isReferenceContaining)
+                    || (isContaining == isReferenceContaining && area > referenceArea)) {
+                reference = aNode;
+                referenceArea = area;
+                isReferenceContaining = isContaining;
+            }
+        }
+        return reference;
     }
 
     /**
@@ -340,11 +367,18 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
     private boolean placeDraggedElements(double dx, double dy, Double correctionX, Double correctionY, boolean isFree) {
         Map<SegmentedLineEdge, Point2D> adaptedEdges = BehaviorUtils.getAdaptedEdgesToMove(this.graph, this.draggedNodes);
         boolean isAtLeastOneNodeMoved = false;
+        // One move for all: the grid places the reference node only, so the dragged elements keep their alignment (a text
+        // centered in a grouping area by a magnet, off the grid, stays centered when the area is dragged)
+        Point2D referenceInitial = this.initialLocations.get(this.gridReferenceNode);
+        Point2D referenceMoved = getMovedPoint(referenceInitial, dx, dy, correctionX, correctionY, isFree);
+        double shiftX = referenceMoved.getX() - referenceInitial.getX();
+        double shiftY = referenceMoved.getY() - referenceInitial.getY();
         for (INode aNode : this.draggedNodes) {
             if (this.draggedNodes.contains(aNode.getParent())) {
                 continue; // carried by its parent
             }
-            Point2D wanted = getMovedPoint(this.initialLocations.get(aNode), dx, dy, correctionX, correctionY, isFree);
+            Point2D initial = this.initialLocations.get(aNode);
+            Point2D wanted = new Point2D.Double(initial.getX() + shiftX, initial.getY() + shiftY);
             if (!aNode.getLocation().equals(wanted)) {
                 aNode.setLocation(wanted);
                 isAtLeastOneNodeMoved = true;
@@ -352,7 +386,8 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
         }
         BehaviorUtils.followNodes(adaptedEdges);
         for (ITransitionPoint aTransitionPoint : this.draggedTransitionPoints) {
-            Point2D p = getMovedPoint(this.initialTransitionPoints.get(aTransitionPoint), dx, dy, correctionX, correctionY, isFree);
+            Point2D initial = this.initialTransitionPoints.get(aTransitionPoint);
+            Point2D p = new Point2D.Double(initial.getX() + shiftX, initial.getY() + shiftY);
             if (p.getX() != aTransitionPoint.getX() || p.getY() != aTransitionPoint.getY()) {
                 aTransitionPoint.setX(p.getX());
                 aTransitionPoint.setY(p.getY());
@@ -486,6 +521,9 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
 
     /** Bounds on the graph of the dragged nodes at the press, to check that a magnet placed them */
     private final Map<INode, Rectangle2D> initialBounds = new HashMap<>();
+
+    /** Dragged node placed by the grid (or a magnet), the others moving by the same shift, see {@link #findGridReferenceNode} */
+    private INode gridReferenceNode = null;
 
     /** Node the dragged node moves into if released now, null if it stays where it is */
     private INode newParentOnDrop = null;

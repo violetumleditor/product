@@ -29,6 +29,7 @@ import com.horstmann.violet.product.diagram.classes.ClassDiagramGraph;
 import com.horstmann.violet.product.diagram.classes.nodes.ClassNode;
 import com.horstmann.violet.product.diagram.common.BasicPolygonNode;
 import com.horstmann.violet.product.diagram.common.BasicRectangleNode;
+import com.horstmann.violet.product.diagram.common.ContainerNode;
 import com.horstmann.violet.product.diagram.common.FreeTextNode;
 import com.horstmann.violet.product.diagram.sequence.LifelineNode;
 import com.horstmann.violet.product.diagram.sequence.SequenceDiagramGraph;
@@ -268,6 +269,38 @@ class NodeMagnetsTest
 
         assertEquals(0, lifeline.getLocation().getX() % 10, 1e-9);
         assertEquals(lifeline.getBounds().getMinX(), lifeline.getLocation().getX(), 1e-9);
+    }
+
+    @Test
+    void shouldKeepATextCenteredInAGroupingAreaWhenTheAreaIsDragged()
+    {
+        ContainerNode area = new ContainerNode();
+        assertTrue(this.graph.addNode(area, new Point2D.Double(100, 100)));
+        area.setPreferredSize(new Rectangle2D.Double(0, 0, 200, 150));
+        FreeTextNode text = new FreeTextNode();
+        assertTrue(this.graph.addNode(text, new Point2D.Double(160, 160)));
+        // Centered by a magnet: off the grid
+        text.setLocation(new Point2D.Double(163.5, 157.25));
+        paint();
+        Point2D textFromArea = new Point2D.Double(text.getLocation().getX() - area.getLocation().getX(),
+                text.getLocation().getY() - area.getLocation().getY());
+
+        // Pressed near the top left corner of the area, far from the text, and dragged far from every other node
+        this.editorPart.getSelectionHandler().setSelectedElement(area);
+        Point2D start = new Point2D.Double(110, 140);
+        Point2D end = new Point2D.Double(start.getX() + 333, start.getY() + 227);
+        send(MouseEvent.MOUSE_PRESSED, start, 0);
+        send(MouseEvent.MOUSE_DRAGGED, new Point2D.Double(start.getX() + 100, start.getY() + 100), 0);
+        paint();
+        send(MouseEvent.MOUSE_DRAGGED, end, 0);
+        paint();
+        send(MouseEvent.MOUSE_RELEASED, end, 0);
+        paint();
+
+        // The area on the grid, the text where it was in it
+        assertEquals(new Point2D.Double(430, 330), area.getLocation());
+        assertEquals(area.getLocation().getX() + textFromArea.getX(), text.getLocation().getX(), 1e-9);
+        assertEquals(area.getLocation().getY() + textFromArea.getY(), text.getLocation().getY(), 1e-9);
     }
 
     private void resize(INode node, Point2D handle, Point2D target, int modifiers)
