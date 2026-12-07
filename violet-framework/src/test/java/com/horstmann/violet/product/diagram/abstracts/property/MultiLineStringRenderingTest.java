@@ -140,6 +140,24 @@ class MultiLineStringRenderingTest
         assertFalse(reloaded.isUnderlined());
     }
 
+    /**
+     * The graphics is shared by every element of the diagram: an opposite translation leaves a remainder in its transform, which
+     * added up from text to text and shifted the strokes drawn after them by a fraction of pixel
+     */
+    @Test
+    void drawingATextGivesBackTheTransformExactly()
+    {
+        Graphics2D g2 = new BufferedImage(400, 200, BufferedImage.TYPE_INT_RGB).createGraphics();
+        g2.translate(40, 40);
+        java.awt.geom.AffineTransform before = g2.getTransform();
+        for (int i = 0; i < 50; i++)
+        {
+            text("link " + i + "\nsecond line").draw(g2, new Rectangle2D.Double(1220.646 + i * 0.37, 38.467 + i * 1.13, 47.3, 31.9));
+        }
+        assertEquals(before, g2.getTransform());
+        g2.dispose();
+    }
+
     @Test
     void emptyTextTakesNoRoom()
     {

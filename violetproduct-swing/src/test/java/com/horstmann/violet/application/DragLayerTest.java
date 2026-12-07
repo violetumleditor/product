@@ -15,6 +15,7 @@ import java.util.List;
 
 import javax.swing.JComponent;
 import javax.swing.JScrollPane;
+import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -119,13 +120,20 @@ class DragLayerTest
     @ParameterizedTest(name = "{0}")
     @ValueSource(classes = { com.horstmann.violet.product.diagram.electronic.ElectronicDiagramGraph.class,
             com.horstmann.violet.product.diagram.orgchart.OrgChartDiagramGraph.class })
-    void shouldDrawEachStepOfAShapeDiagram(Class<? extends IGraph> graphClass)
+    void shouldDrawEachStepOfAShapeDiagram(Class<? extends IGraph> graphClass) throws Exception
     {
-        createWorkspace(graphClass);
-        LayeredDrawingTest.fillShapeDiagram(this.editorPart.getGraph());
-        layOut();
-        INode node = this.editorPart.getGraph().getAllNodes().stream().filter(n -> n.getParent() == null).skip(7).findFirst().get();
-        dragAndCompare(node, 7, 3, 8);
+        // On the event thread: this drag goes near the border of the view, where the timer of AutoScrollOnDragBehavior scrolls
+        // and drags on that thread, so a tick could come between the paints of a step (and hid the fault below, once in a while)
+        SwingUtilities.invokeAndWait(() -> {
+            createWorkspace(graphClass);
+            LayeredDrawingTest.fillShapeDiagram(this.editorPart.getGraph());
+            layOut();
+            // A note of the last column, whose links are drawn after one that is culled once off the view: a text drawn by that
+            // one used to leave a remainder in the transform (opposite translations), which shifted the following strokes
+            INode node = this.editorPart.getGraph().getAllNodes().stream().filter(n -> n.getParent() == null).skip(7).findFirst()
+                    .get();
+            dragAndCompare(node, 7, 3, 8);
+        });
     }
 
     /**

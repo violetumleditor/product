@@ -5,6 +5,7 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.font.GlyphVector;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
@@ -80,6 +81,9 @@ public class StyledTextLayout
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         // Whole pixels, so that the underlines stay sharp
         double y = r.getY() + Math.round((r.getHeight() - getBounds().getHeight()) / 2);
+        // Given back as it was, not by the opposite translation: in floating point that leaves a tiny remainder in the
+        // transform, which adds up from text to text and shifts by a fraction of pixel the strokes drawn after them (normalized)
+        AffineTransform transform = g2.getTransform();
         for (Line line : getLines())
         {
             int justification = line.justification() == null ? defaultJustification : line.justification();
@@ -98,7 +102,7 @@ public class StyledTextLayout
                 g2.setColor(forcedColor != null ? forcedColor : piece.color() == null ? defaultColor : piece.color());
                 g2.fill(piece.shape());
             }
-            g2.translate(-x, -(y + line.baseline()));
+            g2.setTransform(transform);
             y += line.height();
         }
         g2.setColor(defaultColor);

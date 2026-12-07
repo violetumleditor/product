@@ -26,6 +26,7 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Stroke;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.beans.Transient;
@@ -832,6 +833,7 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
             Point2D nodeLocation = n.getLocation();
             Point2D g2Location = new Point2D.Double(nodeLocationOnGraph.getX() - nodeLocation.getX(), nodeLocationOnGraph.getY()
                     - nodeLocation.getY());
+            AffineTransform savedTransform = g2.getTransform();
             g2.translate(g2Location.getX(), g2Location.getY());
             Stroke savedSpecialStroke = g2.getStroke();
             if (n instanceof AbstractNode && LineThickness.getDrawnWidth(((AbstractNode) n).getBorderWidth()) > 1)
@@ -840,8 +842,8 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
             }
             n.draw(g2);
             g2.setStroke(savedSpecialStroke);
-            // Restore g2 original location
-            g2.translate(-g2Location.getX(), -g2Location.getY());
+            // Restore g2 original location, exactly (an opposite translation leaves a remainder, see StyledTextLayout.draw)
+            g2.setTransform(savedTransform);
         }
 
     }
