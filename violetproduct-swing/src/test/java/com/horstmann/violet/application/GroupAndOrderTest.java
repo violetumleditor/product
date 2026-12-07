@@ -255,6 +255,91 @@ class GroupAndOrderTest
         assertEquals(2, this.graph.getAllNodes().stream().filter(n -> pastedGroup.equals(n.getGroup())).count());
     }
 
+    /** An imported group: a frame (the group itself), a square on the left, and a nested group of two squares on the right */
+    private static final String GROUP_SHAPE = String.join("\n",
+            "library: Imported",
+            "vector: yes",
+            "",
+            "=== Stack ===",
+            "size: 200 x 100",
+            "text: below",
+            "figure fill=none line=#000000 weight=1 dash=no part=0 : M 0 0 L 1 0 L 1 1 L 0 1 Z",
+            "figure fill=#ff0000 line=none weight=1 dash=no part=0.0 : M 0.1 0.2 L 0.3 0.2 L 0.3 0.8 L 0.1 0.8 Z",
+            "figure fill=#00ff00 line=none weight=1 dash=no part=0.1.0 : M 0.5 0.2 L 0.7 0.2 L 0.7 0.4 L 0.5 0.4 Z",
+            "figure fill=#0000ff line=none weight=1 dash=no part=0.1.1 : M 0.7 0.6 L 0.9 0.6 L 0.9 0.8 L 0.7 0.8 Z", "");
+
+    @Test
+    void shouldSplitAnImportedGroupIntoItsShapesLevelByLevelAndUndoIt() throws Exception
+    {
+        com.horstmann.violet.product.diagram.common.ShapeNode stack = com.horstmann.violet.product.diagram.common.ShapeNode
+                .createPrototype(com.horstmann.violet.framework.shape.ShapeLibrary.parseSingleShape(GROUP_SHAPE)).clone();
+        stack.getText().setText("Stack");
+        assertTrue(this.graph.addNode(stack, new Point2D.Double(100, 300)));
+        com.horstmann.violet.product.diagram.common.GenericEdge link = new com.horstmann.violet.product.diagram.common.GenericEdge();
+        // From the class on the right, touching the frame
+        assertTrue(this.graph.connect(link, this.third, null, stack, null));
+
+        select(stack);
+        assertTrue(getGroupBehavior().canGroupOrUngroup());
+        assertTrue(getGroupBehavior().isUngrouping());
+        getGroupBehavior().groupOrUngroup();
+
+        List<com.horstmann.violet.product.diagram.common.ShapeNode> parts = new ArrayList<>();
+        // Selected in drawing order
+        for (Object anElement : this.editorPart.getSelectionHandler().getSelectedElements())
+        {
+            parts.add((com.horstmann.violet.product.diagram.common.ShapeNode) anElement);
+        }
+        assertFalse(this.graph.getAllNodes().contains(stack));
+        // The frame, the square, the nested group, where they were drawn, all selected
+        assertEquals(3, parts.size());
+        assertEquals(new Rectangle2D.Double(100, 300, 200, 100), boundsOnGraph(parts.get(0)));
+        assertEquals(new Rectangle2D.Double(120, 320, 40, 60), boundsOnGraph(parts.get(1)));
+        assertEquals(new Rectangle2D.Double(200, 320, 80, 60), boundsOnGraph(parts.get(2)));
+        assertEquals(3, this.editorPart.getSelectionHandler().getSelectedElements().size());
+        // The largest takes the text, the link goes to the part nearest it
+        assertTrue(parts.get(0).getText().getText().contains("Stack"));
+        assertTrue(parts.get(1).getText().isBlank());
+        assertSame(parts.get(0), link.getEndNode());
+        assertTrue(this.graph.getAllEdges().contains(link));
+
+        // The nested group splits again; its squares can't be split
+        select(parts.get(2));
+        assertTrue(getGroupBehavior().isUngrouping());
+        getGroupBehavior().groupOrUngroup();
+        assertEquals(4, this.graph.getAllNodes().stream().filter(n -> n instanceof com.horstmann.violet.product.diagram.common.ShapeNode).count());
+        INode greenSquare = this.editorPart.getSelectionHandler().getSelectedElements().stream().map(e -> (INode) e)
+                .filter(n -> boundsOnGraph(n).getX() == 200).findFirst().orElseThrow();
+        assertEquals(new Rectangle2D.Double(200, 320, 40, 20), boundsOnGraph(greenSquare));
+        select(greenSquare);
+        assertFalse(getGroupBehavior().isUngrouping());
+        assertFalse(getGroupBehavior().canGroupOrUngroup());
+
+        // Saved and read again, the split shapes keep their drawing
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        XMLPersistenceService persistence = new XMLPersistenceService();
+        persistence.write(this.graph, out);
+        IGraph read = persistence.read(new ByteArrayInputStream(out.toByteArray()));
+        assertEquals(4, read.getAllNodes().stream().filter(n -> n instanceof com.horstmann.violet.product.diagram.common.ShapeNode).count());
+
+        getUndoRedo().undo();
+        getUndoRedo().undo();
+        assertTrue(this.graph.getAllNodes().contains(stack));
+        assertEquals(1, this.graph.getAllNodes().stream().filter(n -> n instanceof com.horstmann.violet.product.diagram.common.ShapeNode).count());
+        assertSame(stack, link.getEndNode());
+        assertEquals(new Rectangle2D.Double(100, 300, 200, 100), boundsOnGraph(stack));
+        getUndoRedo().redo();
+        assertSame(parts.get(0), link.getEndNode());
+        assertEquals(3, this.graph.getAllNodes().stream().filter(n -> n instanceof com.horstmann.violet.product.diagram.common.ShapeNode).count());
+    }
+
+    private static Rectangle2D boundsOnGraph(INode node)
+    {
+        Point2D location = node.getLocationOnGraph();
+        Rectangle2D bounds = node.getBounds();
+        return new Rectangle2D.Double(location.getX(), location.getY(), bounds.getWidth(), bounds.getHeight());
+    }
+
     private List<INode> getTopLevelOrder()
     {
         List<INode> order = new ArrayList<INode>(List.of(this.first, this.second, this.third));

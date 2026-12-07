@@ -27,7 +27,9 @@ import javax.imageio.ImageIO;
  * {@code weight} multiplies the thickness of the lines chosen for the node, {@code dash=yes} draws them dashed;
  * {@code gradient=#c8511b@0;#ff9900@1 angle=-0.79} fills with a linear gradient across the figure instead (colors at their
  * positions from 0 to 1, along the angle in radians, y downwards), {@code fill} being its plain color; {@code image=} (a PNG in
- * base 64) draws a picture in the box of the path instead. The figures are
+ * base 64) draws a picture in the box of the path instead; {@code part=0.2} tells which shape of the original drawing the figure
+ * comes from, as the path of its groups (the shape 2 of the group 0), so that a group can be split into its shapes (see
+ * {@link #getParts()}). The figures are
  * drawn in their order, each one in its own colors while the node keeps the default colors, else in the colors chosen for it.
  * </p>
  */
@@ -46,8 +48,10 @@ public class VectorDrawing
      * @param dashed true to draw its lines dashed
      * @param gradient the gradient filling it instead of its fill color, or null
      * @param image the picture drawn in the box of its path, or null
+     * @param part the shape of the original drawing it comes from, as the path of its groups ("0.2"), or null if unknown
      */
-    public record Figure(Path2D path, Color fill, Color line, double weight, boolean dashed, Gradient gradient, Picture image)
+    public record Figure(Path2D path, Color fill, Color line, double weight, boolean dashed, Gradient gradient, Picture image,
+            String part)
     {
     }
 
@@ -155,6 +159,7 @@ public class VectorDrawing
         String gradientStops = null;
         double angle = 0;
         Picture picture = null;
+        String part = null;
         for (String anAttribute : line.substring(FIGURE_KEYWORD.length(), colon).trim().split("\\s+"))
         {
             int equal = anAttribute.indexOf('=');
@@ -187,12 +192,15 @@ public class VectorDrawing
             case "image":
                 picture = new Picture(Base64.getDecoder().decode(value));
                 break;
+            case "part":
+                part = value.isEmpty() ? null : value;
+                break;
             default:
                 break;
             }
         }
         Gradient gradient = gradientStops == null ? null : parseGradient(gradientStops, angle);
-        return new Figure(parsePath(line.substring(colon + 1)), fill, stroke, weight, dashed, gradient, picture);
+        return new Figure(parsePath(line.substring(colon + 1)), fill, stroke, weight, dashed, gradient, picture, part);
     }
 
     /**
@@ -339,6 +347,27 @@ public class VectorDrawing
     public static String format(Path2D path, Color fill, Color line, double weight, boolean dashed, Gradient gradient,
             byte[] png)
     {
+        return format(path, fill, line, weight, dashed, gradient, png, null);
+    }
+
+    /**
+     * @param part the shape of the original drawing the figure comes from (see {@link Figure#part()}), or null
+     * @return the line of the drawing of a figure, whose path is already in fractions of the size
+     */
+    public static String format(Path2D path, Color fill, Color line, double weight, boolean dashed, Gradient gradient,
+            byte[] png, String part)
+    {
+        return format(path, fill, line, weight, dashed, gradient, png, part, 4);
+    }
+
+    /**
+     * @param decimals of the coordinates: more for a figure taken out of a larger drawing (a shape split from its group), whose
+     *            fractions would otherwise lose a little at each split
+     * @return the line of the drawing of a figure, whose path is already in fractions of the size
+     */
+    public static String format(Path2D path, Color fill, Color line, double weight, boolean dashed, Gradient gradient,
+            byte[] png, String part, int decimals)
+    {
         StringBuilder text = new StringBuilder(FIGURE_KEYWORD);
         text.append(" fill=").append(formatColor(fill));
         text.append(" line=").append(formatColor(line));
@@ -354,6 +383,10 @@ public class VectorDrawing
             }
             text.append(" angle=").append(formatNumber(gradient.angle()));
         }
+        if (part != null)
+        {
+            text.append(" part=").append(part);
+        }
         if (png != null)
         {
             text.append(" image=").append(Base64.getEncoder().encodeToString(png));
@@ -366,19 +399,19 @@ public class VectorDrawing
             {
             case PathIterator.SEG_MOVETO:
                 text.append(" M");
-                appendNumbers(text, c, 2);
+                appendNumbers(text, c, 2, decimals);
                 break;
             case PathIterator.SEG_LINETO:
                 text.append(" L");
-                appendNumbers(text, c, 2);
+                appendNumbers(text, c, 2, decimals);
                 break;
             case PathIterator.SEG_QUADTO:
                 text.append(" Q");
-                appendNumbers(text, c, 4);
+                appendNumbers(text, c, 4, decimals);
                 break;
             case PathIterator.SEG_CUBICTO:
                 text.append(" C");
-                appendNumbers(text, c, 6);
+                appendNumbers(text, c, 6, decimals);
                 break;
             default:
                 text.append(" Z");
@@ -388,11 +421,11 @@ public class VectorDrawing
         return text.toString();
     }
 
-    private static void appendNumbers(StringBuilder text, double[] c, int count)
+    private static void appendNumbers(StringBuilder text, double[] c, int count, int decimals)
     {
         for (int k = 0; k < count; k++)
         {
-            text.append(' ').append(formatNumber(c[k]));
+            text.append(' ').append(formatNumber(c[k], decimals));
         }
     }
 
@@ -412,23 +445,81 @@ public class VectorDrawing
     /**
      * @return the number with at most 4 decimals, without useless zeros
      */
-    static String formatNumber(double value)
+    public static String formatNumber(double value)
     {
-        long scaled = Math.round(value * 10000);
+        return formatNumber(value, 4);
+    }
+
+    /**
+     * @return the number with at most these decimals, without useless zeros
+     */
+    public static String formatNumber(double value, int decimalCount)
+    {
+        long unit = (long) Math.pow(10, decimalCount);
+        long scaled = Math.round(value * unit);
         if (scaled == 0)
         {
             return "0";
         }
         String sign = scaled < 0 ? "-" : "";
         scaled = Math.abs(scaled);
-        long whole = scaled / 10000;
-        long fraction = scaled % 10000;
+        long whole = scaled / unit;
+        long fraction = scaled % unit;
         if (fraction == 0)
         {
             return sign + whole;
         }
-        String decimals = String.format(Locale.ROOT, "%04d", fraction).replaceAll("0+$", "");
+        String decimals = String.format(Locale.ROOT, "%0" + decimalCount + "d", fraction).replaceAll("0+$", "");
         return sign + whole + "." + decimals;
+    }
+
+    /**
+     * The shapes the drawing can be split into, as a group in Visio is: the figures are grouped by the shape they come from one
+     * level below the group holding them all (their parts "0.1", "0.2.0", "0.2.1" give "0.1" and "0.2", the latter splitting
+     * again into its two shapes; the figures of the group itself, "0", make one more). Figures of an unknown part (a library
+     * imported by an older version) each make a part of their own.
+     *
+     * @return the indexes of the figures of each part, in drawing order; a single part when the drawing can't be split
+     */
+    public List<List<Integer>> getParts()
+    {
+        List<String[]> paths = new ArrayList<String[]>();
+        int prefix = Integer.MAX_VALUE;
+        String[] first = null;
+        for (Figure aFigure : this.figures)
+        {
+            String[] path = aFigure.part() == null ? null : aFigure.part().split("\\.");
+            paths.add(path);
+            if (path == null)
+            {
+                continue;
+            }
+            if (first == null)
+            {
+                first = path;
+                prefix = path.length;
+                continue;
+            }
+            int common = 0;
+            while (common < prefix && common < path.length && path[common].equals(first[common]))
+            {
+                common++;
+            }
+            prefix = common;
+        }
+        java.util.Map<String, List<Integer>> parts = new java.util.LinkedHashMap<String, List<Integer>>();
+        for (int i = 0; i < paths.size(); i++)
+        {
+            String[] path = paths.get(i);
+            String key = path == null ? "#" + i : path.length > prefix ? path[prefix] : "";
+            parts.computeIfAbsent(key, k -> new ArrayList<Integer>()).add(i);
+        }
+        List<List<Integer>> result = new ArrayList<List<Integer>>();
+        for (List<Integer> aPart : parts.values())
+        {
+            result.add(List.copyOf(aPart));
+        }
+        return result;
     }
 
     /**

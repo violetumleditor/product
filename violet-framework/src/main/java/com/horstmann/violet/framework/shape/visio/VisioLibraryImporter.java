@@ -207,7 +207,7 @@ public final class VisioLibraryImporter
 
     /** A figure in the coordinates of the master page (inches, y upwards) */
     private record RawFigure(Path2D path, Color fill, Color line, double lineWeight, boolean dashed, VectorDrawing.Gradient gradient,
-            byte[] png)
+            byte[] png, String part)
     {
     }
 
@@ -222,9 +222,9 @@ public final class VisioLibraryImporter
     private static String convertMaster(Stencil stencil, Master master)
     {
         List<RawFigure> figures = new ArrayList<RawFigure>();
-        for (Shape aShape : master.shapes)
+        for (int i = 0; i < master.shapes.size(); i++)
         {
-            collectFigures(stencil, aShape, new AffineTransform(), figures);
+            collectFigures(stencil, master.shapes.get(i), new AffineTransform(), String.valueOf(i), figures);
         }
         if (figures.isEmpty())
         {
@@ -278,7 +278,7 @@ public final class VisioLibraryImporter
             Path2D path = new Path2D.Double(aFigure.path(), toFractions);
             double weight = Math.max(0.4, Math.min(4, aFigure.lineWeight() * pixelsPerInch));
             block.append(VectorDrawing.format(path, aFigure.fill(), aFigure.line(), weight, aFigure.dashed(), aFigure.gradient(),
-                    aFigure.png()))
+                    aFigure.png(), aFigure.part()))
                     .append('\n');
         }
         return block.toString();
@@ -306,8 +306,11 @@ public final class VisioLibraryImporter
 
     /**
      * Adds the figures of a shape and of the shapes it groups, behind them, in the coordinates of the master page
+     *
+     * @param part the path of the shape in its groups ("0.2": shape 2 of the shape 0), told by its figures
      */
-    private static void collectFigures(Stencil stencil, Shape shape, AffineTransform parentTransform, List<RawFigure> figures)
+    private static void collectFigures(Stencil stencil, Shape shape, AffineTransform parentTransform, String part,
+            List<RawFigure> figures)
     {
         double width = number(shape.cells.get("Width"), 0);
         double height = number(shape.cells.get("Height"), 0);
@@ -326,7 +329,7 @@ public final class VisioLibraryImporter
 
         if (shape.picture != null)
         {
-            addPicture(shape, width, height, transform, figures);
+            addPicture(shape, width, height, transform, part, figures);
         }
         Path2D fillPath = new Path2D.Double(Path2D.WIND_EVEN_ODD);
         Path2D linePath = new Path2D.Double(Path2D.WIND_EVEN_ODD);
@@ -365,22 +368,22 @@ public final class VisioLibraryImporter
         boolean hasLinePath = !isEmpty(linePath);
         if (hasFillPath && hasLinePath && isSamePath)
         {
-            figures.add(new RawFigure(fillPath, fill, line, lineWeight, dashed, gradient, null));
+            figures.add(new RawFigure(fillPath, fill, line, lineWeight, dashed, gradient, null, part));
         }
         else
         {
             if (hasFillPath)
             {
-                figures.add(new RawFigure(fillPath, fill, null, lineWeight, false, gradient, null));
+                figures.add(new RawFigure(fillPath, fill, null, lineWeight, false, gradient, null, part));
             }
             if (hasLinePath)
             {
-                figures.add(new RawFigure(linePath, null, line, lineWeight, dashed, null, null));
+                figures.add(new RawFigure(linePath, null, line, lineWeight, dashed, null, null, part));
             }
         }
-        for (Shape aChild : shape.children)
+        for (int i = 0; i < shape.children.size(); i++)
         {
-            collectFigures(stencil, aChild, transform, figures);
+            collectFigures(stencil, shape.children.get(i), transform, part + "." + i, figures);
         }
     }
 
@@ -388,7 +391,8 @@ public final class VisioLibraryImporter
      * Adds the picture of a foreign shape, in the box of the picture within the shape (ImgOffsetX, ImgWidth...), as a PNG of at
      * most {@link #MAX_PICTURE_SIDE} pixels; nothing if it can't be decoded (a JPEG in the browser)
      */
-    private static void addPicture(Shape shape, double width, double height, AffineTransform transform, List<RawFigure> figures)
+    private static void addPicture(Shape shape, double width, double height, AffineTransform transform, String part,
+            List<RawFigure> figures)
     {
         byte[] png = toPng(shape.picture);
         if (png == null)
@@ -404,7 +408,7 @@ public final class VisioLibraryImporter
             return;
         }
         Rectangle2D box = transform.createTransformedShape(new Rectangle2D.Double(x, y, w, h)).getBounds2D();
-        figures.add(new RawFigure(new Path2D.Double(box), null, null, 0, false, null, png));
+        figures.add(new RawFigure(new Path2D.Double(box), null, null, 0, false, null, png, part));
     }
 
     /** Largest side of a picture kept in a library, in pixels: twice the largest shape, for sharp screens */

@@ -1620,6 +1620,139 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
         return aShape == null ? null : aShape.getName();
     }
 
+    // ---------- Split ----------
+
+    /**
+     * @return true if this node is an imported shape made of several shapes (a group in Visio), which {@link #split()} separates
+     */
+    public boolean isSplittable()
+    {
+        ShapeDefinition aShape = getShapeDefinition();
+        return aShape != null && aShape.isVector() && aShape.getVectorDrawing().getParts().size() > 1;
+    }
+
+    /**
+     * Separates an imported shape made of several shapes (a group in Visio) into one node per shape, one level of grouping at a
+     * time (see {@link VectorDrawing#getParts()}): each new node draws its shape exactly where it was drawn, at the same angle,
+     * with the style of this node; the largest one takes its text. Nothing changes in this node nor in the graph.
+     *
+     * @return the new nodes, in drawing order, located on the graph but not added to it; empty if this node can't be split
+     */
+    public List<ShapeNode> split()
+    {
+        List<ShapeNode> parts = new ArrayList<ShapeNode>();
+        if (!isSplittable())
+        {
+            return parts;
+        }
+        ShapeDefinition aShape = getShapeDefinition();
+        List<VectorDrawing.Figure> figures = aShape.getVectorDrawing().getFigures();
+        double w = getUnrotatedWidth();
+        double h = getUnrotatedHeight();
+        AffineTransform toGraph = getToGraph();
+        ShapeNode largest = null;
+        double largestArea = -1;
+        for (List<Integer> aPart : aShape.getVectorDrawing().getParts())
+        {
+            Rectangle2D box = null;
+            for (int index : aPart)
+            {
+                Rectangle2D figureBox = figures.get(index).path().getBounds2D();
+                box = box == null ? figureBox : box.createUnion(figureBox);
+            }
+            // A line alone still gets a little room across it
+            double minWidth = Math.min(1, MIN_PART_SIZE / w);
+            double minHeight = Math.min(1, MIN_PART_SIZE / h);
+            if (box.getWidth() < minWidth)
+            {
+                box = new Rectangle2D.Double(box.getCenterX() - minWidth / 2, box.getY(), minWidth, box.getHeight());
+            }
+            if (box.getHeight() < minHeight)
+            {
+                box = new Rectangle2D.Double(box.getX(), box.getCenterY() - minHeight / 2, box.getWidth(), minHeight);
+            }
+            AffineTransform toPart = new AffineTransform(1 / box.getWidth(), 0, 0, 1 / box.getHeight(),
+                    -box.getX() / box.getWidth(), -box.getY() / box.getHeight());
+            List<String> figureLines = new ArrayList<String>();
+            for (int index : aPart)
+            {
+                VectorDrawing.Figure aFigure = figures.get(index);
+                figureLines.add(VectorDrawing.format(new java.awt.geom.Path2D.Double(aFigure.path(), toPart), aFigure.fill(),
+                        aFigure.line(), aFigure.weight(), aFigure.dashed(), aFigure.gradient(),
+                        aFigure.image() == null ? null : aFigure.image().getPng(), aFigure.part(), PART_DECIMALS));
+            }
+            double partWidth = round(box.getWidth() * w);
+            double partHeight = round(box.getHeight() * h);
+            ShapeNode part = clone();
+            part.definition = replaceFigures(this.definition, figureLines, partWidth, partHeight);
+            part.setPreferredSizeUnturned(new Rectangle2D.Double(0, 0, partWidth, partHeight));
+            part.text = null;
+            part.text2 = null;
+            part.text3 = null;
+            part.text4 = null;
+            part.textOffset = null;
+            part.text2Offset = null;
+            part.text3Offset = null;
+            part.text4Offset = null;
+            part.handles = null;
+            Point2D center = toGraph.transform(new Point2D.Double(box.getCenterX() * w, box.getCenterY() * h), null);
+            Rectangle2D bounds = part.getBounds();
+            part.setLocation(new Point2D.Double(round(center.getX() - bounds.getWidth() / 2),
+                    round(center.getY() - bounds.getHeight() / 2)));
+            parts.add(part);
+            if (partWidth * partHeight > largestArea)
+            {
+                largestArea = partWidth * partHeight;
+                largest = part;
+            }
+        }
+        largest.text = this.text == null ? null : this.text.clone();
+        return parts;
+    }
+
+    /**
+     * @return the value to the thousandth, so that the parts of a shape fall exactly where computing errors would leave them a hair
+     *         away
+     */
+    private static double round(double value)
+    {
+        return Math.round(value * 1000) / 1000.0;
+    }
+
+    /**
+     * @return the shape given as a library of one shape with other figures and size
+     */
+    private static String replaceFigures(String source, List<String> figureLines, double width, double height)
+    {
+        StringBuilder result = new StringBuilder();
+        boolean isInShape = false;
+        boolean isSizeWritten = false;
+        for (String aLine : source.split("\\R", -1))
+        {
+            String trimmed = aLine.trim();
+            if (trimmed.startsWith(VectorDrawing.FIGURE_KEYWORD + " ") || trimmed.equals(VectorDrawing.FIGURE_KEYWORD))
+            {
+                continue;
+            }
+            if (trimmed.startsWith("==="))
+            {
+                isInShape = true;
+            }
+            else if (isInShape && trimmed.toLowerCase(java.util.Locale.ROOT).startsWith("size:"))
+            {
+                aLine = "size: " + VectorDrawing.formatNumber(width) + " x " + VectorDrawing.formatNumber(height);
+                isSizeWritten = true;
+            }
+            result.append(aLine).append('\n');
+        }
+        String text = result.toString().stripTrailing() + "\n";
+        if (!isSizeWritten)
+        {
+            text += "size: " + VectorDrawing.formatNumber(width) + " x " + VectorDrawing.formatNumber(height) + "\n";
+        }
+        return text + String.join("\n", figureLines) + "\n";
+    }
+
     @Override
     public ShapeNode clone()
     {
@@ -1719,6 +1852,12 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     private transient List<MultiLineString> labelTexts;
 
     private static final double DEFAULT_SIZE = 60;
+
+    /** Least width or height of a shape split from a group, in pixels: a line gets a little room across it */
+    private static final double MIN_PART_SIZE = 4;
+
+    /** Decimals of the coordinates of a shape split from its group, which would otherwise lose a little at each split */
+    private static final int PART_DECIMALS = 7;
 
     /** Space between a node and a text it draws outside */
     private static final double OUTSIDE_GAP = 3;

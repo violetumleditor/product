@@ -21,12 +21,17 @@ import javax.swing.undo.CannotRedoException;
 import javax.swing.undo.CannotUndoException;
 
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
+import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
+import com.horstmann.violet.product.diagram.common.ShapeNode;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
 import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
 
 /**
  * The group action of the side bar: groups the selected nodes, or ungroups a selected group, as one undoable edit.
+ * <p>
+ * An imported shape made of several shapes (a group in Visio, see {@link ShapeNode#split()}) selected alone is ungrouped too: it
+ * is replaced by one node per shape, its links going to the shape nearest their end.
  * <p>
  * The nodes of a group (see {@link INode#getGroup()}) are selected together (see the selection handler), hence moved together.
  * A group is flat: grouping nodes of several groups merges them into one. While a group is selected, a dashed violet frame
@@ -74,7 +79,31 @@ public class GroupBehavior extends AbstractEditorPartBehavior
      */
     public boolean canGroupOrUngroup()
     {
-        return isGroupSelected() || BehaviorUtils.getSelectedNodes(this.editorPart).size() >= 2;
+        return isGroupSelected() || getSplittableShape() != null || BehaviorUtils.getSelectedNodes(this.editorPart).size() >= 2;
+    }
+
+    /**
+     * @return true if the action would ungroup: a group, or an imported shape made of several shapes, is selected
+     */
+    public boolean isUngrouping()
+    {
+        return isGroupSelected() || getSplittableShape() != null;
+    }
+
+    /**
+     * @return the imported shape made of several shapes selected alone, which the action would split; null if none
+     */
+    private ShapeNode getSplittableShape()
+    {
+        List<INode> nodes = BehaviorUtils.getSelectedNodes(this.editorPart);
+        if (nodes.size() != 1 || !(nodes.get(0) instanceof ShapeNode))
+        {
+            return null;
+        }
+        ShapeNode shape = (ShapeNode) nodes.get(0);
+        return shape.getParent() == null && this.editorPart.getGraph().getAllNodes().contains(shape) && shape.isSplittable()
+                ? shape
+                : null;
     }
 
     /**
@@ -84,6 +113,11 @@ public class GroupBehavior extends AbstractEditorPartBehavior
     {
         if (!canGroupOrUngroup())
         {
+            return;
+        }
+        if (!isGroupSelected() && getSplittableShape() != null)
+        {
+            split(getSplittableShape());
             return;
         }
         // Null to ungroup
@@ -117,6 +151,188 @@ public class GroupBehavior extends AbstractEditorPartBehavior
     }
 
     /**
+     * Replaces an imported shape made of several shapes by one node per shape, as one undoable edit; they are selected
+     */
+    private void split(final ShapeNode shape)
+    {
+        final IGraph graph = this.editorPart.getGraph();
+        final List<ShapeNode> parts = shape.split();
+        if (parts.isEmpty())
+        {
+            return;
+        }
+        final int rank = graph.getRank(shape);
+        final Point2D location = shape.getLocation();
+        final List<EdgeEnds> links = new ArrayList<EdgeEnds>();
+        for (IEdge anEdge : graph.getAllEdges())
+        {
+            if (anEdge.getStartNode() == shape || anEdge.getEndNode() == shape)
+            {
+                links.add(new EdgeEnds(anEdge, shape, parts));
+            }
+        }
+        final Runnable apply = () -> {
+            graph.removeNode(shape);
+            for (int i = 0; i < parts.size(); i++)
+            {
+                ShapeNode aPart = parts.get(i);
+                Point2D partLocation = aPart.getLocation();
+                graph.addNode(aPart, partLocation);
+                aPart.setLocation(partLocation);
+                graph.changeParent(aPart, null, rank + i);
+            }
+            for (EdgeEnds aLink : links)
+            {
+                aLink.connect(graph, false);
+            }
+            select(parts);
+        };
+        apply.run();
+        BehaviorUtils.recordUndoableEdit(this.editorPart, new AbstractUndoableEdit()
+        {
+            @Override
+            public void undo() throws CannotUndoException
+            {
+                super.undo();
+                graph.removeNode(parts.toArray(new INode[0]));
+                graph.addNode(shape, location);
+                shape.setLocation(location);
+                graph.changeParent(shape, null, rank);
+                for (EdgeEnds aLink : links)
+                {
+                    aLink.connect(graph, true);
+                }
+                select(List.of(shape));
+            }
+
+            @Override
+            public void redo() throws CannotRedoException
+            {
+                super.redo();
+                apply.run();
+            }
+        });
+    }
+
+    private void select(List<? extends INode> nodes)
+    {
+        this.editorPart.getSelectionHandler().clearSelection();
+        for (INode aNode : nodes)
+        {
+            this.editorPart.getSelectionHandler().addSelectedElement(aNode);
+        }
+        this.editorPart.getSwingComponent().invalidate();
+        this.editorPart.getSwingComponent().repaint();
+    }
+
+    /**
+     * The ends of a link of a split shape, before and after: each end on the shape goes to the part nearest it
+     */
+    private static final class EdgeEnds
+    {
+        EdgeEnds(IEdge edge, ShapeNode shape, List<ShapeNode> parts)
+        {
+            this.edge = edge;
+            this.formerStart = edge.getStartNode();
+            this.formerEnd = edge.getEndNode();
+            this.formerStartLocation = copy(edge.getStartLocation());
+            this.formerEndLocation = copy(edge.getEndLocation());
+            this.newStart = this.formerStart;
+            this.newEnd = this.formerEnd;
+            this.newStartLocation = this.formerStartLocation;
+            this.newEndLocation = this.formerEndLocation;
+            Point2D startOnGraph = edge.getStartLocationOnGraph();
+            Point2D endOnGraph = edge.getEndLocationOnGraph();
+            // Where the link is drawn touching the shape: it goes to the part it touches
+            java.awt.geom.Line2D drawn = edge.getConnectionPoints();
+            if (this.formerStart == shape)
+            {
+                ShapeNode part = nearest(parts, drawn == null ? startOnGraph : drawn.getP1(), this.formerEnd);
+                this.newStart = part;
+                this.newStartLocation = relative(startOnGraph, part);
+            }
+            if (this.formerEnd == shape)
+            {
+                ShapeNode part = nearest(parts, drawn == null ? endOnGraph : drawn.getP2(), this.formerStart);
+                this.newEnd = part;
+                this.newEndLocation = relative(endOnGraph, part);
+            }
+        }
+
+        void connect(IGraph graph, boolean isFormer)
+        {
+            graph.removeEdge(this.edge);
+            if (isFormer)
+            {
+                graph.connect(this.edge, this.formerStart, copy(this.formerStartLocation), this.formerEnd,
+                        copy(this.formerEndLocation));
+            }
+            else
+            {
+                graph.connect(this.edge, this.newStart, copy(this.newStartLocation), this.newEnd, copy(this.newEndLocation));
+            }
+        }
+
+        /**
+         * @param point where the link ended on the shape, on the graph, or null
+         * @param other the node at the other end of the link
+         * @return the part nearest the point (the smallest of those it lies on), else the one nearest the other node
+         */
+        private static ShapeNode nearest(List<ShapeNode> parts, Point2D point, INode other)
+        {
+            Point2D target = point;
+            if (target == null)
+            {
+                Point2D otherLocation = other.getLocationOnGraph();
+                Rectangle2D otherBounds = other.getBounds();
+                target = new Point2D.Double(otherLocation.getX() + otherBounds.getWidth() / 2,
+                        otherLocation.getY() + otherBounds.getHeight() / 2);
+            }
+            ShapeNode best = null;
+            double bestDistance = Double.MAX_VALUE;
+            for (ShapeNode aPart : parts)
+            {
+                Rectangle2D bounds = aPart.getBounds();
+                double dx = Math.max(0, Math.max(bounds.getMinX() - target.getX(), target.getX() - bounds.getMaxX()));
+                double dy = Math.max(0, Math.max(bounds.getMinY() - target.getY(), target.getY() - bounds.getMaxY()));
+                // Within a pixel: the smallest part wins
+                double distance = Math.max(1, dx * dx + dy * dy) + bounds.getWidth() * bounds.getHeight() * 1e-9;
+                if (distance < bestDistance)
+                {
+                    best = aPart;
+                    bestDistance = distance;
+                }
+            }
+            return best;
+        }
+
+        private static Point2D relative(Point2D onGraph, ShapeNode part)
+        {
+            if (onGraph == null)
+            {
+                return null;
+            }
+            Point2D location = part.getLocation();
+            return new Point2D.Double(onGraph.getX() - location.getX(), onGraph.getY() - location.getY());
+        }
+
+        private static Point2D copy(Point2D point)
+        {
+            return point == null ? null : new Point2D.Double(point.getX(), point.getY());
+        }
+
+        private final IEdge edge;
+        private final INode formerStart;
+        private final INode formerEnd;
+        private final Point2D formerStartLocation;
+        private final Point2D formerEndLocation;
+        private INode newStart;
+        private INode newEnd;
+        private Point2D newStartLocation;
+        private Point2D newEndLocation;
+    }
+
+    /**
      * @param group the group the nodes join, null for them to leave their groups
      */
     private void setGroup(Collection<INode> nodes, String group)
@@ -139,7 +355,7 @@ public class GroupBehavior extends AbstractEditorPartBehavior
     {
         drawSelectedGroups(g2);
         boolean canGroup = canGroupOrUngroup();
-        boolean isGroupSelected = isGroupSelected();
+        boolean isGroupSelected = isUngrouping();
         List<Boolean> state = List.of(canGroup, isGroupSelected);
         if (state.equals(this.lastState))
         {
