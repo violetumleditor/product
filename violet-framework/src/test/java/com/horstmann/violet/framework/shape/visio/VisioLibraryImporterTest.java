@@ -35,7 +35,7 @@ class VisioLibraryImporterTest
     private static final String R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 
     /**
-     * A stencil of Visio 2013: a box (one shape, text inside), an icon (a group of a filled disc and a white cross, text below,
+     * A stencil of Visio 2013: a box (one shape), an icon (a group of a filled disc and a white cross, text below,
      * line color from a style sheet), a master of text only, a hidden master
      */
     static byte[] createStencil() throws IOException
@@ -139,10 +139,10 @@ class VisioLibraryImporterTest
     }
 
     @Test
-    void shouldPutTheTextInsideABoxAndBelowAnIcon() throws IOException
+    void shouldPutTheTextBelowABoxAsBelowAnIcon() throws IOException
     {
         ShapeLibrary library = new ShapeLibrary(VisioLibraryImporter.convert(createStencil(), "network.vssx").text(), "");
-        assertFalse(library.getShape("Process box").getZones().get(0).isOutside());
+        assertEquals(ShapeDefinition.BELOW, library.getShape("Process box").getZones().get(0).side());
         assertEquals(ShapeDefinition.BELOW, library.getShape("Router icon").getZones().get(0).side());
     }
 

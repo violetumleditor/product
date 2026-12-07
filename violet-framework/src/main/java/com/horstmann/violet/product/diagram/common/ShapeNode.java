@@ -452,18 +452,20 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     private TextPlacement getUnmovedTextPlacement(int index, ShapeGeometry aGeometry, AffineTransform toGraph)
     {
         ShapeDefinition aShape = aGeometry.getShape();
-        ShapeDefinition.Zone zone = aShape.getZones().get(index);
         MultiLineString text = getZoneText(index);
-        if (zone.isOutside() && aShape.isUprightText())
+        boolean outside = isZoneOutside(aShape, index);
+        if (outside && aShape.isUprightText())
         {
             return new TextPlacement(getUprightOutsideArea(text, aGeometry, index, toGraph), new AffineTransform());
         }
-        Rectangle2D area = zone.isOutside() ? getOutsideArea(text, aGeometry, index) : aGeometry.getZones().get(index);
-        if (!zone.isOutside() && aShape.isVector() && isContaining())
+        Rectangle2D area = outside ? getOutsideArea(text, aGeometry, index) : aGeometry.getZones().get(index);
+        if (!outside && aShape.isVector() && isContaining())
         {
-            // A container keeps its middle for what it carries: its title at the top, as a grouping area's
+            // A container keeps its middle for what it carries: its title at the top, as a grouping area's, 6 px off its sides
             double textHeight = Math.max(text.getBounds().getHeight(), 1);
-            area = new Rectangle2D.Double(area.getX(), Math.min(4, area.getHeight()), area.getWidth(),
+            double width = getUnrotatedWidth();
+            double margin = Math.min(6, width / 4);
+            area = new Rectangle2D.Double(margin, Math.min(4, area.getHeight()), Math.max(4, width - 2 * margin),
                     Math.min(textHeight, area.getHeight()));
         }
         if (aShape.isUprightText())
@@ -477,6 +479,15 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
             transform.rotate(Math.PI, area.getCenterX(), area.getCenterY());
         }
         return new TextPlacement(area, transform);
+    }
+
+    /**
+     * @return true if the text of a zone lies outside the drawing (a name below an icon); an imported shape made a container
+     *         keeps its text inside, as a title at the top
+     */
+    private boolean isZoneOutside(ShapeDefinition aShape, int index)
+    {
+        return aShape.getZones().get(index).isOutside() && !(aShape.isVector() && isContaining());
     }
 
     /**
@@ -582,7 +593,7 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
             {
                 continue;
             }
-            if (!zones.get(i).isOutside() && getZoneOffset(i) == null)
+            if (!isZoneOutside(aGeometry.getShape(), i) && getZoneOffset(i) == null)
             {
                 // A text inside the shape counts only where it overflows it: a long name in a small symbol of an imported
                 // library (user's report: it left trails while dragged, as it lay beyond what the node tells it draws)
@@ -706,7 +717,7 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
         ShapeGeometry aGeometry = getGeometry();
         AffineTransform toGraph = getToGraph();
         if (index >= 0 && aGeometry != null && index < aGeometry.getZones().size()
-                && !aGeometry.getShape().getZones().get(index).isOutside())
+                && !isZoneOutside(aGeometry.getShape(), index))
         {
             Rectangle2D zone = aGeometry.getZones().get(index);
             return toGraph.transform(new Point2D.Double(zone.getCenterX(), zone.getCenterY()), null);

@@ -272,7 +272,8 @@ public final class VisioLibraryImporter
         StringBuilder block = new StringBuilder();
         block.append("size: ").append(VectorDrawingFormat.number(nodeWidth)).append(" x ")
                 .append(VectorDrawingFormat.number(nodeHeight)).append('\n');
-        block.append("text: ").append(isTextInside(master) ? "inside" : "below").append('\n');
+        // The text goes below the shape, as on its tile in the side bar (user's choice), boxes of a flowchart included
+        block.append("text: below\n");
         for (RawFigure aFigure : figures)
         {
             Path2D path = new Path2D.Double(aFigure.path(), toFractions);
@@ -282,26 +283,6 @@ public final class VisioLibraryImporter
                     .append('\n');
         }
         return block.toString();
-    }
-
-    /**
-     * @return true if the text of the master goes inside it: a single shape (a box of a flowchart) whose text isn't placed
-     *         below it, rather than an icon made of several parts named below
-     */
-    private static boolean isTextInside(Master master)
-    {
-        if (master.shapes.size() != 1)
-        {
-            return false;
-        }
-        Shape shape = master.shapes.get(0);
-        if (shape.isGroup() || !shape.children.isEmpty())
-        {
-            return false;
-        }
-        double textY = number(shape.cells.get("TxtPinY"), Double.NaN);
-        double height = number(shape.cells.get("Height"), Double.NaN);
-        return Double.isNaN(textY) || Double.isNaN(height) || (textY >= 0 && textY <= height);
     }
 
     /**
