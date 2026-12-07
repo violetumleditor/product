@@ -66,9 +66,9 @@ public class PreferencesConstant
     public static final PreferencesConstant SHOW_GETTING_STARTED = new PreferencesConstant("show_getting_started");
 
     /**
-     * Key to store whether the side bars show the imported libraries ("false" once the user hid them)
+     * Key to store whether the side bars show the custom libraries ("false" once the user hid them)
      */
-    public static final PreferencesConstant SHOW_IMPORTED_LIBRARIES = new PreferencesConstant("show_imported_libraries");
+    public static final PreferencesConstant SHOW_CUSTOM_LIBRARIES = new PreferencesConstant("show_custom_libraries");
 
     /**
      * Key to store recently opened files

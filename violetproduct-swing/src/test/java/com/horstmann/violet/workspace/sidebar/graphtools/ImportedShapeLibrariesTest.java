@@ -3,7 +3,9 @@ package com.horstmann.violet.workspace.sidebar.graphtools;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
@@ -129,6 +131,28 @@ class ImportedShapeLibrariesTest
         ImportedShapeLibraries.getInstance().remove(ImportedShapeLibraries.getInstance().findLibrary("Network"));
         assertFalse(file.exists());
         assertFalse(ImportedShapeLibraries.getInstance().hasLibraries());
+    }
+
+    @Test
+    void shouldRenameALibraryInItsFileAndKeepItsShapesUsedLast() throws IOException
+    {
+        ImportedLibrary library = ImportedShapeLibraries.getInstance().add("Network", createLibrary("Network"));
+        library.markUsed(library.getShapes().get(SHAPE_COUNT - 1));
+        ImportedShapeLibraries.getInstance().add("Office", createLibrary("Office"));
+
+        ImportedLibrary renamed = ImportedShapeLibraries.getInstance().rename(library, "Routers & switches");
+
+        assertEquals("Routers & switches", renamed.getName());
+        assertEquals(library.getFileName(), renamed.getFileName());
+        assertEquals("Switch", renamed.getRecentShapes().get(0).getName());
+        assertEquals(SHAPE_COUNT, renamed.getShapes().size());
+        // Another name taken is refused
+        assertThrows(IllegalArgumentException.class, () -> ImportedShapeLibraries.getInstance().rename(renamed, "Office"));
+        // Read again from the folder, as at the next start
+        ImportedShapeLibraries.getInstance().setStorageDirectory(this.directory);
+        assertNotNull(ImportedShapeLibraries.getInstance().findLibrary("Routers & switches"));
+        assertNull(ImportedShapeLibraries.getInstance().findLibrary("Network"));
+        assertEquals(2, ImportedShapeLibraries.getInstance().getLibraries().size());
     }
 
     @Test

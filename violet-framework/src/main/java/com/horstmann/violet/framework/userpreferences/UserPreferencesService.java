@@ -253,19 +253,19 @@ public class UserPreferencesService
     }
 
     /**
-     * @return true if the side bars show the imported libraries (yes until the user unchecks Library &gt; Show in tools)
+     * @return true if the side bars show the custom libraries (yes until the user unchecks Library &gt; Show in tools)
      */
-    public boolean isImportedLibrariesShownInTools()
+    public boolean isCustomLibrariesShownInTools()
     {
-        return !"false".equals(this.dao.get(PreferencesConstant.SHOW_IMPORTED_LIBRARIES, "true"));
+        return !"false".equals(this.dao.get(PreferencesConstant.SHOW_CUSTOM_LIBRARIES, "true"));
     }
 
     /**
-     * @param isShown false once the user hid the imported libraries in the side bars
+     * @param isShown false once the user hid the custom libraries in the side bars
      */
-    public void setImportedLibrariesShownInTools(boolean isShown)
+    public void setCustomLibrariesShownInTools(boolean isShown)
     {
-        this.dao.put(PreferencesConstant.SHOW_IMPORTED_LIBRARIES, Boolean.toString(isShown));
+        this.dao.put(PreferencesConstant.SHOW_CUSTOM_LIBRARIES, Boolean.toString(isShown));
     }
 
     /**

@@ -37,10 +37,11 @@ public final class ImportedShapeLibraries
     /** One imported library */
     public static final class ImportedLibrary
     {
-        private ImportedLibrary(String fileName, ShapeLibrary library)
+        private ImportedLibrary(String fileName, String text)
         {
             this.fileName = fileName;
-            this.library = library;
+            this.text = text;
+            this.library = new ShapeLibrary(text, fileName);
             this.prototypes = new ShapeNode[library.getShapes().size()];
         }
 
@@ -112,7 +113,16 @@ public final class ImportedShapeLibraries
             return getName();
         }
 
+        /**
+         * @return the library file
+         */
+        public String getText()
+        {
+            return this.text;
+        }
+
         private final String fileName;
+        private final String text;
         private final ShapeLibrary library;
         private final ShapeNode[] prototypes;
         private final List<ShapeDefinition> recentShapes = new ArrayList<ShapeDefinition>();
@@ -165,7 +175,7 @@ public final class ImportedShapeLibraries
                         {
                             text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
                         }
-                        ImportedLibrary library = new ImportedLibrary(aFile.getName(), new ShapeLibrary(text, aFile.getName()));
+                        ImportedLibrary library = new ImportedLibrary(aFile.getName(), text);
                         if (!library.getShapes().isEmpty())
                         {
                             this.libraries.add(library);
@@ -256,7 +266,7 @@ public final class ImportedShapeLibraries
                     out.write(text.getBytes(StandardCharsets.UTF_8));
                 }
             }
-            library = new ImportedLibrary(fileName, new ShapeLibrary(text, fileName));
+            library = new ImportedLibrary(fileName, text);
             if (former != null)
             {
                 this.libraries.remove(former);
@@ -266,6 +276,100 @@ public final class ImportedShapeLibraries
         }
         fireChange();
         return library;
+    }
+
+    /**
+     * Gives a library another name; its file keeps its own name, the shapes used last are kept
+     *
+     * @param library to rename
+     * @param name its new name, not empty
+     * @return the library renamed (a new object, which replaces the former one)
+     * @throws IllegalArgumentException if the name is empty or another library has it
+     * @throws IOException if its file can't be written
+     */
+    public ImportedLibrary rename(ImportedLibrary library, String name) throws IOException
+    {
+        String newName = name == null ? "" : name.replaceAll("[\r\n]+", " ").trim();
+        if (newName.isEmpty())
+        {
+            throw new IllegalArgumentException("empty name");
+        }
+        ImportedLibrary renamed;
+        synchronized (this)
+        {
+            getLibraries();
+            ImportedLibrary other = findLibrary(newName);
+            if (other != null && other != library)
+            {
+                throw new IllegalArgumentException("name taken: " + newName);
+            }
+            String text = renameInText(library.getText(), newName);
+            if (this.directory != null)
+            {
+                try (OutputStream out = new FileOutputStream(new File(this.directory, library.getFileName())))
+                {
+                    out.write(text.getBytes(StandardCharsets.UTF_8));
+                }
+            }
+            renamed = new ImportedLibrary(library.getFileName(), text);
+            List<ShapeDefinition> recent = new ArrayList<ShapeDefinition>(library.getRecentShapes());
+            for (int i = recent.size() - 1; i >= 0; i--)
+            {
+                for (ShapeDefinition aShape : renamed.getShapes())
+                {
+                    if (aShape.getName().equals(recent.get(i).getName()))
+                    {
+                        renamed.markUsed(aShape);
+                        break;
+                    }
+                }
+            }
+            this.libraries.remove(library);
+            this.libraries.add(renamed);
+            sort();
+        }
+        fireChange();
+        return renamed;
+    }
+
+    /**
+     * @return the text of a library whose names (library, library_en, library_fr...) are replaced by one name, in every language
+     */
+    private String renameInText(String text, String name)
+    {
+        String names = "library: " + name + "\nlibrary_en: " + name + "\n";
+        StringBuilder result = new StringBuilder();
+        boolean isInHead = true;
+        boolean isWritten = false;
+        for (String aLine : text.split("\n", -1))
+        {
+            String trimmed = aLine.trim();
+            if (isInHead && trimmed.startsWith("==="))
+            {
+                isInHead = false;
+                if (!isWritten)
+                {
+                    result.append(names).append('\n');
+                    isWritten = true;
+                }
+            }
+            if (isInHead && trimmed.matches("(?i)library(_[a-z]{2})?\s*:.*"))
+            {
+                if (!isWritten)
+                {
+                    result.append(names);
+                    isWritten = true;
+                }
+                continue;
+            }
+            result.append(aLine).append('\n');
+        }
+        result.setLength(result.length() - 1);
+        if (!isWritten)
+        {
+            result.insert(0, names);
+        }
+        return result.toString();
     }
 
     /**

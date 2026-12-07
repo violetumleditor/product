@@ -17,7 +17,6 @@ import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JMenuItem;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
@@ -197,7 +196,7 @@ public class ImportedShapesPanel extends JPanel
     /**
      * @return the library chosen in the list, or null if there is none
      */
-    ImportedLibrary getChosenLibrary()
+    public ImportedLibrary getChosenLibrary()
     {
         Object item = this.libraryChoice.getSelectedItem();
         return item instanceof LibraryItem ? ((LibraryItem) item).library() : null;
@@ -361,6 +360,26 @@ public class ImportedShapesPanel extends JPanel
         dialog.show(this.dialogFactory);
     }
 
+    /**
+     * Opens the shapes of one library (Library menu), which becomes the library chosen in this section
+     *
+     * @param library the library to show
+     */
+    public void openBrowser(ImportedLibrary library)
+    {
+        ImportedLibrary current = ImportedShapeLibraries.getInstance().findLibrary(library.getName());
+        if (current != null && current != getChosenLibrary())
+        {
+            this.isRefreshing = true;
+            selectLibrary(current);
+            this.isRefreshing = false;
+            refreshTiles();
+        }
+        ImportedShapesDialog dialog = new ImportedShapesDialog(this, "");
+        dialog.showLibrary(current);
+        dialog.show(this.dialogFactory);
+    }
+
     private void showMenu()
     {
         JPopupMenu menu = new JPopupMenu();
@@ -368,40 +387,46 @@ public class ImportedShapesPanel extends JPanel
         JMenuItem browseItem = new JMenuItem(MessageFormat.format(this.browseText, library == null ? 0 : library.getShapes().size()));
         browseItem.addActionListener(e -> openBrowser(""));
         menu.add(browseItem);
+        menu.addSeparator();
+        JMenuItem renameItem = new JMenuItem(this.renameText);
+        renameItem.setEnabled(library != null);
+        renameItem.addActionListener(e -> {
+            ImportedLibrary renamed = getActions().rename(library);
+            if (renamed != null)
+            {
+                selectRenamedLibrary(renamed);
+            }
+        });
+        menu.add(renameItem);
+        JMenuItem exportItem = new JMenuItem(this.exportText);
+        exportItem.setEnabled(library != null);
+        exportItem.addActionListener(e -> getActions().export(library));
+        menu.add(exportItem);
         JMenuItem removeItem = new JMenuItem(this.removeText);
         removeItem.setEnabled(library != null);
-        removeItem.addActionListener(e -> removeChosenLibrary());
+        removeItem.addActionListener(e -> getActions().remove(library));
         menu.add(removeItem);
         menu.show(this.menuButton, 0, this.menuButton.getHeight());
     }
 
     /**
-     * Removes the library chosen, once the user confirmed it
+     * Keeps a renamed library chosen: the list, read again, no longer knows its former name
      */
-    private void removeChosenLibrary()
+    private void selectRenamedLibrary(ImportedLibrary renamed)
     {
-        ImportedLibrary library = getChosenLibrary();
-        if (library == null)
+        this.isRefreshing = true;
+        selectLibrary(renamed);
+        this.isRefreshing = false;
+        refreshTiles();
+    }
+
+    private CustomLibraryActions getActions()
+    {
+        if (this.actions == null)
         {
-            return;
+            this.actions = new CustomLibraryActions();
         }
-        JOptionPane optionPane = new JOptionPane(MessageFormat.format(this.removeConfirmText, library.getName()),
-                JOptionPane.WARNING_MESSAGE, JOptionPane.OK_CANCEL_OPTION);
-        optionPane.setInitialValue(Integer.valueOf(JOptionPane.CANCEL_OPTION));
-        this.dialogFactory.showDialog(optionPane, this.removeText, true);
-        Object value = optionPane.getValue();
-        if (!(value instanceof Integer) || ((Integer) value).intValue() != JOptionPane.OK_OPTION)
-        {
-            return;
-        }
-        try
-        {
-            ImportedShapeLibraries.getInstance().remove(library);
-        }
-        catch (Exception e)
-        {
-            this.dialogFactory.showErrorDialog(e.getMessage());
-        }
+        return this.actions;
     }
 
     /**
@@ -459,6 +484,7 @@ public class ImportedShapesPanel extends JPanel
     private boolean isRefreshing;
     private String libraryToShow;
     private Runnable visibilityListener;
+    private CustomLibraryActions actions;
     /** Kept as long as this panel: the libraries only keep a weak reference to it */
     private final Runnable librariesListener = () -> {
         if (SwingUtilities.isEventDispatchThread())
@@ -486,6 +512,9 @@ public class ImportedShapesPanel extends JPanel
     @ResourceBundleBean(key = "imported.remove")
     private String removeText;
 
-    @ResourceBundleBean(key = "imported.remove.confirm")
-    private String removeConfirmText;
+    @ResourceBundleBean(key = "imported.rename")
+    private String renameText;
+
+    @ResourceBundleBean(key = "imported.export")
+    private String exportText;
 }

@@ -175,6 +175,25 @@ class ImportedShapesDialog
     /**
      * Shows the dialog, until a shape is chosen or the dialog closed
      */
+    /**
+     * Shows only the shapes of a library, chosen in the list of the dialog
+     *
+     * @param library the library to show, null for all of them
+     */
+    void showLibrary(ImportedLibrary library)
+    {
+        for (int i = 0; i < this.libraryChoice.getItemCount(); i++)
+        {
+            Object item = this.libraryChoice.getItemAt(i);
+            if (library == null ? i == 0 : item instanceof ImportedShapesPanel.LibraryItem
+                    && ((ImportedShapesPanel.LibraryItem) item).library() == library)
+            {
+                this.libraryChoice.setSelectedIndex(i);
+                return;
+            }
+        }
+    }
+
     void show(DialogFactory dialogFactory)
     {
         JPanel top = new JPanel(new BorderLayout(8, 0));
