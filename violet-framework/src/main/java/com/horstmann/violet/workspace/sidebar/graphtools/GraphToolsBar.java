@@ -463,7 +463,7 @@ public class GraphToolsBar implements IGraphToolsBar
             {
                 GraphToolsBarActionButton importedButton = new GraphToolsBarActionButton(
                         new ShapeIcon(createLibraryIcon(), 20, ThemeManager.getInstance().getTheme().getToggleButtonSelectedBorderColor()),
-                        () -> this.importedShapesPanel.openBrowser(this.importedShapesPanel.getChosenLibrary(), ""));
+                        () -> this.importedShapesPanel.openBrowser(""));
                 importedButton.setToolTipText(this.importedToolTip);
                 importedButton.setVisible(this.importedShapesPanel.hasLibraries());
                 this.importedRailButton = importedButton;

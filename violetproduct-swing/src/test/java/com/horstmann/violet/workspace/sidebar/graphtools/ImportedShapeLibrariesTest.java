@@ -144,7 +144,7 @@ class ImportedShapeLibrariesTest
         assertEquals("Network", panel.getChosenLibrary().getName());
         assertEquals(12, countTiles(panel.getTilesPanel()));
 
-        ImportedShapesDialog dialog = new ImportedShapesDialog(panel, null, "");
+        ImportedShapesDialog dialog = new ImportedShapesDialog(panel, "");
         assertEquals(SHAPE_COUNT, dialog.getItems().size());
         dialog.getSearchField().setText("swi");
         assertEquals(1, dialog.getItems().size());
@@ -157,6 +157,60 @@ class ImportedShapeLibrariesTest
         assertEquals("Switch", selected.getLabel());
         assertSame(selected, panel.getTool(panel.getChosenLibrary(), panel.getChosenLibrary().getShapes().get(SHAPE_COUNT - 1)));
         assertEquals("Switch", panel.getChosenLibrary().getRecentShapes().get(0).getName());
+    }
+
+    @Test
+    void shouldOpenTheDialogOnAllTheLibrariesAndDragAShapeTowardTheDiagram() throws IOException
+    {
+        Workspace workspace = new Workspace(new GraphFile(ClassDiagramGraph.class));
+        workspace.getEditorPart(); // first: its behaviors then listen to the tool bar of the side bar it creates
+        GraphToolsBar toolsBar = (GraphToolsBar) ((SideBar) workspace.getSideBar()).getGraphToolsBar();
+        ImportedShapesPanel panel = toolsBar.getImportedShapesPanel();
+        ImportedShapeLibraries.getInstance().add("Network", createLibrary("Network"));
+        ImportedShapeLibraries.getInstance().add("Other", createLibrary("Other"));
+        assertTrue(panel.getChosenLibrary() != null);
+
+        // All the libraries, whatever the one the side bar shows
+        ImportedShapesDialog dialog = new ImportedShapesDialog(panel, "");
+        assertEquals(2 * SHAPE_COUNT, dialog.getItems().size());
+
+        javax.swing.JList<ImportedShapesDialog.Item> list = dialog.getList();
+        list.setSize(600, 400);
+        list.doLayout();
+        java.awt.Rectangle cell = list.getCellBounds(0, 0);
+        int x = (int) cell.getCenterX();
+        int y = (int) cell.getCenterY();
+        int nodeCount = workspace.getEditorPart().getGraph().getAllNodes().size();
+        // The list's own UI asks the toolkit for the shortcut key on a press, which a headless one refuses: selected beforehand
+        for (java.awt.event.MouseListener aListener : list.getMouseListeners())
+        {
+            if (aListener.getClass().getName().startsWith("javax.swing.plaf"))
+            {
+                list.removeMouseListener(aListener);
+            }
+        }
+        list.setSelectedIndex(0);
+        list.dispatchEvent(mouse(list, java.awt.event.MouseEvent.MOUSE_PRESSED, x, y));
+        list.dispatchEvent(mouse(list, java.awt.event.MouseEvent.MOUSE_DRAGGED, x + 2, y));
+        assertFalse(dialog.isDraggingShape(), "a press that barely moves is still a click");
+        list.dispatchEvent(mouse(list, java.awt.event.MouseEvent.MOUSE_DRAGGED, x + 40, y + 30));
+
+        // The shape follows the mouse as when dragged from a tile of the side bar: its tool selected, its node on the graph
+        assertTrue(dialog.isDraggingShape());
+        ImportedShapesDialog.Item dragged = dialog.getItems().get(0);
+        assertSame(panel.getTool(dragged.library(), dragged.shape()), toolsBar.getSelectedTool());
+        assertEquals(nodeCount + 1, workspace.getEditorPart().getGraph().getAllNodes().size());
+        assertEquals(0, list.getSelectedIndex(), "the drag doesn't select the cells under the mouse");
+
+        list.dispatchEvent(mouse(list, java.awt.event.MouseEvent.MOUSE_RELEASED, x + 40, y + 30));
+        assertFalse(dialog.isDraggingShape());
+    }
+
+    private static java.awt.event.MouseEvent mouse(Component source, int id, int x, int y)
+    {
+        int modifiers = id == java.awt.event.MouseEvent.MOUSE_RELEASED ? 0 : java.awt.event.InputEvent.BUTTON1_DOWN_MASK;
+        return new java.awt.event.MouseEvent(source, id, System.currentTimeMillis(), modifiers, x, y, 1, false,
+                java.awt.event.MouseEvent.BUTTON1);
     }
 
     @Test

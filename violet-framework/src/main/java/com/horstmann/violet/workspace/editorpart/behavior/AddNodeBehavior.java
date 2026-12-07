@@ -271,6 +271,16 @@ public class AddNodeBehavior extends AbstractEditorPartBehavior implements IGrap
 		if (window == null) {
 			return true;
 		}
+		// Not over the window of the tool when it is another one: the dialog of the imported shapes lies over the diagram
+		Component source = (Component) event.getSource();
+		Component sourceWindow = SwingUtilities.getWindowAncestor(source);
+		if (sourceWindow != null && sourceWindow != window && sourceWindow.isShowing()) {
+			Point screenPoint = new Point(event.getPoint());
+			SwingUtilities.convertPointToScreen(screenPoint, source);
+			if (sourceWindow.getBounds().contains(screenPoint)) {
+				return false;
+			}
+		}
 		Point windowPoint = SwingUtilities.convertPoint((Component) event.getSource(), event.getPoint(), window);
 		Component componentUnderMouse = SwingUtilities.getDeepestComponentAt(window, windowPoint.x, windowPoint.y);
 		return componentUnderMouse != null && SwingUtilities.isDescendingFrom(componentUnderMouse, diagram);

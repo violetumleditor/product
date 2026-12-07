@@ -7,6 +7,7 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
@@ -32,6 +33,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -49,8 +51,9 @@ import com.horstmann.violet.workspace.sidebar.SideBar;
 
 /**
  * All the shapes of the imported libraries, or of one of them, as a grid that only draws what it shows (a stencil may hold
- * hundreds of shapes), with a search by name. The shape chosen (button, double click or Enter) becomes the tool of the side bar:
- * the next click on the diagram places it. A page on a phone, like the other dialogs.
+ * hundreds of shapes), with a search by name. It opens on all the libraries. A shape is dragged from the grid onto the diagram
+ * (the dialog stays open, so several shapes are dropped in a row), or chosen (button, double click or Enter): it then becomes the
+ * tool of the side bar, and the next click on the diagram places it. A page on a phone, like the other dialogs.
  */
 @ResourceBundleBean(resourceReference = SideBar.class)
 class ImportedShapesDialog
@@ -58,6 +61,8 @@ class ImportedShapesDialog
     private static final int CELL_WIDTH = 96;
     private static final int CELL_HEIGHT = 96;
     private static final int PREVIEW_SIZE = 44;
+    /** Distance the mouse must go, in pixels, before a press on a shape becomes a drag toward the diagram */
+    private static final int DRAG_THRESHOLD = 5;
 
     /** A shape of a library */
     record Item(ImportedLibrary library, ShapeDefinition shape)
@@ -66,22 +71,16 @@ class ImportedShapesDialog
 
     /**
      * @param panel the section of the side bar, which selects the shape chosen
-     * @param library shown first, null for all of them
      * @param text searched first
      */
-    ImportedShapesDialog(ImportedShapesPanel panel, ImportedLibrary library, String text)
+    ImportedShapesDialog(ImportedShapesPanel panel, String text)
     {
         ResourceBundleInjector.getInjector().inject(this);
         this.panel = panel;
         this.libraryChoice.addItem(this.allLibrariesText);
         for (ImportedLibrary aLibrary : ImportedShapeLibraries.getInstance().getLibraries())
         {
-            ImportedShapesPanel.LibraryItem item = new ImportedShapesPanel.LibraryItem(aLibrary);
-            this.libraryChoice.addItem(item);
-            if (aLibrary == library)
-            {
-                this.libraryChoice.setSelectedItem(item);
-            }
+            this.libraryChoice.addItem(new ImportedShapesPanel.LibraryItem(aLibrary));
         }
         this.libraryChoice.addActionListener(e -> refresh());
         this.searchField.setText(text == null ? "" : text);
@@ -139,6 +138,12 @@ class ImportedShapesDialog
         this.list.addListSelectionListener(e -> this.chooseButton.setEnabled(this.list.getSelectedValue() != null));
         this.list.addMouseListener(new MouseAdapter()
         {
+            @Override
+            public void mousePressed(MouseEvent e)
+            {
+                rememberPressedItem(e);
+            }
+
             @Override
             public void mouseClicked(MouseEvent e)
             {
@@ -241,6 +246,71 @@ class ImportedShapesDialog
         {
             this.optionPane.setValue(this.chooseButton);
         }
+    }
+
+    /**
+     * Remembers the shape under a press, which a drag may then take onto the diagram
+     */
+    private void rememberPressedItem(MouseEvent event)
+    {
+        this.pressedItem = null;
+        this.draggedTool = null;
+        if (!SwingUtilities.isLeftMouseButton(event))
+        {
+            return;
+        }
+        int index = this.list.locationToIndex(event.getPoint());
+        Rectangle cell = index < 0 ? null : this.list.getCellBounds(index, index);
+        if (cell != null && cell.contains(event.getPoint()))
+        {
+            this.pressedItem = this.model.get(index);
+            this.pressPoint = event.getPoint();
+        }
+    }
+
+    /**
+     * Takes the drags of the list: past a few pixels from a press on a shape, the shape is dragged toward the diagram as from a
+     * tile of the side bar (its node follows the mouse there, dropped on release). The list never gets them: it would select the
+     * cells under the mouse and scroll.
+     */
+    private void dragPressedItem(MouseEvent event)
+    {
+        if (this.pressedItem == null)
+        {
+            return;
+        }
+        if (this.draggedTool == null)
+        {
+            if (this.pressPoint.distance(event.getPoint()) < DRAG_THRESHOLD)
+            {
+                return;
+            }
+            MouseEvent press = new MouseEvent(this.list, MouseEvent.MOUSE_PRESSED, event.getWhen(), event.getModifiersEx(),
+                    this.pressPoint.x, this.pressPoint.y, 1, false, MouseEvent.BUTTON1);
+            this.draggedTool = this.panel.startDraggingShape(this.pressedItem.library(), this.pressedItem.shape(), press);
+        }
+        this.panel.notifyDragEvent(this.draggedTool, event);
+    }
+
+    /**
+     * Ends a drag toward the diagram: the shape is dropped there if released over the diagram, outside this dialog
+     */
+    private void releasePressedItem(MouseEvent event)
+    {
+        if (this.draggedTool != null)
+        {
+            this.panel.notifyDragEvent(this.draggedTool, event);
+        }
+        this.pressedItem = null;
+        this.draggedTool = null;
+    }
+
+    /**
+     * @return true while a shape of the list is dragged toward the diagram (tests)
+     */
+    boolean isDraggingShape()
+    {
+        return this.draggedTool != null;
     }
 
     /**
@@ -389,7 +459,34 @@ class ImportedShapesDialog
     private final JTextField searchField = new JTextField(16);
     private final JComboBox<Object> libraryChoice = new JComboBox<Object>();
     private final DefaultListModel<Item> model = new DefaultListModel<Item>();
-    private final JList<Item> list = new JList<Item>(this.model);
+    private final JList<Item> list = new JList<Item>(this.model)
+    {
+        @Override
+        protected void processMouseMotionEvent(MouseEvent e)
+        {
+            if (e.getID() == MouseEvent.MOUSE_DRAGGED)
+            {
+                dragPressedItem(e);
+                return; // single selection: the list has nothing to do with a drag
+            }
+            super.processMouseMotionEvent(e);
+        }
+
+        @Override
+        protected void processMouseEvent(MouseEvent e)
+        {
+            super.processMouseEvent(e);
+            if (e.getID() == MouseEvent.MOUSE_RELEASED)
+            {
+                releasePressedItem(e);
+            }
+        }
+    };
+    /** Shape under the last press of the list, null if none */
+    private Item pressedItem;
+    private java.awt.Point pressPoint;
+    /** Tool of the shape dragged toward the diagram, null while no shape is dragged */
+    private GraphTool draggedTool;
     private final JLabel countLabel = new JLabel();
     private final JButton chooseButton = new JButton();
     private final JButton closeButton = new JButton();

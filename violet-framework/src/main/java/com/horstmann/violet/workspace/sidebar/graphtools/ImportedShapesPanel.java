@@ -84,7 +84,7 @@ public class ImportedShapesPanel extends JPanel
         this.browseButton.setFocusable(false);
         this.browseButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         this.browseButton.setFont(this.browseButton.getFont().deriveFont(Font.BOLD));
-        this.browseButton.addActionListener(e -> openBrowser(this.searchText.isEmpty() ? getChosenLibrary() : null, this.searchText));
+        this.browseButton.addActionListener(e -> openBrowser(this.searchText));
         add(alignLeft(header));
         add(alignLeft(this.tilesHolder));
         add(alignLeft(this.browseButton));
@@ -320,14 +320,35 @@ public class ImportedShapesPanel extends JPanel
     }
 
     /**
-     * Opens all the imported shapes
+     * Starts dragging a shape of the dialog toward the diagram, as a tile of the side bar would: its tool is selected and told the
+     * press, then the drags and the release go through {@link GraphToolsBar#notifyMouseEvent(GraphTool, java.awt.event.MouseEvent)}
      *
-     * @param library shown first, null for all of them
+     * @return the tool of the shape, to which the next events of the gesture go
+     */
+    GraphTool startDraggingShape(ImportedLibrary library, ShapeDefinition shape, java.awt.event.MouseEvent press)
+    {
+        chooseShape(library, shape);
+        GraphTool tool = getTool(library, shape);
+        this.graphToolsBar.notifyMouseEvent(tool, press);
+        return tool;
+    }
+
+    /**
+     * Tells the tool bar an event of a gesture started by {@link #startDraggingShape}
+     */
+    void notifyDragEvent(GraphTool tool, java.awt.event.MouseEvent event)
+    {
+        this.graphToolsBar.notifyMouseEvent(tool, event);
+    }
+
+    /**
+     * Opens all the imported shapes, of every library (user's choice: whatever library the section shows)
+     *
      * @param text searched first, empty for none
      */
-    public void openBrowser(ImportedLibrary library, String text)
+    public void openBrowser(String text)
     {
-        ImportedShapesDialog dialog = new ImportedShapesDialog(this, library, text);
+        ImportedShapesDialog dialog = new ImportedShapesDialog(this, text);
         dialog.show(this.dialogFactory);
     }
 
@@ -336,7 +357,7 @@ public class ImportedShapesPanel extends JPanel
         JPopupMenu menu = new JPopupMenu();
         ImportedLibrary library = getChosenLibrary();
         JMenuItem browseItem = new JMenuItem(MessageFormat.format(this.browseText, library == null ? 0 : library.getShapes().size()));
-        browseItem.addActionListener(e -> openBrowser(getChosenLibrary(), ""));
+        browseItem.addActionListener(e -> openBrowser(""));
         menu.add(browseItem);
         JMenuItem removeItem = new JMenuItem(this.removeText);
         removeItem.setEnabled(library != null);
