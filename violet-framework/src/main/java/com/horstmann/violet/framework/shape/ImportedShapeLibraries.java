@@ -191,6 +191,28 @@ public final class ImportedShapeLibraries
     }
 
     /**
+     * @return true if the side bars show the imported libraries (Library &gt; Show in tools), true by default
+     */
+    public boolean isShownInTools()
+    {
+        return this.shownInTools;
+    }
+
+    /**
+     * @param isShown false to hide the section of the imported libraries in every side bar (and its button in the rail); the
+     *            listeners are told
+     */
+    public void setShownInTools(boolean isShown)
+    {
+        if (this.shownInTools == isShown)
+        {
+            return;
+        }
+        this.shownInTools = isShown;
+        fireChange();
+    }
+
+    /**
      * @param name of the library
      * @return the library of this name, or null
      */
@@ -382,5 +404,6 @@ public final class ImportedShapeLibraries
 
     private File directory;
     private List<ImportedLibrary> libraries;
+    private volatile boolean shownInTools = true;
     private final List<WeakReference<Runnable>> listeners = new ArrayList<WeakReference<Runnable>>();
 }

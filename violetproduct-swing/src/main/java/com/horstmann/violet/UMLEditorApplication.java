@@ -104,6 +104,8 @@ public class UMLEditorApplication
             this.userPreferencesService.reset();
             System.out.println("User preferences reset done.");
         }
+        // Before the first side bar: whether it shows the imported libraries (Library > Show in tools)
+        ImportedShapeLibraries.getInstance().setShownInTools(this.userPreferencesService.isImportedLibrariesShownInTools());
         if (this.launchingPreferences.isEnglishLanguageForced())
         {
             Locale.setDefault(Locale.ENGLISH);

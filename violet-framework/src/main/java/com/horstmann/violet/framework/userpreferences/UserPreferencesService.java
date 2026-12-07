@@ -253,6 +253,22 @@ public class UserPreferencesService
     }
 
     /**
+     * @return true if the side bars show the imported libraries (yes until the user unchecks Library &gt; Show in tools)
+     */
+    public boolean isImportedLibrariesShownInTools()
+    {
+        return !"false".equals(this.dao.get(PreferencesConstant.SHOW_IMPORTED_LIBRARIES, "true"));
+    }
+
+    /**
+     * @param isShown false once the user hid the imported libraries in the side bars
+     */
+    public void setImportedLibrariesShownInTools(boolean isShown)
+    {
+        this.dao.put(PreferencesConstant.SHOW_IMPORTED_LIBRARIES, Boolean.toString(isShown));
+    }
+
+    /**
      * Clear user preferences
      */
     public void reset()

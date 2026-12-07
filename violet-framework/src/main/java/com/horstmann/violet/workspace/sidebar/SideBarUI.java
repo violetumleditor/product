@@ -109,7 +109,8 @@ public class SideBarUI extends PanelUI
     }
 
     /**
-     * Shows the section of the imported libraries while there is one, and while searching only if it found shapes
+     * Shows the section of the imported libraries while there is one and the user didn't hide it (Library &gt; Show in tools),
+     * and while searching only if it found shapes
      */
     private void refreshImportedSection()
     {
@@ -118,7 +119,8 @@ public class SideBarUI extends PanelUI
             return;
         }
         String searchText = this.sideBar.getSearchText();
-        boolean isVisible = searchText.isEmpty() ? this.importedPanel.hasLibraries() : this.importedPanel.getFoundCount() > 0;
+        boolean isVisible = this.importedPanel.isShownInTools()
+                && (searchText.isEmpty() || this.importedPanel.getFoundCount() > 0);
         if (this.importedSection.isVisible() != isVisible)
         {
             this.importedSection.setVisible(isVisible);

@@ -129,11 +129,20 @@ public class ImportedShapesPanel extends JPanel
     }
 
     /**
-     * @return true if at least one library was imported: the section of this panel is shown only then
+     * @return true if at least one library was imported
      */
     public boolean hasLibraries()
     {
         return ImportedShapeLibraries.getInstance().hasLibraries();
+    }
+
+    /**
+     * @return true if the section of this panel (and its button in the rail) is shown: a library was imported and the user
+     *         didn't hide them (Library &gt; Show in tools)
+     */
+    public boolean isShownInTools()
+    {
+        return ImportedShapeLibraries.getInstance().isShownInTools() && hasLibraries();
     }
 
     /**

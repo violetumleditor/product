@@ -223,7 +223,7 @@ public class GraphToolsBar implements IGraphToolsBar
     {
         if (this.importedRailButton != null && this.importedShapesPanel != null)
         {
-            this.importedRailButton.setVisible(this.importedShapesPanel.hasLibraries());
+            this.importedRailButton.setVisible(this.importedShapesPanel.isShownInTools());
         }
     }
 
@@ -465,7 +465,7 @@ public class GraphToolsBar implements IGraphToolsBar
                         new ShapeIcon(createLibraryIcon(), 20, ThemeManager.getInstance().getTheme().getToggleButtonSelectedBorderColor()),
                         () -> this.importedShapesPanel.openBrowser(""));
                 importedButton.setToolTipText(this.importedToolTip);
-                importedButton.setVisible(this.importedShapesPanel.hasLibraries());
+                importedButton.setVisible(this.importedShapesPanel.isShownInTools());
                 this.importedRailButton = importedButton;
                 this.compactPanel.addSeparatorLine();
                 this.compactPanel.addIconActions(List.of(importedButton));

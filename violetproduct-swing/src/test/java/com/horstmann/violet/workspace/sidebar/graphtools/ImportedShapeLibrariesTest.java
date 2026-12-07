@@ -93,6 +93,7 @@ class ImportedShapeLibrariesTest
     void forgetThem()
     {
         ImportedShapeLibraries.getInstance().setStorageDirectory(null);
+        ImportedShapeLibraries.getInstance().setShownInTools(true);
     }
 
     /**
@@ -128,6 +129,24 @@ class ImportedShapeLibrariesTest
         ImportedShapeLibraries.getInstance().remove(ImportedShapeLibraries.getInstance().findLibrary("Network"));
         assertFalse(file.exists());
         assertFalse(ImportedShapeLibraries.getInstance().hasLibraries());
+    }
+
+    @Test
+    void shouldHideTheWholeSectionAndTheRailButtonWhenNotShownInTools() throws IOException
+    {
+        Workspace workspace = new Workspace(new GraphFile(ClassDiagramGraph.class));
+        GraphToolsBar toolsBar = (GraphToolsBar) ((SideBar) workspace.getSideBar()).getGraphToolsBar();
+        ImportedShapesPanel panel = toolsBar.getImportedShapesPanel();
+        ImportedShapeLibraries.getInstance().add("Network", createLibrary("Network"));
+        assertTrue(panel.isShownInTools());
+
+        // Library > Show in tools unchecked: hidden, libraries kept
+        ImportedShapeLibraries.getInstance().setShownInTools(false);
+        assertFalse(panel.isShownInTools());
+        assertTrue(panel.hasLibraries());
+
+        ImportedShapeLibraries.getInstance().setShownInTools(true);
+        assertTrue(panel.isShownInTools());
     }
 
     @Test
