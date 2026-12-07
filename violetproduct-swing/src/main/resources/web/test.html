@@ -483,10 +483,13 @@
       window.cheerpjFileState.fileLoadedPromise = null;
 
       const imageExpected = /\.png\b/i.test(acceptedExtensions || '');
+      // Archives and Visio stencils are binary: staged byte for byte, never read as text
       const archiveExpected = /\.zip\b/i.test(acceptedExtensions || '');
+      const stencilExpected = /\.vssx\b/i.test(acceptedExtensions || '');
       window.cheerpjFileState.imageExpected = imageExpected;
-      window.cheerpjFileState.archiveExpected = archiveExpected;
-      fileInput.accept = imageExpected ? 'image/png,image/jpeg' : (archiveExpected ? '.zip,application/zip' : '.html');
+      window.cheerpjFileState.archiveExpected = archiveExpected || stencilExpected;
+      fileInput.accept = imageExpected ? 'image/png,image/jpeg'
+          : (archiveExpected ? '.zip,application/zip' : (stencilExpected ? acceptedExtensions : '.html'));
 
       // Step 1: wait for user to pick a file (or cancel)
       console.log('[VioletOpen] Opening file picker ...');

@@ -169,6 +169,8 @@ public class FileMenu extends JMenu
         this.add(this.fileRecentMenu);
         this.add(this.fileSaveItem);
         this.add(this.fileSaveAsItem);
+        initFileImportMenu();
+        this.add(this.fileImportMenu);
         this.add(this.fileExportMenu);
         this.add(this.filePrintItem);
         
@@ -176,6 +178,32 @@ public class FileMenu extends JMenu
             initFileExitItem();
             this.add(this.fileExitItem);
         }
+    }
+
+    /**
+     * "Import from" with "Visio library": the shapes of a Visio stencil, offered in the side bar of every diagram. The browser
+     * version moves the item into "Import from > This device", beside the diagram files.
+     */
+    private void initFileImportMenu()
+    {
+        this.fileImportVisioLibraryItem.addActionListener(e -> new ImportShapeLibraryCommand(this.mainFrame).execute());
+        this.fileImportMenu.add(this.fileImportVisioLibraryItem);
+    }
+
+    /**
+     * @return the menu "Import from"
+     */
+    public JMenu getFileImportMenu()
+    {
+        return this.fileImportMenu;
+    }
+
+    /**
+     * @return the item importing a Visio library
+     */
+    public JMenuItem getFileImportVisioLibraryItem()
+    {
+        return this.fileImportVisioLibraryItem;
     }
 
     /**
@@ -888,6 +916,12 @@ public class FileMenu extends JMenu
 
     @ResourceBundleBean(key = "file.export_to_python")
     private JMenuItem fileExportToPythonItem;
+
+    @ResourceBundleBean(key = "file.import")
+    private JMenu fileImportMenu;
+
+    @ResourceBundleBean(key = "file.import_visio_library")
+    private JMenuItem fileImportVisioLibraryItem;
 
     @ResourceBundleBean(key = "file.export")
     private JMenu fileExportMenu;

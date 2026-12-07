@@ -59,7 +59,7 @@ public class GraphToolsBarPanel extends JPanel
         this.graphToolsBar = graphToolsBar;
         setOpaque(true);
         setBackground(ThemeManager.getInstance().getTheme().getSidebarElementBackgroundColor());
-        this.graphToolsBar.addListener(new IGraphToolsBarListener()
+        this.toolListener = new IGraphToolsBarListener()
         {
             @Override
             public void toolSelectionChanged(GraphTool selectedTool)
@@ -70,8 +70,18 @@ public class GraphToolsBarPanel extends JPanel
                 }
                 refreshCategoryButtons();
             }
-        });
+        };
+        this.graphToolsBar.addListener(this.toolListener);
         setUI(new GraphToolsBarPanelUI());
+    }
+
+    /**
+     * Stops following the tool selected, for a panel replaced by another one (the tiles of the imported shapes, rebuilt as the
+     * user browses them)
+     */
+    public void dispose()
+    {
+        this.graphToolsBar.removeListener(this.toolListener);
     }
 
     /**
@@ -732,6 +742,7 @@ public class GraphToolsBarPanel extends JPanel
     private static final int CORNER_MARK_GAP = 3;
 
     private final GraphToolsBar graphToolsBar;
+    private final IGraphToolsBarListener toolListener;
     private final List<GraphToolsBarButton> buttons = new ArrayList<GraphToolsBarButton>();
     private final List<CategoryButton> categoryButtons = new ArrayList<CategoryButton>();
     /** Grid filled by addTiles(), null until its first call */

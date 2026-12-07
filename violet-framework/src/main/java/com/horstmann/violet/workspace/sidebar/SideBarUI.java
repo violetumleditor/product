@@ -23,7 +23,9 @@ import javax.swing.plaf.PanelUI;
 import com.horstmann.violet.framework.injection.resources.ResourceBundleInjector;
 import com.horstmann.violet.framework.injection.resources.annotation.ResourceBundleBean;
 import com.horstmann.violet.framework.theme.ThemeManager;
+import com.horstmann.violet.workspace.sidebar.graphtools.GraphToolsBar;
 import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
+import com.horstmann.violet.workspace.sidebar.graphtools.ImportedShapesPanel;
 
 @ResourceBundleBean(resourceReference=SideBar.class)
 public class SideBarUI extends PanelUI
@@ -50,7 +52,20 @@ public class SideBarUI extends PanelUI
         this.toolSections.add(addSection(graphToolsBar.getAWTComponent(), diagramName != null ? diagramName : diagramToolsTitle,
                 toolsIcon(), 1));
         this.searchSection = addSection(graphToolsBar.getSearchResultsAWTComponent(), "", searchIcon(), 2);
-        int i = 3;
+        this.importedSection = null;
+        this.importedPanel = null;
+        if (graphToolsBar instanceof GraphToolsBar && ((GraphToolsBar) graphToolsBar).getImportedShapesPanel() != null)
+        {
+            // The libraries the user imported, below the tools of the diagram; only while there is one
+            GraphToolsBar concreteBar = (GraphToolsBar) graphToolsBar;
+            this.importedPanel = concreteBar.getImportedShapesPanel();
+            this.importedSection = addSection(this.importedPanel, importedTitle, GraphToolsBar.createLibraryIcon(), 3);
+            this.importedPanel.setVisibilityListener(() -> {
+                concreteBar.refreshImportedLibrariesButton();
+                refreshImportedSection();
+            });
+        }
+        int i = 4;
         for (ISideBarElement anExternalElement : this.sideBar.getExternalContributionElements().keySet()) {
             String externalElementTitle = this.sideBar.getExternalContributionElements().get(anExternalElement);
             this.toolSections.add(addSection(anExternalElement.getAWTComponent(), externalElementTitle, null, i++));
@@ -84,8 +99,32 @@ public class SideBarUI extends PanelUI
         {
             aSection.setVisible(!isSearching);
         }
+        if (this.importedPanel != null)
+        {
+            this.importedPanel.setSearchText(searchText);
+            refreshImportedSection();
+        }
         this.sectionsPanel.revalidate();
         this.sectionsPanel.repaint();
+    }
+
+    /**
+     * Shows the section of the imported libraries while there is one, and while searching only if it found shapes
+     */
+    private void refreshImportedSection()
+    {
+        if (this.importedSection == null)
+        {
+            return;
+        }
+        String searchText = this.sideBar.getSearchText();
+        boolean isVisible = searchText.isEmpty() ? this.importedPanel.hasLibraries() : this.importedPanel.getFoundCount() > 0;
+        if (this.importedSection.isVisible() != isVisible)
+        {
+            this.importedSection.setVisible(isVisible);
+            this.sectionsPanel.revalidate();
+            this.sectionsPanel.repaint();
+        }
     }
 
     private SideBarSection addSection(final Component c, String title, Shape icon, int order)
@@ -161,6 +200,12 @@ public class SideBarUI extends PanelUI
     private List<SideBarSection> toolSections = new ArrayList<SideBarSection>();
     /** Section of the tools found by the search, shown only while tools are searched */
     private SideBarSection searchSection;
+    /** Section of the libraries the user imported, null if the tools bar has none */
+    private SideBarSection importedSection;
+    private ImportedShapesPanel importedPanel;
+
+    @ResourceBundleBean(key = "title.imported.text")
+    private String importedTitle;
 
     @ResourceBundleBean(key = "search.results.text")
     private String searchResultsTitle;

@@ -1,0 +1,448 @@
+package com.horstmann.violet.workspace.sidebar.graphtools;
+
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.geom.Path2D;
+import java.text.MessageFormat;
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+
+import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
+import javax.swing.DefaultListCellRenderer;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JList;
+import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.SwingUtilities;
+import javax.swing.border.EmptyBorder;
+
+import com.horstmann.violet.framework.dialog.DialogFactory;
+import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjector;
+import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
+import com.horstmann.violet.framework.injection.resources.ResourceBundleInjector;
+import com.horstmann.violet.framework.injection.resources.annotation.ResourceBundleBean;
+import com.horstmann.violet.framework.shape.ImportedShapeLibraries;
+import com.horstmann.violet.framework.shape.ImportedShapeLibraries.ImportedLibrary;
+import com.horstmann.violet.framework.shape.ShapeDefinition;
+import com.horstmann.violet.framework.swingextension.ShapeIcon;
+import com.horstmann.violet.framework.theme.ITheme;
+import com.horstmann.violet.framework.theme.ThemeManager;
+import com.horstmann.violet.framework.theme.laf.VioletStyle;
+import com.horstmann.violet.product.diagram.common.ShapeNode;
+import com.horstmann.violet.workspace.sidebar.SideBar;
+
+/**
+ * The shapes of the libraries the user imported (File &gt; Import from &gt; Visio library), in a section of the side bar of every
+ * diagram. A library may hold hundreds of shapes, so the section shows only a few of them: the library chosen in a list, its
+ * shapes used last then its first ones as tiles like the other tools (dragged onto the diagram, or chosen then placed by a click),
+ * and a button opening all of them in {@link ImportedShapesDialog}, searchable. While the side bar searches, the section shows the
+ * imported shapes found instead. Built by the {@link GraphToolsBar} of a diagram, it follows the libraries added or removed.
+ */
+@ResourceBundleBean(resourceReference = SideBar.class)
+public class ImportedShapesPanel extends JPanel
+{
+    /** Tiles shown at most, as many as four rows of the side bar */
+    private static final int MAX_TILES = 12;
+
+    ImportedShapesPanel(GraphToolsBar graphToolsBar)
+    {
+        ResourceBundleInjector.getInjector().inject(this);
+        BeanInjector.getInjector().inject(this);
+        this.graphToolsBar = graphToolsBar;
+        setLayout(new BoxLayout(this, BoxLayout.PAGE_AXIS));
+        setOpaque(true);
+        setBackground(ThemeManager.getInstance().getTheme().getSidebarElementBackgroundColor());
+        this.libraryChoice.setRenderer(new DefaultListCellRenderer()
+        {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected,
+                    boolean cellHasFocus)
+            {
+                String text = value instanceof ImportedLibrary
+                        ? ((ImportedLibrary) value).getName() + "  (" + ((ImportedLibrary) value).getShapes().size() + ")" : "";
+                return super.getListCellRendererComponent(list, text, index, isSelected, cellHasFocus);
+            }
+        });
+        this.libraryChoice.setFocusable(false);
+        this.libraryChoice.addActionListener(e -> {
+            if (!this.isRefreshing)
+            {
+                refreshTiles();
+            }
+        });
+        this.menuButton.setIcon(new ShapeIcon(createDotsIcon(), 18));
+        this.menuButton.putClientProperty(VioletStyle.BUTTON_TYPE, VioletStyle.BUTTON_TYPE_TOOLBAR_BUTTON);
+        this.menuButton.setFocusable(false);
+        this.menuButton.setToolTipText(this.moreToolTip);
+        this.menuButton.addActionListener(e -> showMenu());
+        JPanel header = new JPanel(new BorderLayout(4, 0));
+        header.setOpaque(false);
+        header.setBorder(new EmptyBorder(0, 2, 6, 0));
+        header.add(this.libraryChoice, BorderLayout.CENTER);
+        header.add(this.menuButton, BorderLayout.EAST);
+        this.header = header;
+        this.tilesHolder.setOpaque(false);
+        this.browseButton.putClientProperty(VioletStyle.BUTTON_TYPE, VioletStyle.BUTTON_TYPE_TOOLBAR_BUTTON);
+        this.browseButton.setFocusable(false);
+        this.browseButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        this.browseButton.setFont(this.browseButton.getFont().deriveFont(Font.BOLD));
+        this.browseButton.addActionListener(e -> openBrowser(this.searchText.isEmpty() ? getChosenLibrary() : null, this.searchText));
+        add(alignLeft(header));
+        add(alignLeft(this.tilesHolder));
+        add(alignLeft(this.browseButton));
+        ImportedShapeLibraries.getInstance().addChangeListener(this.librariesListener);
+        refresh();
+    }
+
+    private static <T extends javax.swing.JComponent> T alignLeft(T component)
+    {
+        component.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return component;
+    }
+
+    /**
+     * Shows the imported shapes whose name contains a text instead of those of the library chosen
+     *
+     * @param text searched by the side bar, empty to show the library chosen again
+     * @return the number of shapes found, or of shapes of all the libraries when nothing is searched
+     */
+    public int setSearchText(String text)
+    {
+        this.searchText = text == null ? "" : text.trim();
+        refreshTiles();
+        if (this.searchText.isEmpty())
+        {
+            int count = 0;
+            for (ImportedLibrary aLibrary : ImportedShapeLibraries.getInstance().getLibraries())
+            {
+                count += aLibrary.getShapes().size();
+            }
+            return count;
+        }
+        return this.foundCount;
+    }
+
+    /**
+     * @return the number of imported shapes found by the text searched last
+     */
+    public int getFoundCount()
+    {
+        return this.searchText.isEmpty() ? 0 : this.foundCount;
+    }
+
+    /**
+     * @return true if at least one library was imported: the section of this panel is shown only then
+     */
+    public boolean hasLibraries()
+    {
+        return ImportedShapeLibraries.getInstance().hasLibraries();
+    }
+
+    /**
+     * @param listener told when the libraries change, so that the side bar shows or hides the section of this panel
+     */
+    public void setVisibilityListener(Runnable listener)
+    {
+        this.visibilityListener = listener;
+    }
+
+    /**
+     * Reads the libraries again: list of libraries, then tiles
+     */
+    private void refresh()
+    {
+        List<ImportedLibrary> libraries = ImportedShapeLibraries.getInstance().getLibraries();
+        ImportedLibrary chosen = getChosenLibrary();
+        this.isRefreshing = true;
+        try
+        {
+            this.libraryChoice.removeAllItems();
+            for (ImportedLibrary aLibrary : libraries)
+            {
+                this.libraryChoice.addItem(aLibrary);
+            }
+            ImportedLibrary toChoose = chosen == null ? null : ImportedShapeLibraries.getInstance().findLibrary(chosen.getName());
+            if (this.libraryToShow != null)
+            {
+                toChoose = ImportedShapeLibraries.getInstance().findLibrary(this.libraryToShow);
+                this.libraryToShow = null;
+            }
+            if (toChoose != null)
+            {
+                this.libraryChoice.setSelectedItem(toChoose);
+            }
+        }
+        finally
+        {
+            this.isRefreshing = false;
+        }
+        refreshTiles();
+    }
+
+    /**
+     * @param name of a library to choose once it is read, the one just imported
+     */
+    public void showLibraryOnNextRefresh(String name)
+    {
+        this.libraryToShow = name;
+    }
+
+    /**
+     * @return the library chosen in the list, or null if there is none
+     */
+    ImportedLibrary getChosenLibrary()
+    {
+        Object item = this.libraryChoice.getSelectedItem();
+        return item instanceof ImportedLibrary ? (ImportedLibrary) item : null;
+    }
+
+    /**
+     * Shows as tiles the shapes found by the search, else the shapes used last then the first ones of the library chosen
+     */
+    private void refreshTiles()
+    {
+        List<GraphTool> tools = new ArrayList<GraphTool>();
+        int total;
+        boolean isSearching = !this.searchText.isEmpty();
+        if (isSearching)
+        {
+            total = 0;
+            for (Map.Entry<ImportedLibrary, List<ShapeDefinition>> anEntry : ImportedShapeLibraries.getInstance()
+                    .search(this.searchText).entrySet())
+            {
+                for (ShapeDefinition aShape : anEntry.getValue())
+                {
+                    if (tools.size() < MAX_TILES)
+                    {
+                        tools.add(getTool(anEntry.getKey(), aShape));
+                    }
+                    total++;
+                }
+            }
+            this.foundCount = total;
+        }
+        else
+        {
+            ImportedLibrary library = getChosenLibrary();
+            total = library == null ? 0 : library.getShapes().size();
+            if (library != null)
+            {
+                List<ShapeDefinition> shown = new ArrayList<ShapeDefinition>(library.getRecentShapes());
+                for (ShapeDefinition aShape : library.getShapes())
+                {
+                    if (shown.size() >= MAX_TILES)
+                    {
+                        break;
+                    }
+                    if (!shown.contains(aShape))
+                    {
+                        shown.add(aShape);
+                    }
+                }
+                for (ShapeDefinition aShape : shown.subList(0, Math.min(MAX_TILES, shown.size())))
+                {
+                    tools.add(getTool(library, aShape));
+                }
+            }
+        }
+        if (this.tilesPanel != null)
+        {
+            this.tilesPanel.dispose();
+            this.tilesHolder.remove(this.tilesPanel);
+        }
+        this.tilesPanel = new GraphToolsBarPanel(this.graphToolsBar);
+        this.tilesPanel.setOpaque(false);
+        this.tilesPanel.addTiles(tools);
+        this.tilesHolder.add(this.tilesPanel, BorderLayout.CENTER);
+        this.header.setVisible(!isSearching && this.libraryChoice.getItemCount() > 0);
+        this.browseButton.setVisible(total > tools.size() || (isSearching && total > 0));
+        this.browseButton.setText(MessageFormat.format(isSearching ? this.resultsText : this.browseText, total));
+        revalidate();
+        repaint();
+        if (this.visibilityListener != null)
+        {
+            this.visibilityListener.run();
+        }
+    }
+
+    /**
+     * @return the tool of a shape, the same each time, so that it shows as selected wherever it appears
+     */
+    GraphTool getTool(ImportedLibrary library, ShapeDefinition shape)
+    {
+        ShapeNode prototype = library.getPrototype(shape);
+        GraphTool tool = this.tools.get(prototype);
+        if (tool == null)
+        {
+            tool = new GraphTool(prototype, shape.getLocalizedName());
+            this.tools.put(prototype, tool);
+        }
+        return tool;
+    }
+
+    /**
+     * Selects the tool of a shape chosen in the dialog: the next click on the diagram places it
+     */
+    void chooseShape(ImportedLibrary library, ShapeDefinition shape)
+    {
+        GraphTool tool = getTool(library, shape);
+        library.markUsed(shape);
+        if (this.searchText.isEmpty() && library != getChosenLibrary())
+        {
+            this.isRefreshing = true;
+            this.libraryChoice.setSelectedItem(library);
+            this.isRefreshing = false;
+        }
+        refreshTiles();
+        this.graphToolsBar.setSelectedTool(tool);
+    }
+
+    /**
+     * Opens all the imported shapes
+     *
+     * @param library shown first, null for all of them
+     * @param text searched first, empty for none
+     */
+    public void openBrowser(ImportedLibrary library, String text)
+    {
+        ImportedShapesDialog dialog = new ImportedShapesDialog(this, library, text);
+        dialog.show(this.dialogFactory);
+    }
+
+    private void showMenu()
+    {
+        JPopupMenu menu = new JPopupMenu();
+        ImportedLibrary library = getChosenLibrary();
+        JMenuItem browseItem = new JMenuItem(MessageFormat.format(this.browseText, library == null ? 0 : library.getShapes().size()));
+        browseItem.addActionListener(e -> openBrowser(getChosenLibrary(), ""));
+        menu.add(browseItem);
+        JMenuItem removeItem = new JMenuItem(this.removeText);
+        removeItem.setEnabled(library != null);
+        removeItem.addActionListener(e -> removeChosenLibrary());
+        menu.add(removeItem);
+        menu.show(this.menuButton, 0, this.menuButton.getHeight());
+    }
+
+    /**
+     * Removes the library chosen, once the user confirmed it
+     */
+    private void removeChosenLibrary()
+    {
+        ImportedLibrary library = getChosenLibrary();
+        if (library == null)
+        {
+            return;
+        }
+        JOptionPane optionPane = new JOptionPane(MessageFormat.format(this.removeConfirmText, library.getName()),
+                JOptionPane.WARNING_MESSAGE, JOptionPane.OK_CANCEL_OPTION);
+        optionPane.setInitialValue(Integer.valueOf(JOptionPane.CANCEL_OPTION));
+        this.dialogFactory.showDialog(optionPane, this.removeText, true);
+        Object value = optionPane.getValue();
+        if (!(value instanceof Integer) || ((Integer) value).intValue() != JOptionPane.OK_OPTION)
+        {
+            return;
+        }
+        try
+        {
+            ImportedShapeLibraries.getInstance().remove(library);
+        }
+        catch (Exception e)
+        {
+            this.dialogFactory.showErrorDialog(e.getMessage());
+        }
+    }
+
+    /**
+     * @return three dots in a row, for the button of the menu
+     */
+    private static Path2D createDotsIcon()
+    {
+        Path2D path = new Path2D.Double();
+        for (double x : new double[] { 6, 12, 18 })
+        {
+            path.append(new java.awt.geom.Ellipse2D.Double(x - 1.6, 10.4, 3.2, 3.2), false);
+        }
+        return path;
+    }
+
+    @Override
+    public Dimension getMaximumSize()
+    {
+        return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+    }
+
+    @Override
+    public void updateUI()
+    {
+        super.updateUI();
+        ITheme theme = ThemeManager.getInstance() == null ? null : ThemeManager.getInstance().getTheme();
+        if (theme != null)
+        {
+            setBackground(theme.getSidebarElementBackgroundColor());
+        }
+        if (this.browseButton != null)
+        {
+            SwingUtilities.updateComponentTreeUI(this.browseButton);
+        }
+    }
+
+    /**
+     * @return the panel of the tiles shown now (tests)
+     */
+    GraphToolsBarPanel getTilesPanel()
+    {
+        return this.tilesPanel;
+    }
+
+    private final GraphToolsBar graphToolsBar;
+    private final JComboBox<ImportedLibrary> libraryChoice = new JComboBox<ImportedLibrary>();
+    private final JButton menuButton = new JButton();
+    private final JPanel header;
+    private final JPanel tilesHolder = new JPanel(new BorderLayout());
+    private final JButton browseButton = new JButton();
+    private GraphToolsBarPanel tilesPanel;
+    private final Map<ShapeNode, GraphTool> tools = new IdentityHashMap<ShapeNode, GraphTool>();
+    private String searchText = "";
+    private int foundCount;
+    private boolean isRefreshing;
+    private String libraryToShow;
+    private Runnable visibilityListener;
+    /** Kept as long as this panel: the libraries only keep a weak reference to it */
+    private final Runnable librariesListener = () -> {
+        if (SwingUtilities.isEventDispatchThread())
+        {
+            refresh();
+        }
+        else
+        {
+            SwingUtilities.invokeLater(this::refresh);
+        }
+    };
+
+    @InjectedBean
+    private DialogFactory dialogFactory;
+
+    @ResourceBundleBean(key = "imported.browse")
+    private String browseText;
+
+    @ResourceBundleBean(key = "imported.results")
+    private String resultsText;
+
+    @ResourceBundleBean(key = "imported.more")
+    private String moreToolTip;
+
+    @ResourceBundleBean(key = "imported.remove")
+    private String removeText;
+
+    @ResourceBundleBean(key = "imported.remove.confirm")
+    private String removeConfirmText;
+}

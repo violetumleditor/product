@@ -60,6 +60,35 @@ public class ShapeGeometry
     public ShapeGeometry(ShapeDefinition shape, double width, double height, Map<Character, Double> handleValues)
     {
         this.shape = shape;
+        if (shape.isVector())
+        {
+            // No contour: links stop on what is drawn, the node's frame catches the mouse
+            this.outline = new Path2D.Double();
+            this.inner = new Path2D.Double();
+            AffineTransform toSize = AffineTransform.getScaleInstance(width, height);
+            for (VectorDrawing.Figure aFigure : shape.getVectorDrawing().getFigures())
+            {
+                Path2D placed = new Path2D.Double(aFigure.path(), toSize);
+                placed.setWindingRule(Path2D.WIND_EVEN_ODD);
+                this.vectorFigures.add(placed);
+                if (aFigure.line() != null)
+                {
+                    this.inner.append(placed, false);
+                }
+                if (aFigure.fill() != null || aFigure.image() != null)
+                {
+                    this.fills.add(new Area(aFigure.image() != null ? placed.getBounds2D() : placed));
+                    this.fillKinds.add(FillKind.LIGHT);
+                }
+            }
+            for (Zone z : shape.getZones())
+            {
+                // Inside: the whole node, 6 px off its left and right sides, as every text in an element
+                this.zones.add(z.isOutside() ? new Rectangle2D.Double(0, 0, width, height)
+                        : new Rectangle2D.Double(Math.min(6, width / 4), 0, Math.max(4, width - 2 * Math.min(6, width / 4)), height));
+            }
+            return;
+        }
         if (shape.isPoint())
         {
             double r = Math.min(width, height) / 2;
@@ -586,6 +615,15 @@ public class ShapeGeometry
     }
 
     /**
+     * @return the paths of the figures of a vector shape at the size of the node, in the order of
+     *         {@link VectorDrawing#getFigures()}; empty for a shape drawn in ASCII
+     */
+    public List<Path2D> getVectorFigures()
+    {
+        return this.vectorFigures;
+    }
+
+    /**
      * @return the inner lines (compartments, folds...)
      */
     public Path2D getInnerLines()
@@ -668,6 +706,7 @@ public class ShapeGeometry
     private final List<Rectangle2D> labels = new ArrayList<Rectangle2D>();
     private final List<PlacedPin> pins = new ArrayList<PlacedPin>();
     private final List<Point2D> handles = new ArrayList<Point2D>();
+    private final List<Path2D> vectorFigures = new ArrayList<Path2D>();
     private Area drawnArea;
     private Path2D drawnOutline;
     private Path2D drawnHull;

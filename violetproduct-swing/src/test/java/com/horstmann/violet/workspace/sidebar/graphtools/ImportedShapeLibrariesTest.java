@@ -1,0 +1,252 @@
+package com.horstmann.violet.workspace.sidebar.graphtools;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Graphics2D;
+import java.awt.geom.Point2D;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.List;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+
+import com.horstmann.violet.application.OnEventDispatchThread;
+import com.horstmann.violet.framework.file.GraphFile;
+import com.horstmann.violet.framework.file.chooser.IFileChooserService;
+import com.horstmann.violet.framework.file.chooser.JFileChooserService;
+import com.horstmann.violet.framework.file.persistence.IFilePersistenceService;
+import com.horstmann.violet.framework.file.persistence.XHTMLPersistenceService;
+import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanFactory;
+import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjector;
+import com.horstmann.violet.framework.shape.ImportedShapeLibraries;
+import com.horstmann.violet.framework.shape.ImportedShapeLibraries.ImportedLibrary;
+import com.horstmann.violet.framework.shape.ShapeDefinition;
+import com.horstmann.violet.framework.theme.FlatLightTheme;
+import com.horstmann.violet.framework.theme.ITheme;
+import com.horstmann.violet.framework.theme.ThemeManager;
+import com.horstmann.violet.framework.userpreferences.DefaultUserPreferencesDao;
+import com.horstmann.violet.framework.userpreferences.IUserPreferencesDao;
+import com.horstmann.violet.product.diagram.abstracts.IGraph;
+import com.horstmann.violet.product.diagram.abstracts.node.INode;
+import com.horstmann.violet.product.diagram.classes.ClassDiagramGraph;
+import com.horstmann.violet.product.diagram.common.ShapeNode;
+import com.horstmann.violet.workspace.Workspace;
+import com.horstmann.violet.workspace.sidebar.SideBar;
+import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
+
+/**
+ * The libraries imported by the user: kept in their folder, offered in a section of the side bar of every diagram (a few
+ * tiles, the whole library in a dialog, the search of the side bar), their shapes drawn in their own colors or in the colors
+ * chosen, and kept by the diagram that uses them
+ */
+@ExtendWith(OnEventDispatchThread.class)
+class ImportedShapeLibrariesTest
+{
+    private static final int SHAPE_COUNT = 15;
+
+    private File directory;
+
+    @BeforeAll
+    static void registerBeans()
+    {
+        final ITheme theme = new FlatLightTheme();
+        new ThemeManager()
+        {
+            @Override
+            public ITheme getTheme()
+            {
+                return theme;
+            }
+        };
+        if (BeanFactory.getFactory().contains(IFileChooserService.class))
+        {
+            return;
+        }
+        BeanFactory.getFactory().register(IUserPreferencesDao.class, new DefaultUserPreferencesDao());
+        BeanFactory.getFactory().register(IFileChooserService.class, new JFileChooserService());
+        BeanFactory.getFactory().register(IFilePersistenceService.class, new XHTMLPersistenceService());
+    }
+
+    @BeforeEach
+    void useAFolderOfTheirOwn() throws IOException
+    {
+        this.directory = Files.createTempDirectory("violet-libraries").toFile();
+        ImportedShapeLibraries.getInstance().setStorageDirectory(this.directory);
+    }
+
+    @AfterEach
+    void forgetThem()
+    {
+        ImportedShapeLibraries.getInstance().setStorageDirectory(null);
+    }
+
+    /**
+     * @return a library of shapes like the importer writes: blue squares (dark lines) named Router 1, Router 2..., then Switch
+     */
+    static String createLibrary(String name)
+    {
+        StringBuilder text = new StringBuilder("library: " + name + "\nlibrary_en: " + name + "\nvector: yes\n");
+        for (int i = 1; i <= SHAPE_COUNT; i++)
+        {
+            text.append("\n=== ").append(i < SHAPE_COUNT ? "Router " + i : "Switch").append(" ===\n");
+            text.append("size: 60 x 60\ntext: below\n");
+            text.append("figure fill=#3366cc line=#102040 weight=1 dash=no : M 0 0 L 1 0 L 1 1 L 0 1 Z\n");
+        }
+        return text.toString();
+    }
+
+    @Test
+    void shouldKeepTheLibrariesInTheirFolder() throws IOException
+    {
+        ImportedLibrary library = ImportedShapeLibraries.getInstance().add("Network", createLibrary("Network"));
+        File file = new File(this.directory, library.getFileName());
+        assertTrue(file.isFile());
+        // Read again from the folder, as at the next start
+        ImportedShapeLibraries.getInstance().setStorageDirectory(this.directory);
+        List<ImportedLibrary> libraries = ImportedShapeLibraries.getInstance().getLibraries();
+        assertEquals(1, libraries.size());
+        assertEquals("Network", libraries.get(0).getName());
+        assertEquals(SHAPE_COUNT, libraries.get(0).getShapes().size());
+        // Imported again: replaced, not doubled
+        ImportedShapeLibraries.getInstance().add("Network", createLibrary("Network"));
+        assertEquals(1, ImportedShapeLibraries.getInstance().getLibraries().size());
+        ImportedShapeLibraries.getInstance().remove(ImportedShapeLibraries.getInstance().findLibrary("Network"));
+        assertFalse(file.exists());
+        assertFalse(ImportedShapeLibraries.getInstance().hasLibraries());
+    }
+
+    @Test
+    void shouldOfferAFewTilesAndTheWholeLibraryInTheDialog() throws IOException
+    {
+        Workspace workspace = new Workspace(new GraphFile(ClassDiagramGraph.class));
+        GraphToolsBar toolsBar = (GraphToolsBar) ((SideBar) workspace.getSideBar()).getGraphToolsBar();
+        ImportedShapesPanel panel = toolsBar.getImportedShapesPanel();
+        assertFalse(panel.hasLibraries());
+
+        ImportedShapeLibraries.getInstance().add("Network", createLibrary("Network"));
+
+        assertTrue(panel.hasLibraries());
+        assertEquals("Network", panel.getChosenLibrary().getName());
+        assertEquals(12, countTiles(panel.getTilesPanel()));
+
+        ImportedShapesDialog dialog = new ImportedShapesDialog(panel, null, "");
+        assertEquals(SHAPE_COUNT, dialog.getItems().size());
+        dialog.getSearchField().setText("swi");
+        assertEquals(1, dialog.getItems().size());
+        dialog.getList().setSelectedIndex(0);
+        dialog.chooseSelected();
+
+        // The tool of the shape chosen is selected, its tile shown first
+        GraphTool selected = toolsBar.getSelectedTool();
+        assertTrue(selected.getNodeOrEdge() instanceof ShapeNode);
+        assertEquals("Switch", selected.getLabel());
+        assertSame(selected, panel.getTool(panel.getChosenLibrary(), panel.getChosenLibrary().getShapes().get(SHAPE_COUNT - 1)));
+        assertEquals("Switch", panel.getChosenLibrary().getRecentShapes().get(0).getName());
+    }
+
+    @Test
+    void shouldFindTheImportedShapesWithTheSearchOfTheSideBar() throws IOException
+    {
+        Workspace workspace = new Workspace(new GraphFile(ClassDiagramGraph.class));
+        ImportedShapesPanel panel = ((GraphToolsBar) ((SideBar) workspace.getSideBar()).getGraphToolsBar()).getImportedShapesPanel();
+        ImportedShapeLibraries.getInstance().add("Network", createLibrary("Network"));
+
+        assertEquals(SHAPE_COUNT - 1, panel.setSearchText("router"));
+        assertEquals(12, countTiles(panel.getTilesPanel()));
+        assertEquals(1, panel.setSearchText("SWITCH"));
+        assertEquals(0, panel.setSearchText("firewall"));
+        assertEquals(0, panel.getFoundCount());
+        panel.setSearchText("");
+        assertEquals(12, countTiles(panel.getTilesPanel()));
+    }
+
+    @Test
+    void shouldDrawTheShapesInTheirOwnColorsUntilAColorIsChosen() throws IOException
+    {
+        ImportedLibrary library = ImportedShapeLibraries.getInstance().add("Network", createLibrary("Network"));
+        ShapeNode node = (ShapeNode) library.getPrototype(library.getShapes().get(0)).clone();
+        assertEquals(new Color(0x3366cc), centerColor(node));
+
+        ColorChoice red = ColorChoice.PALETTE.stream().filter(aChoice -> !aChoice.equals(ColorChoice.DEFAULT)).findFirst().get();
+        node.setBackgroundColor(red.getBackgroundColor());
+        node.setBorderColor(red.getBorderColor());
+        node.setTextColor(red.getBorderColor());
+        Color tinted = centerColor(node);
+        assertFalse(tinted.equals(new Color(0x3366cc)));
+        // Between the background and the border chosen, after the lightness of the original fill
+        assertTrue(tinted.getRed() <= Math.max(red.getBackgroundColor().getRed(), red.getBorderColor().getRed()));
+    }
+
+    @Test
+    void shouldKeepTheShapeInTheDiagramWithoutItsLibrary() throws IOException
+    {
+        ImportedLibrary library = ImportedShapeLibraries.getInstance().add("Network", createLibrary("Network"));
+        IGraph graph = new ClassDiagramGraph();
+        ShapeNode node = (ShapeNode) library.getPrototype(library.getShapes().get(2)).clone();
+        assertTrue(graph.addNode(node, new Point2D.Double(100, 100)));
+        XHTMLPersistenceService persistence = new XHTMLPersistenceService();
+        BeanInjector.getInjector().inject(persistence);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        persistence.write(graph, out);
+        ImportedShapeLibraries.getInstance().remove(library);
+
+        IGraph reloaded = persistence.read(new ByteArrayInputStream(out.toByteArray()));
+        ShapeNode reloadedNode = null;
+        for (INode aNode : reloaded.getAllNodes())
+        {
+            if (aNode instanceof ShapeNode)
+            {
+                reloadedNode = (ShapeNode) aNode;
+            }
+        }
+        assertNotNull(reloadedNode);
+        ShapeDefinition shape = reloadedNode.getShapeDefinition();
+        assertTrue(shape.isVector());
+        assertEquals("Router 3", shape.getName());
+        assertEquals(new Color(0x3366cc), centerColor(reloadedNode));
+    }
+
+    private static Color centerColor(ShapeNode node)
+    {
+        BufferedImage image = new BufferedImage(200, 200, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g2 = image.createGraphics();
+        g2.setColor(Color.WHITE);
+        g2.fillRect(0, 0, 200, 200);
+        g2.translate(-node.getLocationOnGraph().getX() + 20, -node.getLocationOnGraph().getY() + 20);
+        node.draw(g2);
+        g2.dispose();
+        return new Color(image.getRGB(50, 50));
+    }
+
+    private static int countTiles(Container container)
+    {
+        int count = 0;
+        for (Component aChild : container.getComponents())
+        {
+            if (aChild instanceof GraphToolsBarButton && aChild.isVisible())
+            {
+                count++;
+            }
+            else if (aChild instanceof Container)
+            {
+                count += countTiles((Container) aChild);
+            }
+        }
+        return count;
+    }
+}

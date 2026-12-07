@@ -31,6 +31,7 @@ import javax.swing.JFrame;
 
 import com.horstmann.violet.application.cheerpj.CheerpJFileChooserService;
 import com.horstmann.violet.application.cheerpj.CheerpJInterfaceService;
+import com.horstmann.violet.framework.shape.ImportedShapeLibraries;
 import com.horstmann.violet.application.gui.MainFrame;
 import com.horstmann.violet.application.help.GettingStartedDialog;
 import com.horstmann.violet.application.gui.SplashScreen;
@@ -88,6 +89,10 @@ public class UMLEditorApplication
                 ? new CheerpJFileChooserService()
                 : new JFileChooserService());
         BeanFactory.getFactory().register(CheerpJInterfaceService.class, new CheerpJInterfaceService());
+        // The libraries imported by the user (File > Import from > Visio library): in the browser storage, beside the diagrams
+        // (which only list their own files), else in a folder of the user
+        ImportedShapeLibraries.getInstance().setStorageDirectory(isCheerpjMode ? new File("/files")
+                : new File(new File(System.getProperty("user.home"), ".violet"), "libraries"));
         // Before the main frame is injected: its menus (File > New) and side bars list the plugins
         BeanFactory.getFactory().getBean(PluginLoader.class).installPlugins();
         // The look and feel first: it decides whether it draws the title bars of the windows created after it

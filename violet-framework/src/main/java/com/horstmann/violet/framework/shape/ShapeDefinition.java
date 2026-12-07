@@ -182,7 +182,7 @@ public class ShapeDefinition
                 continue;
             }
             Matcher m = PROPERTY.matcher(line);
-            if (!m.matches())
+            if (!m.matches() || line.trim().startsWith(VectorDrawing.FIGURE_KEYWORD + " "))
             {
                 break;
             }
@@ -194,7 +194,43 @@ public class ShapeDefinition
         {
             art.remove(art.size() - 1);
         }
+        if (isYes("vector"))
+        {
+            parseVectorDrawing(art);
+            return;
+        }
         parseDrawing(art);
+    }
+
+    /**
+     * Reads a drawing of vector paths ("vector: yes", see {@link VectorDrawing}): its only text zone is below the shape, inside
+     * it with "text: inside", none with "text: none"
+     */
+    private void parseVectorDrawing(List<String> art)
+    {
+        this.vector = VectorDrawing.parse(art, this.errors);
+        String text = normalizeKey(this.properties.getOrDefault("text", "below"));
+        if (!text.startsWith("none"))
+        {
+            this.zones.add(new Zone("text", CENTER, 0, 0, 0, 0, text.startsWith("inside") ? INSIDE : BELOW));
+        }
+        readSize();
+    }
+
+    /**
+     * @return true for a shape drawn by vector paths ("vector: yes") instead of an ASCII drawing
+     */
+    public boolean isVector()
+    {
+        return this.vector != null;
+    }
+
+    /**
+     * @return the vector paths of the shape, null for a shape drawn in ASCII
+     */
+    public VectorDrawing getVectorDrawing()
+    {
+        return this.vector;
     }
 
     /**
@@ -1345,6 +1381,10 @@ public class ShapeDefinition
      */
     public boolean isValid()
     {
+        if (this.vector != null)
+        {
+            return !this.vector.getFigures().isEmpty();
+        }
         return this.point || !this.contour.isEmpty() || !this.innerLines.isEmpty();
     }
 
@@ -1551,6 +1591,8 @@ public class ShapeDefinition
 
     private final String name;
     private final String source;
+    /** The vector paths of a shape not drawn in ASCII ("vector: yes"), else null */
+    private VectorDrawing vector;
     private final Map<String, String> properties = new HashMap<String, String>();
     private final List<String> rows = new ArrayList<String>();
     private String columnRuler = "";

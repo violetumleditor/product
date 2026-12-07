@@ -13,7 +13,7 @@ import org.junit.jupiter.api.extension.ReflectiveInvocationContext;
  * Runs the tests of a class, and what prepares them, on the event dispatch thread, like the application. An editor part measures
  * its graph there once resized, at the same time as a test that would run on another thread.
  */
-class OnEventDispatchThread implements InvocationInterceptor
+public class OnEventDispatchThread implements InvocationInterceptor
 {
     @Override
     public void interceptBeforeEachMethod(Invocation<Void> invocation, ReflectiveInvocationContext<Method> invocationContext,

@@ -47,9 +47,6 @@ public class CheerpJFileMenuCustomizerCommand {
 
     private FileMenu fileMenu;
 
-    @ResourceBundleBean(key = "file.import")
-    private JMenu fileImportMenu;
-
     @ResourceBundleBean(key = "file.import_from_device")
     private JMenu fileImportFromDeviceMenu;
 
@@ -117,11 +114,14 @@ public class CheerpJFileMenuCustomizerCommand {
         // Hide the "Exit" menu item
         this.fileMenu.getFileExitItem().setVisible(false);
 
-        // "Import from > This device > Diagram file"
+        // "Import from > This device > Diagram file / Visio library": the menu of the desktop, its items moved under "This device"
         this.fileImportFromDeviceMenu.add(this.fileImportFromDiagramItem);
         this.fileImportFromDiagramItem.addActionListener(e -> runImportFromLocalDrive());
-        this.fileImportMenu.add(this.fileImportFromDeviceMenu);
-        this.fileMenu.add(this.fileImportMenu, 1);
+        this.fileImportFromDeviceMenu.add(this.fileMenu.getFileImportVisioLibraryItem());
+        JMenu importMenu = this.fileMenu.getFileImportMenu();
+        importMenu.removeAll();
+        importMenu.add(this.fileImportFromDeviceMenu);
+        this.fileMenu.add(importMenu, 1);
 
         // "Manage files", right after "Recent files": lists the diagrams of the browser storage to delete them, or to export
         // or import them as an archive

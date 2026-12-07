@@ -47,7 +47,7 @@ public class CheerpJFileChooserService implements IFileChooserService {
     @Override
     public IFileReader chooseAndGetFileReader(ExtensionFilter... extensions) throws IOException {
         String acceptedExtensions = buildAcceptedExtensions(extensions);
-        boolean stagedOnly = isSelectionOf(".png", extensions) || isSelectionOf(".zip", extensions);
+        boolean stagedOnly = isSelectionOf(".png", extensions) || isSelectionOf(".zip", extensions) || isVisioSelection(extensions);
         boolean fileSelected = CheerpJInterfaceService.showOpenDialog(acceptedExtensions);
         if (!fileSelected) {
             if (stagedOnly) {
@@ -165,6 +165,20 @@ public class CheerpJFileChooserService implements IFileChooserService {
 
     @ResourceBundleBean(key = "dialog.import_overwrite.confirm")
     private String overwriteConfirmMessage;
+
+    /**
+     * @return true when a Visio stencil is picked: read once by the caller, never kept in the storage of the diagrams
+     */
+    private boolean isVisioSelection(ExtensionFilter... extensions) {
+        if (extensions != null) {
+            for (ExtensionFilter filter : extensions) {
+                if (filter != null && filter.getExtension() != null && filter.getExtension().toLowerCase().contains(".vssx")) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
 
     private boolean isSelectionOf(String extension, ExtensionFilter... extensions) {
         if (extensions != null) {

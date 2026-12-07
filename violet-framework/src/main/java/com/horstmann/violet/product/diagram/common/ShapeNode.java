@@ -25,6 +25,7 @@ import com.horstmann.violet.framework.propertyeditor.IDynamicPropertyBean;
 import com.horstmann.violet.framework.shape.ShapeDefinition;
 import com.horstmann.violet.framework.shape.ShapeGeometry;
 import com.horstmann.violet.framework.shape.ShapeLibrary;
+import com.horstmann.violet.framework.shape.VectorDrawing;
 import com.horstmann.violet.product.diagram.abstracts.Direction;
 import com.horstmann.violet.product.diagram.abstracts.IMovableLabelElement;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
@@ -228,7 +229,11 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
             g2.setStroke(new BasicStroke(LineThickness.getDrawnWidth(getBorderWidth()), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         }
         Shape outline = toGraph.createTransformedShape(aGeometry.getOutline());
-        if (aShape.isPoint())
+        if (aShape.isVector())
+        {
+            drawVectorFigures(g2, aShape.getVectorDrawing(), aGeometry, toGraph);
+        }
+        else if (aShape.isPoint())
         {
             g2.setColor(getLineColor(aShape));
             g2.fill(outline);
@@ -269,6 +274,111 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
             drawText(g2, labels.get(i), labelAreas.get(i), toGraph, aShape.isUprightText());
         }
         g2.setColor(oldColor);
+    }
+
+    /**
+     * Draws the figures of a vector shape (imported library) in their order: in their own colors while the node keeps the default
+     * colors, else in the colors chosen for the node (lines in the border color, fills as tints of it, darker where the figure was
+     * darker), so that an imported shape follows the style of the diagram like the others
+     */
+    private void drawVectorFigures(Graphics2D g2, VectorDrawing drawing, ShapeGeometry aGeometry, AffineTransform toGraph)
+    {
+        boolean isOwnColors = ColorChoice.DEFAULT.getBorderColor().equals(getBorderColor())
+                && ColorChoice.DEFAULT.getBackgroundColor().equals(getBackgroundColor());
+        Color background = getBackgroundColor();
+        Color line = getBorderColor();
+        Stroke base = g2.getStroke();
+        float baseWidth = base instanceof BasicStroke ? ((BasicStroke) base).getLineWidth() : 1f;
+        List<VectorDrawing.Figure> figures = drawing.getFigures();
+        List<java.awt.geom.Path2D> paths = aGeometry.getVectorFigures();
+        for (int i = 0; i < figures.size() && i < paths.size(); i++)
+        {
+            VectorDrawing.Figure aFigure = figures.get(i);
+            Shape path = toGraph.createTransformedShape(paths.get(i));
+            if (aFigure.image() != null)
+            {
+                drawPicture(g2, aFigure.image().getImage(), paths.get(i).getBounds2D(), toGraph);
+                continue;
+            }
+            if (aFigure.fill() != null)
+            {
+                VectorDrawing.Gradient gradient = aFigure.gradient();
+                if (isOwnColors && gradient != null)
+                {
+                    java.awt.Paint oldPaint = g2.getPaint();
+                    g2.setPaint(createGradientPaint(gradient, paths.get(i), toGraph));
+                    g2.fill(path);
+                    g2.setPaint(oldPaint);
+                }
+                else
+                {
+                    g2.setColor(isOwnColors ? aFigure.fill() : getVectorTint(aFigure.fill(), background, line));
+                    g2.fill(path);
+                }
+            }
+            if (aFigure.line() != null)
+            {
+                g2.setColor(isOwnColors ? aFigure.line() : line);
+                float width = (float) Math.max(0.25, baseWidth * aFigure.weight());
+                g2.setStroke(aFigure.dashed()
+                        ? new BasicStroke(width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10f, new float[] { 3 * width, 2 * width }, 0f)
+                        : new BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g2.draw(path);
+                g2.setStroke(base);
+            }
+        }
+    }
+
+    /**
+     * Draws a picture of a vector shape (imported from a stencil) stretched to its box
+     */
+    private void drawPicture(Graphics2D g2, java.awt.image.BufferedImage image, Rectangle2D box, AffineTransform toGraph)
+    {
+        if (image == null || box.getWidth() <= 0 || box.getHeight() <= 0)
+        {
+            return;
+        }
+        AffineTransform transform = new AffineTransform(toGraph);
+        transform.translate(box.getX(), box.getY());
+        transform.scale(box.getWidth() / image.getWidth(), box.getHeight() / image.getHeight());
+        Object interpolation = g2.getRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION);
+        g2.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g2.drawImage(image, transform, null);
+        if (interpolation != null)
+        {
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, interpolation);
+        }
+    }
+
+    /**
+     * @return the paint of a gradient across a figure: along its angle, from one side of the figure's box to the other
+     */
+    private java.awt.Paint createGradientPaint(VectorDrawing.Gradient gradient, java.awt.geom.Path2D figure, AffineTransform toGraph)
+    {
+        Rectangle2D box = figure.getBounds2D();
+        double dx = Math.cos(gradient.angle());
+        double dy = Math.sin(gradient.angle());
+        double half = (Math.abs(dx) * box.getWidth() + Math.abs(dy) * box.getHeight()) / 2;
+        Point2D start = toGraph.transform(new Point2D.Double(box.getCenterX() - dx * half, box.getCenterY() - dy * half), null);
+        Point2D end = toGraph.transform(new Point2D.Double(box.getCenterX() + dx * half, box.getCenterY() + dy * half), null);
+        if (start.distance(end) < 1e-6)
+        {
+            return gradient.colors().get(0);
+        }
+        return new java.awt.LinearGradientPaint(start, end, gradient.positions(), gradient.colors().toArray(new Color[0]));
+    }
+
+    /**
+     * @return the color a fill of a vector shape takes in the colors chosen for the node: between the background (white figure)
+     *         and the border color (black figure), after its lightness; its transparency kept
+     */
+    private Color getVectorTint(Color original, Color background, Color line)
+    {
+        double lightness = (0.299 * original.getRed() + 0.587 * original.getGreen() + 0.114 * original.getBlue()) / 255;
+        double ratio = 1 - lightness;
+        return new Color((int) Math.round(background.getRed() + (line.getRed() - background.getRed()) * ratio),
+                (int) Math.round(background.getGreen() + (line.getGreen() - background.getGreen()) * ratio),
+                (int) Math.round(background.getBlue() + (line.getBlue() - background.getBlue()) * ratio), original.getAlpha());
     }
 
     /**

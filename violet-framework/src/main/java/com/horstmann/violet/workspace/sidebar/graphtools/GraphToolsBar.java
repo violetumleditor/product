@@ -34,6 +34,8 @@ import com.horstmann.violet.framework.injection.resources.ResourceBundleInjector
 import com.horstmann.violet.framework.injection.resources.annotation.ResourceBundleBean;
 import com.horstmann.violet.framework.plugin.IDiagramPlugin;
 import com.horstmann.violet.framework.plugin.PluginRegistry;
+import com.horstmann.violet.framework.swingextension.ShapeIcon;
+import com.horstmann.violet.framework.theme.ThemeManager;
 import com.horstmann.violet.product.diagram.abstracts.AbstractGraph;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.ToolCategory;
@@ -102,8 +104,17 @@ public class GraphToolsBar implements IGraphToolsBar
         {
             this.searchPanel.addTiles(aCategory.getTools());
         }
+        this.importedShapesPanel = new ImportedShapesPanel(this);
         reset();
         editorPart.getSelectionHandler().setSelectedTool(getSelectedTool());
+    }
+
+    /**
+     * @return the shapes of the libraries the user imported, shown by the side bar in a section of their own
+     */
+    public ImportedShapesPanel getImportedShapesPanel()
+    {
+        return this.importedShapesPanel;
     }
 
     /**
@@ -203,6 +214,35 @@ public class GraphToolsBar implements IGraphToolsBar
                 this.diagramEdgeTools.add(aTool);
             }
         }
+    }
+
+    /**
+     * Shows the button of the imported libraries in the reduced side bar only when there is one
+     */
+    public void refreshImportedLibrariesButton()
+    {
+        if (this.importedRailButton != null && this.importedShapesPanel != null)
+        {
+            this.importedRailButton.setVisible(this.importedShapesPanel.hasLibraries());
+        }
+    }
+
+    /**
+     * @return books on a shelf, the icon of the imported libraries
+     */
+    public static java.awt.geom.Path2D createLibraryIcon()
+    {
+        java.awt.geom.Path2D path = new java.awt.geom.Path2D.Double();
+        path.append(new java.awt.geom.RoundRectangle2D.Double(3.5, 4, 4, 15, 1.5, 1.5), false);
+        path.append(new java.awt.geom.RoundRectangle2D.Double(8.5, 4, 4, 15, 1.5, 1.5), false);
+        path.moveTo(14.2, 5.6);
+        path.lineTo(17.9, 4.6);
+        path.lineTo(21.4, 17.8);
+        path.lineTo(17.7, 18.8);
+        path.closePath();
+        path.moveTo(2, 21);
+        path.lineTo(22, 21);
+        return path;
     }
 
     /**
@@ -418,6 +458,18 @@ public class GraphToolsBar implements IGraphToolsBar
             {
                 this.compactPanel.addCategoryButton(aCategory);
             }
+            // The imported libraries, too many shapes for a popup: all of them in their dialog
+            if (this.importedShapesPanel != null)
+            {
+                GraphToolsBarActionButton importedButton = new GraphToolsBarActionButton(
+                        new ShapeIcon(createLibraryIcon(), 20, ThemeManager.getInstance().getTheme().getToggleButtonSelectedBorderColor()),
+                        () -> this.importedShapesPanel.openBrowser(this.importedShapesPanel.getChosenLibrary(), ""));
+                importedButton.setToolTipText(this.importedToolTip);
+                importedButton.setVisible(this.importedShapesPanel.hasLibraries());
+                this.importedRailButton = importedButton;
+                this.compactPanel.addSeparatorLine();
+                this.compactPanel.addIconActions(List.of(importedButton));
+            }
         }
         return this.compactPanel;
     }
@@ -595,6 +647,15 @@ public class GraphToolsBar implements IGraphToolsBar
 
     @InjectedBean
     private PluginRegistry pluginRegistry;
+
+    /** Shapes of the libraries the user imported */
+    private ImportedShapesPanel importedShapesPanel;
+
+    /** Button of the imported libraries in the reduced side bar, null until it is built */
+    private GraphToolsBarActionButton importedRailButton;
+
+    @ResourceBundleBean(key = "imported.rail.tooltip")
+    private String importedToolTip;
 
     @ResourceBundleBean(key = "graphtools.elements.text")
     private String elementsTitle;
