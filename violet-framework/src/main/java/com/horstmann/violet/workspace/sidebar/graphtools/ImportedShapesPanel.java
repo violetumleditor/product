@@ -14,10 +14,8 @@ import java.util.Map;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
-import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
-import javax.swing.JList;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -61,17 +59,8 @@ public class ImportedShapesPanel extends JPanel
         setLayout(new BoxLayout(this, BoxLayout.PAGE_AXIS));
         setOpaque(true);
         setBackground(ThemeManager.getInstance().getTheme().getSidebarElementBackgroundColor());
-        this.libraryChoice.setRenderer(new DefaultListCellRenderer()
-        {
-            @Override
-            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected,
-                    boolean cellHasFocus)
-            {
-                String text = value instanceof ImportedLibrary
-                        ? ((ImportedLibrary) value).getName() + "  (" + ((ImportedLibrary) value).getShapes().size() + ")" : "";
-                return super.getListCellRendererComponent(list, text, index, isSelected, cellHasFocus);
-            }
-        });
+        // The look and feel's own renderer, so the colors of the current item are the theme's; smaller font, as the tiles
+        this.libraryChoice.setFont(ThemeManager.getInstance().getTheme().getToggleButtonFont());
         this.libraryChoice.setFocusable(false);
         this.libraryChoice.addActionListener(e -> {
             if (!this.isRefreshing)
@@ -168,7 +157,7 @@ public class ImportedShapesPanel extends JPanel
             this.libraryChoice.removeAllItems();
             for (ImportedLibrary aLibrary : libraries)
             {
-                this.libraryChoice.addItem(aLibrary);
+                this.libraryChoice.addItem(new LibraryItem(aLibrary));
             }
             ImportedLibrary toChoose = chosen == null ? null : ImportedShapeLibraries.getInstance().findLibrary(chosen.getName());
             if (this.libraryToShow != null)
@@ -178,7 +167,7 @@ public class ImportedShapesPanel extends JPanel
             }
             if (toChoose != null)
             {
-                this.libraryChoice.setSelectedItem(toChoose);
+                selectLibrary(toChoose);
             }
         }
         finally
@@ -202,7 +191,31 @@ public class ImportedShapesPanel extends JPanel
     ImportedLibrary getChosenLibrary()
     {
         Object item = this.libraryChoice.getSelectedItem();
-        return item instanceof ImportedLibrary ? (ImportedLibrary) item : null;
+        return item instanceof LibraryItem ? ((LibraryItem) item).library() : null;
+    }
+
+    private void selectLibrary(ImportedLibrary library)
+    {
+        for (int i = 0; i < this.libraryChoice.getItemCount(); i++)
+        {
+            if (this.libraryChoice.getItemAt(i).library() == library)
+            {
+                this.libraryChoice.setSelectedIndex(i);
+                return;
+            }
+        }
+    }
+
+    /**
+     * An item of the list of the libraries: its name and how many shapes it holds
+     */
+    record LibraryItem(ImportedLibrary library)
+    {
+        @Override
+        public String toString()
+        {
+            return this.library.getName() + "  (" + this.library.getShapes().size() + ")";
+        }
     }
 
     /**
@@ -299,7 +312,7 @@ public class ImportedShapesPanel extends JPanel
         if (this.searchText.isEmpty() && library != getChosenLibrary())
         {
             this.isRefreshing = true;
-            this.libraryChoice.setSelectedItem(library);
+            selectLibrary(library);
             this.isRefreshing = false;
         }
         refreshTiles();
@@ -404,7 +417,7 @@ public class ImportedShapesPanel extends JPanel
     }
 
     private final GraphToolsBar graphToolsBar;
-    private final JComboBox<ImportedLibrary> libraryChoice = new JComboBox<ImportedLibrary>();
+    private final JComboBox<LibraryItem> libraryChoice = new JComboBox<LibraryItem>();
     private final JButton menuButton = new JButton();
     private final JPanel header;
     private final JPanel tilesHolder = new JPanel(new BorderLayout());

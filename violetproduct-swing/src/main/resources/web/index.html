@@ -338,6 +338,11 @@
       window.cheerpjFileState.fileLoadedPromise = null;
       if (file && window.cheerpjFileState.imageExpected) {
         window.cheerpjFileState.fileLoadedPromise = stageImageToStr(file);
+      } else if (file && window.cheerpjFileState.stencilExpected) {
+        // Several Visio stencils may be picked at once: each staged as it is, their names given by nativeGetFileNames
+        const files = Array.from(event.target.files);
+        window.cheerpjFileState.selectedFiles = files;
+        window.cheerpjFileState.fileLoadedPromise = Promise.all(files.map(stageArchiveToStr));
       } else if (file && window.cheerpjFileState.archiveExpected) {
         window.cheerpjFileState.fileLoadedPromise = stageArchiveToStr(file);
       } else if (file) {
@@ -565,7 +570,10 @@
       const archiveExpected = /\.zip\b/i.test(acceptedExtensions || '');
       const stencilExpected = /\.vssx\b/i.test(acceptedExtensions || '');
       window.cheerpjFileState.imageExpected = imageExpected;
-      window.cheerpjFileState.archiveExpected = archiveExpected || stencilExpected;
+      window.cheerpjFileState.archiveExpected = archiveExpected;
+      window.cheerpjFileState.stencilExpected = stencilExpected && !archiveExpected;
+      window.cheerpjFileState.selectedFiles = [];
+      fileInput.multiple = stencilExpected && !archiveExpected;
       fileInput.accept = imageExpected ? 'image/png,image/jpeg'
           : (archiveExpected ? '.zip,application/zip' : (stencilExpected ? acceptedExtensions : '.html'));
 
@@ -624,6 +632,16 @@
       const name = window.cheerpjFileState.selectedFile ? window.cheerpjFileState.selectedFile.name : '';
       console.log(`[VioletOpen] nativeGetFileName → "${name}"`);
       return name;
+    }
+
+    /**
+     * Native method: names of all the files picked at once (Visio stencils), one per line
+     */
+    async function Java_com_horstmann_violet_application_cheerpj_CheerpJInterfaceService_nativeGetFileNames(lib) {
+      const files = window.cheerpjFileState.selectedFiles || [];
+      const names = files.length > 0 ? files.map((f) => f.name)
+          : (window.cheerpjFileState.selectedFile ? [window.cheerpjFileState.selectedFile.name] : []);
+      return names.join("\n");
     }
 
     async function Java_com_horstmann_violet_application_cheerpj_CheerpJInterfaceService_nativeHasPendingImport(lib) {
@@ -915,6 +933,7 @@
             Java_com_horstmann_violet_application_cheerpj_CheerpJInterfaceService_nativeDownloadFile,
             Java_com_horstmann_violet_application_cheerpj_CheerpJInterfaceService_nativeShowOpenDialog,
             Java_com_horstmann_violet_application_cheerpj_CheerpJInterfaceService_nativeGetFileName,
+            Java_com_horstmann_violet_application_cheerpj_CheerpJInterfaceService_nativeGetFileNames,
             Java_com_horstmann_violet_application_cheerpj_CheerpJInterfaceService_nativeHasPendingImport,
             Java_com_horstmann_violet_application_cheerpj_CheerpJInterfaceService_nativeGetPendingImportName,
             Java_com_horstmann_violet_application_cheerpj_CheerpJInterfaceService_nativeConsumePendingImportData,

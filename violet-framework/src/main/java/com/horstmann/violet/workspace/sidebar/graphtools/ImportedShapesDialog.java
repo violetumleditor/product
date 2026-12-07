@@ -76,24 +76,13 @@ class ImportedShapesDialog
         this.libraryChoice.addItem(this.allLibrariesText);
         for (ImportedLibrary aLibrary : ImportedShapeLibraries.getInstance().getLibraries())
         {
-            this.libraryChoice.addItem(aLibrary);
-        }
-        if (library != null)
-        {
-            this.libraryChoice.setSelectedItem(library);
-        }
-        this.libraryChoice.setRenderer(new DefaultListCellRenderer()
-        {
-            @Override
-            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected,
-                    boolean cellHasFocus)
+            ImportedShapesPanel.LibraryItem item = new ImportedShapesPanel.LibraryItem(aLibrary);
+            this.libraryChoice.addItem(item);
+            if (aLibrary == library)
             {
-                String label = value instanceof ImportedLibrary
-                        ? ((ImportedLibrary) value).getName() + "  (" + ((ImportedLibrary) value).getShapes().size() + ")"
-                        : String.valueOf(value);
-                return super.getListCellRendererComponent(list, label, index, isSelected, cellHasFocus);
+                this.libraryChoice.setSelectedItem(item);
             }
-        });
+        }
         this.libraryChoice.addActionListener(e -> refresh());
         this.searchField.setText(text == null ? "" : text);
         this.searchField.putClientProperty(VioletStyle.PLACEHOLDER_TEXT, this.searchPlaceholder);
@@ -211,7 +200,8 @@ class ImportedShapesDialog
     private void refresh()
     {
         String filter = ImportedShapeLibraries.normalize(this.searchField.getText());
-        Object chosen = this.libraryChoice.getSelectedItem();
+        Object item = this.libraryChoice.getSelectedItem();
+        Object chosen = item instanceof ImportedShapesPanel.LibraryItem ? ((ImportedShapesPanel.LibraryItem) item).library() : item;
         List<Item> items = new ArrayList<Item>();
         for (ImportedLibrary aLibrary : ImportedShapeLibraries.getInstance().getLibraries())
         {

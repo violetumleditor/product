@@ -122,6 +122,34 @@ public class CheerpJInterfaceService
     }
 
     /**
+     * @return names of the files picked at once in the browser (several Visio stencils), staged in /str; empty if none
+     * @throws IOException if the page doesn't answer
+     */
+    public static java.util.List<String> getFileNames() throws IOException
+    {
+        try
+        {
+            String names = nativeGetFileNames();
+            java.util.List<String> result = new java.util.ArrayList<String>();
+            if (names != null)
+            {
+                for (String aName : names.split("\n"))
+                {
+                    if (!aName.trim().isEmpty())
+                    {
+                        result.add(aName.trim());
+                    }
+                }
+            }
+            return result;
+        }
+        catch (Throwable t)
+        {
+            throw new IOException("Cannot retrieve file names", t);
+        }
+    }
+
+    /**
      * @return name of the last file picked in the browser
      * @throws IOException if the page doesn't answer
      */
@@ -577,6 +605,9 @@ public class CheerpJInterfaceService
 
     /** See {@link #getFileName()} */
     public static native String nativeGetFileName();
+
+    /** See {@link #getFileNames()} */
+    public static native String nativeGetFileNames();
 
     /** See {@link #hasPendingImport()} */
     public static native boolean nativeHasPendingImport();
