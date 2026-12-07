@@ -111,6 +111,8 @@ class ContainerTitleTest
         ContainerNode container = new ContainerNode();
         container.setPreferredSize(new Rectangle2D.Double(0, 0, 300, 200));
         container.setBorderColor(new Color(200, 0, 0));
+        // No background, so that only the title and the frame are drawn (a colored border on white fills it with white)
+        container.setBackgroundColor(new Color(255, 255, 255, 0));
         container.getTitle().setText("WWWWWWWW");
         graph.addNode(container, new Point2D.Double(0, 0));
 

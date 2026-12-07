@@ -273,11 +273,13 @@ public class ContainerNode extends RectangularNode implements IResizableNode, IC
     }
 
     /**
-     * @return true if the user has chosen another color than the default one
+     * @return true unless the area keeps the default colors (then only its frame is drawn): a colored border with the white
+     *         background is filled with white
      */
     private boolean isFilled()
     {
-        return !ColorChoice.DEFAULT.getBackgroundColor().equals(getBackgroundColor());
+        return !ColorChoice.DEFAULT.getBackgroundColor().equals(getBackgroundColor())
+                || !ColorChoice.DEFAULT.getBorderColor().equals(getBorderColor());
     }
 
     @Override

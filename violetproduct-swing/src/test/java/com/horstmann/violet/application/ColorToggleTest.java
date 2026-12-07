@@ -98,4 +98,35 @@ class ColorToggleTest
         // Inside the class, away from its texts and lines: the green behind it
         assertEquals(java.awt.Color.GREEN.getRGB(), image.getRGB((int) bounds.getMaxX() - 4, (int) bounds.getMaxY() - 4));
     }
+
+    @Test
+    void shouldFillAGroupingAreaWithWhiteWhenItsBorderIsColoredAndItsBackgroundWhite()
+    {
+        com.horstmann.violet.product.diagram.abstracts.IGraph graph = new com.horstmann.violet.product.diagram.classes.ClassDiagramGraph();
+        com.horstmann.violet.product.diagram.common.ContainerNode area = new com.horstmann.violet.product.diagram.common.ContainerNode();
+        graph.addNode(area, new java.awt.geom.Point2D.Double(0, 0));
+        java.awt.geom.Rectangle2D bounds = area.getBounds();
+        int x = (int) bounds.getCenterX();
+        int y = (int) bounds.getMaxY() - 6;
+        // Default colors: only the frame, what lies behind shows through
+        assertEquals(java.awt.Color.GREEN.getRGB(), drawOnGreen(area).getRGB(x, y));
+        ColorChoice white = ColorChoice.PASTEL_RED.withoutBackground();
+        area.setBackgroundColor(white.getBackgroundColor());
+        area.setBorderColor(white.getBorderColor());
+        assertEquals(java.awt.Color.WHITE.getRGB(), drawOnGreen(area).getRGB(x, y));
+        ColorChoice transparent = ColorChoice.PASTEL_RED.withTransparentBackground();
+        area.setBackgroundColor(transparent.getBackgroundColor());
+        assertEquals(java.awt.Color.GREEN.getRGB(), drawOnGreen(area).getRGB(x, y));
+    }
+
+    private java.awt.image.BufferedImage drawOnGreen(com.horstmann.violet.product.diagram.abstracts.node.INode node)
+    {
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(400, 400, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.awt.Graphics2D g2 = image.createGraphics();
+        g2.setColor(java.awt.Color.GREEN);
+        g2.fillRect(0, 0, 400, 400);
+        node.draw(g2);
+        g2.dispose();
+        return image;
+    }
 }

@@ -353,6 +353,11 @@ public abstract class AbstractNode implements INode, IColorable
     protected Color getContainerBackgroundColor()
     {
         Color background = getBackgroundColor();
+        if (Color.WHITE.equals(background))
+        {
+            // White background chosen: forced white, not tinted by the border (user's request)
+            return Color.WHITE;
+        }
         Color fromBackground = blendWithWhite(background, CONTAINER_BACKGROUND_WHITE_RATIO);
         Color fromBorder = blendWithWhite(getBorderColor(), CONTAINER_BORDER_WHITE_RATIO);
         Color lighter = getLightness(fromBackground) >= getLightness(fromBorder) ? fromBackground : fromBorder;
