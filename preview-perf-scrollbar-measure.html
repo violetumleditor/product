@@ -977,6 +977,67 @@
       }
     }
 
+    // For the maintainers, with ?perfOverlay: a panel replays a drag of the mouse ("x y dx dy ms", page coordinates) as a
+    // hand would, one move per frame, and tells how long the page thread was kept between two frames (Java runs on it)
+    function setUpPerfDragPanel() {
+      if (!new URLSearchParams(location.search).has("perfOverlay") || document.getElementById("perf-drag")) return;
+      const panel = document.createElement("div");
+      panel.id = "perf-drag";
+      panel.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:2147483647;padding:4px;background:#fff;"
+          + "border:1px solid #6C4EBE;font:12px monospace;max-width:520px;white-space:pre-wrap";
+      const input = document.createElement("input");
+      input.id = "perf-drag-input";
+      input.value = "1364 60 0 300 2000";
+      input.size = 24;
+      const button = document.createElement("button");
+      button.textContent = "Replay drag";
+      const result = document.createElement("div");
+      result.id = "perf-drag-result";
+      panel.append(input, button, result);
+      document.body.appendChild(panel);
+      button.addEventListener("click", () => {
+        const [x, y, dx, dy, ms] = input.value.trim().split(/\s+/).map(Number);
+        setTimeout(() => replayDrag(x, y, dx, dy, ms, result), 300);
+      });
+    }
+
+    function replayDrag(x, y, dx, dy, ms, result) {
+      const target = document.elementFromPoint(x, y);
+      const send = (type, px, py, buttons) => {
+        const event = new PointerEvent(type, {
+          bubbles: true, cancelable: true, composed: true, view: window, pointerId: 1, pointerType: "mouse",
+          isPrimary: true, clientX: px, clientY: py, screenX: px, screenY: py, button: 0, buttons: buttons,
+        });
+        (type === "pointerdown" ? target : (document.elementFromPoint(px, py) || target)).dispatchEvent(event);
+      };
+      send("pointermove", x, y, 0);
+      send("pointerdown", x, y, 1);
+      const start = performance.now();
+      let last = start;
+      const gaps = [];
+      function frame(now) {
+        gaps.push(now - last);
+        last = now;
+        const t = Math.min(1, (now - start) / ms);
+        send("pointermove", x + dx * t, y + dy * t, 1);
+        if (t < 1) {
+          requestAnimationFrame(frame);
+        } else {
+          setTimeout(() => {
+            send("pointerup", x + dx, y + dy, 0);
+            gaps.sort((a, b) => b - a);
+            const total = performance.now() - start;
+            result.textContent = (target ? target.tagName : "?") + " frames " + gaps.length + " in " + total.toFixed(0)
+                + " ms, longest gaps " + gaps.slice(0, 8).map((g) => g.toFixed(0)).join(" ")
+                + ", over 50 ms: " + gaps.filter((g) => g > 50).length;
+          }, 50);
+        }
+      }
+      requestAnimationFrame(frame);
+    }
+    window.addEventListener("load", setUpPerfDragPanel);
+    setTimeout(setUpPerfDragPanel, 3000);
+
     window.addEventListener("pointerdown", onFingerDown, true);
     window.addEventListener("pointermove", onFingerMove, true);
     window.addEventListener("pointerup", onFingerUp, true);
