@@ -36,7 +36,17 @@ public class SendToBackBehavior extends AbstractEditorPartBehavior
      */
     public boolean canSendToBack()
     {
-        return !getSelectedTopLevelNodes().isEmpty();
+        // From the selection, not from every node: asked at each paint, the order of all the nodes cost a third of a paint on a
+        // large diagram in the web version (indexOf for each node, then a sort comparing ranks)
+        IGraph graph = this.editorPart.getGraph();
+        for (INode aNode : BehaviorUtils.getSelectedNodes(this.editorPart))
+        {
+            if (aNode.getParent() == null && graph.getRank(aNode) >= 0)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

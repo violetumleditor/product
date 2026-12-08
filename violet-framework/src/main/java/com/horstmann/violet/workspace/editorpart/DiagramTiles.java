@@ -120,6 +120,26 @@ class DiagramTiles
         {
             // In device pixels; the clip stays the one of the editor
             copyGraphics.setTransform(new AffineTransform());
+            if (placeholder != null)
+            {
+                // Once for all the missing tiles, under the tiles copied: one fill instead of one for each missing tile
+                Rectangle missing = null;
+                for (int row = firstRow; row <= lastRow; row++)
+                {
+                    for (int column = firstColumn; column <= lastColumn; column++)
+                    {
+                        if (!this.tiles.containsKey(getTileKey(column, row)))
+                        {
+                            Rectangle place = new Rectangle(column * TILE_SIZE + shiftX, row * TILE_SIZE + shiftY, TILE_SIZE, TILE_SIZE);
+                            missing = missing == null ? place : missing.union(place);
+                        }
+                    }
+                }
+                if (missing != null)
+                {
+                    paintPlaceholder(g2, screen, missing, placeholder);
+                }
+            }
             for (int row = firstRow; row <= lastRow; row++)
             {
                 for (int column = firstColumn; column <= lastColumn; column++)
@@ -128,11 +148,6 @@ class DiagramTiles
                     if (tile != null)
                     {
                         copyGraphics.drawImage(tile, column * TILE_SIZE + shiftX, row * TILE_SIZE + shiftY, null);
-                    }
-                    else if (placeholder != null)
-                    {
-                        paintPlaceholder(g2, screen, new Rectangle(column * TILE_SIZE + shiftX, row * TILE_SIZE + shiftY, TILE_SIZE,
-                                TILE_SIZE), placeholder);
                     }
                 }
             }
