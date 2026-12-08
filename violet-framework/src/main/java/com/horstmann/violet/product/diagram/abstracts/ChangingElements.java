@@ -41,11 +41,28 @@ public final class ChangingElements implements Predicate<Object>
     public ChangingElements(Set<Object> elements, List<INode> movedNodes, Rectangle2D reach, List<IEdge> changingEdges,
             List<Rectangle2D> staticOverlays)
     {
+        this(elements, movedNodes, reach, changingEdges, staticOverlays, List.of());
+    }
+
+    /**
+     * @param elements the elements that may change while the moved nodes stay in reach
+     * @param movedNodes the nodes that move during the gesture, or are moved by it
+     * @param reach where the moved nodes may go, on the graph; null if they may go anywhere
+     * @param changingEdges the edges among the elements
+     * @param staticOverlays the bounds of the elements drawn upon the edges (notes, free texts) left out: valid only while no moved
+     *            node nor changing edge comes upon them
+     * @param nodesDrawnUpon the bounds of the nodes left out but drawn upon a changing node: valid only while no moved node comes
+     *            upon them (it would be drawn upon them)
+     */
+    public ChangingElements(Set<Object> elements, List<INode> movedNodes, Rectangle2D reach, List<IEdge> changingEdges,
+            List<Rectangle2D> staticOverlays, List<Rectangle2D> nodesDrawnUpon)
+    {
         this.elements = elements;
         this.movedNodes = movedNodes;
         this.reach = reach;
         this.changingEdges = changingEdges;
         this.staticOverlays = staticOverlays;
+        this.nodesDrawnUpon = nodesDrawnUpon;
     }
 
     @Override
@@ -67,6 +84,23 @@ public final class ChangingElements implements Predicate<Object>
             if ((this.reach != null && !this.reach.contains(onGraph)) || isUponStaticOverlay(onGraph))
             {
                 return false;
+            }
+            if (!this.nodesDrawnUpon.isEmpty())
+            {
+                // With the text it draws outside, which may be the moved part (a dragged name)
+                Rectangle2D drawn = onGraph;
+                Rectangle2D outside = aNode.getOutsideLabelBounds();
+                if (outside != null && !outside.isEmpty())
+                {
+                    drawn = drawn.createUnion(outside);
+                }
+                for (Rectangle2D aNodeDrawnUpon : this.nodesDrawnUpon)
+                {
+                    if (aNodeDrawnUpon.intersects(drawn))
+                    {
+                        return false;
+                    }
+                }
             }
         }
         if (!this.staticOverlays.isEmpty())
@@ -142,4 +176,6 @@ public final class ChangingElements implements Predicate<Object>
     private final List<IEdge> changingEdges;
 
     private final List<Rectangle2D> staticOverlays;
+
+    private final List<Rectangle2D> nodesDrawnUpon;
 }

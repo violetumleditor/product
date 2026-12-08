@@ -383,19 +383,35 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
                 changing.add(aParent);
             }
         }
-        if (layeredDrawing == LayeredDrawing.ALL_EDGES)
+        // In one pass: the bounds of the edges are asked, and their routes then computed once
+        GeometryCache.begin();
+        try
         {
-            // In one pass: the bounds of the edges are asked, and their routes then computed once
-            GeometryCache.begin();
-            try
+            if (layeredDrawing == LayeredDrawing.ALL_EDGES)
             {
                 return getChangingElementsAmongRoutedEdges(movingNodes, movingEdges, changing);
             }
-            finally
-            {
-                GeometryCache.end();
-            }
+            return getChangingElementsAmongNeighbors(movingEdges, changing);
         }
+        finally
+        {
+            GeometryCache.end();
+        }
+    }
+
+    /**
+     * What a gesture may change in a diagram whose elements are placed only by the user ({@link LayeredDrawing#NEIGHBORS})
+     *
+     * @param changing the moved nodes with their descendants and ancestors; completed here
+     */
+    private Predicate<Object> getChangingElementsAmongNeighbors(Collection<IEdge> movingEdges, Set<Object> changing)
+    {
+        List<INode> moved = new ArrayList<INode>();
+        for (Object anElement : changing)
+        {
+            moved.add((INode) anElement);
+        }
+        List<Rectangle2D> nodesDrawnUpon = addElementsDrawnUponChangingNodes(changing);
         // Drawn upon the edges: they must stay upon the changing ones
         for (INode aNode : getAllNodes())
         {
@@ -426,7 +442,110 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
             }
         }
         addEdgesLyingUponChangingOnes(changing);
-        return changing::contains;
+        if (nodesDrawnUpon.isEmpty())
+        {
+            return changing::contains;
+        }
+        return new ChangingElements(changing, moved, null, List.of(), List.of(), nodesDrawnUpon);
+    }
+
+    /**
+     * The changing elements are drawn upon the image of the others during a gesture: the nodes drawn upon a changing node (a node
+     * sent to the background, a shape used as a container, with other nodes lying upon it) must change with it, else they
+     * disappeared under it while it was moved, resized or its text dragged (user's report, 2026-12-08); so must the nodes drawn
+     * upon those, and the edges crossing them (drawn after every node).
+     *
+     * @param changing the changing elements; completed here
+     * @return the bounds of the nodes drawn after a changing node but lying elsewhere: the answer is valid only while no moved node
+     *         comes upon them
+     */
+    private List<Rectangle2D> addElementsDrawnUponChangingNodes(Set<Object> changing)
+    {
+        List<Rectangle2D> drawnUpon = new ArrayList<Rectangle2D>();
+        List<Rectangle2D> changingAreas = new ArrayList<Rectangle2D>();
+        boolean isAdded = false;
+        for (INode aNode : getNodesInDrawingOrder())
+        {
+            Rectangle2D bounds = getDrawnBoundsOnGraph(aNode);
+            if (changing.contains(aNode))
+            {
+                changingAreas.add(bounds);
+            }
+            else if (!changingAreas.isEmpty())
+            {
+                if (changingAreas.stream().anyMatch(bounds::intersects))
+                {
+                    addWithDescendants(aNode, changing);
+                    changingAreas.add(bounds);
+                    isAdded = true;
+                }
+                else
+                {
+                    drawnUpon.add(bounds);
+                }
+            }
+        }
+        if (!isAdded)
+        {
+            // Nothing drawn upon a changing node
+            return drawnUpon;
+        }
+        for (IEdge anEdge : this.edges)
+        {
+            if (!changing.contains(anEdge))
+            {
+                Rectangle2D bounds = anEdge.getBounds();
+                if (bounds != null && changingAreas.stream().anyMatch(bounds::intersects))
+                {
+                    changing.add(anEdge);
+                }
+            }
+        }
+        return drawnUpon;
+    }
+
+    /**
+     * @return the nodes in the order {@link #draw(Graphics2D, Predicate)} draws them (containers, largest first, then by Z), but
+     *         for the nodes drawn upon the edges
+     */
+    private List<INode> getNodesInDrawingOrder()
+    {
+        List<INode> nodes = getNodesFromBottomToTop();
+        List<INode> ordered = new ArrayList<INode>();
+        List<IContainingNode> containerNodes = new ArrayList<IContainingNode>();
+        for (INode aNode : nodes)
+        {
+            if (IContainingNode.isContaining(aNode))
+            {
+                containerNodes.add((IContainingNode) aNode);
+            }
+        }
+        containerNodes.sort(Comparator.comparingDouble(IContainingNode::getArea).reversed());
+        ordered.addAll(containerNodes);
+        List<INode> nodesByZ = new ArrayList<INode>(nodes);
+        nodesByZ.sort(Comparator.comparingInt(INode::getZ));
+        for (INode aNode : nodesByZ)
+        {
+            if (!IContainingNode.isContaining(aNode) && !isDrawnUponEdges(aNode))
+            {
+                ordered.add(aNode);
+            }
+        }
+        return ordered;
+    }
+
+    /**
+     * @return the bounds of the node on the graph, with the text it draws outside
+     */
+    private static Rectangle2D getDrawnBoundsOnGraph(INode node)
+    {
+        Rectangle2D bounds = getBoundsOnGraph(node);
+        Rectangle2D outside = node.getOutsideLabelBounds();
+        if (outside != null && !outside.isEmpty())
+        {
+            bounds.add(outside);
+        }
+        return bounds;
     }
 
     /**
@@ -515,6 +634,7 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
             }
         }
         changing.addAll(moved);
+        List<Rectangle2D> nodesDrawnUpon = addElementsDrawnUponChangingNodes(changing);
         // Where the moved nodes may go before the answer has to be asked again
         Rectangle2D reach = null;
         for (INode aNode : moved)
@@ -602,7 +722,7 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
             }
         }
         List<IEdge> watchedEdges = new ArrayList<IEdge>(changingEdges);
-        return new ChangingElements(changing, new ArrayList<INode>(moved), reach, watchedEdges, staticOverlays);
+        return new ChangingElements(changing, new ArrayList<INode>(moved), reach, watchedEdges, staticOverlays, nodesDrawnUpon);
     }
 
     /**

@@ -127,6 +127,70 @@ class LayeredDrawingTest
         }
     }
 
+    /**
+     * The changing elements are drawn upon the image of the others: what lies upon a changing grouping area or a shape below other
+     * shapes must change with it, else it disappears under it (user's report, 2026-12-08)
+     */
+    @org.junit.jupiter.api.Test
+    void shouldKeepTheNodesLyingUponAChangingNodeAboveIt()
+    {
+        FreeDiagramGraph graph = new FreeDiagramGraph();
+        com.horstmann.violet.product.diagram.common.ContainerNode area = new com.horstmann.violet.product.diagram.common.ContainerNode();
+        area.setPreferredSize(new Rectangle2D.Double(0, 0, 400, 300));
+        assertTrue(graph.addNode(area, new Point2D.Double(0, 0)));
+        com.horstmann.violet.product.diagram.common.BasicRectangleNode background = new com.horstmann.violet.product.diagram.common.BasicRectangleNode();
+        background.setPreferredSize(new Rectangle2D.Double(0, 0, 300, 200));
+        assertTrue(graph.addNode(background, new Point2D.Double(40, 40)));
+        com.horstmann.violet.product.diagram.common.BasicRectangleNode first = new com.horstmann.violet.product.diagram.common.BasicRectangleNode();
+        assertTrue(graph.addNode(first, new Point2D.Double(60, 60)));
+        com.horstmann.violet.product.diagram.common.BasicRectangleNode second = new com.horstmann.violet.product.diagram.common.BasicRectangleNode();
+        assertTrue(graph.addNode(second, new Point2D.Double(220, 140)));
+        assertTrue(graph.connect(new GenericEdge(), first, first.getLocationOnGraph(), second, second.getLocationOnGraph()));
+        com.horstmann.violet.product.diagram.common.BasicRectangleNode elsewhere = new com.horstmann.violet.product.diagram.common.BasicRectangleNode();
+        assertTrue(graph.addNode(elsewhere, new Point2D.Double(600, 60)));
+        for (INode aChanging : new INode[] { area, background })
+        {
+            Predicate<Object> changing = graph.getChangingElements(Collections.singletonList(aChanging), Collections.<IEdge> emptyList());
+            assertNotNull(changing);
+            assertTrue(changing.test(first) && changing.test(second), "nodes upon it change with it");
+            assertTrue(graph.getAllEdges().stream().allMatch(changing::test), "edge upon it changes with it");
+            assertTrue(!changing.test(elsewhere), "a node elsewhere is drawn once");
+            assertTrue(changing instanceof com.horstmann.violet.product.diagram.abstracts.ChangingElements);
+            Point2D location = aChanging.getLocation();
+            aChanging.setLocation(new Point2D.Double(location.getX() + 500, location.getY()));
+            try
+            {
+                assertTrue(!((com.horstmann.violet.product.diagram.abstracts.ChangingElements) changing).isValid(),
+                        "asked again once upon a node drawn above it");
+            }
+            finally
+            {
+                aChanging.setLocation(location);
+            }
+        }
+    }
+
+    private static boolean isUponAnotherNode(IGraph graph, INode node)
+    {
+        Rectangle2D bounds = new Rectangle2D.Double(node.getLocationOnGraph().getX(), node.getLocationOnGraph().getY(),
+                node.getBounds().getWidth(), node.getBounds().getHeight());
+        Rectangle2D outside = node.getOutsideLabelBounds();
+        if (outside != null && !outside.isEmpty())
+        {
+            bounds.add(outside);
+        }
+        for (INode anOther : graph.getAllNodes())
+        {
+            if (anOther != node && !com.horstmann.violet.product.diagram.abstracts.node.IContainingNode.isContaining(anOther)
+                    && new Rectangle2D.Double(anOther.getLocationOnGraph().getX(), anOther.getLocationOnGraph().getY(),
+                    anOther.getBounds().getWidth(), anOther.getBounds().getHeight()).intersects(bounds))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static void assertUnchangedWhile(String name, IGraph graph, Predicate<Object> changing, Runnable change, Runnable undo)
     {
         Rectangle2D bounds = graph.getClipBounds();
@@ -308,8 +372,9 @@ class LayeredDrawingTest
                         changing, () ->
                         {
                             aNode.setLocation(new Point2D.Double(location.getX() + aMove[0], location.getY() + aMove[1]));
+                            // Coming upon a node drawn above it, the moved node would be drawn upon it: asked again
                             assertTrue(((com.horstmann.violet.product.diagram.abstracts.ChangingElements) changing).isValid()
-                                    || !(aNode.getParent() == null), "still in reach");
+                                    || !(aNode.getParent() == null) || isUponAnotherNode(graph, aNode), "still in reach");
                         }, () -> aNode.setLocation(location));
             }
         }
