@@ -53,6 +53,7 @@ public class MoveHandleBehavior extends AbstractEditorPartBehavior
     public void onMousePressed(MouseEvent event)
     {
         this.node = null;
+        this.isGestureOnHandle = false;
         if (event.getButton() != MouseEvent.BUTTON1 || event.isControlDown())
         {
             return;
@@ -64,6 +65,7 @@ public class MoveHandleBehavior extends AbstractEditorPartBehavior
             return;
         }
         this.node = aNode;
+        this.isGestureOnHandle = true;
         this.handleIndex = index;
         this.positionsBefore = aNode.getHandlePositions();
         this.locationBefore = (Point2D) aNode.getLocation().clone();
@@ -131,7 +133,9 @@ public class MoveHandleBehavior extends AbstractEditorPartBehavior
     @Override
     public void onMouseClicked(MouseEvent event)
     {
-        if (this.node != null)
+        // The click comes after the release, which ends the gesture: a (double) click on a handle lying upon the text of its node
+        // must not open the editing of that text
+        if (this.isGestureOnHandle)
         {
             event.consume();
         }
@@ -279,6 +283,11 @@ public class MoveHandleBehavior extends AbstractEditorPartBehavior
         {
             return null;
         }
+        if (isEditingText())
+        {
+            // Hidden while a text is edited in place, as the rotation handle: the box of the text would lie over them
+            return null;
+        }
         List<ISelectable> selected = this.editorPart.getSelectionHandler().getSelectedElements();
         if (selected.size() != 1 || !(selected.get(0) instanceof IHandleNode))
         {
@@ -286,6 +295,18 @@ public class MoveHandleBehavior extends AbstractEditorPartBehavior
         }
         IHandleNode aNode = (IHandleNode) selected.get(0);
         return aNode.getHandles().isEmpty() ? null : aNode;
+    }
+
+    private boolean isEditingText()
+    {
+        for (EditTextInPlaceBehavior behavior : this.editorPart.getBehaviorManager().getBehaviors(EditTextInPlaceBehavior.class))
+        {
+            if (behavior.isEditing())
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -318,6 +339,9 @@ public class MoveHandleBehavior extends AbstractEditorPartBehavior
     private int handleIndex;
 
     private int hoveredIndex = -1;
+
+    /** True from a press on a handle until the next press, so that the click following its release is consumed too */
+    private boolean isGestureOnHandle;
 
     private String positionsBefore;
 

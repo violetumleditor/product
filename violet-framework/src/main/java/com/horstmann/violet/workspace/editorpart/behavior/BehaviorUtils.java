@@ -33,6 +33,9 @@ import com.horstmann.violet.product.diagram.abstracts.node.ICroppableNode;
 import com.horstmann.violet.product.diagram.abstracts.node.IContainingNode;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.abstracts.node.IResizableNode;
+import com.horstmann.violet.product.diagram.abstracts.node.IHandleNode;
+import com.horstmann.violet.product.diagram.abstracts.node.ISplittableNode;
+import java.awt.geom.Line2D;
 import com.horstmann.violet.product.diagram.abstracts.node.ResizeDirection;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
 import com.horstmann.violet.workspace.editorpart.IEditorPartSelectionHandler;
@@ -47,8 +50,80 @@ public class BehaviorUtils
     {
         IResizableNode resizableNode = findSingleSelected(editorPart, IResizableNode.class);
         if (resizableNode == null) return null;
-        return findHandle(editorPart, event, resizableNode.getResizableDragPoints());
+        return findHandle(editorPart, event, getResizeHandles(resizableNode, editorPart.getZoomFactor()));
     }
+
+    /**
+     * The resize handles shown and grabbed at a zoom: those of the node, but the middle of a side when that side is too short on
+     * screen (it would crowd the corners) or when it lies upon another handle of the node (a pin, an amber handle, the end of a
+     * separator) or upon its text drawn outside, which keep their gesture
+     *
+     * @return ordered map of resize direction → drag-handle bounding box
+     */
+    public static Map<ResizeDirection, Rectangle2D> getResizeHandles(IResizableNode node, double zoom)
+    {
+        Map<ResizeDirection, Rectangle2D> handles = new LinkedHashMap<ResizeDirection, Rectangle2D>(node.getResizableDragPoints());
+        Rectangle2D bounds = node.getBounds();
+        double minSide = MIN_SIDE_FOR_MIDDLE_HANDLE_PIXELS / zoom;
+        double minGap = HANDLE_HIT_PIXELS / zoom;
+        List<Point2D> others = getOtherHandles(node);
+        // A text drawn outside the node (a name below an icon) is dragged by MoveLabelBehavior, which gives way to the handles
+        Rectangle2D outsideLabel = node instanceof INode ? ((INode) node).getOutsideLabelBounds() : null;
+        handles.entrySet().removeIf(entry -> {
+            ResizeDirection direction = entry.getKey();
+            boolean isHorizontalSide = direction == ResizeDirection.N || direction == ResizeDirection.S;
+            boolean isVerticalSide = direction == ResizeDirection.E || direction == ResizeDirection.W;
+            if (!isHorizontalSide && !isVerticalSide)
+            {
+                return false;
+            }
+            if ((isHorizontalSide ? bounds.getWidth() : bounds.getHeight()) < minSide)
+            {
+                return true;
+            }
+            Point2D center = new Point2D.Double(entry.getValue().getCenterX(), entry.getValue().getCenterY());
+            if (outsideLabel != null && !outsideLabel.isEmpty())
+            {
+                Rectangle2D grown = new Rectangle2D.Double(outsideLabel.getX() - minGap / 2, outsideLabel.getY() - minGap / 2,
+                        outsideLabel.getWidth() + minGap, outsideLabel.getHeight() + minGap);
+                if (grown.contains(center))
+                {
+                    return true;
+                }
+            }
+            // Another handle within the half of the grab zone: the resize would only keep a sliver of it
+            return others.stream().anyMatch(p -> p.distance(center) < minGap / 2);
+        });
+        return handles;
+    }
+
+    /**
+     * @return the points of the node grabbed by other behaviors than the resize: pins, amber handles, ends of separators
+     */
+    private static List<Point2D> getOtherHandles(IResizableNode node)
+    {
+        List<Point2D> points = new ArrayList<Point2D>();
+        if (node instanceof INode)
+        {
+            points.addAll(((INode) node).getConnectionPins());
+        }
+        if (node instanceof IHandleNode)
+        {
+            points.addAll(((IHandleNode) node).getHandles());
+        }
+        if (node instanceof ISplittableNode)
+        {
+            for (Line2D separator : ((ISplittableNode) node).getSeparators())
+            {
+                points.add(separator.getP1());
+                points.add(separator.getP2());
+            }
+        }
+        return points;
+    }
+
+    /** Length on screen under which a side shows no handle in its middle */
+    private static final double MIN_SIDE_FOR_MIDDLE_HANDLE_PIXELS = 40;
 
     /**
      * Returns the {@link ResizeDirection} of the crop handle the mouse is

@@ -1,14 +1,18 @@
 package com.horstmann.violet.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Proxy;
+import java.util.List;
+import java.util.Map;
 
 import javax.swing.JPanel;
 
@@ -31,10 +35,12 @@ import com.horstmann.violet.product.diagram.abstracts.node.ResizeDirection;
 import com.horstmann.violet.product.diagram.abstracts.property.BentStyle;
 import com.horstmann.violet.product.diagram.classes.ClassDiagramGraph;
 import com.horstmann.violet.product.diagram.classes.nodes.ClassNode;
+import com.horstmann.violet.product.diagram.common.BasicRectangleNode;
 import com.horstmann.violet.product.diagram.common.ContainerNode;
 import com.horstmann.violet.product.diagram.common.GenericEdge;
 import com.horstmann.violet.workspace.editorpart.EditorPart;
 import com.horstmann.violet.workspace.editorpart.behavior.BehaviorUtils;
+import com.horstmann.violet.workspace.editorpart.behavior.ResizeNodeBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.SelectByClickBehavior;
 import com.horstmann.violet.workspace.sidebar.graphtools.GraphTool;
 import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
@@ -95,6 +101,78 @@ class HandleHitTest
 
         assertEquals(ResizeDirection.SE, BehaviorUtils.findResizeDirection(this.editorPart,
                 mouse(MouseEvent.MOUSE_MOVED, corner.getX() - 2, corner.getY() - 2)));
+    }
+
+    @Test
+    void shouldGrabTheMiddleOfEachSide()
+    {
+        this.editorPart.getSelectionHandler().setSelectedElement(this.container);
+        Rectangle2D b = this.container.getBounds();
+
+        assertEquals(ResizeDirection.E, BehaviorUtils.findResizeDirection(this.editorPart,
+                mouse(MouseEvent.MOUSE_MOVED, b.getMaxX() + 5, b.getCenterY())));
+        assertEquals(ResizeDirection.S, BehaviorUtils.findResizeDirection(this.editorPart,
+                mouse(MouseEvent.MOUSE_MOVED, b.getCenterX(), b.getMaxY() - 5)));
+        assertEquals(ResizeDirection.N, BehaviorUtils.findResizeDirection(this.editorPart,
+                mouse(MouseEvent.MOUSE_MOVED, b.getCenterX(), b.getMinY())));
+        assertEquals(ResizeDirection.W, BehaviorUtils.findResizeDirection(this.editorPart,
+                mouse(MouseEvent.MOUSE_MOVED, b.getMinX(), b.getCenterY())));
+    }
+
+    @Test
+    void shouldResizeAlongOneAxisByTheMiddleOfASide()
+    {
+        this.editorPart.getSelectionHandler().setSelectedElement(this.container);
+        Rectangle2D before = this.container.getBounds();
+        ResizeNodeBehavior resize = new ResizeNodeBehavior(this.editorPart, null);
+
+        resize.onMousePressed(mouse(MouseEvent.MOUSE_PRESSED, before.getMaxX(), before.getCenterY()));
+        resize.onMouseDragged(mouse(MouseEvent.MOUSE_DRAGGED, before.getMaxX() + 60, before.getCenterY() + 30));
+        resize.onMouseReleased(mouse(MouseEvent.MOUSE_RELEASED, before.getMaxX() + 60, before.getCenterY() + 30));
+
+        Rectangle2D after = this.container.getBounds();
+        assertEquals(before.getWidth() + 60, after.getWidth(), 0.01);
+        assertEquals(before.getHeight(), after.getHeight(), 0.01);
+        assertEquals(before.getMinX(), after.getMinX(), 0.01);
+        assertEquals(before.getMinY(), after.getMinY(), 0.01);
+    }
+
+    @Test
+    void shouldShowNoHandleInTheMiddleOfAShortSide()
+    {
+        this.container.setPreferredSize(new Rectangle2D.Double(0, 0, 200, 30));
+        paint();
+
+        Map<ResizeDirection, Rectangle2D> handles = BehaviorUtils.getResizeHandles(this.container, 1);
+        assertTrue(handles.containsKey(ResizeDirection.N));
+        assertTrue(handles.containsKey(ResizeDirection.S));
+        assertFalse(handles.containsKey(ResizeDirection.E));
+        assertFalse(handles.containsKey(ResizeDirection.W));
+        // Larger on the screen, the side is long enough
+        assertTrue(BehaviorUtils.getResizeHandles(this.container, 2).containsKey(ResizeDirection.E));
+    }
+
+    @Test
+    void shouldResizeTheBasicRectangleByTheMiddlesOfItsSidesAndKeepItsAmberHandlesInside()
+    {
+        BasicRectangleNode rectangle = new BasicRectangleNode();
+        assertTrue(this.graph.addNode(rectangle, new Point2D.Double(400, 300)));
+        Rectangle2D b = rectangle.getBounds();
+
+        Map<ResizeDirection, Rectangle2D> handles = BehaviorUtils.getResizeHandles(rectangle, 1);
+        for (ResizeDirection side : new ResizeDirection[] { ResizeDirection.N, ResizeDirection.E, ResizeDirection.S, ResizeDirection.W })
+        {
+            assertTrue(handles.containsKey(side), side.name());
+        }
+        List<Point2D> amber = rectangle.getHandles();
+        assertEquals(new Point2D.Double(b.getCenterX(), b.getMinY() + 15), amber.get(0));
+        assertEquals(new Point2D.Double(b.getMaxX() - 20, b.getCenterY()), amber.get(1));
+        assertEquals(new Point2D.Double(b.getCenterX(), b.getMaxY() - 15), amber.get(2));
+        assertEquals(new Point2D.Double(b.getMinX() + 20, b.getCenterY()), amber.get(3));
+        // Dragged from where it lies, the handle still pushes the side out by the move
+        rectangle.moveHandle(1, new Point2D.Double(amber.get(1).getX() + 30, amber.get(1).getY()));
+        assertEquals(b.getWidth() + 30, rectangle.getBounds().getWidth(), 0.01);
+        assertEquals(new Point2D.Double(rectangle.getBounds().getMaxX() - 20, b.getCenterY()), rectangle.getHandles().get(1));
     }
 
     @Test

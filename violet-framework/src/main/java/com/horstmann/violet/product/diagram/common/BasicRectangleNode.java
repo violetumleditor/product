@@ -8,7 +8,7 @@ import java.util.List;
 /**
  * A rectangle of the common tools, which becomes a parallelogram, a trapezoid or gets pointed or hollow sides.
  * <p>
- * Six amber handles: one in the middle of each side pushes that side out into a point or pulls it in, the opposite side staying
+ * Six amber handles, each drawn as a pill along the axis it slides on: one inside the shape near the middle of each side (the middle itself holds the resize handle) pushes that side out into a point or pulls it in, the opposite side staying
  * where it is (the shape grows or shrinks by that side); one on the top side near each top corner, drawn as a sliding pill, moves that corner
  * sideways, the bottom corner of its side staying where it is: the left and right sides lean each their own way (both the same
  * way: a parallelogram; opposite ways: a trapezoid). Saved in {@code handles} as pixels: {@code t}, {@code r}, {@code b},
@@ -65,7 +65,7 @@ public class BasicRectangleNode extends AbstractBasicShapeNode
         {
             case TOP:
             {
-                double side = clampSide(top - y, bottom - top);
+                double side = clampSide(top - geometry.middleFromHandle(y, geometry.bottomMiddle().getY(), geometry.verticalInset(), 1, false), bottom - top);
                 double newTop = side > 0 ? top - side : top;
                 setHandleValue(TOP_KEY, side, 0);
                 setFrame(0, newTop, width, height - newTop);
@@ -73,21 +73,21 @@ public class BasicRectangleNode extends AbstractBasicShapeNode
             }
             case RIGHT:
             {
-                double side = clampSide(x - (right - Math.abs(geometry.rightLean) / 2), right - left);
+                double side = clampSide(geometry.middleFromHandle(x, geometry.leftMiddle().getX(), geometry.horizontalInset(), -1, true) - (right - Math.abs(geometry.rightLean) / 2), right - left);
                 setHandleValue(RIGHT_KEY, side, 0);
                 setFrame(0, 0, right + Math.max(0, side), height);
                 break;
             }
             case BOTTOM:
             {
-                double side = clampSide(y - bottom, bottom - top);
+                double side = clampSide(geometry.middleFromHandle(y, geometry.topMiddle().getY(), geometry.verticalInset(), -1, false) - bottom, bottom - top);
                 setHandleValue(BOTTOM_KEY, side, 0);
                 setFrame(0, 0, width, bottom + Math.max(0, side));
                 break;
             }
             case LEFT:
             {
-                double side = clampSide(left + Math.abs(geometry.leftLean) / 2 - x, right - left);
+                double side = clampSide(left + Math.abs(geometry.leftLean) / 2 - geometry.middleFromHandle(x, geometry.rightMiddle().getX(), geometry.horizontalInset(), 1, true), right - left);
                 double newLeft = side > 0 ? left - side : left;
                 setHandleValue(LEFT_KEY, side, 0);
                 setFrame(newLeft, 0, width - newLeft, height);
@@ -120,6 +120,30 @@ public class BasicRectangleNode extends AbstractBasicShapeNode
     }
 
     /**
+     * @param inset how far inside the shape the handle of a side lies from the middle of the side
+     * @return the distance from the handle to the middle of the side: rounded to the grid while the shape isn't turned, as the
+     *         handle is then dragged on the grid, so the side moves by whole steps and its corners stay on the grid
+     */
+    private double toGrid(double inset)
+    {
+        return getRotationDegrees() == 0 ? snapToGrid(new Point2D.Double(0, inset)).getY() : inset;
+    }
+
+    /**
+     * @param coordinate a local coordinate, along x or y
+     * @return the coordinate on the grid while the shape isn't turned, else itself
+     */
+    private double onGrid(double coordinate, boolean isX)
+    {
+        if (getRotationDegrees() != 0)
+        {
+            return coordinate;
+        }
+        Point2D point = snapToGrid(new Point2D.Double(coordinate, coordinate));
+        return isX ? point.getX() : point.getY();
+    }
+
+    /**
      * @param side how far the middle of a side goes out (positive) or in (negative)
      * @param across the size of the rectangle across this side
      * @return the value, rounded, a hollow never deeper than most of the rectangle
@@ -149,12 +173,13 @@ public class BasicRectangleNode extends AbstractBasicShapeNode
     }
 
     /**
-     * The handles near the top corners slide sideways
+     * Every handle slides along one axis, so it is drawn as a pill pointing both ways along it, which tells the handles apart: those
+     * near the top corners sideways, those of the sides across their side (in or out)
      */
     @Override
-    protected boolean isLocalHandleSliding(int index)
+    protected Double getLocalHandleSlideDirection(int index)
     {
-        return index == LEFT_LEAN || index == RIGHT_LEAN;
+        return index == TOP || index == BOTTOM ? 90.0 : 0.0;
     }
 
     /**
@@ -276,11 +301,82 @@ public class BasicRectangleNode extends AbstractBasicShapeNode
         }
 
         /**
-         * @return the handles, in the order of their indexes
+         * @return how far inside the shape the handles of the top and bottom sides lie from the middles of their sides
+         */
+        double verticalInset()
+        {
+            return getSideHandleInset(this.bottom - this.top);
+        }
+
+        /**
+         * @return how far inside the shape the handles of the left and right sides lie from the middles of their sides
+         */
+        double horizontalInset()
+        {
+            return getSideHandleInset(this.right - this.left);
+        }
+
+        /**
+         * @param across the size of the rectangle across the side
+         * @return at most a quarter of the size, so the handles of opposite sides stay off each other and off a centered text
+         */
+        private double getSideHandleInset(double across)
+        {
+            return Math.min(SIDE_HANDLE_INSET, across / 4);
+        }
+
+        /**
+         * Where the handle of a side lies along its axis: the inset inside the shape from the middle of its side, but never closer
+         * than {@link #SIDE_HANDLES_HALF_GAP} to the point halfway to the middle of the opposite side, so that the handles of
+         * opposite sides never lie upon each other when the sides are pulled in deep; never beyond the middle of its side
+         *
+         * @param middle the coordinate of the middle of the side
+         * @param opposite the coordinate of the middle of the opposite side
+         * @param inset how far inside the handle lies when there is room
+         * @param inward 1 if going inside the shape increases the coordinate (top, left), -1 otherwise
+         * @return the coordinate of the handle
+         */
+        double handleFromMiddle(double middle, double opposite, double inset, int inward)
+        {
+            double u = inward * middle;
+            double v = inward * opposite;
+            double h = Math.max(u, Math.min(u + inset, (u + v) / 2 - SIDE_HANDLES_HALF_GAP));
+            return inward * h;
+        }
+
+        /**
+         * The inverse of {@link #handleFromMiddle}, the opposite side staying where it is, so that the handle follows the mouse
+         *
+         * @param handle the coordinate of the handle
+         * @return the coordinate of the middle of the side, on the grid while the shape isn't turned
+         */
+        double middleFromHandle(double handle, double opposite, double inset, int inward, boolean isX)
+        {
+            double h = inward * handle;
+            double v = inward * opposite;
+            if (h <= v - 2 * SIDE_HANDLES_HALF_GAP - inset)
+            {
+                // Room enough: the inset, rounded to the grid as the handle is dragged on it, so the side moves by whole steps
+                return inward * (h - toGrid(inset));
+            }
+            double u = h <= v - 2 * SIDE_HANDLES_HALF_GAP ? 2 * (h + SIDE_HANDLES_HALF_GAP) - v : h;
+            return onGrid(inward * u, isX);
+        }
+
+        /**
+         * @return the handles, in the order of their indexes; those of the sides inside the shape, off the middles of the sides
+         *         where the resize handles are
          */
         List<Point2D> getHandles()
         {
-            return List.of(topMiddle(), rightMiddle(), bottomMiddle(), leftMiddle(),
+            Point2D top = topMiddle();
+            Point2D right = rightMiddle();
+            Point2D bottom = bottomMiddle();
+            Point2D left = leftMiddle();
+            return List.of(new Point2D.Double(top.getX(), handleFromMiddle(top.getY(), bottom.getY(), verticalInset(), 1)),
+                    new Point2D.Double(handleFromMiddle(right.getX(), left.getX(), horizontalInset(), -1), right.getY()),
+                    new Point2D.Double(bottom.getX(), handleFromMiddle(bottom.getY(), top.getY(), verticalInset(), -1)),
+                    new Point2D.Double(handleFromMiddle(left.getX(), right.getX(), horizontalInset(), 1), left.getY()),
                     new Point2D.Double(topLeft().getX() + LEAN_HANDLE_INSET, this.top),
                     new Point2D.Double(topRight().getX() - LEAN_HANDLE_INSET, this.top));
         }
@@ -316,6 +412,17 @@ public class BasicRectangleNode extends AbstractBasicShapeNode
      * steps of the grid, so that the corner stays on the grid with the handle
      */
     private static final double LEAN_HANDLE_INSET = 20;
+
+    /**
+     * How far inside the shape the handle of a side lies from the middle of the side, where its resize handle is (less on a small
+     * rectangle)
+     */
+    private static final double SIDE_HANDLE_INSET = 20;
+
+    /**
+     * The handles of opposite sides keep at least twice this apart, so their pills (20 px long) never lie upon each other
+     */
+    private static final double SIDE_HANDLES_HALF_GAP = 12;
 
     /** The corners brought in by leaning sides take at most this share of the top or bottom side */
     private static final double MAX_LEAN = 0.8;

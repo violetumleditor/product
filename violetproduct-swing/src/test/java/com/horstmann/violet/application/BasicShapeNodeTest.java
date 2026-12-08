@@ -1,6 +1,8 @@
 package com.horstmann.violet.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -58,6 +60,7 @@ import com.horstmann.violet.product.diagram.state.StateDiagramGraph;
 import com.horstmann.violet.product.diagram.usecase.UseCaseDiagramGraph;
 import com.horstmann.violet.workspace.Workspace;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
+import com.horstmann.violet.workspace.editorpart.behavior.EditTextInPlaceBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.UndoRedoCompoundBehavior;
 
 /**
@@ -181,19 +184,19 @@ class BasicShapeNodeTest
         assertEquals(new Rectangle2D.Double(200, 200, 120, 60), rectangle.getBounds());
         assertEquals(4, countCorners(rectangle.getShape()));
 
-        // The right side pushed out into a point: wider by that side, its point on the bounds
-        rectangle.moveHandle(1, new Point2D.Double(350, 230));
+        // The right side pushed out into a point (its handle lies 20 px inside): wider by that side, its point on the bounds
+        rectangle.moveHandle(1, new Point2D.Double(330, 230));
         assertEquals(new Rectangle2D.Double(200, 200, 150, 60), rectangle.getBounds());
         assertEquals(5, countCorners(rectangle.getShape()));
         assertTrue(rectangle.getShape().contains(new Point2D.Double(348, 230)));
         assertTrue(!rectangle.getShape().contains(new Point2D.Double(348, 202)));
 
         // The top side pushed out: the shape grows upward, its bottom stays
-        rectangle.moveHandle(0, new Point2D.Double(270, 180));
+        rectangle.moveHandle(0, new Point2D.Double(270, 200));
         assertEquals(new Rectangle2D.Double(200, 180, 150, 80), rectangle.getBounds());
 
         // The left side pulled in: a hollow, the bounds stay
-        rectangle.moveHandle(3, new Point2D.Double(230, 230));
+        rectangle.moveHandle(3, new Point2D.Double(250, 230));
         assertEquals(new Rectangle2D.Double(200, 180, 150, 80), rectangle.getBounds());
         assertTrue(!rectangle.getShape().contains(new Point2D.Double(215, 230)));
 
@@ -203,7 +206,11 @@ class BasicShapeNodeTest
         assertEquals(new Point2D.Double(520, 200), parallelogram.getHandles().get(4));
         assertEquals(new Point2D.Double(600, 200), parallelogram.getHandles().get(5));
         assertEquals(0.0, parallelogram.getHandleSlideDirection(4));
-        assertNull(parallelogram.getHandleSlideDirection(0));
+        // The handles of the sides slide across them: up and down for the top and bottom ones, sideways for the others
+        assertEquals(90.0, parallelogram.getHandleSlideDirection(0));
+        assertEquals(0.0, parallelogram.getHandleSlideDirection(1));
+        assertEquals(90.0, parallelogram.getHandleSlideDirection(2));
+        assertEquals(0.0, parallelogram.getHandleSlideDirection(3));
         parallelogram.moveHandle(4, new Point2D.Double(540, 200));
         parallelogram.moveHandle(5, new Point2D.Double(620, 200));
         assertEquals(new Rectangle2D.Double(500, 200, 140, 60), parallelogram.getBounds());
@@ -229,6 +236,48 @@ class BasicShapeNodeTest
         assertEquals(new Rectangle2D.Double(480, 400, 140, 60), trapezoid.getBounds());
         assertTrue(trapezoid.getShape().contains(new Point2D.Double(483, 402)));
         assertTrue(!trapezoid.getShape().contains(new Point2D.Double(483, 458)));
+    }
+
+    @Test
+    void shouldDragASideHandleLyingUponTheText()
+    {
+        BasicRectangleNode rectangle = new BasicRectangleNode();
+        assertTrue(this.graph.addNode(rectangle, new Point2D.Double(200, 200)));
+        rectangle.setPreferredSize(new Rectangle2D.Double(0, 0, 200, 120));
+        rectangle.getText().setText("Etape");
+        // The top side pulled in: its handle, 20 px below the middle of the side, lies in the middle of the text
+        rectangle.moveHandle(0, new Point2D.Double(300, 260));
+        this.editorPart.getSelectionHandler().setSelectedElement(rectangle);
+        Rectangle2D text = rectangle.getLabelBounds(AbstractBasicShapeNode.TEXT);
+        Point2D topHandle = rectangle.getHandles().get(0);
+        assertTrue(text.contains(topHandle), text + " " + topHandle);
+        String before = rectangle.getHandlePositions();
+
+        drag(topHandle, new Point2D.Double(topHandle.getX(), topHandle.getY() - 40));
+
+        assertNotEquals(before, rectangle.getHandlePositions());
+        assertNull(rectangle.getTextOffset());
+
+        // A double click on a handle lying upon the text doesn't open the editing of the text, which would cover the handles
+        EditTextInPlaceBehavior textEditing = this.editorPart.getBehaviorManager().getBehaviors(EditTextInPlaceBehavior.class).get(0);
+        rectangle.moveHandle(0, new Point2D.Double(300, 260));
+        Point2D handle = rectangle.getHandles().get(0);
+        assertTrue(rectangle.getLabelBounds(AbstractBasicShapeNode.TEXT).contains(handle), handle.toString());
+        Point onHandle = toComponent(handle);
+        for (int clickCount = 1; clickCount <= 2; clickCount++)
+        {
+            send(MouseEvent.MOUSE_PRESSED, onHandle.x, onHandle.y, clickCount);
+            send(MouseEvent.MOUSE_RELEASED, onHandle.x, onHandle.y, clickCount);
+            send(MouseEvent.MOUSE_CLICKED, onHandle.x, onHandle.y, clickCount);
+        }
+        assertFalse(textEditing.isEditing());
+        assertSame(rectangle, this.editorPart.getSelectionHandler().getSelectedElements().get(0));
+
+        // While its text is edited in place, the handles hide, as the rotation handle: a press there reaches the text
+        assertTrue(textEditing.startEditing(new Point2D.Double(text.getCenterX(), text.getCenterY())));
+        String positions = rectangle.getHandlePositions();
+        drag(handle, new Point2D.Double(handle.getX(), handle.getY() - 40));
+        assertEquals(positions, rectangle.getHandlePositions());
     }
 
     @Test
@@ -334,11 +383,11 @@ class BasicShapeNodeTest
         Rectangle2D text = rectangle.getLabelBounds(AbstractBasicShapeNode.TEXT);
         assertTrue(text.getHeight() > text.getWidth(), "turned text " + text);
 
-        // Its right side now faces down: its handle there pushes it down
+        // Its right side now faces down: its handle there, inside the shape 20 px above the middle of the side, pushes it down
         Point2D rightHandle = rectangle.getHandles().get(1);
         assertEquals(260, rightHandle.getX(), 0.01);
-        assertEquals(290, rightHandle.getY(), 0.01);
-        rectangle.moveHandle(1, new Point2D.Double(260, 320));
+        assertEquals(270, rightHandle.getY(), 0.01);
+        rectangle.moveHandle(1, new Point2D.Double(260, 300));
         Rectangle2D bounds = rectangle.getBounds();
         assertEquals(60, bounds.getWidth(), 0.01);
         assertEquals(150, bounds.getHeight(), 0.01);

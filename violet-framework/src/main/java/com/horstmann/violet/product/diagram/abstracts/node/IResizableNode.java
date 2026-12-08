@@ -37,6 +37,11 @@ public interface IResizableNode
         points.put(ResizeDirection.NE, makeHandle(b.getMaxX(), b.getMinY(), s));
         points.put(ResizeDirection.SW, makeHandle(b.getMinX(), b.getMaxY(), s));
         points.put(ResizeDirection.SE, makeHandle(b.getMaxX(), b.getMaxY(), s));
+        // The middles of the sides resize along one axis only (BehaviorUtils.getResizeHandles leaves out those in the way)
+        points.put(ResizeDirection.N, makeHandle(b.getCenterX(), b.getMinY(), s));
+        points.put(ResizeDirection.E, makeHandle(b.getMaxX(), b.getCenterY(), s));
+        points.put(ResizeDirection.S, makeHandle(b.getCenterX(), b.getMaxY(), s));
+        points.put(ResizeDirection.W, makeHandle(b.getMinX(), b.getCenterY(), s));
         return points;
     }
 

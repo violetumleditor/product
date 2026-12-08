@@ -611,17 +611,19 @@ public abstract class AbstractBasicShapeNode extends RectangularNode
 
     /**
      * @param index of a handle, as in {@link #getLocalHandles(double, double)}
-     * @return true if the handle slides sideways (along the top side of the shape before it turns); false by default
+     * @return the direction along which the handle slides, in degrees clockwise on the shape before it turns (0 = sideways, 90 =
+     *         up and down); null for a handle moved freely, by default
      */
-    protected boolean isLocalHandleSliding(int index)
+    protected Double getLocalHandleSlideDirection(int index)
     {
-        return false;
+        return null;
     }
 
     @Override
     public Double getHandleSlideDirection(int index)
     {
-        return isLocalHandleSliding(index) ? getRotationDegrees() : null;
+        Double local = getLocalHandleSlideDirection(index);
+        return local == null ? null : local + getRotationDegrees();
     }
 
     @Override

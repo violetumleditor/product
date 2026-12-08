@@ -136,7 +136,9 @@ public class EditTextInPlaceBehavior extends AbstractEditorPartBehavior
     @Override
     public void onMouseMoved(MouseEvent event)
     {
-        setHoveredText(findHoveredText(event));
+        // A behavior before this one consumes the move over its own handle (an amber handle upon the text, a pin...): a double
+        // click there wouldn't edit the text, so its frame isn't shown
+        setHoveredText(event.isConsumed() ? null : findHoveredText(event));
     }
 
     @Override
