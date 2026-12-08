@@ -1036,6 +1036,26 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
     }
 
     /**
+     * A move or a resize of this component (the viewport moving its view: scroll bars, wheel, inertia; a change of the drawing
+     * area) changes nothing in the graph: the repaint Swing asks then (Component.reshape repaints a moved lightweight component)
+     * keeps its drawing, like {@link #repaintView()}. Else each step of a drag of a scroll bar's thumb drew the whole view again,
+     * when the same move made with the navigation tool only drew what came into view (user's report, 2026-12-08).
+     */
+    @Override
+    public void setBounds(int x, int y, int width, int height)
+    {
+        this.overlayRepaintDepth++;
+        try
+        {
+            super.setBounds(x, y, width, height);
+        }
+        finally
+        {
+            this.overlayRepaintDepth--;
+        }
+    }
+
+    /**
      * Counts the repaints that may come from a change of the graph (every repaint, except those asked while the mouse only
      * moves): the drawing and the geometry of the graph are kept as long as it stays the same
      */
