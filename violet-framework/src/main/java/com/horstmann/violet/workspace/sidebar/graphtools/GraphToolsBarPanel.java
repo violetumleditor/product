@@ -281,7 +281,7 @@ public class GraphToolsBarPanel extends JPanel
     /**
      * @return the label centered, on several lines if it is longer than a tile
      */
-    static String getWrappedLabel(String label)
+    private String getWrappedLabel(String label)
     {
         String text = label == null ? "" : label.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
         return "<html><div style='text-align:center;width:" + TILE_LABEL_WIDTH + "px'>" + text + "</div></html>";

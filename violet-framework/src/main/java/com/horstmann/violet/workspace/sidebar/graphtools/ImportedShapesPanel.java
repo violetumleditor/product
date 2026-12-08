@@ -332,7 +332,8 @@ public class ImportedShapesPanel extends JPanel
         if (!isSearching && chosen != null)
         {
             // Last tile, after the shapes: "add a shape here"
-            this.tilesPanel.addActionTile(this.addTile, this.isPicking ? this.addCancelText : this.addText);
+            // No label (user's choice: a large "+" alone), but the room of one line, as the other tiles
+            this.tilesPanel.addActionTile(this.addTile, " ");
         }
         this.browseButton.setVisible(isSearching ? total > 0 : total > MAX_TILES);
         String text = isSearching ? this.resultsText : isExpanded() ? this.collapseText : this.expandText;
@@ -505,7 +506,6 @@ public class ImportedShapesPanel extends JPanel
     {
         this.isPicking = isPicking;
         this.addTile.setState(selectedCount, isPicking);
-        this.addTile.setText(GraphToolsBarPanel.getWrappedLabel(isPicking ? this.addCancelText : this.addText));
         if (isPicking)
         {
             this.addTile.setToolTipText(this.addCancelToolTip);
@@ -714,17 +714,11 @@ public class ImportedShapesPanel extends JPanel
     @ResourceBundleBean(key = "imported.empty")
     private String emptyText;
 
-    @ResourceBundleBean(key = "imported.add")
-    private String addText;
-
     @ResourceBundleBean(key = "imported.add.selection.tooltip")
     private String addSelectionToolTip;
 
     @ResourceBundleBean(key = "imported.add.pick.tooltip")
     private String addPickToolTip;
-
-    @ResourceBundleBean(key = "imported.add.cancel")
-    private String addCancelText;
 
     @ResourceBundleBean(key = "imported.add.cancel.tooltip")
     private String addCancelToolTip;

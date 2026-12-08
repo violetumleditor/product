@@ -2,21 +2,26 @@ package com.horstmann.violet.workspace.sidebar.graphtools;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
-import java.awt.geom.Path2D;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Line2D;
 
-import com.horstmann.violet.framework.swingextension.ShapeIcon;
+import javax.swing.Icon;
+import javax.swing.UIManager;
+
 import com.horstmann.violet.framework.theme.ThemeManager;
 
 /**
- * The last tile of the custom library section (user's choice among proposals, 2026-12-08: a tile, as large as the shapes', so
- * easy to tap, rather than a link): a "+" in a dashed frame, read as "add a shape here". A tap adds the selection of the diagram
- * to the library, or lets the user pick an element (AddToLibraryBehavior). The number of selected elements shows in a badge;
- * while picking, the tile is tinted teal, the color of the highlight on the diagram, and reads "Cancel".
+ * The last tile of the custom library section (user's choices among proposals, 2026-12-08: a tile, as large as the shapes', so
+ * easy to tap, rather than a link; then, among six drawings, "1": an empty place): a small "+" in a dashed circle, in a very pale
+ * dashed frame, grey, the circle and the "+" in the accent color while hovered. A tap adds the selection of the diagram to the library, or lets the
+ * user pick an element (AddToLibraryBehavior); what it does is told by its tool tip. The number of selected elements shows in a
+ * badge; while picking, the tile is tinted teal, the color of the highlight on the diagram, and shows a "×" (a tap gives up).
  */
 class AddToLibraryTile extends GraphToolsBarActionButton
 {
@@ -25,12 +30,21 @@ class AddToLibraryTile extends GraphToolsBarActionButton
 
     private static final int ARC = 10;
 
+    /** Half the length of the arms of the "+", in pixels */
+    private static final double PLUS_HALF = 5.5;
+
+    /** Diameter of the dashed circle around the "+" */
+    private static final double RING_DIAMETER = 28;
+
+    /** Size of a tool icon (GraphTool), so that the tile is as high as a tile with an icon and one line of label */
+    private static final int ICON_SIZE = 20;
+
     /**
      * @param action run by a tap
      */
     AddToLibraryTile(Runnable action)
     {
-        super(new ShapeIcon(createPlusIcon(), 20), action);
+        super(new EmptyIcon(), action);
         this.action = action;
         setEnabled(true);
     }
@@ -78,21 +92,27 @@ class AddToLibraryTile extends GraphToolsBarActionButton
         try
         {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
             int w = getWidth() - 3;
             int h = getHeight() - 3;
+            Color glyphColor;
             if (this.isPicking)
             {
-                g2.setColor(new Color(PICK_COLOR.getRed(), PICK_COLOR.getGreen(), PICK_COLOR.getBlue(), 40));
+                g2.setColor(new Color(PICK_COLOR.getRed(), PICK_COLOR.getGreen(), PICK_COLOR.getBlue(), 36));
                 g2.fillRoundRect(1, 1, w, h, ARC, ARC);
                 g2.setColor(PICK_COLOR);
                 g2.setStroke(new BasicStroke(1.5f));
+                glyphColor = PICK_COLOR;
             }
             else
             {
-                g2.setColor(ThemeManager.getInstance().getTheme().getContrastColor(90));
+                g2.setColor(ThemeManager.getInstance().getTheme().getContrastColor(isRollover() ? 90 : 60));
                 g2.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10f, new float[] { 4f, 3f }, 0f));
+                Color accent = UIManager.getColor("Component.focusColor");
+                glyphColor = isRollover() && accent != null ? accent : ThemeManager.getInstance().getTheme().getContrastColor(120);
             }
             g2.drawRoundRect(1, 1, w, h, ARC, ARC);
+            drawGlyph(g2, glyphColor);
         }
         finally
         {
@@ -100,10 +120,33 @@ class AddToLibraryTile extends GraphToolsBarActionButton
         }
     }
 
+    /**
+     * Draws the dashed circle and the "+", or the "×" while picking, in the middle of the tile
+     */
+    private void drawGlyph(Graphics2D g2, Color color)
+    {
+        double cx = getWidth() / 2.0;
+        double cy = getHeight() / 2.0;
+        g2.setColor(color);
+        double r = RING_DIAMETER / 2;
+        g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10f, new float[] { 3f, 2.5f }, 0f));
+        g2.draw(new Ellipse2D.Double(cx - r, cy - r, RING_DIAMETER, RING_DIAMETER));
+        g2.setStroke(new BasicStroke(1.7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        if (this.isPicking)
+        {
+            double d = PLUS_HALF * 0.75;
+            g2.draw(new Line2D.Double(cx - d, cy - d, cx + d, cy + d));
+            g2.draw(new Line2D.Double(cx - d, cy + d, cx + d, cy - d));
+            return;
+        }
+        g2.draw(new Line2D.Double(cx, cy - PLUS_HALF, cx, cy + PLUS_HALF));
+        g2.draw(new Line2D.Double(cx - PLUS_HALF, cy, cx + PLUS_HALF, cy));
+    }
+
     @Override
     protected void paintChildren(Graphics g)
     {
-        super.paintChildren(g);
+        // The labels hold nothing visible: they only give the tile the height of the others
         int count = getShownCount();
         if (count <= 0)
         {
@@ -119,8 +162,8 @@ class AddToLibraryTile extends GraphToolsBarActionButton
             String text = count > 99 ? "99+" : String.valueOf(count);
             int height = metrics.getHeight() + 2;
             int width = Math.max(height, metrics.stringWidth(text) + 8);
-            int x = getWidth() - width - 4;
-            int y = 4;
+            int x = getWidth() - width - 5;
+            int y = 5;
             g2.setColor(PICK_COLOR);
             g2.fillRoundRect(x, y, width, height, height, height);
             g2.setColor(Color.WHITE);
@@ -132,14 +175,27 @@ class AddToLibraryTile extends GraphToolsBarActionButton
         }
     }
 
-    private static Path2D createPlusIcon()
+    /**
+     * Takes the room of a tool icon, drawing nothing
+     */
+    private static class EmptyIcon implements Icon
     {
-        Path2D path = new Path2D.Double();
-        path.moveTo(12, 5);
-        path.lineTo(12, 19);
-        path.moveTo(5, 12);
-        path.lineTo(19, 12);
-        return path;
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y)
+        {
+        }
+
+        @Override
+        public int getIconWidth()
+        {
+            return ICON_SIZE;
+        }
+
+        @Override
+        public int getIconHeight()
+        {
+            return ICON_SIZE;
+        }
     }
 
     private final Runnable action;
