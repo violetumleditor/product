@@ -2,6 +2,7 @@ package com.horstmann.violet.product.diagram.abstracts;
 
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
+import java.util.List;
 
 /**
  * An element (edge, or node with a text outside) whose texts can be dragged by the user (MoveLabelBehavior). Each text is named
@@ -10,6 +11,11 @@ import java.awt.geom.Rectangle2D;
  */
 public interface IMovableLabelElement
 {
+    /**
+     * @return the names of the texts of this element, empty ones included (their bounds are null)
+     */
+    List<String> getLabelNames();
+
     /**
      * @param aPoint a point on the graph
      * @return the name of the text of this element a press at the point takes, or null

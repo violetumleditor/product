@@ -145,14 +145,17 @@ public class MoveSegmentBehavior extends AbstractEditorPartBehavior
         {
             double onGrid = snap(coordinate, isHorizontal);
             double reach = ATTRACTION_PIXELS / this.editorPart.getZoomFactor();
-            if (hasGrid())
+            // To the pixel, the grid attracting only nearby (user's request, 2026-12-08)
+            boolean isGridNear = hasGrid()
+                    && Math.abs(onGrid - coordinate) <= BehaviorUtils.GRID_ATTRACTION_PIXELS / this.editorPart.getZoomFactor();
+            if (isGridNear)
             {
                 // A magnet wins only over a farther grid point, so every grid point stays within reach between segments lying
                 // closer than the reach of their magnets (user's report: trapped between the magnets and the grid)
                 reach = Math.min(reach, Math.abs(onGrid - coordinate));
             }
             this.attraction = findAttraction(coordinate, reach);
-            this.draggedCoordinate = this.attraction != null ? this.attraction : onGrid;
+            this.draggedCoordinate = this.attraction != null ? this.attraction : isGridNear ? onGrid : coordinate;
         }
         // The editor draws the rest of the diagram once, not at each step
         this.editorPart.startMoving(Collections.<INode> emptyList(), Collections.singletonList(this.edge));

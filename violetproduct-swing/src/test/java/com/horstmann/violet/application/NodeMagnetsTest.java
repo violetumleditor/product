@@ -254,6 +254,30 @@ class NodeMagnetsTest
     }
 
     @Test
+    void shouldDragANodeToThePixelAwayFromTheGrid()
+    {
+        ClassNode node = new ClassNode();
+        assertTrue(this.graph.addNode(node, new Point2D.Double(100, 100)));
+        paint();
+
+        drag(node, 35, 26, 0);
+
+        assertEquals(new Point2D.Double(135, 126), node.getLocation());
+    }
+
+    @Test
+    void shouldPutADraggedNodeOnTheGridWhenNear()
+    {
+        ClassNode node = new ClassNode();
+        assertTrue(this.graph.addNode(node, new Point2D.Double(100, 100)));
+        paint();
+
+        drag(node, 32, 48, 0);
+
+        assertEquals(new Point2D.Double(130, 150), node.getLocation());
+    }
+
+    @Test
     void shouldKeepALifelineOnTheGridWhenAMagnetAttractsIt()
     {
         createDiagram(new SequenceDiagramGraph());

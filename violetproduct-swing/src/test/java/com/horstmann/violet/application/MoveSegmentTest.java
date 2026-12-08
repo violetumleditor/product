@@ -218,7 +218,7 @@ class MoveSegmentTest
         this.editorPart.getSelectionHandler().addSelectedElement(this.end);
         this.keyboard.moveSelectedNodes(KeyEvent.VK_RIGHT, true);
         this.keyboard.commitMove();
-        assertEquals(x + 50, this.edge.getPoints().get(1).getX(), 0.01);
+        assertEquals(x + 10, this.edge.getPoints().get(1).getX(), 0.01); // a grid step with Shift
         this.undoRedo.undo();
         assertEquals(x, this.edge.getPoints().get(1).getX(), 0.01);
 

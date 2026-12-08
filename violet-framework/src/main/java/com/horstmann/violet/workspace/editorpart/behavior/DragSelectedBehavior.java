@@ -10,6 +10,7 @@ import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -68,6 +69,8 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
             this.draggedTransitionPoints = BehaviorUtils.getTransitionPointsToMove(this.graph, this.draggedNodes,
                     this.selectionHandler.getSelectedElements());
             this.wantedLocations.clear();
+            this.rawLocations.clear();
+            this.rawTransitionPoints.clear();
             prepareMagnets(mousePoint);
             this.isReadyForDragging = true;
             this.newParentOnDrop = null;
@@ -116,13 +119,22 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
         Map<SegmentedLineEdge, Point2D> adaptedEdges = BehaviorUtils.getAdaptedEdgesToMove(this.graph, selectedNodes);
         boolean isAtLeastOneNodeMoved = false;
         IGridSticker gridSticker = graph.getGridSticker();
+        // To the pixel, the grid attracting nearby; nodes with pins stay on the grid, so that the wires between components
+        // stay straight
+        boolean isOnGridOnly = selectedNodes.stream().anyMatch(n -> !n.getConnectionPins().isEmpty());
+        double zoom = this.editorPart.getZoomFactor();
         for (INode n : selectedNodes) {
             if (selectedNodes.contains(n.getParent())) continue; // parents are responsible for translating their
             // children
             // A child may be kept elsewhere than asked by its parent (e.g. off its siblings): it follows the mouse again later
             Point2D currentNodeLocation = this.wantedLocations.getOrDefault(n, n.getLocation());
-            Point2D futureNodeLocation = new Point2D.Double(currentNodeLocation.getX() + dx, currentNodeLocation.getY() + dy);
-            Point2D fixedFutureNodeLocation = gridSticker.snap(futureNodeLocation);
+            // Where the mouse alone puts it, kept apart so that the attraction of the grid never holds it back
+            Point2D rawLocation = this.rawLocations.getOrDefault(n, currentNodeLocation);
+            Point2D futureNodeLocation = new Point2D.Double(rawLocation.getX() + dx, rawLocation.getY() + dy);
+            this.rawLocations.put(n, futureNodeLocation);
+            Point2D fixedFutureNodeLocation = isOnGridOnly
+                    ? gridSticker.snap(new Point2D.Double(futureNodeLocation.getX(), futureNodeLocation.getY()))
+                    : event.isAltDown() ? futureNodeLocation : BehaviorUtils.attractToGrid(this.graph, futureNodeLocation, zoom);
             if (!currentNodeLocation.equals(fixedFutureNodeLocation)) {
                 n.setLocation(fixedFutureNodeLocation);
                 if (n.getParent() != null) {
@@ -136,7 +148,12 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
 
         // Transition points of the edges between dragged nodes, and the selected ones (lasso), move with them
         for (ITransitionPoint aTransitionPoint : this.draggedTransitionPoints) {
-            Point2D p = gridSticker.snap(new Point2D.Double(aTransitionPoint.getX() + dx, aTransitionPoint.getY() + dy));
+            Point2D raw = this.rawTransitionPoints.getOrDefault(aTransitionPoint,
+                    new Point2D.Double(aTransitionPoint.getX(), aTransitionPoint.getY()));
+            raw = new Point2D.Double(raw.getX() + dx, raw.getY() + dy);
+            this.rawTransitionPoints.put(aTransitionPoint, raw);
+            Point2D p = isOnGridOnly ? gridSticker.snap(new Point2D.Double(raw.getX(), raw.getY()))
+                    : event.isAltDown() ? raw : BehaviorUtils.attractToGrid(this.graph, raw, zoom);
             if (p.getX() != aTransitionPoint.getX() || p.getY() != aTransitionPoint.getY()) {
                 aTransitionPoint.setX(p.getX());
                 aTransitionPoint.setY(p.getY());
@@ -150,13 +167,10 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
         if (isAtLeastOneNodeMoved) {
             // The editor may then draw the rest of the diagram once, not at each step
             this.editorPart.startMoving(selectedNodes, Collections.<IEdge> emptyList());
-            Point2D snappedMousePoint = gridSticker.snap(mousePoint);
-            if (!snappedMousePoint.equals(lastMousePoint)) {
-                editorPart.getSwingComponent().invalidate();
-                editorPart.getSwingComponent().repaint();
-            }
-            lastMousePoint = snappedMousePoint;
+            editorPart.getSwingComponent().invalidate();
+            editorPart.getSwingComponent().repaint();
         }
+        lastMousePoint = mousePoint;
     }
 
     @Override
@@ -185,6 +199,8 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
         this.initialCursor = null;
         this.draggedNodes = new ArrayList<>();
         this.wantedLocations.clear();
+        this.rawLocations.clear();
+        this.rawTransitionPoints.clear();
         this.draggedTransitionPoints = new ArrayList<>();
     }
 
@@ -266,7 +282,7 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
 
     /**
      * Moves the dragged nodes by the move of the mouse since the press: along an axis where a magnet attracts them, exactly
-     * there (off the grid if need be), else each node on the grid. With Alt, neither magnet nor grid (as in draw.io and
+     * there, else to the pixel, the grid attracting the reference node within {@link BehaviorUtils#GRID_ATTRACTION_PIXELS}. With Alt, neither magnet nor grid (as in draw.io and
      * PowerPoint).
      */
     private void dragWithMagnets(Point2D mousePoint, boolean isFree) {
@@ -280,13 +296,14 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
                 : this.magnets.find(dx, dy, NodeMagnets.ATTRACTION_PIXELS / this.editorPart.getZoomFactor());
         Double correctionX = result != null ? result.getCorrectionX() : null;
         Double correctionY = result != null ? result.getCorrectionY() : null;
-        boolean isAtLeastOneNodeMoved = placeDraggedElements(dx, dy, correctionX, correctionY, isFree);
-        boolean isXReached = correctionX == null || isReached(true, dx + correctionX);
-        boolean isYReached = correctionY == null || isReached(false, dy + correctionY);
+        boolean isAtLeastOneNodeMoved = placeDraggedElements(dx, dy, correctionX, correctionY, isFree, false, false);
+        // Whether by a magnet or to the pixel
+        boolean isXReached = isFree || isReached(true, this.lastShiftX);
+        boolean isYReached = isFree || isReached(false, this.lastShiftY);
         if (!isXReached || !isYReached) {
             // a node placing itself (a lifeline keeps its bounds on the grid): the grid on that axis, no magnet shown
             isAtLeastOneNodeMoved |= placeDraggedElements(dx, dy, isXReached ? correctionX : null,
-                    isYReached ? correctionY : null, isFree);
+                    isYReached ? correctionY : null, isFree, !isXReached, !isYReached);
             result = null;
         }
         INode formerParentOnDrop = this.newParentOnDrop;
@@ -364,15 +381,18 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
      *
      * @return true if one of them moved
      */
-    private boolean placeDraggedElements(double dx, double dy, Double correctionX, Double correctionY, boolean isFree) {
+    private boolean placeDraggedElements(double dx, double dy, Double correctionX, Double correctionY, boolean isFree,
+            boolean isOnGridX, boolean isOnGridY) {
         Map<SegmentedLineEdge, Point2D> adaptedEdges = BehaviorUtils.getAdaptedEdgesToMove(this.graph, this.draggedNodes);
         boolean isAtLeastOneNodeMoved = false;
         // One move for all: the grid places the reference node only, so the dragged elements keep their alignment (a text
         // centered in a grouping area by a magnet, off the grid, stays centered when the area is dragged)
         Point2D referenceInitial = this.initialLocations.get(this.gridReferenceNode);
-        Point2D referenceMoved = getMovedPoint(referenceInitial, dx, dy, correctionX, correctionY, isFree);
+        Point2D referenceMoved = getMovedPoint(referenceInitial, dx, dy, correctionX, correctionY, isFree, isOnGridX, isOnGridY);
         double shiftX = referenceMoved.getX() - referenceInitial.getX();
         double shiftY = referenceMoved.getY() - referenceInitial.getY();
+        this.lastShiftX = shiftX;
+        this.lastShiftY = shiftY;
         for (INode aNode : this.draggedNodes) {
             if (this.draggedNodes.contains(aNode.getParent())) {
                 continue; // carried by its parent
@@ -419,13 +439,21 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
         return true;
     }
 
-    private Point2D getMovedPoint(Point2D initial, double dx, double dy, Double correctionX, Double correctionY, boolean isFree) {
+    /**
+     * @param isOnGridX true to put x on the grid whatever its distance (a node keeping its bounds on the grid)
+     * @param isOnGridY idem for y
+     */
+    private Point2D getMovedPoint(Point2D initial, double dx, double dy, Double correctionX, Double correctionY, boolean isFree,
+            boolean isOnGridX, boolean isOnGridY) {
         double x = initial.getX() + dx;
         double y = initial.getY() + dy;
         if (isFree) {
             return new Point2D.Double(x, y);
         }
-        Point2D onGrid = this.graph.getGridSticker().snap(new Point2D.Double(x, y));
+        // To the pixel, the grid attracting nearby (user's request, 2026-12-08)
+        Point2D attracted = BehaviorUtils.attractToGrid(this.graph, new Point2D.Double(x, y), this.editorPart.getZoomFactor());
+        Point2D snapped = this.graph.getGridSticker().snap(new Point2D.Double(x, y));
+        Point2D onGrid = new Point2D.Double(isOnGridX ? snapped.getX() : attracted.getX(), isOnGridY ? snapped.getY() : attracted.getY());
         return new Point2D.Double(correctionX != null ? x + correctionX : onGrid.getX(),
                 correctionY != null ? y + correctionY : onGrid.getY());
     }
@@ -498,6 +526,18 @@ public class DragSelectedBehavior extends AbstractEditorPartBehavior {
 
     /** Locations asked by the mouse for the dragged children, which may differ from where they are shown */
     private final Map<INode, Point2D> wantedLocations = new HashMap<>();
+
+    /** Move given to the dragged nodes at the last placing, along x */
+    private double lastShiftX;
+
+    /** Idem along y */
+    private double lastShiftY;
+
+    /** Where the mouse alone puts each node dragged without magnets, before the grid attracts it */
+    private final Map<INode, Point2D> rawLocations = new HashMap<>();
+
+    /** Same for the transition points (by identity: their hash code follows their place) */
+    private final Map<ITransitionPoint, Point2D> rawTransitionPoints = new IdentityHashMap<>();
 
     /** Transition points moved with the dragged nodes, see {@link BehaviorUtils#getTransitionPointsToMove} */
     private List<ITransitionPoint> draggedTransitionPoints = new ArrayList<>();

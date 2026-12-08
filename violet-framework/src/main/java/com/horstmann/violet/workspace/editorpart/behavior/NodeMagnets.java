@@ -72,6 +72,32 @@ public class NodeMagnets
         findGaps();
     }
 
+    /**
+     * Magnets of a dragged text (MoveLabelBehavior): its box is attracted by the edges and centers of every node, the node it
+     * belongs to included, of the other texts, and by the gaps between them
+     *
+     * @param graph the graph whose nodes attract
+     * @param movingBounds the bounds of the dragged text on the graph when the drag starts
+     * @param otherTexts the bounds of the other texts that attract it
+     */
+    public NodeMagnets(IGraph graph, Rectangle2D movingBounds, Collection<Rectangle2D> otherTexts)
+    {
+        for (INode aNode : graph.getAllNodes())
+        {
+            if (!(aNode instanceof IStrokeNode))
+            {
+                this.targets.add(new Outline(aNode, aNode.getParent() == null));
+            }
+        }
+        for (Rectangle2D aText : otherTexts)
+        {
+            this.targets.add(new Outline(new Rectangle2D.Double(aText.getX(), aText.getY(), aText.getWidth(), aText.getHeight())));
+        }
+        this.moving = new Outline(new Rectangle2D.Double(movingBounds.getX(), movingBounds.getY(), movingBounds.getWidth(),
+                movingBounds.getHeight()));
+        findGaps();
+    }
+
     private boolean isMovedWith(INode node, Set<INode> moved)
     {
         for (INode n = node; n != null; n = n.getParent())

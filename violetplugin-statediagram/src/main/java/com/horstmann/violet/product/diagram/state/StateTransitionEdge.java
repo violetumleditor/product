@@ -30,6 +30,7 @@ import java.awt.geom.GeneralPath;
 import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
+import java.util.List;
 import java.util.regex.Pattern;
 
 import com.horstmann.violet.product.diagram.abstracts.Direction;
@@ -253,6 +254,12 @@ public class StateTransitionEdge extends ShapeEdge implements IColorable, IMovab
         Point2D control = getControlPoint();
         return new Point2D.Double(control.getX() / 2 + line.getX1() / 4 + line.getX2() / 4,
                 control.getY() / 2 + line.getY1() / 4 + line.getY2() / 4);
+    }
+
+    @Override
+    public List<String> getLabelNames()
+    {
+        return List.of(LABEL);
     }
 
     @Override

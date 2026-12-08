@@ -31,7 +31,7 @@ import com.horstmann.violet.workspace.editorpart.behavior.MoveSelectedByKeyboard
 import com.horstmann.violet.workspace.editorpart.behavior.UndoRedoCompoundBehavior;
 
 /**
- * The arrow keys move the selected nodes by a grid step (5 with Shift), as a drag does, and a key press until its release is one
+ * The arrow keys move the selected nodes by a pixel (a grid step with Shift), as a drag does, and a key press until its release is one
  * undoable move
  */
 class MoveSelectedByKeyboardTest
@@ -76,28 +76,30 @@ class MoveSelectedByKeyboardTest
     }
 
     @Test
-    void shouldMoveTheSelectedNodeByOneGridStep()
+    void shouldMoveTheSelectedNodeByOnePixel()
     {
         select(this.cls);
 
         assertTrue(this.behavior.moveSelectedNodes(KeyEvent.VK_RIGHT, false));
-        assertEquals(new Point2D.Double(110, 100), this.cls.getLocation());
+        assertEquals(new Point2D.Double(101, 100), this.cls.getLocation());
         this.behavior.moveSelectedNodes(KeyEvent.VK_UP, false);
-        assertEquals(new Point2D.Double(110, 90), this.cls.getLocation());
+        assertEquals(new Point2D.Double(101, 99), this.cls.getLocation());
         this.behavior.moveSelectedNodes(KeyEvent.VK_KP_LEFT, false);
-        assertEquals(new Point2D.Double(100, 90), this.cls.getLocation());
+        assertEquals(new Point2D.Double(100, 99), this.cls.getLocation());
         this.behavior.commitMove();
         assertTrue(this.graphFile.isSaveRequired());
     }
 
     @Test
-    void shouldMoveByFiveStepsWithShift()
+    void shouldMoveByOneGridStepWithShiftKeepingTheOffsetFromTheGrid()
     {
         select(this.cls);
+        this.behavior.moveSelectedNodes(KeyEvent.VK_RIGHT, false);
 
         this.behavior.moveSelectedNodes(KeyEvent.VK_DOWN, true);
+        this.behavior.moveSelectedNodes(KeyEvent.VK_RIGHT, true);
 
-        assertEquals(new Point2D.Double(100, 150), this.cls.getLocation());
+        assertEquals(new Point2D.Double(111, 110), this.cls.getLocation());
     }
 
     @Test
@@ -117,7 +119,12 @@ class MoveSelectedByKeyboardTest
         this.behavior.moveSelectedNodes(KeyEvent.VK_LEFT, true);
         this.behavior.moveSelectedNodes(KeyEvent.VK_LEFT, true);
 
-        assertEquals(new Point2D.Double(-50, 100), this.cls.getLocation());
+        for (int i = 0; i < 8; i++)
+        {
+            this.behavior.moveSelectedNodes(KeyEvent.VK_LEFT, true);
+        }
+
+        assertEquals(new Point2D.Double(-10, 100), this.cls.getLocation());
     }
 
     @Test
@@ -132,11 +139,11 @@ class MoveSelectedByKeyboardTest
         this.behavior.commitMove();
 
         this.undoRedo.undo();
-        assertEquals(new Point2D.Double(130, 100), this.cls.getLocation());
+        assertEquals(new Point2D.Double(103, 100), this.cls.getLocation());
         this.undoRedo.undo();
         assertEquals(new Point2D.Double(100, 100), this.cls.getLocation());
         this.undoRedo.redo();
-        assertEquals(new Point2D.Double(130, 100), this.cls.getLocation());
+        assertEquals(new Point2D.Double(103, 100), this.cls.getLocation());
     }
 
     @Test
@@ -149,8 +156,8 @@ class MoveSelectedByKeyboardTest
 
         this.behavior.moveSelectedNodes(KeyEvent.VK_RIGHT, false);
 
-        assertEquals(new Point2D.Double(60, 50), container.getLocation());
-        assertEquals(new Point2D.Double(110, 100), this.cls.getLocation());
+        assertEquals(new Point2D.Double(51, 50), container.getLocation());
+        assertEquals(new Point2D.Double(101, 100), this.cls.getLocation());
     }
 
     @Test
@@ -166,7 +173,7 @@ class MoveSelectedByKeyboardTest
 
         this.behavior.moveSelectedNodes(KeyEvent.VK_DOWN, false);
 
-        assertEquals(new Point2D.Double(300, 310), pkg.getLocation());
+        assertEquals(new Point2D.Double(300, 301), pkg.getLocation());
         assertEquals(childLocation, child.getLocation());
     }
 

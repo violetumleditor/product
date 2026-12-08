@@ -406,6 +406,12 @@ public abstract class AbstractBasicShapeNode extends RectangularNode
     // ---------- Movable text ----------
 
     @Override
+    public List<String> getLabelNames()
+    {
+        return List.of(TEXT);
+    }
+
+    @Override
     public String findLabel(Point2D aPoint)
     {
         Rectangle2D bounds = getLabelBounds(TEXT);

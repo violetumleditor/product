@@ -43,6 +43,26 @@ import com.horstmann.violet.workspace.editorpart.IEditorPartSelectionHandler;
 public class BehaviorUtils
 {
     /**
+     * Distance on screen under which a dragged element (node, text, transition point, segment) goes on the grid; farther, it stays
+     * where the mouse puts it, to the pixel (user's request, 2026-12-08: every element placed to the pixel, the grid a magnet)
+     */
+    public static final double GRID_ATTRACTION_PIXELS = 3;
+
+    /**
+     * @param graph the graph whose grid attracts
+     * @param p a point on the graph, as the mouse puts it
+     * @param zoom the zoom of the editor
+     * @return the point, each coordinate on the grid if it lies within {@link #GRID_ATTRACTION_PIXELS} of it on screen
+     */
+    public static Point2D attractToGrid(IGraph graph, Point2D p, double zoom)
+    {
+        Point2D onGrid = graph.getGridSticker().snap(new Point2D.Double(p.getX(), p.getY()));
+        double reach = GRID_ATTRACTION_PIXELS / zoom;
+        return new Point2D.Double(Math.abs(onGrid.getX() - p.getX()) <= reach ? onGrid.getX() : p.getX(),
+                Math.abs(onGrid.getY() - p.getY()) <= reach ? onGrid.getY() : p.getY());
+    }
+
+    /**
      * Returns the {@link ResizeDirection} of the resize handle the mouse is
      * currently hovering over, or {@code null} if not over any resize handle.
      */

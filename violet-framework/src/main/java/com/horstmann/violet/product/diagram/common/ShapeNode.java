@@ -623,6 +623,14 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
      * The text of a zone under the point, the smallest if several are; named after its property ({@code text} to {@code text4})
      */
     @Override
+    public List<String> getLabelNames()
+    {
+        ShapeDefinition aShape = getShapeDefinition();
+        int count = aShape == null ? 0 : Math.min(aShape.getZones().size(), MAX_ZONES);
+        return List.of(ZONE_PROPERTIES).subList(0, count);
+    }
+
+    @Override
     public String findLabel(Point2D aPoint)
     {
         ShapeDefinition aShape = getShapeDefinition();

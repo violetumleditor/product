@@ -1,10 +1,12 @@
 package com.horstmann.violet.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
@@ -43,7 +45,7 @@ import com.horstmann.violet.workspace.sidebar.graphtools.GraphTool;
 import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
 
 /**
- * A text of an edge is dragged anywhere: its top left corner on the grid, it keeps its offset from its automatic place when the
+ * A text of an edge is dragged anywhere, to the pixel, attracted by the grid and aligned on the nodes, or moved by the arrow keys; it keeps its offset from its automatic place when the
  * nodes move, goes back there when released near it, and the drag is undone in one step and saved
  */
 @ExtendWith(OnEventDispatchThread.class)
@@ -59,6 +61,8 @@ class MoveEdgeLabelTest
     private ClassNode end;
 
     private GenericEdge edge;
+
+    private MoveLabelBehavior moveLabelBehavior;
 
     @BeforeAll
     static void registerBeans()
@@ -91,23 +95,105 @@ class MoveEdgeLabelTest
         IGraphToolsBar toolsBar = (IGraphToolsBar) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[] { IGraphToolsBar.class },
                 (proxy, method, args) -> "getSelectedTool".equals(method.getName()) ? GraphTool.SELECTION_TOOL : null);
-        this.editorPart.getBehaviorManager().addBehavior(new MoveLabelBehavior(this.editorPart, toolsBar));
+        this.moveLabelBehavior = new MoveLabelBehavior(this.editorPart, toolsBar);
+        this.editorPart.getBehaviorManager().addBehavior(this.moveLabelBehavior);
         paint();
     }
 
     @Test
-    void shouldMoveTheTextWithItsCornerOnTheGrid()
+    void shouldPlaceTheTextToThePixelAwayFromTheGrid()
     {
         Rectangle2D before = this.edge.getMiddleLabelBounds();
+        int dx = moveToGridRemainder(before.getX(), 37, 5);
+        int dy = moveToGridRemainder(before.getY(), 123, 5);
 
-        drag(center(before), 37, 53);
+        drag(center(before), dx, dy);
 
         Rectangle2D after = this.edge.getMiddleLabelBounds();
         assertNotNull(this.edge.getMiddleLabelOffset());
-        assertEquals(before.getX() + 37, after.getX(), 10);
-        assertEquals(before.getY() + 53, after.getY(), 10);
-        Point2D corner = new Point2D.Double(after.getX(), after.getY());
-        assertEquals(corner, this.graph.getGridSticker().snap(corner));
+        assertEquals(Math.round(before.getX() + dx), after.getX(), 1e-9);
+        assertEquals(Math.round(before.getY() + dy), after.getY(), 1e-9);
+        assertEquals(5, Math.floorMod(Math.round(after.getX()), 10));
+    }
+
+    @Test
+    void shouldPutTheCornerOnTheGridWhenNear()
+    {
+        Rectangle2D before = this.edge.getMiddleLabelBounds();
+        int dx = moveToGridRemainder(before.getX(), 37, 2);
+        int dy = moveToGridRemainder(before.getY(), 123, 8);
+
+        drag(center(before), dx, dy);
+
+        Rectangle2D after = this.edge.getMiddleLabelBounds();
+        assertEquals(Math.round(before.getX() + dx) - 2, after.getX(), 1e-9);
+        assertEquals(Math.round(before.getY() + dy) + 2, after.getY(), 1e-9);
+    }
+
+    @Test
+    void shouldAlignTheTextOnTheEdgeOfANode()
+    {
+        Rectangle2D before = this.edge.getMiddleLabelBounds();
+        Rectangle2D node = this.end.getBounds();
+        int dx = (int) Math.round(node.getX() + 5 - before.getX());
+        int dy = moveToGridRemainder(before.getY(), 123, 5);
+
+        drag(center(before), dx, dy);
+
+        assertEquals(node.getX(), this.edge.getMiddleLabelBounds().getX(), 1e-9);
+    }
+
+    @Test
+    void shouldAlignTheTextOnAnotherText()
+    {
+        ClassNode left = new ClassNode();
+        ClassNode right = new ClassNode();
+        assertTrue(this.graph.addNode(left, new Point2D.Double(100, 400)));
+        assertTrue(this.graph.addNode(right, new Point2D.Double(730, 400)));
+        GenericEdge other = new GenericEdge();
+        other.setBentStyle(BentStyle.STRAIGHT);
+        assertTrue(this.graph.connect(other, left, new Point2D.Double(), right, new Point2D.Double()));
+        other.getMiddleLabel().setText("another text");
+        paint();
+        Rectangle2D target = other.getMiddleLabelBounds();
+        Rectangle2D before = this.edge.getMiddleLabelBounds();
+        // 3 px from its left edge, nearer than any other alignment (its center on the other's center, its right edge on it...)
+        int dx = (int) Math.round(target.getX() + 3 - before.getX());
+        int dy = moveToGridRemainder(before.getY(), 123, 5);
+
+        drag(center(before), dx, dy);
+
+        assertEquals(target.getX(), this.edge.getMiddleLabelBounds().getX(), 1e-9);
+    }
+
+    @Test
+    void shouldMoveTheTextPressedLastByTheArrowKeysInOneUndoableStep()
+    {
+        Rectangle2D before = this.edge.getMiddleLabelBounds();
+        drag(center(before), 0, 0); // a click on the text
+        this.editorPart.getSelectionHandler().setSelectedElement(this.edge);
+
+        assertTrue(this.moveLabelBehavior.moveActiveText(KeyEvent.VK_RIGHT, false));
+        assertTrue(this.moveLabelBehavior.moveActiveText(KeyEvent.VK_RIGHT, false));
+        assertTrue(this.moveLabelBehavior.moveActiveText(KeyEvent.VK_DOWN, true));
+        this.moveLabelBehavior.commitKeyboardMove();
+
+        assertEquals(new Point2D.Double(2, 10), this.edge.getMiddleLabelOffset());
+        assertEquals(before.getX() + 2, this.edge.getMiddleLabelBounds().getX(), 1e-9);
+        this.undoRedo.undo();
+        assertNull(this.edge.getMiddleLabelOffset());
+
+        this.editorPart.getSelectionHandler().clearSelection();
+        assertFalse(this.moveLabelBehavior.moveActiveText(KeyEvent.VK_RIGHT, false));
+    }
+
+    /**
+     * @return a whole move from a coordinate bringing it, rounded, to the given remainder of the grid (10), about the wanted move
+     */
+    private int moveToGridRemainder(double from, int wanted, int remainder)
+    {
+        long target = Math.floorDiv(Math.round(from) + wanted, 10) * 10 + remainder;
+        return (int) (target - Math.round(from));
     }
 
     @Test

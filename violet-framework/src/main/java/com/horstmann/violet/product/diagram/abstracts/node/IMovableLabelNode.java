@@ -3,6 +3,7 @@ package com.horstmann.violet.product.diagram.abstracts.node;
 import java.awt.Shape;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
+import java.util.List;
 
 import com.horstmann.violet.product.diagram.abstracts.IMovableLabelElement;
 
@@ -64,6 +65,12 @@ public interface IMovableLabelNode extends INode, IMovableLabelElement
             return null;
         }
         return getGraph().findNode(aPoint) == this ? NAME : null;
+    }
+
+    @Override
+    default List<String> getLabelNames()
+    {
+        return List.of(NAME);
     }
 
     @Override

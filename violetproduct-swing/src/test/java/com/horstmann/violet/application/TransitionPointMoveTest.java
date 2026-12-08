@@ -176,7 +176,7 @@ class TransitionPointMoveTest
     {
         lasso(new Point2D.Double(50, 50), new Point2D.Double(300, 320));
 
-        this.keyboardBehavior.moveSelectedNodes(KeyEvent.VK_RIGHT, false);
+        this.keyboardBehavior.moveSelectedNodes(KeyEvent.VK_RIGHT, true);
         this.keyboardBehavior.commitMove();
 
         assertEquals(new Point2D.Double(110, 100), this.start.getLocation());
@@ -193,7 +193,7 @@ class TransitionPointMoveTest
         lasso(new Point2D.Double(200, 250), new Point2D.Double(300, 350));
         assertEquals(1, this.selection.getSelectedElements().size());
 
-        assertTrue(this.keyboardBehavior.moveSelectedNodes(KeyEvent.VK_DOWN, false));
+        assertTrue(this.keyboardBehavior.moveSelectedNodes(KeyEvent.VK_DOWN, true));
 
         assertEquals(new Point2D.Double(250, 310), this.point.toPoint2D());
         assertEquals(new Point2D.Double(100, 100), this.start.getLocation());
@@ -205,7 +205,7 @@ class TransitionPointMoveTest
         lasso(new Point2D.Double(50, 50), new Point2D.Double(800, 400));
         assertTrue(this.selection.isElementAlreadySelected(this.point));
 
-        this.keyboardBehavior.moveSelectedNodes(KeyEvent.VK_RIGHT, false);
+        this.keyboardBehavior.moveSelectedNodes(KeyEvent.VK_RIGHT, true);
 
         assertEquals(new Point2D.Double(260, 300), this.point.toPoint2D());
     }

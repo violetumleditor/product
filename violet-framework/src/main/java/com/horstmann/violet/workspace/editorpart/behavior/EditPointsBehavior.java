@@ -167,7 +167,10 @@ public class EditPointsBehavior extends AbstractEditorPartBehavior implements Ke
             return;
         }
         List<Point2D> points = new ArrayList<Point2D>(this.pointsBefore);
-        Point2D newPoint = this.editorPart.getGraph().getGridSticker().snap(this.editorPart.toGraphPoint(event.getPoint()));
+        // To the pixel, the grid attracting it (Alt: not even the grid)
+        Point2D mousePoint = this.editorPart.toGraphPoint(event.getPoint());
+        Point2D newPoint = event.isAltDown() ? mousePoint
+                : BehaviorUtils.attractToGrid(this.editorPart.getGraph(), mousePoint, this.editorPart.getZoomFactor());
         if (this.isAddingPoint)
         {
             points.add(this.draggedIndex, newPoint);

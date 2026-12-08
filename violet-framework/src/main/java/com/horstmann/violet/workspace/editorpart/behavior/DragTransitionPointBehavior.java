@@ -7,7 +7,6 @@ import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
 import java.util.List;
 
-import com.horstmann.violet.product.diagram.abstracts.IGridSticker;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.edge.ITransitionPoint;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
@@ -72,6 +71,7 @@ public class DragTransitionPointBehavior extends AbstractEditorPartBehavior
             this.edgeTransitionPointToDrag = getEdgeTransitionPointToDrag();
             if (this.edgeTransitionPointToDrag != null)
             {
+                this.initialPoint = new Point2D.Double(this.edgeTransitionPointToDrag.getX(), this.edgeTransitionPointToDrag.getY());
                 startUndoRedoCapture();
             }
         }
@@ -80,30 +80,27 @@ public class DragTransitionPointBehavior extends AbstractEditorPartBehavior
             return;
         }
         Point2D mousePoint = editorPart.toGraphPoint(event.getPoint());
-        double dx = mousePoint.getX() - lastMousePoint.getX();
-        double dy = mousePoint.getY() - lastMousePoint.getY();
-        IGridSticker gridSticker = editorPart.getGraph().getGridSticker();
 
-        // Drag specific transition point on selected edge
+        // Drag specific transition point on selected edge: to the pixel from where it was at the press, the grid attracting it
         if (this.edgeTransitionPointToDrag != null)
         {
-            double newTransitionPointLocationX = this.edgeTransitionPointToDrag.getX() + dx;
-            double newTransitionPointLocationY = this.edgeTransitionPointToDrag.getY() + dy;
-            Point2D newTransitionPoint = new Point2D.Double(newTransitionPointLocationX, newTransitionPointLocationY);
-            newTransitionPoint = gridSticker.snap(newTransitionPoint);
+            Point2D wanted = new Point2D.Double(this.initialPoint.getX() + mousePoint.getX() - this.firstMousePoint.getX(),
+                    this.initialPoint.getY() + mousePoint.getY() - this.firstMousePoint.getY());
+            Point2D newTransitionPoint = event.isAltDown() ? wanted
+                    : BehaviorUtils.attractToGrid(editorPart.getGraph(), wanted, editorPart.getZoomFactor());
+            boolean isMoved = newTransitionPoint.getX() != this.edgeTransitionPointToDrag.getX()
+                    || newTransitionPoint.getY() != this.edgeTransitionPointToDrag.getY();
             // The editor draws the rest of the diagram once, not at each step
             editorPart.startMoving(Collections.<INode> emptyList(), selectionHandler.getSelectedElements().stream()
                     .filter(IEdge.class::isInstance)
                     .map(IEdge.class::cast).collect(Collectors.toList()));
             this.edgeTransitionPointToDrag.setX(newTransitionPoint.getX());
             this.edgeTransitionPointToDrag.setY(newTransitionPoint.getY());
-            // Save mouse location for next dragging sequence
-            Point2D snappedMousePoint = gridSticker.snap(mousePoint);
-            if (!snappedMousePoint.equals(lastMousePoint)) {
+            if (isMoved) {
                 editorPart.getSwingComponent().invalidate();
                 editorPart.getSwingComponent().repaint();
             }
-            lastMousePoint = snappedMousePoint;
+            lastMousePoint = mousePoint;
             return;
         }
     }
@@ -117,6 +114,7 @@ public class DragTransitionPointBehavior extends AbstractEditorPartBehavior
         isReadyForDragging = false;
         selectedEdge = null;
         edgeTransitionPointToDrag = null;
+        initialPoint = null;
     }
 
     private IEdge getSelectedEdge()
@@ -218,6 +216,9 @@ public class DragTransitionPointBehavior extends AbstractEditorPartBehavior
     private Point2D firstMousePoint = null;
 
     private Point2D lastMousePoint = null;
+
+    /** Where the dragged transition point was when the drag started */
+    private Point2D initialPoint = null;
 
     private IEditorPartSelectionHandler selectionHandler;
 

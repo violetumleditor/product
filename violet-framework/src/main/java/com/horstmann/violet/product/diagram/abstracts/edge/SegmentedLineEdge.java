@@ -492,6 +492,12 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
      *         the nodes the edge links, which keep their clicks
      */
     @Override
+    public List<String> getLabelNames()
+    {
+        return List.of(LABEL_NAMES);
+    }
+
+    @Override
     public String findLabel(Point2D aPoint)
     {
         for (String labelName : LABEL_NAMES)

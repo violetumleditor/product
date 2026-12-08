@@ -40,7 +40,9 @@ import com.horstmann.violet.workspace.editorpart.IEditorPartSelectionHandler;
 import com.horstmann.violet.workspace.editorpart.PlainGrid;
 
 /**
- * The arrow keys move the selected nodes by one grid step, Shift + an arrow by {@value #LARGE_STEP_COUNT} steps. They move as
+ * The arrow keys move the selected nodes by one pixel, Shift + an arrow by one grid step (user's request, 2026-12-08: every
+ * element adjusted to the pixel); nodes with pins keep the grid (wires stay straight): one grid step, Shift + an arrow
+ * {@value #LARGE_STEP_COUNT} steps, on the grid. They move as
  * a drag does: with the nodes lying in a selected grouping area, the transition points of the edges between moved nodes and the
  * selected transition points (caught by the lasso; they also move alone), and a node
  * never goes out of the top left of its parent. Ctrl + an arrow is left to the Edit menu (select next / previous).
@@ -93,7 +95,7 @@ public class MoveSelectedByKeyboardBehavior extends AbstractEditorPartBehavior i
      * Moves the selected nodes as an arrow key does; {@link #commitMove()} makes the moves done since the first one undoable.
      *
      * @param keyCode an arrow key code (VK_LEFT, VK_KP_LEFT...)
-     * @param isLargeStep true for {@value #LARGE_STEP_COUNT} grid steps (Shift), false for one
+     * @param isLargeStep true for a grid step (Shift), false for a pixel; with pins: {@value #LARGE_STEP_COUNT} grid steps or one
      * @return false when there is nothing to move
      */
     public boolean moveSelectedNodes(int keyCode, boolean isLargeStep)
@@ -109,8 +111,19 @@ public class MoveSelectedByKeyboardBehavior extends AbstractEditorPartBehavior i
         {
             saveLocationsBeforeMove();
         }
-        int stepCount = isLargeStep ? LARGE_STEP_COUNT : 1;
-        move(nodesToMove, transitionPointsToMove, getStepX(keyCode) * stepCount, getStepY(keyCode) * stepCount);
+        boolean isOnGridOnly = nodesToMove.stream().anyMatch(n -> !n.getConnectionPins().isEmpty());
+        double scale;
+        if (isOnGridOnly)
+        {
+            scale = isLargeStep ? LARGE_STEP_COUNT : 1;
+        }
+        else
+        {
+            scale = isLargeStep ? 1 : 1 / getGridStepX();
+        }
+        double dx = getStepX(keyCode) * scale;
+        double dy = getStepY(keyCode) * (isOnGridOnly || isLargeStep ? scale : 1 / getGridStepY());
+        move(nodesToMove, transitionPointsToMove, dx, dy, isOnGridOnly);
         return true;
     }
 
@@ -201,7 +214,8 @@ public class MoveSelectedByKeyboardBehavior extends AbstractEditorPartBehavior i
         return new ArrayList<>(nodesToMove);
     }
 
-    private void move(List<INode> nodesToMove, List<ITransitionPoint> transitionPointsToMove, double dx, double dy)
+    private void move(List<INode> nodesToMove, List<ITransitionPoint> transitionPointsToMove, double dx, double dy,
+            boolean isOnGridOnly)
     {
         // Nodes stay in the positive coordinates of their parent; the diagram itself extends in all directions
         dx = Math.max(dx, BehaviorUtils.getMinMoveX(nodesToMove));
@@ -219,12 +233,14 @@ public class MoveSelectedByKeyboardBehavior extends AbstractEditorPartBehavior i
                 continue; // moved with its parent
             }
             Point2D location = node.getLocation();
-            node.setLocation(gridSticker.snap(new Point2D.Double(location.getX() + dx, location.getY() + dy)));
+            Point2D moved = new Point2D.Double(location.getX() + dx, location.getY() + dy);
+            node.setLocation(isOnGridOnly ? gridSticker.snap(moved) : moved);
         }
         BehaviorUtils.followNodes(adaptedEdges);
         for (ITransitionPoint transitionPoint : transitionPointsToMove)
         {
-            Point2D p = gridSticker.snap(new Point2D.Double(transitionPoint.getX() + dx, transitionPoint.getY() + dy));
+            Point2D p = new Point2D.Double(transitionPoint.getX() + dx, transitionPoint.getY() + dy);
+            p = isOnGridOnly ? gridSticker.snap(p) : p;
             transitionPoint.setX(p.getX());
             transitionPoint.setY(p.getY());
         }
@@ -380,7 +396,7 @@ public class MoveSelectedByKeyboardBehavior extends AbstractEditorPartBehavior i
         return this.transitionPointsBeforeMove;
     }
 
-    /** Grid steps of a move with Shift */
+    /** Grid steps of a move with Shift, for nodes with pins */
     private static final int LARGE_STEP_COUNT = 5;
 
     private IEditorPart editorPart;
