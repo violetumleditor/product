@@ -932,7 +932,10 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
                     // A gesture that changes nothing (drag of the view, lasso, link followed by the mouse) shows the graph as it
                     // was at its start
                     long drawnRevision = getDrawnRevision();
-                    if (paintCachedDiagram(g2, theme, drawnRevision))
+                    long perfStart = System.nanoTime();
+                    boolean isCached = paintCachedDiagram(g2, theme, drawnRevision);
+                    com.horstmann.violet.framework.util.PerfOverlay.time(" cached diagram", System.nanoTime() - perfStart);
+                    if (isCached)
                     {
                         diagramGraphics = getDiagramGraphics(g2, theme, false);
                     }
@@ -942,10 +945,18 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
                         this.graph.draw(diagramGraphics);
                     }
                 }
+                long perfStart = System.nanoTime();
                 for (IEditorPartBehavior behavior : this.behaviorManager.getBehaviors())
                 {
+                    long behaviorStart = System.nanoTime();
                     behavior.onPaint(diagramGraphics);
+                    long behaviorTime = System.nanoTime() - behaviorStart;
+                    if (behaviorTime > 1000000)
+                    {
+                        com.horstmann.violet.framework.util.PerfOverlay.time(" b." + behavior.getClass().getSimpleName(), behaviorTime);
+                    }
                 }
+                com.horstmann.violet.framework.util.PerfOverlay.time(" behaviors", System.nanoTime() - perfStart);
             }
             finally
             {

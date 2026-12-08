@@ -100,8 +100,21 @@ public final class PerfOverlay
         {
             return;
         }
+        long now = System.nanoTime();
+        if (overlayImage == null || now - overlayTime > 400000000L)
+        {
+            overlayTime = now;
+            overlayImage = renderOverlay();
+        }
+        g2.drawImage(overlayImage, visible.x + 6, visible.y + 6, null);
+    }
+
+    private static java.awt.image.BufferedImage renderOverlay()
+    {
         List<String> lines = getLines();
-        Graphics2D g = (Graphics2D) g2.create();
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(560, lines.size() * 13 + 9,
+                java.awt.image.BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
         try
         {
             g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 11));
@@ -111,12 +124,12 @@ public final class PerfOverlay
             {
                 width = Math.max(width, g.getFontMetrics().stringWidth(aLine));
             }
-            int x = visible.x + 6;
-            int y = visible.y + 6;
+            int x = 0;
+            int y = 0;
             g.setColor(new Color(255, 255, 220));
-            g.fillRect(x, y, width + 12, lines.size() * lineHeight + 8);
+            g.fillRect(0, 0, 560, lines.size() * lineHeight + 9);
             g.setColor(Color.DARK_GRAY);
-            g.drawRect(x, y, width + 12, lines.size() * lineHeight + 8);
+            g.drawRect(x, y, width + 11, lines.size() * lineHeight + 7);
             g.setColor(Color.BLACK);
             for (int i = 0; i < lines.size(); i++)
             {
@@ -127,7 +140,12 @@ public final class PerfOverlay
         {
             g.dispose();
         }
+        return image;
     }
+
+    private static java.awt.image.BufferedImage overlayImage;
+
+    private static long overlayTime;
 
     private static synchronized List<String> getLines()
     {

@@ -116,6 +116,7 @@ class DiagramTiles
             drawMissingTiles(firstColumn, lastColumn, firstRow, lastRow, screen, shiftX + residualX, shiftY + residualY, painter);
         }
         Graphics2D copyGraphics = (Graphics2D) g2.create();
+        long perfStart = System.nanoTime();
         try
         {
             // In device pixels; the clip stays the one of the editor
@@ -140,6 +141,7 @@ class DiagramTiles
         finally
         {
             copyGraphics.dispose();
+            com.horstmann.violet.framework.util.PerfOverlay.time(" copy+placeh.", System.nanoTime() - perfStart);
         }
         Rectangle visibleOnDevice = screen.createTransformedShape(visible).getBounds();
         rememberViewForDrawingAhead(visibleOnDevice, screen.createTransformedShape(whole).getBounds(), screen, shiftX + residualX,
