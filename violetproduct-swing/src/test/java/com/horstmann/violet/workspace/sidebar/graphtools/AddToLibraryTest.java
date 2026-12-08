@@ -237,9 +237,10 @@ class AddToLibraryTest
         editorPart.getSelectionHandler().addSelectedElement(node);
         editorPart.getSelectionHandler().addSelectedElement(other);
         paint(editorPart);
-        assertTrue(panel.getAddButton().getText().contains("2"), "tells how many elements it adds");
+        assertEquals(2, panel.getAddTile().getShownCount(), "tells how many elements it adds");
+        assertTrue(panel.getTilesPanel().isAncestorOf(panel.getAddTile()), "last tile of the section");
 
-        panel.getAddButton().doClick();
+        panel.getAddTile().tap();
 
         assertFalse(getBehavior(editorPart).isPicking());
         ImportedLibrary library = ImportedShapeLibraries.getInstance().findLibrary("Mine");
@@ -266,10 +267,10 @@ class AddToLibraryTest
         Point2D location = node.getLocation();
         Point2D center = new Point2D.Double(node.getBounds().getCenterX(), node.getBounds().getCenterY());
 
-        panel.getAddButton().doClick();
+        panel.getAddTile().tap();
 
         assertTrue(behavior.isPicking());
-        assertTrue(panel.getAddButton().isSelected(), "the button gives up while picking");
+        assertTrue(panel.getAddTile().isPicking(), "the tile gives up while picking");
         MouseEvent move = mouse(editorPart, MouseEvent.MOUSE_MOVED, center);
         editorPart.getBehaviorManager().fireOnMouseMoved(move);
         assertTrue(move.isConsumed(), "no other hover meanwhile");
@@ -281,7 +282,7 @@ class AddToLibraryTest
 
         assertTrue(press.isConsumed());
         assertFalse(behavior.isPicking(), "one element at a time");
-        assertFalse(panel.getAddButton().isSelected());
+        assertFalse(panel.getAddTile().isPicking());
         assertEquals(location, node.getLocation(), "the click moves nothing");
         assertTrue(editorPart.getSelectionHandler().getSelectedElements().isEmpty(), "nor selects it");
         assertFalse(workspace.getGraphFile().isSaveRequired(), "nothing changed in the diagram");
@@ -289,16 +290,16 @@ class AddToLibraryTest
         assertEquals(1, library.getShapes().size());
         assertEquals("Order", library.getShapes().get(0).getName());
 
-        // Given up by Escape, by the button again, or by a click on an empty spot: nothing added
-        panel.getAddButton().doClick();
+        // Given up by Escape, by the tile again, or by a click on an empty spot: nothing added
+        panel.getAddTile().tap();
         assertTrue(behavior.isPicking());
         behavior.dispatchKeyEvent(new KeyEvent(editorPart.getSwingComponent(), KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_ESCAPE,
                 KeyEvent.CHAR_UNDEFINED));
         assertFalse(behavior.isPicking());
-        panel.getAddButton().doClick();
-        panel.getAddButton().doClick();
+        panel.getAddTile().tap();
+        panel.getAddTile().tap();
         assertFalse(behavior.isPicking());
-        panel.getAddButton().doClick();
+        panel.getAddTile().tap();
         editorPart.getBehaviorManager().fireOnMousePressed(mouse(editorPart, MouseEvent.MOUSE_PRESSED, new Point2D.Double(700, 500)));
         assertFalse(behavior.isPicking());
         assertEquals(1, ImportedShapeLibraries.getInstance().findLibrary("Mine").getShapes().size());

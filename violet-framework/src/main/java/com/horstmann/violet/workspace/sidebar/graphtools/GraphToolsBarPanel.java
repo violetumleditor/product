@@ -240,6 +240,25 @@ public class GraphToolsBarPanel extends JPanel
         revalidate();
     }
 
+    /**
+     * Adds a tile running an action after the tiles of the tools (the "+" of the custom library section), as large as them
+     *
+     * @param tile the button
+     * @param label shown below its icon
+     */
+    void addActionTile(GraphToolsBarActionButton tile, String label)
+    {
+        tile.setText(getWrappedLabel(label));
+        tile.setTextBelowIcon();
+        if (this.tileGrid == null)
+        {
+            this.tileGrid = createTileGrid(List.of());
+            addRow(this.tileGrid);
+        }
+        this.tileGrid.add(tile);
+        revalidate();
+    }
+
     private JPanel createTileGrid(List<GraphTool> tools)
     {
         JPanel grid = new JPanel(new TileGridLayout(TILE_COLUMNS, GRID_GAP));
@@ -262,7 +281,7 @@ public class GraphToolsBarPanel extends JPanel
     /**
      * @return the label centered, on several lines if it is longer than a tile
      */
-    private String getWrappedLabel(String label)
+    static String getWrappedLabel(String label)
     {
         String text = label == null ? "" : label.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
         return "<html><div style='text-align:center;width:" + TILE_LABEL_WIDTH + "px'>" + text + "</div></html>";
