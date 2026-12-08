@@ -72,7 +72,8 @@
 					<version>3.3.0</version>
 					<configuration>
 						<!-- Like the continuous integration, which has no display -->
-						<argLine>-Djava.awt.headless=true</argLine>
+						<!-- violet.rethrowErrors: the tests see the errors the application only reports and recovers from (ErrorRecovery) -->
+						<argLine>-Djava.awt.headless=true -Dviolet.rethrowErrors=true</argLine>
 					</configuration>
 				</plugin>
 			</plugins>

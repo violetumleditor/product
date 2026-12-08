@@ -76,7 +76,12 @@ public class UndoRedoOnEditBehavior extends AbstractEditorPartBehavior
     private void capturePropertyChanges(final PropertyChangeEvent event)
     {
         CompoundEdit capturedEdit = this.compoundBehavior.getCurrentCapturedEdit();
-        if (capturedEdit == null) return;
+        if (capturedEdit == null)
+        {
+            // Not recorded (no capture open, see UndoRedoCompoundBehavior.recoverAfterError), but still saved
+            this.compoundBehavior.markFileToBeSaved();
+            return;
+        }
         Object newValue = event.getNewValue();
         Object oldValue = event.getOldValue();
         if (oldValue == null && newValue == null) return;

@@ -4,6 +4,9 @@ import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
 import java.awt.geom.Point2D;
 import java.beans.PropertyChangeEvent;
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.swing.Timer;
 
@@ -11,6 +14,7 @@ import com.horstmann.violet.framework.file.IGraphFile;
 import com.horstmann.violet.framework.file.IGraphFileListener;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjector;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
+import com.horstmann.violet.framework.util.ErrorRecovery;
 import com.horstmann.violet.framework.userpreferences.UserPreferencesService;
 import com.horstmann.violet.product.diagram.abstracts.IColorable;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
@@ -22,13 +26,17 @@ public class AutoSaveBehavior extends AbstractEditorPartBehavior
 
     private static final int AUTO_SAVE_IDLE_MILLIS = 2_000;
 
+    private static final int MAX_RETRY_MILLIS = 30_000;
+
     public AutoSaveBehavior(IGraphFile graphFile)
     {
         BeanInjector.getInjector().inject(this);
         this.graphFile = graphFile;
         this.idleTimer = new Timer(AUTO_SAVE_IDLE_MILLIS, event -> saveIfNeeded());
         this.idleTimer.setRepeats(false);
-        Runtime.getRuntime().addShutdownHook(new Thread(this::saveIfNeeded));
+        // One shutdown hook for all the diagrams, holding them by weak reference: a hook per diagram kept each one in memory,
+        // its graph and images included, long after it was closed
+        ShutdownSaves.register(this);
         this.graphFile.addListener(new IGraphFileListener()
         {
             @Override
@@ -65,7 +73,84 @@ public class AutoSaveBehavior extends AbstractEditorPartBehavior
 
     private void saveIfNeeded()
     {
-        this.graphFile.save(false);
+        try
+        {
+            this.graphFile.save(false);
+            this.failedSaves = 0;
+        }
+        catch (RuntimeException e)
+        {
+            // Never thrown out of the timer: the diagram is still to be saved, tried again later, less and less often
+            ErrorRecovery.report("AutoSaveBehavior.save " + this.graphFile.getFilename(), e);
+            this.failedSaves++;
+            int delay = (int) Math.min(MAX_RETRY_MILLIS, (long) AUTO_SAVE_IDLE_MILLIS << Math.min(this.failedSaves, 4));
+            this.idleTimer.setInitialDelay(delay);
+            this.idleTimer.restart();
+            this.idleTimer.setInitialDelay(AUTO_SAVE_IDLE_MILLIS);
+        }
+    }
+
+    /**
+     * Saves at shutdown the diagrams still to be saved, held by weak reference
+     */
+    private static final class ShutdownSaves
+    {
+        static synchronized void register(AutoSaveBehavior behavior)
+        {
+            BEHAVIORS.removeIf(reference -> reference.get() == null);
+            BEHAVIORS.add(new WeakReference<AutoSaveBehavior>(behavior));
+            if (!isHookInstalled)
+            {
+                isHookInstalled = true;
+                Runtime.getRuntime().addShutdownHook(new Thread(ShutdownSaves::saveAll, "Violet auto-save at shutdown"));
+            }
+        }
+
+        private static void saveAll()
+        {
+            List<WeakReference<AutoSaveBehavior>> behaviors;
+            synchronized (ShutdownSaves.class)
+            {
+                behaviors = new ArrayList<WeakReference<AutoSaveBehavior>>(BEHAVIORS);
+            }
+            for (WeakReference<AutoSaveBehavior> aReference : behaviors)
+            {
+                AutoSaveBehavior behavior = aReference.get();
+                if (behavior == null)
+                {
+                    continue;
+                }
+                try
+                {
+                    behavior.graphFile.save(false);
+                }
+                catch (RuntimeException e)
+                {
+                    e.printStackTrace();
+                }
+            }
+        }
+
+        /**
+         * @return the number of diagrams still referenced, for the tests
+         */
+        static synchronized int getLiveCount()
+        {
+            BEHAVIORS.removeIf(reference -> reference.get() == null);
+            return BEHAVIORS.size();
+        }
+
+        private static final List<WeakReference<AutoSaveBehavior>> BEHAVIORS = new ArrayList<WeakReference<AutoSaveBehavior>>();
+
+        private static boolean isHookInstalled;
+    }
+
+    /**
+     * @return the number of auto-saves still referenced by the shutdown save, for the tests
+     */
+    static int getShutdownSaveCount()
+    {
+        return ShutdownSaves.getLiveCount();
     }
 
     @Override
@@ -183,6 +268,9 @@ public class AutoSaveBehavior extends AbstractEditorPartBehavior
     private final IGraphFile graphFile;
 
     private final Timer idleTimer;
+
+    /** Saves failed in a row, see {@link #saveIfNeeded()} */
+    private int failedSaves;
 
     @InjectedBean
     private UserPreferencesService userPreferencesService;

@@ -114,6 +114,41 @@
     }
     #startup-screen .startup-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
     #startup-screen .startup-credit a:hover { color: var(--startup-accent); }
+    /* Warning shown when Violet is already open in another tab of the same browser (see watchOtherTabs) */
+    #other-tab-warning {
+      position: fixed;
+      left: 50%;
+      top: calc(8px + env(safe-area-inset-top, 0px));
+      transform: translateX(-50%);
+      z-index: 2147483001;
+      max-width: min(560px, calc(100% - 24px));
+      box-sizing: border-box;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px 10px 14px;
+      border-radius: 10px;
+      background: #FFF4E5;
+      color: #5A3B00;
+      border: 1px solid #F0C27A;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+      font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    html[data-theme="dark"] #other-tab-warning {
+      background: #3A2E17;
+      color: #F6DDB0;
+      border-color: #7A5A1E;
+    }
+    #other-tab-warning button {
+      flex: none;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 2px;
+    }
   </style>
 </head>
 <body>
@@ -651,6 +686,52 @@
         event.returnValue = "";
       }
     });
+
+    // Violet open in two tabs of the same browser: both auto-save the same diagrams in the same storage, each one writing over
+    // the changes of the other. Nothing is blocked (the user may have a reason), but a warning says so.
+    function watchOtherTabs() {
+      if (typeof BroadcastChannel !== "function") {
+        return;
+      }
+      const tabId = Math.random().toString(36).slice(2);
+      const channel = new BroadcastChannel("violet-editor-tabs");
+      channel.onmessage = (event) => {
+        const message = event.data || {};
+        if (message.from === tabId) {
+          return;
+        }
+        if (message.type === "hello") {
+          channel.postMessage({ type: "here", from: tabId });
+        }
+        showOtherTabWarning();
+      };
+      channel.postMessage({ type: "hello", from: tabId });
+    }
+
+    function showOtherTabWarning() {
+      if (document.getElementById("other-tab-warning")) {
+        return;
+      }
+      const language = (navigator.language || "en").slice(0, 2).toLowerCase();
+      const texts = {
+        fr: "Violet est aussi ouvert dans un autre onglet. Les deux enregistrent les mêmes diagrammes et peuvent effacer les changements l'un de l'autre : gardez un seul onglet ouvert.",
+        de: "Violet ist auch in einem anderen Tab geöffnet. Beide speichern dieselben Diagramme und können die Änderungen des anderen überschreiben: Lassen Sie nur einen Tab offen.",
+        en: "Violet is also open in another tab. Both save the same diagrams and may overwrite each other's changes: keep only one tab open."
+      };
+      const warning = document.createElement("div");
+      warning.id = "other-tab-warning";
+      warning.setAttribute("role", "alert");
+      const text = document.createElement("span");
+      text.textContent = texts[language] || texts.en;
+      const close = document.createElement("button");
+      close.type = "button";
+      close.textContent = "\u00D7";
+      close.setAttribute("aria-label", language === "fr" ? "Fermer" : language === "de" ? "Schließen" : "Close");
+      close.addEventListener("click", () => warning.remove());
+      warning.append(text, close);
+      document.body.appendChild(warning);
+    }
+    watchOtherTabs();
 
     // Size of the area given to the CheerpJ display (the body, pinned to the visible part of the page).
     // Java polls it to resize its frame on window resize and mobile screen rotation.

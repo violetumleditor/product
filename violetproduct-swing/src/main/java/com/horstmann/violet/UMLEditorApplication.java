@@ -29,6 +29,7 @@ import java.util.Locale;
 
 import javax.swing.JFrame;
 
+import com.horstmann.violet.framework.util.ErrorRecovery;
 import com.horstmann.violet.application.cheerpj.CheerpJFileChooserService;
 import com.horstmann.violet.application.cheerpj.CheerpJInterfaceService;
 import com.horstmann.violet.framework.shape.ImportedShapeLibraries;
@@ -79,6 +80,9 @@ public class UMLEditorApplication
      */
     private UMLEditorApplication(String[] args)
     {
+        // First: an exception nothing catches is reported and the diagrams put back to rest, instead of leaving one in the
+        // middle of a gesture (frozen until the web page is reloaded)
+        ErrorRecovery.installDefaultHandler();
         BeanFactory.getFactory().register(LaunchingPreferences.class, new LaunchingPreferences(args));
         // In the browser, the files saved go to its storage, read back by Violet only: no images there, the download
         // ("Export to > Diagram file") adds them

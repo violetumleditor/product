@@ -6,6 +6,8 @@ import java.awt.Rectangle;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferInt;
+import java.awt.image.WritableRaster;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -299,14 +301,42 @@ class DiagramTiles
         {
             imageGraphics.dispose();
         }
+        if (columns * rows == 1)
+        {
+            this.tiles.put(getTileKey(left, top), image);
+            return;
+        }
+        int[] pixels = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
         for (int row = 0; row < rows; row++)
         {
             for (int column = 0; column < columns; column++)
             {
-                BufferedImage tile = image.getSubimage(column * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE);
-                this.tiles.put(getTileKey(left + column, top + row), tile);
+                this.tiles.put(getTileKey(left + column, top + row), copyTile(pixels, width, column, row));
             }
         }
+    }
+
+    /**
+     * Copies a tile out of the image drawn for several: a sub-image would share the whole image, kept in memory as long as any of
+     * its tiles is, whatever the budget of {@link #forgetOldest(int)} (in a web browser, several views of images kept for a few
+     * tiles each)
+     *
+     * @param pixels the pixels of the image, one int each (opaque RGB)
+     * @param width the width of the image
+     */
+    private static BufferedImage copyTile(int[] pixels, int width, int column, int row)
+    {
+        BufferedImage tile = new BufferedImage(TILE_SIZE, TILE_SIZE, BufferedImage.TYPE_INT_RGB);
+        // Through the raster, never its array: the tile stays an image the screen pipeline may keep accelerated
+        WritableRaster raster = tile.getRaster();
+        int[] line = new int[TILE_SIZE];
+        int from = row * TILE_SIZE * width + column * TILE_SIZE;
+        for (int y = 0; y < TILE_SIZE; y++)
+        {
+            System.arraycopy(pixels, from + y * width, line, 0, TILE_SIZE);
+            raster.setDataElements(0, y, TILE_SIZE, 1, line);
+        }
+        return tile;
     }
 
     /**

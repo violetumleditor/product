@@ -7,6 +7,7 @@ import java.beans.PropertyChangeEvent;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.horstmann.violet.framework.util.ErrorRecovery;
 import com.horstmann.violet.product.diagram.abstracts.IColorable;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
@@ -56,7 +57,14 @@ public class EditorPartBehaviorManager implements IEditorPartBehaviorManager
         boolean wasConsumed = event.isConsumed();
         for (IEditorPartBehavior aBehavior : this.behaviors)
         {
-            aBehavior.onMousePressed(event);
+            try
+            {
+                aBehavior.onMousePressed(event);
+            }
+            catch (RuntimeException e)
+            {
+                failed(aBehavior, "onMousePressed", e);
+            }
             if (!wasConsumed && event.isConsumed()) break;
         }
     }
@@ -67,7 +75,14 @@ public class EditorPartBehaviorManager implements IEditorPartBehaviorManager
         boolean wasConsumed = event.isConsumed();
         for (IEditorPartBehavior aBehavior : this.behaviors)
         {
-            aBehavior.onMouseDragged(event);
+            try
+            {
+                aBehavior.onMouseDragged(event);
+            }
+            catch (RuntimeException e)
+            {
+                failed(aBehavior, "onMouseDragged", e);
+            }
             if (!wasConsumed && event.isConsumed()) break;
         }
     }
@@ -78,7 +93,14 @@ public class EditorPartBehaviorManager implements IEditorPartBehaviorManager
         boolean wasConsumed = event.isConsumed();
         for (IEditorPartBehavior aBehavior : this.behaviors)
         {
-            aBehavior.onMouseReleased(event);
+            try
+            {
+                aBehavior.onMouseReleased(event);
+            }
+            catch (RuntimeException e)
+            {
+                failed(aBehavior, "onMouseReleased", e);
+            }
             if (!wasConsumed && event.isConsumed()) break;
         }
     }
@@ -89,7 +111,14 @@ public class EditorPartBehaviorManager implements IEditorPartBehaviorManager
         boolean wasConsumed = event.isConsumed();
         for (IEditorPartBehavior aBehavior : this.behaviors)
         {
-            aBehavior.onMouseClicked(event);
+            try
+            {
+                aBehavior.onMouseClicked(event);
+            }
+            catch (RuntimeException e)
+            {
+                failed(aBehavior, "onMouseClicked", e);
+            }
             if (!wasConsumed && event.isConsumed()) break;
         }
     }
@@ -100,7 +129,14 @@ public class EditorPartBehaviorManager implements IEditorPartBehaviorManager
         boolean wasConsumed = event.isConsumed();
         for (IEditorPartBehavior aBehavior : this.behaviors)
         {
-            aBehavior.onMouseMoved(event);
+            try
+            {
+                aBehavior.onMouseMoved(event);
+            }
+            catch (RuntimeException e)
+            {
+                failed(aBehavior, "onMouseMoved", e);
+            }
             // Most behaviors consume a move only to keep their cursor, the next ones still follow the mouse; a modal one takes it
             if (!wasConsumed && event.isConsumed() && aBehavior instanceof IModalBehavior) break;
         }
@@ -110,119 +146,272 @@ public class EditorPartBehaviorManager implements IEditorPartBehaviorManager
     public void fireOnMouseWheelMoved(MouseWheelEvent event)
     {
         for (IEditorPartBehavior aBehavior : this.behaviors)
-            aBehavior.onMouseWheelMoved(event);
+        {
+            try
+            {
+                aBehavior.onMouseWheelMoved(event);
+            }
+            catch (RuntimeException e)
+            {
+                failed(aBehavior, "onMouseWheelMoved", e);
+            }
+        }
     }
 
     @Override
     public void fireBeforeEditingNode(INode node)
     {
         for (IEditorPartBehavior aBehavior : this.behaviors)
-            aBehavior.beforeEditingNode(node);
+        {
+            try
+            {
+                aBehavior.beforeEditingNode(node);
+            }
+            catch (RuntimeException e)
+            {
+                failed(aBehavior, "beforeEditingNode", e);
+            }
+        }
     }
 
     @Override
     public void fireWhileEditingNode(INode node, PropertyChangeEvent event)
     {
         for (IEditorPartBehavior aBehavior : this.behaviors)
-            aBehavior.whileEditingNode(node, event);
+        {
+            try
+            {
+                aBehavior.whileEditingNode(node, event);
+            }
+            catch (RuntimeException e)
+            {
+                failed(aBehavior, "whileEditingNode", e);
+            }
+        }
     }
 
     @Override
     public void fireAfterEditingNode(INode node)
     {
         for (IEditorPartBehavior aBehavior : this.behaviors)
-            aBehavior.afterEditingNode(node);
+        {
+            try
+            {
+                aBehavior.afterEditingNode(node);
+            }
+            catch (RuntimeException e)
+            {
+                failed(aBehavior, "afterEditingNode", e);
+            }
+        }
     }
 
     @Override
     public void fireBeforeEditingEdge(IEdge edge)
     {
         for (IEditorPartBehavior aBehavior : this.behaviors)
-            aBehavior.beforeEditingEdge(edge);
+        {
+            try
+            {
+                aBehavior.beforeEditingEdge(edge);
+            }
+            catch (RuntimeException e)
+            {
+                failed(aBehavior, "beforeEditingEdge", e);
+            }
+        }
     }
 
     @Override
     public void fireWhileEditingEdge(IEdge edge, PropertyChangeEvent event)
     {
         for (IEditorPartBehavior aBehavior : this.behaviors)
-            aBehavior.whileEditingEdge(edge, event);
+        {
+            try
+            {
+                aBehavior.whileEditingEdge(edge, event);
+            }
+            catch (RuntimeException e)
+            {
+                failed(aBehavior, "whileEditingEdge", e);
+            }
+        }
     }
 
     @Override
     public void fireAfterEditingEdge(IEdge edge)
     {
         for (IEditorPartBehavior aBehavior : this.behaviors)
-            aBehavior.afterEditingEdge(edge);
+        {
+            try
+            {
+                aBehavior.afterEditingEdge(edge);
+            }
+            catch (RuntimeException e)
+            {
+                failed(aBehavior, "afterEditingEdge", e);
+            }
+        }
     }
 
     @Override
     public void fireBeforeRemovingSelectedElements()
     {
         for (IEditorPartBehavior aBehavior : this.behaviors)
-            aBehavior.beforeRemovingSelectedElements();
+        {
+            try
+            {
+                aBehavior.beforeRemovingSelectedElements();
+            }
+            catch (RuntimeException e)
+            {
+                failed(aBehavior, "beforeRemovingSelectedElements", e);
+            }
+        }
     }
 
     @Override
     public void fireAfterRemovingSelectedElements()
     {
         for (IEditorPartBehavior aBehavior : this.behaviors)
-            aBehavior.afterRemovingSelectedElements();
+        {
+            try
+            {
+                aBehavior.afterRemovingSelectedElements();
+            }
+            catch (RuntimeException e)
+            {
+                failed(aBehavior, "afterRemovingSelectedElements", e);
+            }
+        }
     }
 
     @Override
     public void fireBeforeAddingNodeAtPoint(INode node, Point2D location)
     {
         for (IEditorPartBehavior aBehavior : this.behaviors)
-            aBehavior.beforeAddingNodeAtPoint(node, location);
+        {
+            try
+            {
+                aBehavior.beforeAddingNodeAtPoint(node, location);
+            }
+            catch (RuntimeException e)
+            {
+                failed(aBehavior, "beforeAddingNodeAtPoint", e);
+            }
+        }
     }
 
     @Override
     public void fireAfterAddingNodeAtPoint(INode node, Point2D location)
     {
         for (IEditorPartBehavior aBehavior : this.behaviors)
-            aBehavior.afterAddingNodeAtPoint(node, location);
+        {
+            try
+            {
+                aBehavior.afterAddingNodeAtPoint(node, location);
+            }
+            catch (RuntimeException e)
+            {
+                failed(aBehavior, "afterAddingNodeAtPoint", e);
+            }
+        }
     }
 
     @Override
     public void fireBeforeAddingEdgeAtPoints(IEdge edge, Point2D startPoint, Point2D endPoint)
     {
         for (IEditorPartBehavior aBehavior : this.behaviors)
-            aBehavior.beforeAddingEdgeAtPoints(edge, startPoint, endPoint);
+        {
+            try
+            {
+                aBehavior.beforeAddingEdgeAtPoints(edge, startPoint, endPoint);
+            }
+            catch (RuntimeException e)
+            {
+                failed(aBehavior, "beforeAddingEdgeAtPoints", e);
+            }
+        }
     }
 
     @Override
     public void fireAfterAddingEdgeAtPoints(IEdge edge, Point2D startPoint, Point2D endPoint)
     {
         for (IEditorPartBehavior aBehavior : this.behaviors)
-            aBehavior.afterAddingEdgeAtPoints(edge, startPoint, endPoint);
+        {
+            try
+            {
+                aBehavior.afterAddingEdgeAtPoints(edge, startPoint, endPoint);
+            }
+            catch (RuntimeException e)
+            {
+                failed(aBehavior, "afterAddingEdgeAtPoints", e);
+            }
+        }
     }
 
     @Override
     public void fireOnEdgeSelected(IEdge edge)
     {
         for (IEditorPartBehavior aBehavior : this.behaviors)
-            aBehavior.onEdgeSelected(edge);
+        {
+            try
+            {
+                aBehavior.onEdgeSelected(edge);
+            }
+            catch (RuntimeException e)
+            {
+                failed(aBehavior, "onEdgeSelected", e);
+            }
+        }
     }
 
     @Override
     public void fireOnNodeSelected(INode node)
     {
         for (IEditorPartBehavior aBehavior : this.behaviors)
-            aBehavior.onNodeSelected(node);
+        {
+            try
+            {
+                aBehavior.onNodeSelected(node);
+            }
+            catch (RuntimeException e)
+            {
+                failed(aBehavior, "onNodeSelected", e);
+            }
+        }
     }
     
     @Override
     public void fireBeforeChangingTransitionPointsOnEdge(IEdge edge)
     {
         for (IEditorPartBehavior aBehavior : this.behaviors)
-            aBehavior.beforeChangingTransitionPointsOnEdge(edge);
+        {
+            try
+            {
+                aBehavior.beforeChangingTransitionPointsOnEdge(edge);
+            }
+            catch (RuntimeException e)
+            {
+                failed(aBehavior, "beforeChangingTransitionPointsOnEdge", e);
+            }
+        }
     }
     
     @Override
     public void fireAfterChangingTransitionPointsOnEdge(IEdge edge)
     {
         for (IEditorPartBehavior aBehavior : this.behaviors)
-            aBehavior.afterChangingTransitionPointsOnEdge(edge);
+        {
+            try
+            {
+                aBehavior.afterChangingTransitionPointsOnEdge(edge);
+            }
+            catch (RuntimeException e)
+            {
+                failed(aBehavior, "afterChangingTransitionPointsOnEdge", e);
+            }
+        }
     }
     
     
@@ -230,15 +419,43 @@ public class EditorPartBehaviorManager implements IEditorPartBehaviorManager
     public void fireBeforeChangingColorOnElement(IColorable element)
     {
         for (IEditorPartBehavior aBehavior : this.behaviors)
-            aBehavior.beforeChangingColorOnElement(element);
+        {
+            try
+            {
+                aBehavior.beforeChangingColorOnElement(element);
+            }
+            catch (RuntimeException e)
+            {
+                failed(aBehavior, "beforeChangingColorOnElement", e);
+            }
+        }
     }
     
     @Override
     public void fireAfterChangingColorOnElement(IColorable element)
     {
         for (IEditorPartBehavior aBehavior : this.behaviors)
-            aBehavior.afterChangingColorOnElement(element);
+        {
+            try
+            {
+                aBehavior.afterChangingColorOnElement(element);
+            }
+            catch (RuntimeException e)
+            {
+                failed(aBehavior, "afterChangingColorOnElement", e);
+            }
+        }
     }
     
 
+
+    /**
+     * A behavior failing (a bug) must neither keep the next ones from the event, nor leave the editor in the middle of a gesture:
+     * the error is reported, the editor recovers once the event is over (see {@link ErrorRecovery}), and the event goes on to the
+     * next behaviors
+     */
+    private static void failed(IEditorPartBehavior behavior, String method, RuntimeException e)
+    {
+        ErrorRecovery.handle(behavior.getClass().getSimpleName() + "." + method, e);
+    }
 }

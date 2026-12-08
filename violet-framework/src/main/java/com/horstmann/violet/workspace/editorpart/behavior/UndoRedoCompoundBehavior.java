@@ -10,6 +10,7 @@ import javax.swing.undo.CompoundEdit;
 import javax.swing.undo.UndoManager;
 
 import com.horstmann.violet.framework.file.IGraphFile;
+import com.horstmann.violet.framework.util.ErrorRecovery;
 import com.horstmann.violet.product.diagram.abstracts.IColorable;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.ISelectable;
@@ -24,7 +25,7 @@ import com.horstmann.violet.workspace.editorpart.IEditorPartSelectionHandler;
  * @author Alexandre de Pellegrin
  *
  */
-public class UndoRedoCompoundBehavior extends AbstractEditorPartBehavior
+public class UndoRedoCompoundBehavior extends AbstractEditorPartBehavior implements ErrorRecovery.Recoverable
 {
 
     /**
@@ -248,11 +249,20 @@ public class UndoRedoCompoundBehavior extends AbstractEditorPartBehavior
     {
         if (undoManager.canUndo())
         {
-            undoManager.undo();
-            removeDetachedElementsFromSelection();
-            markFileToBeSaved();
-            editorPart.getSwingComponent().invalidate();
-            editorPart.getSwingComponent().repaint();
+            try
+            {
+                undoManager.undo();
+            }
+            catch (RuntimeException e)
+            {
+                // A step that can't be undone (a bug) must not leave the history in the middle of it: it is dropped
+                ErrorRecovery.report("UndoRedoCompoundBehavior.undo", e);
+                undoManager.discardAllEdits();
+            }
+            finally
+            {
+                afterUndoOrRedo();
+            }
         }
     }
 
@@ -263,18 +273,49 @@ public class UndoRedoCompoundBehavior extends AbstractEditorPartBehavior
     {
         if (undoManager.canRedo())
         {
-            undoManager.redo();
-            removeDetachedElementsFromSelection();
-            markFileToBeSaved();
-            editorPart.getSwingComponent().invalidate();
-            editorPart.getSwingComponent().repaint();
+            try
+            {
+                undoManager.redo();
+            }
+            catch (RuntimeException e)
+            {
+                ErrorRecovery.report("UndoRedoCompoundBehavior.redo", e);
+                undoManager.discardAllEdits();
+            }
+            finally
+            {
+                afterUndoOrRedo();
+            }
         }
+    }
+
+    private void afterUndoOrRedo()
+    {
+        removeDetachedElementsFromSelection();
+        markFileToBeSaved();
+        editorPart.getSwingComponent().invalidate();
+        editorPart.getSwingComponent().repaint();
+    }
+
+    /**
+     * After an unexpected exception (see {@link ErrorRecovery}), once the mouse is released: a capture left open by a gesture
+     * the exception cut short would take every later change in, never recorded nor saved. It is closed, and the file is marked
+     * to be saved, as the gesture may have changed the diagram without telling it.
+     */
+    @Override
+    public void recoverAfterError()
+    {
+        if (this.currentCapturedEdit != null)
+        {
+            stopHistoryCapture();
+        }
+        markFileToBeSaved();
     }
 
     /**
      * A recorded change, an undo or a redo changes the diagram, which must then be saved
      */
-    private void markFileToBeSaved()
+    protected void markFileToBeSaved()
     {
         if (this.graphFile != null)
         {

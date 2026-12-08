@@ -50,6 +50,11 @@ public class DarkDiagramGraphics2D extends Graphics2D
      */
     public static Color toDarkColor(Color color)
     {
+        if (DARK_COLORS.size() > MAX_DARK_COLORS)
+        {
+            // Colors blended at each paint (tints, translucent fills) could add up without end
+            DARK_COLORS.clear();
+        }
         return DARK_COLORS.computeIfAbsent(color.getRGB(), argb -> computeDarkColor(color));
     }
 
@@ -602,6 +607,7 @@ public class DarkDiagramGraphics2D extends Graphics2D
     private static final float NEUTRAL_TINT = 0.14f;
     private static final float SATURATION_FACTOR = 0.5f;
     private static final Map<Integer, Color> DARK_COLORS = new ConcurrentHashMap<Integer, Color>();
+    private static final int MAX_DARK_COLORS = 4096;
 
     private final Graphics2D delegate;
     private Color color;

@@ -31,6 +31,7 @@ import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.event.HierarchyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
@@ -54,6 +55,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
 import com.horstmann.violet.framework.theme.ITheme;
+import com.horstmann.violet.framework.util.ErrorRecovery;
 import com.horstmann.violet.framework.util.KeyModifierUtil;
 import com.horstmann.violet.framework.theme.ThemeManager;
 import com.horstmann.violet.product.diagram.abstracts.ChangingElements;
@@ -70,7 +72,7 @@ import com.horstmann.violet.workspace.editorpart.behavior.IEditorPartBehavior;
 /**
  * Graph editor
  */
-public class EditorPart extends JPanel implements IEditorPart
+public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Recoverable
 {
 
     /**
@@ -91,37 +93,37 @@ public class EditorPart extends JPanel implements IEditorPart
             {
                 isMousePressed = true;
                 pressPoint = event.getPoint();
+                lastPressedPoint = event.getPoint();
                 isGraphChangedAside = false;
                 isGraphChangeNotified = false;
                 getViewAnimation().stop();
                 revision++;
-                behaviorManager.fireOnMousePressed(event);
-                revision++;
+                try
+                {
+                    behaviorManager.fireOnMousePressed(event);
+                }
+                finally
+                {
+                    revision++;
+                }
             }
 
             public void mouseReleased(MouseEvent event)
             {
-                revision++;
-                isDispatchingRelease = true;
-                try
-                {
-                    behaviorManager.fireOnMouseReleased(event);
-                }
-                finally
-                {
-                    isDispatchingRelease = false;
-                }
-                revision++;
-                isMousePressed = false;
-                stopMoving();
-                updateDrawingArea(true);
+                dispatchRelease(event);
             }
 
             public void mouseClicked(MouseEvent event)
             {
                 revision++;
-                behaviorManager.fireOnMouseClicked(event);
-                revision++;
+                try
+                {
+                    behaviorManager.fireOnMouseClicked(event);
+                }
+                finally
+                {
+                    revision++;
+                }
             }
         });
 
@@ -147,6 +149,7 @@ public class EditorPart extends JPanel implements IEditorPart
         {
             public void mouseDragged(MouseEvent event)
             {
+                lastPressedPoint = event.getPoint();
                 // The graph as it is before this step: what a gesture that changes nothing keeps drawn, see startMoving
                 revisionBeforeDrag = revision;
                 if (!isMoving)
@@ -171,6 +174,14 @@ public class EditorPart extends JPanel implements IEditorPart
             @Override
             public void mouseMoved(MouseEvent event)
             {
+                if (isMousePressed && !isAnyButtonDown(event) && !event.getPoint().equals(lastPressedPoint))
+                {
+                    // The release was lost (pressed on the diagram, released where the page or the system never told Java,
+                    // or a dialog took it): the gesture is ended as a release here would, else the diagram stays in the
+                    // middle of it, drawn from its layers, and looks frozen
+                    dispatchRelease(new MouseEvent(EditorPart.this, MouseEvent.MOUSE_RELEASED, event.getWhen(),
+                            event.getModifiersEx(), event.getX(), event.getY(), 0, false, MouseEvent.BUTTON1));
+                }
                 // No behavior changes the graph when the mouse only moves (they look for what lies under it, show a cursor,
                 // a halo, a handle): their repaints don't change the drawing of the graph, and they all share the geometry
                 // computed for the current state of the graph instead of each computing it again
@@ -198,6 +209,14 @@ public class EditorPart extends JPanel implements IEditorPart
         // Its only children, those of the in-place text editor (EditTextInPlaceBehavior), are placed on the text it edits; the
         // preferred size of the diagram is set by setDrawingArea, never computed by a layout
         setLayout(null);
+        // A diagram not shown (another tab, a closed one) keeps no image: in a web browser, the memory of the page is scarce
+        addHierarchyListener(event -> {
+            if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && !isShowing())
+            {
+                forgetKeptDrawings();
+            }
+        });
+        ErrorRecovery.register(this);
     }
 
     /*
@@ -828,6 +847,27 @@ public class EditorPart extends JPanel implements IEditorPart
         Graphics2D g2 = (Graphics2D) g.create();
         try
         {
+            paintDiagram(g2, theme);
+        }
+        catch (RuntimeException e)
+        {
+            paintFailed(e);
+        }
+        finally
+        {
+            g2.dispose();
+        }
+        getDrawingAreaTimer().restart();
+    }
+
+    /**
+     * Paints the diagram, then what the behaviors paint upon it
+     *
+     * @param g2 a copy of the graphics of this component
+     */
+    private void paintDiagram(Graphics2D g2, ITheme theme)
+    {
+        {
             Predicate<Object> isMoving = getMovingElementsFilter();
             Graphics2D diagramGraphics;
             // The behaviors paint their handles, halos and buttons with the geometry the graph was drawn with (same state of
@@ -869,11 +909,130 @@ public class EditorPart extends JPanel implements IEditorPart
                 GeometryCache.end();
             }
         }
+    }
+
+    /**
+     * A paint failed (a bug in the drawing of an element): what is kept between paints may be half drawn, so it is forgotten, and
+     * the editor recovers. The next paint is asked once only, a little later, so that a paint failing each time can't loop.
+     */
+    private void paintFailed(RuntimeException e)
+    {
+        this.tiles.clear();
+        this.geometrySnapshot = null;
+        ErrorRecovery.handle("EditorPart.paintComponent", e);
+        long now = System.currentTimeMillis();
+        if (now - this.lastPaintFailure > PAINT_RETRY_DELAY)
+        {
+            Timer retry = new Timer(PAINT_RETRY_DELAY, event -> {
+                invalidate();
+                repaint();
+            });
+            retry.setRepeats(false);
+            retry.start();
+        }
+        this.lastPaintFailure = now;
+    }
+
+    /**
+     * Dispatches a release to the behaviors, then ends the gesture whatever they do: a behavior failing on it used to leave the
+     * mouse believed pressed and the drawing in layers, so that nothing changed on screen any more (the diagram looked frozen)
+     */
+    private void dispatchRelease(MouseEvent event)
+    {
+        this.revision++;
+        this.isDispatchingRelease = true;
+        try
+        {
+            this.behaviorManager.fireOnMouseReleased(event);
+        }
         finally
         {
-            g2.dispose();
+            this.isDispatchingRelease = false;
+            this.revision++;
+            this.isMousePressed = false;
+            try
+            {
+                stopMoving();
+                updateDrawingArea(true);
+            }
+            catch (RuntimeException e)
+            {
+                ErrorRecovery.handle("EditorPart.mouseReleased", e);
+            }
+            if (this.isRecoveryPending)
+            {
+                recover();
+            }
         }
-        getDrawingAreaTimer().restart();
+    }
+
+    private static boolean isAnyButtonDown(MouseEvent event)
+    {
+        int buttons = MouseEvent.BUTTON1_DOWN_MASK | MouseEvent.BUTTON2_DOWN_MASK | MouseEvent.BUTTON3_DOWN_MASK;
+        return (event.getModifiersEx() & buttons) != 0;
+    }
+
+    /**
+     * After an unexpected exception (see {@link ErrorRecovery}): puts the transient states of a gesture back to rest, now or, if
+     * the mouse is still pressed, at its release
+     */
+    @Override
+    public void recoverAfterError()
+    {
+        if (this.isMousePressed)
+        {
+            this.isRecoveryPending = true;
+            return;
+        }
+        recover();
+    }
+
+    private void recover()
+    {
+        this.isRecoveryPending = false;
+        try
+        {
+            stopMoving();
+        }
+        catch (RuntimeException e)
+        {
+            ErrorRecovery.report("EditorPart.recover", e);
+            this.isMoving = false;
+            this.movingNodes = Collections.emptyList();
+            this.movingEdges = Collections.emptyList();
+            this.changingElements = null;
+        }
+        this.isRevisionFrozen = false;
+        this.staticLayerRenewal = null;
+        this.elementsBeforeGesture = null;
+        forgetKeptDrawings();
+        for (IEditorPartBehavior behavior : this.behaviorManager.getBehaviors())
+        {
+            if (behavior instanceof ErrorRecovery.Recoverable)
+            {
+                try
+                {
+                    ((ErrorRecovery.Recoverable) behavior).recoverAfterError();
+                }
+                catch (RuntimeException e)
+                {
+                    ErrorRecovery.report("recovery of " + behavior.getClass().getSimpleName(), e);
+                }
+            }
+        }
+        invalidate();
+        repaint();
+    }
+
+    /**
+     * Forgets what is kept between paints (tiles of the diagram, images of the characters, geometry): drawn again when needed
+     */
+    private void forgetKeptDrawings()
+    {
+        this.tiles.clear();
+        this.textSprites.clear();
+        this.geometrySnapshot = null;
+        this.revision++;
     }
 
     /**
@@ -1595,6 +1754,20 @@ public class EditorPart extends JPanel implements IEditorPart
 
     /** The images of the characters of the texts, see TextSprites */
     private final TextSprites textSprites = new TextSprites();
+
+    /** True when a recovery after an error waits for the release of the mouse, see {@link #recoverAfterError()} */
+    private boolean isRecoveryPending;
+
+    /**
+     * Where the mouse was last pressed or dragged: a move without button elsewhere while the mouse is believed pressed means its
+     * release was lost (a move told at the same place may come from a touch screen just before the release)
+     */
+    private Point lastPressedPoint;
+
+    /** When the last paint failed, see {@link #paintFailed(RuntimeException)} */
+    private long lastPaintFailure;
+
+    private static final int PAINT_RETRY_DELAY = 500;
 
     /** True while a mouse drag is dispatched to the behaviors */
     private boolean isDispatchingDrag;

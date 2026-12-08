@@ -89,23 +89,51 @@ public class XHTMLPersistenceService implements IFilePersistenceService
     {
         try
         {
-            OutputStreamWriter writer = new OutputStreamWriter(out, StandardCharsets.UTF_8);
-        	InputStream templateAsStream = this.getClass().getResourceAsStream(TEMPLATE_FILE);
-            String template = getInputStreamContent(templateAsStream);
+            String template;
+            try (InputStream templateAsStream = this.getClass().getResourceAsStream(TEMPLATE_FILE))
+            {
+                template = getInputStreamContent(templateAsStream);
+            }
             ByteArrayOutputStream graphOutputStream = new ByteArrayOutputStream();
             graphPersistenceService.write(graph, graphOutputStream);
-            String graphString = graphOutputStream.toString(StandardCharsets.UTF_8);
             template = template.replace(TEMPLATE_VERSION_KEY, this.versionChecker.getAppVersionNumber());
-            Dimension imageSize = FileExportService.getImageSize(graph);
-            double scale = getImageScale(imageSize);
-            template = template.replace(TEMPLATE_IMAGE_KEY, this.isWithImages ? getInlineImage(FileExportService.getImage(graph, scale)) : "");
-            template = template.replace(TEMPLATE_DARK_IMAGE_KEY, this.isWithImages ? getInlineImage(FileExportService.getDarkImage(graph, scale)) : "");
-            template = template.replace(TEMPLATE_IMAGE_WIDTH_KEY, this.isWithImages ? String.valueOf(imageSize.width) : "");
-            template = template.replace(TEMPLATE_IMAGE_HEIGHT_KEY, this.isWithImages ? String.valueOf(imageSize.height) : "");
-            // Last, so that a text of the diagram looking like a key is kept as typed
-            template = template.replace(TEMPLATE_XMLCONTENT_KEY, graphString);
-            writer.write(template);
-            templateAsStream.close();
+            if (this.isWithImages)
+            {
+                Dimension imageSize = FileExportService.getImageSize(graph);
+                double scale = getImageScale(imageSize);
+                template = template.replace(TEMPLATE_IMAGE_KEY, getInlineImage(FileExportService.getImage(graph, scale)));
+                template = template.replace(TEMPLATE_DARK_IMAGE_KEY, getInlineImage(FileExportService.getDarkImage(graph, scale)));
+                template = template.replace(TEMPLATE_IMAGE_WIDTH_KEY, String.valueOf(imageSize.width));
+                template = template.replace(TEMPLATE_IMAGE_HEIGHT_KEY, String.valueOf(imageSize.height));
+            }
+            else
+            {
+                // Files only Violet reads back (web browser storage): no image, nor their size, which measures the whole diagram
+                template = template.replace(TEMPLATE_IMAGE_KEY, "").replace(TEMPLATE_DARK_IMAGE_KEY, "")
+                        .replace(TEMPLATE_IMAGE_WIDTH_KEY, "").replace(TEMPLATE_IMAGE_HEIGHT_KEY, "");
+            }
+            // The content last, so that a text of the diagram looking like a key is kept as typed; written around the
+            // template rather than replaced in it, which made one more copy of the whole file in memory
+            OutputStreamWriter writer = new OutputStreamWriter(out, StandardCharsets.UTF_8);
+            int contentIndex = template.indexOf(TEMPLATE_XMLCONTENT_KEY);
+            if (contentIndex < 0)
+            {
+                writer.write(template);
+            }
+            else
+            {
+                writer.write(template, 0, contentIndex);
+                writer.flush();
+                // The XML is already UTF-8: its bytes go out as they are
+                graphOutputStream.writeTo(out);
+                int afterContent = contentIndex + TEMPLATE_XMLCONTENT_KEY.length();
+                String rest = template.substring(afterContent);
+                if (rest.contains(TEMPLATE_XMLCONTENT_KEY))
+                {
+                    rest = rest.replace(TEMPLATE_XMLCONTENT_KEY, graphOutputStream.toString(StandardCharsets.UTF_8));
+                }
+                writer.write(rest);
+            }
             writer.close();
         }
         catch (IOException e)

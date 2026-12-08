@@ -1,6 +1,7 @@
 package com.horstmann.violet.framework.file;
 
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.io.InputStream;
@@ -193,7 +194,7 @@ public class GraphFile implements IGraphFile
     }
 
     @Override
-    public void save(boolean allowNewLocation)
+    public synchronized void save(boolean allowNewLocation)
     {
         // ORDER MATTERS: the temporary-filename redirect must come BEFORE the isSaveRequired guard.
         // Auto-save (allowNewLocation=false) writes the temp file and clears isSaveRequired.
@@ -204,16 +205,19 @@ public class GraphFile implements IGraphFile
             saveToNewLocation();
             return;
         }
-        if (!this.isSaveRequired)
+        if (!this.isSaveRequired || this.isSaving)
         {
+            // While saving, a save asked again by a listener of the same thread would write the file a second time, mixed
+            // with the first: the change it comes for is saved by the next one
             return;
         }
+        this.isSaving = true;
         try
         {
+            // The diagram first: the writer of the desktop opens (so empties) the file as soon as it is made
+            ByteArrayOutputStream content = writeInMemory();
             IFileWriter fileSaver = this.fileChooserService.getFileWriter(this);
-            OutputStream outputStream = fileSaver.getOutputStream();
-            this.filePersistenceService.write(getGraph(), outputStream);
-            outputStream.close();
+            writeWhole(content, fileSaver);
             this.isSaveRequired = false;
             this.currentFilename = fileSaver.getFileDefinition().getFilename();
             this.currentDirectory = fileSaver.getFileDefinition().getDirectory();
@@ -222,12 +226,43 @@ public class GraphFile implements IGraphFile
         }
         catch (Exception e)
         {
+            // Still to be saved: the file on disk is the former one, untouched if the diagram couldn't be written
             throw new RuntimeException(e);
+        }
+        finally
+        {
+            this.isSaving = false;
         }
     }
 
+    /**
+     * Writes the diagram, already written in memory, in the file at once: a diagram that can't be written (a bug, too little memory)
+     * leaves the former file as it was, instead of a file emptied when opened for writing then cut where writing failed. In a web
+     * browser, one write of the whole content is also much faster than the many small writes of the persistence services.
+     *
+     * @param fileSaver where to write
+     * @throws IOException if the file can't be written
+     */
+    private void writeWhole(ByteArrayOutputStream content, IFileWriter fileSaver) throws IOException
+    {
+        try (OutputStream outputStream = fileSaver.getOutputStream())
+        {
+            content.writeTo(outputStream);
+        }
+    }
+
+    /**
+     * @return the file content of the diagram
+     */
+    private ByteArrayOutputStream writeInMemory()
+    {
+        ByteArrayOutputStream content = new ByteArrayOutputStream(64 * 1024);
+        this.filePersistenceService.write(getGraph(), content);
+        return content;
+    }
+
     @Override
-    public void saveToNewLocation()
+    public synchronized void saveToNewLocation()
     {
         // Remember the old temp location so we can clean it up after a successful save.
         final String oldFilename  = this.hasTemporaryFilename ? this.currentFilename  : null;
@@ -241,9 +276,7 @@ public class GraphFile implements IGraphFile
                 // User cancelled the dialog — keep whatever state we have.
                 return;
             }
-            OutputStream outputStream = fileSaver.getOutputStream();
-            this.filePersistenceService.write(getGraph(), outputStream);
-            outputStream.close();
+            writeWhole(writeInMemory(), fileSaver);
             this.isSaveRequired = false;
             this.currentFilename = fileSaver.getFileDefinition().getFilename();
             this.currentDirectory = fileSaver.getFileDefinition().getDirectory();
@@ -439,7 +472,10 @@ public class GraphFile implements IGraphFile
      */
     private String currentDirectory;
 
-    private boolean isSaveRequired = false;
+    private volatile boolean isSaveRequired = false;
+
+    /** True while the file is written, see {@link #save(boolean)} */
+    private boolean isSaving;
 
     /** True when the filename was auto-generated and the user has not yet chosen a real name. */
     private boolean hasTemporaryFilename = false;

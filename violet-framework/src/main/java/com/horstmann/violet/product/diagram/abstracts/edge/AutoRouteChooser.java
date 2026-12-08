@@ -649,19 +649,37 @@ public abstract class AutoRouteChooser
     private int countCrossedNodes(INode start, INode end, List<Line2D> segments)
     {
         IGraph graph = start.getGraph();
-        if (graph == null)
+        if (graph == null || segments.isEmpty())
         {
             return 0;
         }
-        int count = 0;
-        for (INode aNode : graph.getAllNodes())
+        // The box of the segments first: most nodes lie far from them, and their bounds are measured once per pass (they were
+        // measured again for each of the 16 routes of each edge, the most part of a paint of an activity or BPMN diagram)
+        double minX = Double.POSITIVE_INFINITY;
+        double minY = Double.POSITIVE_INFINITY;
+        double maxX = Double.NEGATIVE_INFINITY;
+        double maxY = Double.NEGATIVE_INFINITY;
+        for (Line2D aSegment : segments)
         {
-            if (aNode.equals(start) || aNode.equals(end) || aNode instanceof ContainerNode
-                    || aNode instanceof IStrokeNode || isAncestor(aNode, start) || isAncestor(aNode, end))
+            minX = Math.min(minX, Math.min(aSegment.getX1(), aSegment.getX2()));
+            minY = Math.min(minY, Math.min(aSegment.getY1(), aSegment.getY2()));
+            maxX = Math.max(maxX, Math.max(aSegment.getX1(), aSegment.getX2()));
+            maxY = Math.max(maxY, Math.max(aSegment.getY1(), aSegment.getY2()));
+        }
+        int count = 0;
+        for (Obstacle anObstacle : getObstacles(graph))
+        {
+            Rectangle2D bounds = anObstacle.bounds();
+            // A segment can only cross bounds that its box reaches (borders included, as intersectsLine counts them)
+            if (bounds.getMaxX() < minX || bounds.getMinX() > maxX || bounds.getMaxY() < minY || bounds.getMinY() > maxY)
             {
                 continue;
             }
-            Rectangle2D bounds = getBoundsOnGraph(aNode);
+            INode aNode = anObstacle.node();
+            if (aNode.equals(start) || aNode.equals(end) || isAncestor(aNode, start) || isAncestor(aNode, end))
+            {
+                continue;
+            }
             for (Line2D aSegment : segments)
             {
                 if (bounds.intersectsLine(aSegment))
@@ -672,6 +690,38 @@ public abstract class AutoRouteChooser
             }
         }
         return count;
+    }
+
+    /**
+     * A node a route may cross, with its bounds on the graph
+     */
+    private record Obstacle(INode node, Rectangle2D bounds)
+    {
+    }
+
+    /**
+     * @return the nodes a route may cross (not the background ones, pools and grouping areas, nor the strokes), with their bounds,
+     *         measured once per pass over the graph (see GeometryCache); never to be changed
+     */
+    private Obstacle[] getObstacles(IGraph graph)
+    {
+        Object cached = GeometryCache.get(graph, OBSTACLES_CACHE_KEY);
+        if (cached != null)
+        {
+            return (Obstacle[]) cached;
+        }
+        List<Obstacle> obstacles = new ArrayList<Obstacle>();
+        for (INode aNode : graph.getAllNodes())
+        {
+            if (aNode instanceof ContainerNode || aNode instanceof IStrokeNode)
+            {
+                continue;
+            }
+            obstacles.add(new Obstacle(aNode, getBoundsOnGraph(aNode)));
+        }
+        Obstacle[] result = obstacles.toArray(new Obstacle[0]);
+        GeometryCache.put(graph, OBSTACLES_CACHE_KEY, result);
+        return result;
     }
 
     private boolean isAncestor(INode candidate, INode node)
@@ -733,6 +783,9 @@ public abstract class AutoRouteChooser
 
     /** What {@link #getDirection(INode)} remembers in a {@link GeometryCache} pass */
     private static final Object ROUTE_CACHE_KEY = new Object();
+
+    /** What {@link #getObstacles(IGraph)} remembers in a {@link GeometryCache} pass */
+    private static final Object OBSTACLES_CACHE_KEY = new Object();
 
     /** Remembered when no route was found */
     private static final Object NO_ROUTE = new Object();

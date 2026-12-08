@@ -535,7 +535,12 @@ public class CheerpJInterfaceService
             }
             return;
         }
-        if (this.pinchedEditor != null && this.pinchedEditor.isShowing())
+        if (this.pinchedEditor != null && !this.pinchedEditor.isShowing())
+        {
+            // Closed or hidden meanwhile: not kept in memory until the next pinch
+            this.pinchedEditor = null;
+        }
+        if (this.pinchedEditor != null)
         {
             Point point = getPointOnEditor(center);
             getPinchBehaviors().forEach(b -> b.movePinch(point, distance));
