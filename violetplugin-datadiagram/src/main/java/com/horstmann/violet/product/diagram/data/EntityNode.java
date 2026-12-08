@@ -204,7 +204,8 @@ public class EntityNode extends RectangularNode implements IUndoableStateNode
         {
             return result;
         }
-        for (IEdge anEdge : getGraph().getAllEdges())
+        // The edges of this table, kept during a pass over the graph: asked at each drawing of each table
+        for (IEdge anEdge : getConnectedEdges())
         {
             if (!(anEdge instanceof RelationshipEdge) || anEdge.getStartNode() == anEdge.getEndNode())
             {

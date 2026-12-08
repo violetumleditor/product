@@ -10,6 +10,7 @@ import java.util.List;
 
 import javax.swing.Timer;
 
+import com.horstmann.violet.framework.file.GraphFile;
 import com.horstmann.violet.framework.file.IGraphFile;
 import com.horstmann.violet.framework.file.IGraphFileListener;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjector;
@@ -61,6 +62,11 @@ public class AutoSaveBehavior extends AbstractEditorPartBehavior
 
     private void touch()
     {
+        // The user acts: a save being prepared step by step waits until the diagram is left still again
+        if (this.graphFile instanceof GraphFile)
+        {
+            ((GraphFile) this.graphFile).cancelBackgroundSave();
+        }
         // Only keep the idle timer alive while the diagram is dirty.
         // Non-modifying interactions (mouse moves, etc.) will still postpone
         // the save, but only when there is actually something to save.
@@ -73,6 +79,13 @@ public class AutoSaveBehavior extends AbstractEditorPartBehavior
 
     private void saveIfNeeded()
     {
+        if (this.graphFile instanceof GraphFile)
+        {
+            // The file is written out of the event thread when that takes time (its images, on the desktop)
+            ((GraphFile) this.graphFile).saveInBackground(this::saveFailed);
+            this.failedSaves = 0;
+            return;
+        }
         try
         {
             this.graphFile.save(false);
@@ -80,14 +93,21 @@ public class AutoSaveBehavior extends AbstractEditorPartBehavior
         }
         catch (RuntimeException e)
         {
-            // Never thrown out of the timer: the diagram is still to be saved, tried again later, less and less often
-            ErrorRecovery.report("AutoSaveBehavior.save " + this.graphFile.getFilename(), e);
-            this.failedSaves++;
-            int delay = (int) Math.min(MAX_RETRY_MILLIS, (long) AUTO_SAVE_IDLE_MILLIS << Math.min(this.failedSaves, 4));
-            this.idleTimer.setInitialDelay(delay);
-            this.idleTimer.restart();
-            this.idleTimer.setInitialDelay(AUTO_SAVE_IDLE_MILLIS);
+            saveFailed(e);
         }
+    }
+
+    /**
+     * Never thrown out of the timer: the diagram is still to be saved, tried again later, less and less often
+     */
+    private void saveFailed(RuntimeException e)
+    {
+        ErrorRecovery.report("AutoSaveBehavior.save " + this.graphFile.getFilename(), e);
+        this.failedSaves++;
+        int delay = (int) Math.min(MAX_RETRY_MILLIS, (long) AUTO_SAVE_IDLE_MILLIS << Math.min(this.failedSaves, 4));
+        this.idleTimer.setInitialDelay(delay);
+        this.idleTimer.restart();
+        this.idleTimer.setInitialDelay(AUTO_SAVE_IDLE_MILLIS);
     }
 
     /**

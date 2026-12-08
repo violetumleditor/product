@@ -1526,7 +1526,7 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
         {
             return used;
         }
-        for (IEdge anEdge : getGraph().getAllEdges())
+        for (IEdge anEdge : getConnectedEdges()) // kept during a pass over the graph
         {
             if (anEdge != e && (anEdge.getStartNode() == this || anEdge.getEndNode() == this) && getEndLocationOnGraph(anEdge) != null)
             {

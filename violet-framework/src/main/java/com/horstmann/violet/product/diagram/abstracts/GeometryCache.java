@@ -112,7 +112,10 @@ public final class GeometryCache
      */
     public static List<IEdge> getConnectedEdges(IGraph graph, INode node)
     {
-        Pass pass = getPass();
+        // Also while the pass is suspended: what is changed for a moment then is a place or a path (bars spaced before drawing,
+        // an edge measured without its adaptation), never which edges link which nodes; the activation bars ask for their edges
+        // all along their spacing, which used to scan every edge of the diagram each time
+        Pass pass = enabled ? CURRENT.get() : null;
         if (pass == null || graph == null)
         {
             return null;

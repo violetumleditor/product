@@ -9,10 +9,17 @@ import java.io.OutputStream;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.function.Consumer;
 
 import javax.imageio.ImageIO;
 import javax.swing.ImageIcon;
 import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 
 import com.horstmann.violet.framework.dialog.DialogFactory;
 import com.horstmann.violet.framework.file.chooser.IFileChooserService;
@@ -22,6 +29,7 @@ import com.horstmann.violet.framework.file.naming.FileNamingService;
 import com.horstmann.violet.framework.file.persistence.IFilePersistenceService;
 import com.horstmann.violet.framework.file.persistence.IFileReader;
 import com.horstmann.violet.framework.file.persistence.IFileWriter;
+import com.horstmann.violet.framework.file.persistence.XHTMLPersistenceService;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjector;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
 import com.horstmann.violet.framework.injection.resources.ResourceBundleInjector;
@@ -167,6 +175,7 @@ public class GraphFile implements IGraphFile
     @Override
     public void setSaveRequired()
     {
+        this.modificationCount++;
         this.isSaveRequired = true;
         fireGraphModified();
     }
@@ -186,6 +195,8 @@ public class GraphFile implements IGraphFile
     @Override
     public void delete()
     {
+        cancelBackgroundSave();
+        waitForBackgroundWrite();
         if (this.currentDirectory == null || this.currentFilename == null)
         {
             return;
@@ -196,6 +207,8 @@ public class GraphFile implements IGraphFile
     @Override
     public synchronized void save(boolean allowNewLocation)
     {
+        cancelBackgroundSave();
+        waitForBackgroundWrite();
         // ORDER MATTERS: the temporary-filename redirect must come BEFORE the isSaveRequired guard.
         // Auto-save (allowNewLocation=false) writes the temp file and clears isSaveRequired.
         // If the isSaveRequired guard were first, a subsequent user-initiated save (allowNewLocation=true)
@@ -236,6 +249,174 @@ public class GraphFile implements IGraphFile
     }
 
     /**
+     * Saves as {@link #save(boolean) save(false)} does, without freezing the application when the file holds the images of the
+     * diagram (desktop): its images are drawn band by band on the event thread, a few ms at a time, so that the user's actions
+     * are handled in between, then encoded and written on a thread of its own (the encoding was most of the time: class diagram
+     * of 150 classes, 0.4 s frozen 2 s after each change). The XML is written at the last step. A change of the diagram meanwhile
+     * (or {@link #cancelBackgroundSave()}) gives up, the diagram still to be saved. Files without images (web browser storage) are
+     * saved at once, as before. The background writes of all the diagrams run one after the other, in their order; every other
+     * operation on the file (save, save as, rename, delete) gives up the preparation and waits for the write pending.
+     *
+     * @param onFailure told on the event thread when the file couldn't be written (the diagram is then still to be saved)
+     */
+    public synchronized void saveInBackground(Consumer<RuntimeException> onFailure)
+    {
+        if (!(this.filePersistenceService instanceof XHTMLPersistenceService)
+                || !((XHTMLPersistenceService) this.filePersistenceService).isWithImages())
+        {
+            try
+            {
+                save(false);
+            }
+            catch (RuntimeException e)
+            {
+                onFailure.accept(e);
+            }
+            return;
+        }
+        if (!this.isSaveRequired || this.isSaving || this.currentFilename == null || this.preparationTimer != null)
+        {
+            return;
+        }
+        XHTMLPersistenceService.StepwisePreparation preparation = ((XHTMLPersistenceService) this.filePersistenceService)
+                .prepareInSteps(getGraph());
+        long modification = this.modificationCount;
+        Timer timer = new Timer(PREPARATION_PAUSE_MILLIS, null);
+        timer.addActionListener(event -> {
+            if (this.preparationTimer != timer)
+            {
+                timer.stop();
+                return;
+            }
+            if (modification != this.modificationCount || !this.isSaveRequired)
+            {
+                // Changed meanwhile (or saved otherwise): the next auto-save starts again from the diagram as it is
+                cancelBackgroundSave();
+                if (this.isSaveRequired)
+                {
+                    fireGraphModified();
+                }
+                return;
+            }
+            boolean isPrepared;
+            try
+            {
+                isPrepared = preparation.step(PREPARATION_STEP_NANOS);
+            }
+            catch (RuntimeException e)
+            {
+                cancelBackgroundSave();
+                onFailure.accept(e);
+                return;
+            }
+            if (isPrepared)
+            {
+                cancelBackgroundSave();
+                writeInBackground(preparation.getPreparedFile(), onFailure);
+            }
+        });
+        this.preparationTimer = timer;
+        timer.start();
+    }
+
+    /**
+     * Gives up the preparation of a {@link #saveInBackground(Consumer)} (the user acts again: the auto-save waits until the
+     * diagram is left still); the diagram stays to be saved
+     */
+    public void cancelBackgroundSave()
+    {
+        Timer timer = this.preparationTimer;
+        this.preparationTimer = null;
+        if (timer != null)
+        {
+            timer.stop();
+        }
+    }
+
+    /**
+     * @param prepared the content, whose graph is no longer read
+     * @param onFailure see {@link #saveInBackground(Consumer)}
+     */
+    private void writeInBackground(XHTMLPersistenceService.PreparedFile prepared, Consumer<RuntimeException> onFailure)
+    {
+        // A change made while the file is written marks it to be saved again
+        this.isSaveRequired = false;
+        IFile target = new PreferredFile(this.currentDirectory, this.currentFilename);
+        this.backgroundWrite = BACKGROUND_WRITER.submit(() -> {
+            try
+            {
+                ByteArrayOutputStream content = new ByteArrayOutputStream(64 * 1024);
+                prepared.writeTo(content);
+                IFileWriter fileSaver = this.fileChooserService.getFileWriter(target);
+                writeWhole(content, fileSaver);
+                String writtenDirectory = fileSaver.getFileDefinition().getDirectory();
+                SwingUtilities.invokeLater(() -> {
+                    if (target.getFilename().equals(this.currentFilename))
+                    {
+                        this.currentDirectory = writtenDirectory;
+                    }
+                    fireGraphSaved();
+                });
+            }
+            catch (Exception | OutOfMemoryError e)
+            {
+                SwingUtilities.invokeLater(() -> {
+                    setSaveRequired();
+                    onFailure.accept(e instanceof RuntimeException ? (RuntimeException) e : new RuntimeException(e));
+                });
+            }
+        });
+    }
+
+    /** Pause between two steps of the preparation of a {@link #saveInBackground(Consumer)}, in ms */
+    private static final int PREPARATION_PAUSE_MILLIS = 1;
+
+    /** Time of a step of the preparation of a {@link #saveInBackground(Consumer)}: well under a frame */
+    private static final long PREPARATION_STEP_NANOS = 6_000_000;
+
+    /** Runs the steps of the preparation of a {@link #saveInBackground(Consumer)}, or null */
+    private Timer preparationTimer;
+
+    /** Counts the changes marked by {@link #setSaveRequired()} */
+    private volatile long modificationCount;
+
+    /**
+     * Waits for the file being written by {@link #saveInBackground(Consumer)}, if any
+     */
+    private void waitForBackgroundWrite()
+    {
+        Future<?> write = this.backgroundWrite;
+        if (write == null)
+        {
+            return;
+        }
+        try
+        {
+            write.get();
+        }
+        catch (InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+        }
+        catch (ExecutionException e)
+        {
+            // Told by the write itself
+        }
+        this.backgroundWrite = null;
+    }
+
+    /** Writes the files of the auto-saves, one after the other, see {@link #saveInBackground(Consumer)} */
+    private static final ExecutorService BACKGROUND_WRITER = Executors.newSingleThreadExecutor(task -> {
+        Thread thread = new Thread(task, "Violet background save");
+        // Never keeps the application running; the shutdown hook of the auto-save waits for the file being written
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    /** The file being written by {@link #saveInBackground(Consumer)}, or null */
+    private volatile Future<?> backgroundWrite;
+
+    /**
      * Writes the diagram, already written in memory, in the file at once: a diagram that can't be written (a bug, too little memory)
      * leaves the former file as it was, instead of a file emptied when opened for writing then cut where writing failed. In a web
      * browser, one write of the whole content is also much faster than the many small writes of the persistence services.
@@ -264,6 +445,8 @@ public class GraphFile implements IGraphFile
     @Override
     public synchronized void saveToNewLocation()
     {
+        cancelBackgroundSave();
+        waitForBackgroundWrite();
         // Remember the old temp location so we can clean it up after a successful save.
         final String oldFilename  = this.hasTemporaryFilename ? this.currentFilename  : null;
         final String oldDirectory = this.hasTemporaryFilename ? this.currentDirectory : null;
@@ -310,6 +493,8 @@ public class GraphFile implements IGraphFile
     @Override
     public void rename(String newFilename) throws IOException
     {
+        cancelBackgroundSave();
+        waitForBackgroundWrite();
         // Read from its former name, before the file moves
         load();
         if (newFilename.equals(this.currentFilename))

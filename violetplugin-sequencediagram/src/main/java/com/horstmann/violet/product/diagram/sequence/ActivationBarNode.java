@@ -206,7 +206,7 @@ public class ActivationBarNode extends RectangularNode
     private double computeHeightWhenLinked()
     {
         double height = 0;
-        for (IEdge edge : getGraph().getAllEdges())
+        for (IEdge edge : getConnectedEdges()) // kept during a pass over the graph
         {
             if (edge instanceof CallEdge && edge.getStartNode() == this && edge.getEndNode() instanceof ActivationBarNode)
             {
@@ -310,7 +310,7 @@ public class ActivationBarNode extends RectangularNode
      */
     private Double getMinYBelowCaller()
     {
-        for (IEdge edge : getGraph().getAllEdges())
+        for (IEdge edge : getConnectedEdges()) // kept during a pass over the graph
         {
             if (edge instanceof CallEdge && edge.getEndNode() == this)
             {

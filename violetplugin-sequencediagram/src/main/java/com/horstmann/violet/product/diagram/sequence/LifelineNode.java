@@ -126,7 +126,9 @@ public class LifelineNode extends RectangularNode
     public Point2D getLocation()
     {
         double x = super.getLocation().getX();
-        for (IEdge edge : getGraph().getAllEdges())
+        // The edges of this node, kept during a pass over the graph: every location on graph of an activation bar asks its
+        // lifeline, so scanning all the edges here was most of a paint of a large sequence diagram
+        for (IEdge edge : getConnectedEdges())
         {
             if (edge instanceof CallEdge && edge.getEndNode() == this)
             {

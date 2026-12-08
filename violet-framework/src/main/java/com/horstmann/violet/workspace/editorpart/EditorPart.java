@@ -97,13 +97,22 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
                 isGraphChangedAside = false;
                 isGraphChangeNotified = false;
                 getViewAnimation().stop();
+                // The behaviors look in turn for what lies under the press (edge, node, text, handle): they share the geometry
+                // of the graph as it is before the press, computed for the hover, until one of them changes something (a
+                // repaint or a change told to the behaviors forgets it, see repaint and behaviorManager); each of them used to
+                // route every edge again (activity diagram of 40 steps: 13 ms per press on the desktop JVM)
+                GeometryCache.Snapshot snapshot = getGeometrySnapshot();
                 revision++;
+                isDispatchingPress = true;
+                GeometryCache.begin(snapshot);
                 try
                 {
                     behaviorManager.fireOnMousePressed(event);
                 }
                 finally
                 {
+                    GeometryCache.end();
+                    isDispatchingPress = false;
                     revision++;
                 }
             }
@@ -1064,6 +1073,7 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
     {
         if (this.overlayRepaintDepth == 0)
         {
+            forgetGeometryOfPress();
             this.revision++;
             if (!this.isDispatchingDrag)
             {
@@ -1900,13 +1910,80 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
     /** In ms */
     private static final int ANIMATION_TICK = 15;
 
-    /** Notes the changes of the graph told to the behaviors (additions, removals, edits), see stopMoving */
+    /**
+     * While the behaviors are told a press, they share one pass over the geometry of the graph: a change of the graph forgets it
+     */
+    private void forgetGeometryOfPress()
+    {
+        if (this.isDispatchingPress)
+        {
+            GeometryCache.forget();
+        }
+    }
+
+    /** True while the behaviors are told a press, see mousePressed */
+    private boolean isDispatchingPress;
+
+    /**
+     * Notes the changes of the graph told to the behaviors (additions, removals, edits), see stopMoving, and forgets the geometry
+     * shared by the behaviors told a press, before and after each of them
+     */
     private IEditorPartBehaviorManager behaviorManager = new EditorPartBehaviorManager()
     {
+        @Override
+        public void fireBeforeEditingNode(INode node)
+        {
+            forgetGeometryOfPress();
+            super.fireBeforeEditingNode(node);
+        }
+
+        @Override
+        public void fireBeforeEditingEdge(IEdge edge)
+        {
+            forgetGeometryOfPress();
+            super.fireBeforeEditingEdge(edge);
+        }
+
+        @Override
+        public void fireBeforeRemovingSelectedElements()
+        {
+            forgetGeometryOfPress();
+            super.fireBeforeRemovingSelectedElements();
+        }
+
+        @Override
+        public void fireBeforeAddingNodeAtPoint(INode node, Point2D location)
+        {
+            forgetGeometryOfPress();
+            super.fireBeforeAddingNodeAtPoint(node, location);
+        }
+
+        @Override
+        public void fireBeforeAddingEdgeAtPoints(IEdge edge, Point2D startPoint, Point2D endPoint)
+        {
+            forgetGeometryOfPress();
+            super.fireBeforeAddingEdgeAtPoints(edge, startPoint, endPoint);
+        }
+
+        @Override
+        public void fireBeforeChangingTransitionPointsOnEdge(IEdge edge)
+        {
+            forgetGeometryOfPress();
+            super.fireBeforeChangingTransitionPointsOnEdge(edge);
+        }
+
+        @Override
+        public void fireBeforeChangingColorOnElement(IColorable element)
+        {
+            forgetGeometryOfPress();
+            super.fireBeforeChangingColorOnElement(element);
+        }
+
         @Override
         public void fireAfterEditingNode(INode node)
         {
             isGraphChangeNotified = true;
+            forgetGeometryOfPress();
             super.fireAfterEditingNode(node);
         }
 
@@ -1914,6 +1991,7 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
         public void fireAfterEditingEdge(IEdge edge)
         {
             isGraphChangeNotified = true;
+            forgetGeometryOfPress();
             super.fireAfterEditingEdge(edge);
         }
 
@@ -1921,6 +1999,7 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
         public void fireWhileEditingNode(INode node, PropertyChangeEvent event)
         {
             isGraphChangeNotified = true;
+            forgetGeometryOfPress();
             super.fireWhileEditingNode(node, event);
         }
 
@@ -1928,6 +2007,7 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
         public void fireWhileEditingEdge(IEdge edge, PropertyChangeEvent event)
         {
             isGraphChangeNotified = true;
+            forgetGeometryOfPress();
             super.fireWhileEditingEdge(edge, event);
         }
 
@@ -1935,6 +2015,7 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
         public void fireAfterRemovingSelectedElements()
         {
             isGraphChangeNotified = true;
+            forgetGeometryOfPress();
             super.fireAfterRemovingSelectedElements();
         }
 
@@ -1942,6 +2023,7 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
         public void fireAfterAddingNodeAtPoint(INode node, Point2D location)
         {
             isGraphChangeNotified = true;
+            forgetGeometryOfPress();
             super.fireAfterAddingNodeAtPoint(node, location);
         }
 
@@ -1949,6 +2031,7 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
         public void fireAfterAddingEdgeAtPoints(IEdge edge, Point2D startPoint, Point2D endPoint)
         {
             isGraphChangeNotified = true;
+            forgetGeometryOfPress();
             super.fireAfterAddingEdgeAtPoints(edge, startPoint, endPoint);
         }
 
@@ -1956,6 +2039,7 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
         public void fireAfterChangingTransitionPointsOnEdge(IEdge edge)
         {
             isGraphChangeNotified = true;
+            forgetGeometryOfPress();
             super.fireAfterChangingTransitionPointsOnEdge(edge);
         }
 
@@ -1963,6 +2047,7 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
         public void fireAfterChangingColorOnElement(IColorable element)
         {
             isGraphChangeNotified = true;
+            forgetGeometryOfPress();
             super.fireAfterChangingColorOnElement(element);
         }
     };

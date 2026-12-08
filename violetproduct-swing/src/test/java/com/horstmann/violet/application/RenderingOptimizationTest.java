@@ -308,7 +308,11 @@ class RenderingOptimizationTest
      */
     static IGraph createSequenceDiagram(int lifelineCount, int blockCount)
     {
-        SequenceDiagramGraph graph = new SequenceDiagramGraph();
+        return fillSequenceDiagram(new SequenceDiagramGraph(), lifelineCount, blockCount);
+    }
+
+    static IGraph fillSequenceDiagram(IGraph graph, int lifelineCount, int blockCount)
+    {
         LifelineNode[] lifelines = new LifelineNode[lifelineCount];
         for (int i = 0; i < lifelineCount; i++)
         {

@@ -19,6 +19,7 @@ import com.horstmann.violet.framework.file.export.FileExportService;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.ManagedBean;
 import com.horstmann.violet.framework.util.VersionChecker;
+import com.horstmann.violet.product.diagram.abstracts.GeometryCache;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 
 @ManagedBean
@@ -87,58 +88,230 @@ public class XHTMLPersistenceService implements IFilePersistenceService
     @Override
     public void write(IGraph graph, OutputStream out)
     {
-        try
+        prepare(graph).writeTo(out);
+    }
+
+    /**
+     * @return true if the files written hold the images of the diagram, whose encoding takes time
+     */
+    public boolean isWithImages()
+    {
+        return this.isWithImages;
+    }
+
+    /**
+     * Does on the calling thread all that reads the graph (its XML, the drawing of its images); the file content is then written
+     * by {@link PreparedFile#writeTo(OutputStream)} on any thread, while the graph may change: encoding the images in PNG was most
+     * of an auto-save, on the event thread (class diagram of 150 classes: 0.4 s, the application frozen 2 s after each change)
+     *
+     * @param graph the diagram
+     * @return the content to write
+     */
+    public PreparedFile prepare(IGraph graph)
+    {
+        ByteArrayOutputStream graphOutputStream = new ByteArrayOutputStream();
+        graphPersistenceService.write(graph, graphOutputStream);
+        if (!this.isWithImages)
         {
-            String template;
-            try (InputStream templateAsStream = this.getClass().getResourceAsStream(TEMPLATE_FILE))
-            {
-                template = getInputStreamContent(templateAsStream);
-            }
-            ByteArrayOutputStream graphOutputStream = new ByteArrayOutputStream();
-            graphPersistenceService.write(graph, graphOutputStream);
-            template = template.replace(TEMPLATE_VERSION_KEY, this.versionChecker.getAppVersionNumber());
-            if (this.isWithImages)
-            {
-                Dimension imageSize = FileExportService.getImageSize(graph);
-                double scale = getImageScale(imageSize);
-                template = template.replace(TEMPLATE_IMAGE_KEY, getInlineImage(FileExportService.getImage(graph, scale)));
-                template = template.replace(TEMPLATE_DARK_IMAGE_KEY, getInlineImage(FileExportService.getDarkImage(graph, scale)));
-                template = template.replace(TEMPLATE_IMAGE_WIDTH_KEY, String.valueOf(imageSize.width));
-                template = template.replace(TEMPLATE_IMAGE_HEIGHT_KEY, String.valueOf(imageSize.height));
-            }
-            else
-            {
-                // Files only Violet reads back (web browser storage): no image, nor their size, which measures the whole diagram
-                template = template.replace(TEMPLATE_IMAGE_KEY, "").replace(TEMPLATE_DARK_IMAGE_KEY, "")
-                        .replace(TEMPLATE_IMAGE_WIDTH_KEY, "").replace(TEMPLATE_IMAGE_HEIGHT_KEY, "");
-            }
-            // The content last, so that a text of the diagram looking like a key is kept as typed; written around the
-            // template rather than replaced in it, which made one more copy of the whole file in memory
-            OutputStreamWriter writer = new OutputStreamWriter(out, StandardCharsets.UTF_8);
-            int contentIndex = template.indexOf(TEMPLATE_XMLCONTENT_KEY);
-            if (contentIndex < 0)
-            {
-                writer.write(template);
-            }
-            else
-            {
-                writer.write(template, 0, contentIndex);
-                writer.flush();
-                // The XML is already UTF-8: its bytes go out as they are
-                graphOutputStream.writeTo(out);
-                int afterContent = contentIndex + TEMPLATE_XMLCONTENT_KEY.length();
-                String rest = template.substring(afterContent);
-                if (rest.contains(TEMPLATE_XMLCONTENT_KEY))
-                {
-                    rest = rest.replace(TEMPLATE_XMLCONTENT_KEY, graphOutputStream.toString(StandardCharsets.UTF_8));
-                }
-                writer.write(rest);
-            }
-            writer.close();
+            return new PreparedFile(graphOutputStream, null, null, null);
         }
-        catch (IOException e)
+        Dimension imageSize = FileExportService.getImageSize(graph);
+        double scale = getImageScale(imageSize);
+        return new PreparedFile(graphOutputStream, FileExportService.getImage(graph, scale), FileExportService.getDarkImage(graph, scale),
+                imageSize);
+    }
+
+    /**
+     * Prepares the content of a file as {@link #prepare(IGraph)} does, but draws its images band by band, each call of
+     * {@link StepwisePreparation#step(long)} drawing for about the given time: the event thread then handles the user's actions
+     * between the steps, instead of being frozen while a large diagram is drawn twice (light and dark) at twice its size. The graph
+     * must not change between the first step and the last (the caller gives up and starts again if it does).
+     *
+     * @param graph the diagram
+     * @return the preparation, whose steps are to be called on the event thread
+     */
+    public StepwisePreparation prepareInSteps(IGraph graph)
+    {
+        return new StepwisePreparation(graph);
+    }
+
+    /**
+     * See {@link #prepareInSteps(IGraph)}
+     */
+    public final class StepwisePreparation
+    {
+        private final IGraph graph;
+
+        /** The geometry of the graph, computed once for all the bands */
+        private final GeometryCache.Snapshot snapshot = GeometryCache.newSnapshot();
+
+        private Dimension imageSize;
+
+        private double scale;
+
+        private BufferedImage image;
+
+        private BufferedImage darkImage;
+
+        private BufferedImage buffer;
+
+        /** First line of the next band, the dark image's lines following the light one's */
+        private int nextLine;
+
+        private PreparedFile preparedFile;
+
+        private StepwisePreparation(IGraph graph)
         {
-            throw new RuntimeException(e);
+            this.graph = graph;
+        }
+
+        /**
+         * Draws the next bands, for about this time (at least one band), then, at the last step, writes the XML of the graph
+         *
+         * @param budgetNanos the time to take
+         * @return true once the file is prepared, see {@link #getPreparedFile()}
+         */
+        public boolean step(long budgetNanos)
+        {
+            if (this.preparedFile != null)
+            {
+                return true;
+            }
+            long start = System.nanoTime();
+            GeometryCache.begin(this.snapshot);
+            try
+            {
+                if (this.image == null)
+                {
+                    if (!isWithImages)
+                    {
+                        this.preparedFile = prepare(this.graph);
+                        return true;
+                    }
+                    this.imageSize = FileExportService.getImageSize(this.graph);
+                    this.scale = getImageScale(this.imageSize);
+                    this.image = FileExportService.createEmptyImage(this.graph, this.scale);
+                    this.darkImage = FileExportService.createEmptyImage(this.graph, this.scale);
+                    this.buffer = new BufferedImage(this.image.getWidth(), FileExportService.getBandBufferHeight(BAND_HEIGHT),
+                            this.image.getType());
+                }
+                int height = this.image.getHeight();
+                do
+                {
+                    if (this.nextLine >= 2 * height)
+                    {
+                        ByteArrayOutputStream graphOutputStream = new ByteArrayOutputStream();
+                        graphPersistenceService.write(this.graph, graphOutputStream);
+                        this.preparedFile = new PreparedFile(graphOutputStream, this.image, this.darkImage, this.imageSize);
+                        this.buffer = null;
+                        return true;
+                    }
+                    boolean isDark = this.nextLine >= height;
+                    int top = this.nextLine - (isDark ? height : 0);
+                    int bottom = Math.min(height, top + BAND_HEIGHT);
+                    FileExportService.renderBand(this.graph, isDark ? this.darkImage : this.image, this.buffer, isDark, this.scale, top,
+                            bottom);
+                    this.nextLine += bottom - top;
+                }
+                while (System.nanoTime() - start < budgetNanos);
+                return false;
+            }
+            finally
+            {
+                GeometryCache.end();
+            }
+        }
+
+        /**
+         * @return the content to write once {@link #step(long)} returned true, else null
+         */
+        public PreparedFile getPreparedFile()
+        {
+            return this.preparedFile;
+        }
+    }
+
+    /** Lines of an image drawn at once by a {@link StepwisePreparation} */
+    private static final int BAND_HEIGHT = 192;
+
+    /**
+     * The content of a file, the graph already read: see {@link #prepare(IGraph)}
+     */
+    public final class PreparedFile
+    {
+        private final ByteArrayOutputStream graphOutputStream;
+
+        private final BufferedImage image;
+
+        private final BufferedImage darkImage;
+
+        private final Dimension imageSize;
+
+        private PreparedFile(ByteArrayOutputStream graphOutputStream, BufferedImage image, BufferedImage darkImage, Dimension imageSize)
+        {
+            this.graphOutputStream = graphOutputStream;
+            this.image = image;
+            this.darkImage = darkImage;
+            this.imageSize = imageSize;
+        }
+
+        /**
+         * Writes the file, on any thread: the graph is no longer read
+         *
+         * @param out where to write it
+         */
+        public void writeTo(OutputStream out)
+        {
+            try
+            {
+                String template;
+                try (InputStream templateAsStream = XHTMLPersistenceService.class.getResourceAsStream(TEMPLATE_FILE))
+                {
+                    template = getInputStreamContent(templateAsStream);
+                }
+                template = template.replace(TEMPLATE_VERSION_KEY, versionChecker.getAppVersionNumber());
+                if (this.image != null)
+                {
+                    template = template.replace(TEMPLATE_IMAGE_KEY, getInlineImage(this.image));
+                    template = template.replace(TEMPLATE_DARK_IMAGE_KEY, getInlineImage(this.darkImage));
+                    template = template.replace(TEMPLATE_IMAGE_WIDTH_KEY, String.valueOf(this.imageSize.width));
+                    template = template.replace(TEMPLATE_IMAGE_HEIGHT_KEY, String.valueOf(this.imageSize.height));
+                }
+                else
+                {
+                    // Files only Violet reads back (web browser storage): no image, nor their size, which measures the whole
+                    // diagram
+                    template = template.replace(TEMPLATE_IMAGE_KEY, "").replace(TEMPLATE_DARK_IMAGE_KEY, "")
+                            .replace(TEMPLATE_IMAGE_WIDTH_KEY, "").replace(TEMPLATE_IMAGE_HEIGHT_KEY, "");
+                }
+                // The content last, so that a text of the diagram looking like a key is kept as typed; written around the
+                // template rather than replaced in it, which made one more copy of the whole file in memory
+                OutputStreamWriter writer = new OutputStreamWriter(out, StandardCharsets.UTF_8);
+                int contentIndex = template.indexOf(TEMPLATE_XMLCONTENT_KEY);
+                if (contentIndex < 0)
+                {
+                    writer.write(template);
+                }
+                else
+                {
+                    writer.write(template, 0, contentIndex);
+                    writer.flush();
+                    // The XML is already UTF-8: its bytes go out as they are
+                    this.graphOutputStream.writeTo(out);
+                    int afterContent = contentIndex + TEMPLATE_XMLCONTENT_KEY.length();
+                    String rest = template.substring(afterContent);
+                    if (rest.contains(TEMPLATE_XMLCONTENT_KEY))
+                    {
+                        rest = rest.replace(TEMPLATE_XMLCONTENT_KEY, this.graphOutputStream.toString(StandardCharsets.UTF_8));
+                    }
+                    writer.write(rest);
+                }
+                writer.close();
+            }
+            catch (IOException e)
+            {
+                throw new RuntimeException(e);
+            }
         }
     }
 

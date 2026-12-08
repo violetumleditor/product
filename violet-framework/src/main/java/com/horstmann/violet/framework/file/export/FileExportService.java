@@ -132,6 +132,62 @@ public class FileExportService
         }
     }
 
+    /**
+     * Draws a horizontal band of the image of {@link #getImage(IGraph, double)} or {@link #getDarkImage(IGraph, double)}, made
+     * by {@link #createEmptyImage(IGraph, double)}: the same pixels as drawing it whole, in steps short enough to keep the
+     * application responsive (see the auto-save); only the elements near the band are drawn. The band is drawn with a margin
+     * into a buffer, then only its own lines are copied: the antialiasing of a shape cut by the clip differs by a shade on the line
+     * of the cut.
+     *
+     * @param graph the diagram, unchanged since the image was made
+     * @param image the image to draw in
+     * @param buffer an image as wide as it, {@link #getBandBufferHeight(int)} high, reused from band to band
+     * @param isDark true for the dark image
+     * @param scale its scale
+     * @param top first line of the band, in pixels of the image
+     * @param bottom line after the band, at most {@code top + bandHeight}
+     */
+    public static void renderBand(IGraph graph, BufferedImage image, BufferedImage buffer, boolean isDark, double scale, int top,
+            int bottom)
+    {
+        Graphics2D g2 = buffer.createGraphics();
+        try
+        {
+            g2.translate(0, BAND_MARGIN - top);
+            g2.clipRect(0, top - BAND_MARGIN, image.getWidth(), bottom - top + 2 * BAND_MARGIN);
+            renderIGraphToGraphics2D(graph, isDark ? new DarkDiagramGraphics2D(g2) : g2, scale);
+        }
+        finally
+        {
+            g2.dispose();
+        }
+        image.getRaster().setDataElements(0, top, buffer.getRaster().createChild(0, BAND_MARGIN, image.getWidth(), bottom - top, 0, 0, null));
+    }
+
+    /**
+     * @param bandHeight the most lines of a band
+     * @return the height of the buffer of {@link #renderBand}
+     */
+    public static int getBandBufferHeight(int bandHeight)
+    {
+        return bandHeight + 2 * BAND_MARGIN;
+    }
+
+    /** Lines drawn above and below a band, left out of the image: more than the margin of 40 graph units (80 px at scale 2) beyond
+     * which AbstractGraph leaves out the elements out of the clip, a few of which draw beyond it */
+    private static final int BAND_MARGIN = 128;
+
+    /**
+     * @param graph
+     * @param scale
+     * @return an empty image for {@link #renderBand(IGraph, BufferedImage, boolean, double, int, int)}, of the size of the image
+     *         of the graph at this scale
+     */
+    public static BufferedImage createEmptyImage(IGraph graph, double scale)
+    {
+        return createImage(graph, scale);
+    }
+
     private static Graphics2D renderIGraphToGraphics2D(IGraph graph, Graphics2D g2, double scale)
     {
         Rectangle2D bounds = graph.getClipBounds();
