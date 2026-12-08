@@ -512,6 +512,7 @@ class DiagramTiles
     {
         int width = columns * TILE_SIZE;
         int height = rows * TILE_SIZE;
+        com.horstmann.violet.framework.util.PerfOverlay.countTiles(columns * rows);
         // Opaque: the background covers what is shown of it, and an opaque image is copied faster
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         Graphics2D imageGraphics = image.createGraphics();

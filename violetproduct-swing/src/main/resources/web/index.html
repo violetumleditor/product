@@ -1043,6 +1043,10 @@
     if (window.matchMedia("(pointer: coarse)").matches) {
       runArgs.push("-touchScreen");
     }
+    // For the maintainers: ?perfOverlay shows on the diagram where the time of the events goes
+    if (new URLSearchParams(location.search).has("perfOverlay")) {
+      runArgs.push("-perfOverlay");
+    }
     const storedTheme = getStoredTheme();
     if (storedTheme) {
       runArgs.push("-theme=" + storedTheme);

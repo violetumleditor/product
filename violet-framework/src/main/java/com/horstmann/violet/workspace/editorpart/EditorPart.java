@@ -865,9 +865,19 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
         ITheme theme = ThemeManager.getInstance().getTheme();
         // A copy: the children are painted with the same graphics, the zoom must not be left on it
         Graphics2D g2 = (Graphics2D) g.create();
+        long paintStart = System.nanoTime();
         try
         {
             paintDiagram(g2, theme);
+            if (com.horstmann.violet.framework.util.PerfOverlay.isEnabled())
+            {
+                com.horstmann.violet.framework.util.PerfOverlay.countEditorPaint(System.nanoTime() - paintStart);
+                JViewport viewport = getViewport();
+                if (viewport != null)
+                {
+                    com.horstmann.violet.framework.util.PerfOverlay.paint(g2, viewport.getViewRect());
+                }
+            }
         }
         catch (RuntimeException e)
         {
@@ -1084,6 +1094,7 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
     {
         if (this.overlayRepaintDepth == 0)
         {
+            com.horstmann.violet.framework.util.PerfOverlay.countRevision();
             forgetGeometryOfPress();
             this.revision++;
             if (!this.isDispatchingDrag)
