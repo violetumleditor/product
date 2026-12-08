@@ -177,7 +177,8 @@ class DiagramTiles
         try
         {
             AffineTransform toEditor = screen.createInverse();
-            placeholderGraphics.clip(toEditor.createTransformedShape(device));
+            // A rectangle (scale and translation only): a clip of any shape made the fill several times slower in the web version
+            placeholderGraphics.clip(toEditor.createTransformedShape(device).getBounds2D());
             placeholder.paint(placeholderGraphics);
         }
         catch (java.awt.geom.NoninvertibleTransformException e)

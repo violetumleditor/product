@@ -112,7 +112,7 @@ public final class PerfOverlay
     private static java.awt.image.BufferedImage renderOverlay()
     {
         List<String> lines = getLines();
-        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(560, lines.size() * 13 + 9,
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(760, lines.size() * 13 + 9,
                 java.awt.image.BufferedImage.TYPE_INT_RGB);
         Graphics2D g = image.createGraphics();
         try
@@ -127,7 +127,7 @@ public final class PerfOverlay
             int x = 0;
             int y = 0;
             g.setColor(new Color(255, 255, 220));
-            g.fillRect(0, 0, 560, lines.size() * lineHeight + 9);
+            g.fillRect(0, 0, 760, lines.size() * lineHeight + 9);
             g.setColor(Color.DARK_GRAY);
             g.drawRect(x, y, width + 11, lines.size() * lineHeight + 7);
             g.setColor(Color.BLACK);
@@ -158,7 +158,7 @@ public final class PerfOverlay
         for (Map.Entry<String, long[]> anEntry : TIMES.entrySet())
         {
             long[] t = anEntry.getValue();
-            lines.add(String.format(Locale.ROOT, "%-14s %5d  avg %6.2f  max %6.1f  total %6.0f ms", anEntry.getKey(), t[1],
+            lines.add(String.format(Locale.ROOT, "%-16s %5d  avg %6.2f  max %6.1f  total %6.0f ms", anEntry.getKey(), t[1],
                     t[0] / 1e6 / Math.max(1, t[1]), t[2] / 1e6, t[0] / 1e6));
         }
         DIRTY.entrySet().stream().sorted((a, b) -> Long.compare(b.getValue()[1], a.getValue()[1])).limit(6)
@@ -181,10 +181,14 @@ public final class PerfOverlay
      */
     private static final class CountingRepaintManager extends javax.swing.RepaintManager
     {
+        private final java.util.Set<String> cycleComponents = new java.util.TreeSet<String>();
+
         @Override
         public void addDirtyRegion(javax.swing.JComponent c, int x, int y, int w, int h)
         {
             recordDirty(c, w, h);
+            String name = c.getClass().getName();
+            cycleComponents.add(name.substring(name.lastIndexOf('.') + 1));
             super.addDirtyRegion(c, x, y, w, h);
         }
 
@@ -200,8 +204,12 @@ public final class PerfOverlay
         public void paintDirtyRegions()
         {
             long start = System.nanoTime();
+            String cycle = "cycle " + String.join("+", cycleComponents);
+            cycleComponents.clear();
             super.paintDirtyRegions();
-            record(" paint dirty", System.nanoTime() - start);
+            long time = System.nanoTime() - start;
+            record(" paint dirty", time);
+            record(cycle.length() > 40 ? cycle.substring(0, 40) : cycle, time);
         }
     }
 
