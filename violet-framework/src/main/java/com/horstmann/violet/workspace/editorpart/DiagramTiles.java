@@ -56,6 +56,21 @@ class DiagramTiles
      */
     boolean paint(Graphics2D g2, Rectangle visible, Rectangle whole, Point origin, List<Object> contentKey, Painter painter)
     {
+        return paint(g2, visible, whole, origin, contentKey, painter, null);
+    }
+
+    /**
+     * Paints as {@link #paint(Graphics2D, Rectangle, Rectangle, Point, List, Painter)}, but the tiles missing in view are not
+     * drawn now when a placeholder is given: their places are painted by it (the background and the grid), and the tiles are left
+     * to {@link #drawAhead(List, Painter, long)}, the visible ones first. For the drag of a scroll bar's thumb, which moves the
+     * view several times faster than the hand: drawing what came into view at each step made the scroll bars jerky in the web
+     * version (user's report, 2026-12-08), whereas the view now follows the thumb at once and the diagram fills in a moment later.
+     *
+     * @param placeholder paints what stands for a missing tile, in the coordinates of the editor; null to draw the missing tiles
+     */
+    boolean paint(Graphics2D g2, Rectangle visible, Rectangle whole, Point origin, List<Object> contentKey, Painter painter,
+            Painter placeholder)
+    {
         AffineTransform screen = g2.getTransform();
         int otherThanScale = screen.getType()
                 & ~(AffineTransform.TYPE_TRANSLATION | AffineTransform.TYPE_UNIFORM_SCALE | AffineTransform.TYPE_GENERAL_SCALE);
@@ -96,7 +111,10 @@ class DiagramTiles
         {
             drawChanges(firstColumn, lastColumn, firstRow, lastRow, screen, shiftX + residualX, shiftY + residualY, painter);
         }
-        drawMissingTiles(firstColumn, lastColumn, firstRow, lastRow, screen, shiftX + residualX, shiftY + residualY, painter);
+        if (placeholder == null)
+        {
+            drawMissingTiles(firstColumn, lastColumn, firstRow, lastRow, screen, shiftX + residualX, shiftY + residualY, painter);
+        }
         Graphics2D copyGraphics = (Graphics2D) g2.create();
         try
         {
@@ -111,6 +129,11 @@ class DiagramTiles
                     {
                         copyGraphics.drawImage(tile, column * TILE_SIZE + shiftX, row * TILE_SIZE + shiftY, null);
                     }
+                    else if (placeholder != null)
+                    {
+                        paintPlaceholder(g2, screen, new Rectangle(column * TILE_SIZE + shiftX, row * TILE_SIZE + shiftY, TILE_SIZE,
+                                TILE_SIZE), placeholder);
+                    }
                 }
             }
         }
@@ -123,6 +146,30 @@ class DiagramTiles
                 shiftY + residualY, shiftX, shiftY);
         forgetOldest(getKeptTiles(visibleOnDevice));
         return true;
+    }
+
+    /**
+     * Paints the placeholder of a missing tile, clipped to its place
+     *
+     * @param device the place of the tile, in device pixels
+     */
+    private static void paintPlaceholder(Graphics2D g2, AffineTransform screen, Rectangle device, Painter placeholder)
+    {
+        Graphics2D placeholderGraphics = (Graphics2D) g2.create();
+        try
+        {
+            AffineTransform toEditor = screen.createInverse();
+            placeholderGraphics.clip(toEditor.createTransformedShape(device));
+            placeholder.paint(placeholderGraphics);
+        }
+        catch (java.awt.geom.NoninvertibleTransformException e)
+        {
+            // Not for a screen: its scale is positive
+        }
+        finally
+        {
+            placeholderGraphics.dispose();
+        }
     }
 
     /**
@@ -224,6 +271,7 @@ class DiagramTiles
             int top = isRow ? aBand.y : aBand.y + first;
             drawTiles(left, top, isRow ? count : 1, isRow ? 1 : count, this.lastScreen, this.lastShiftX, this.lastShiftY, painter);
             isDrawn = true;
+            this.isViewDrawnAhead |= this.viewTiles.intersects(new Rectangle(left, top, isRow ? count : 1, isRow ? 1 : count));
             if (System.nanoTime() - start >= budgetNanos)
             {
                 return true;
@@ -235,13 +283,29 @@ class DiagramTiles
     }
 
     /**
-     * @return the bands of tiles to draw ahead, nearest first: the rows (or columns) in the direction the view last moved, then the
+     * @return true if {@link #drawAhead(List, Painter, long)} drew tiles of the view (left out by a paint with a placeholder) since
+     *         the last call: the view is to be painted again
+     */
+    boolean takeViewDrawnAhead()
+    {
+        boolean isDrawn = this.isViewDrawnAhead;
+        this.isViewDrawnAhead = false;
+        return isDrawn;
+    }
+
+    /**
+     * @return the bands of tiles to draw ahead, nearest first: the missing tiles of the view, the rows (or columns) in the direction the view last moved, then the
      *         ring around the view; only within the editor
      */
     private List<Rectangle> getTilesAhead()
     {
         List<Rectangle> bands = new ArrayList<Rectangle>();
         Rectangle view = this.viewTiles;
+        // The tiles of the view left out by a paint with a placeholder first
+        for (int row = view.y; row < view.y + view.height; row++)
+        {
+            bands.add(new Rectangle(view.x, row, view.width, 1));
+        }
         int left = view.x - 1;
         int right = view.x + view.width;
         int top = view.y - 1;
@@ -541,7 +605,7 @@ class DiagramTiles
     private static final int AHEAD = 2;
 
     /** Most tiles drawn ahead in one pass over the diagram: a short pause each time */
-    private static final int AHEAD_TILES_AT_ONCE = 3;
+    private static final int AHEAD_TILES_AT_ONCE = 2;
 
     /** The tiles of the view at the last paint: column, row, numbers of columns and rows */
     private Rectangle viewTiles;
@@ -551,6 +615,9 @@ class DiagramTiles
 
     /** The tiles of the whole editor at the last paint: first and last column, first and last row (width and height = last - first) */
     private Rectangle wholeTiles;
+
+    /** See {@link #takeViewDrawnAhead()} */
+    private boolean isViewDrawnAhead;
 
     /** Direction of the last move of the view, -1, 0 or 1 on each axis */
     private int directionX;

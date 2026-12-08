@@ -554,6 +554,17 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
         return this.drawingAreaTimer;
     }
 
+    /**
+     * @return true if a mouse or key event waits in the queue
+     */
+    private static boolean isInputWaiting()
+    {
+        java.awt.EventQueue queue = java.awt.Toolkit.getDefaultToolkit().getSystemEventQueue();
+        return queue.peekEvent(MouseEvent.MOUSE_DRAGGED) != null || queue.peekEvent(MouseEvent.MOUSE_RELEASED) != null
+                || queue.peekEvent(MouseEvent.MOUSE_PRESSED) != null || queue.peekEvent(java.awt.event.MouseEvent.MOUSE_WHEEL) != null
+                || queue.peekEvent(java.awt.event.KeyEvent.KEY_PRESSED) != null;
+    }
+
     private boolean isScrollBarHeld()
     {
         JScrollPane scrollPane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, this);
@@ -1129,8 +1140,11 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
             return false;
         }
         List<Object> key = getDiagramKey(theme, drawnRevision);
+        // While the thumb of a scroll bar is dragged, the view follows it at once: what comes into view is drawn a moment later,
+        // the background and the grid standing for it meanwhile (see DiagramTiles.paint)
+        DiagramTiles.Painter placeholder = isScrollBarHeld() ? imageGraphics -> getDiagramGraphics(imageGraphics, theme, true) : null;
         boolean isPainted = this.tiles.paint(g2, viewport.getViewRect(), new Rectangle(0, 0, getWidth(), getHeight()), this.origin,
-                key, imageGraphics -> this.graph.draw(getDiagramGraphics(imageGraphics, theme, true)));
+                key, imageGraphics -> this.graph.draw(getDiagramGraphics(imageGraphics, theme, true)), placeholder);
         if (isPainted && !getDrawAheadTimer().isRunning())
         {
             // Also while the view keeps moving: the steps come between the events
@@ -1173,13 +1187,24 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
         {
             return false;
         }
+        if (isInputWaiting())
+        {
+            // The user's events first: the view follows them, the tiles are drawn at the next pause
+            return true;
+        }
         ITheme theme = ThemeManager.getInstance().getTheme();
         List<Object> key = getDiagramKey(theme, getDrawnRevision());
         GeometryCache.begin(getGeometrySnapshot());
         try
         {
-            return this.tiles.drawAhead(key, imageGraphics -> this.graph.draw(getDiagramGraphics(imageGraphics, theme, true)),
+            boolean isMore = this.tiles.drawAhead(key, imageGraphics -> this.graph.draw(getDiagramGraphics(imageGraphics, theme, true)),
                     DRAW_AHEAD_STEP_NANOS);
+            if (this.tiles.takeViewDrawnAhead())
+            {
+                // Tiles of the view left out while the thumb of a scroll bar was dragged: shown now
+                repaintView();
+            }
+            return isMore;
         }
         catch (RuntimeException e)
         {

@@ -124,6 +124,75 @@ class DiagramTilesTest
         }
     }
 
+    /**
+     * While the thumb of a scroll bar is dragged, what comes into view is not drawn at once: a placeholder stands for it, and the
+     * tiles of the view are drawn ahead first, then shown
+     */
+    @Test
+    void shouldLeaveTheMissingTilesOfTheViewToThePlaceholderThenDrawThemFirst()
+    {
+        int size = DiagramTiles.TILE_SIZE;
+        Rectangle whole = new Rectangle(0, 0, 20 * size, 20 * size);
+        int[] passes = new int[2];
+        DiagramTiles.Painter painter = imageGraphics -> {
+            passes[0]++;
+            drawPattern(imageGraphics, whole);
+        };
+        DiagramTiles.Painter placeholder = imageGraphics -> {
+            passes[1]++;
+            imageGraphics.setColor(Color.MAGENTA);
+            imageGraphics.fill(whole);
+        };
+        List<Object> key = List.of("content");
+        DiagramTiles tiles = new DiagramTiles();
+        Rectangle visible = new Rectangle(2 * size + 10, 2 * size + 20, 3 * size, 2 * size);
+        paint(tiles, visible, whole, key, painter);
+        int drawn = passes[0];
+        // A jump of the thumb: far from the tiles drawn
+        visible.translate(0, 10 * size);
+        BufferedImage shown = paint(tiles, visible, whole, key, painter, placeholder);
+        assertEquals(drawn, passes[0], "nothing drawn by the paint");
+        assertTrue(passes[1] > 0, "the placeholder stands for the missing tiles");
+        assertEquals(Color.MAGENTA.getRGB(), shown.getRGB(5, 5));
+        assertTrue(!tiles.takeViewDrawnAhead());
+        // The tiles of the view come first
+        int steps = 0;
+        boolean isViewDrawn = false;
+        while (!isViewDrawn && tiles.drawAhead(key, painter, 0))
+        {
+            steps++;
+            isViewDrawn = tiles.takeViewDrawnAhead();
+        }
+        assertTrue(isViewDrawn, "tiles of the view drawn ahead");
+        while (tiles.drawAhead(key, painter, 0))
+        {
+            tiles.takeViewDrawnAhead();
+        }
+        int before = passes[0];
+        shown = paint(tiles, visible, whole, key, painter, placeholder);
+        assertEquals(before, passes[0], "all drawn ahead");
+        BufferedImage painted = paint(new DiagramTiles(), visible, whole, key, imageGraphics -> drawPattern(imageGraphics, whole));
+        for (int y = 0; y < shown.getHeight(); y++)
+        {
+            for (int x = 0; x < shown.getWidth(); x++)
+            {
+                assertEquals(painted.getRGB(x, y), shown.getRGB(x, y), "pixel " + x + ", " + y);
+            }
+        }
+    }
+
+    private static BufferedImage paint(DiagramTiles tiles, Rectangle visible, Rectangle whole, List<Object> key, DiagramTiles.Painter painter,
+            DiagramTiles.Painter placeholder)
+    {
+        BufferedImage screen = new BufferedImage(visible.width, visible.height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g2 = screen.createGraphics();
+        g2.translate(-visible.x, -visible.y);
+        g2.setClip(visible);
+        assertTrue(tiles.paint(g2, visible, whole, new Point(0, 0), key, painter, placeholder));
+        g2.dispose();
+        return screen;
+    }
+
     /** Paints the editor's visible part, as the screen would: in the coordinates of the editor, clipped to the visible part */
     private static BufferedImage paint(DiagramTiles tiles, Rectangle visible, Rectangle whole, List<Object> key, DiagramTiles.Painter painter)
     {
