@@ -23,7 +23,7 @@ import com.horstmann.violet.framework.injection.resources.annotation.ResourceBun
 import com.horstmann.violet.framework.shape.ImportedShapeLibraries;
 import com.horstmann.violet.framework.shape.ImportedShapeLibraries.ImportedLibrary;
 import com.horstmann.violet.framework.shape.ShapeDefinition;
-import com.horstmann.violet.framework.shape.visio.VisioStencilWriter;
+import com.horstmann.violet.framework.library.VisioStencilWriter;
 import com.horstmann.violet.workspace.sidebar.SideBar;
 
 /**

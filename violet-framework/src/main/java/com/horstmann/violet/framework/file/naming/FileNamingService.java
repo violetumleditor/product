@@ -209,6 +209,34 @@ public class FileNamingService
     }
 
 
+    /**
+     * @return the extension filter for the export to draw.io
+     */
+    public ExtensionFilter getDrawioExtensionFilter()
+    {
+        return new ExtensionFilter(this.drawioFileTypeFilterName, this.drawioFileTypeExtension);
+    }
+
+    /**
+     * @return the extension filter for the export to Visio
+     */
+    public ExtensionFilter getVisioExtensionFilter()
+    {
+        return new ExtensionFilter(this.visioFileTypeFilterName, this.visioFileTypeExtension);
+    }
+
+    @ResourceBundleBean(key="files.drawio.name")
+    private String drawioFileTypeFilterName;
+
+    @ResourceBundleBean(key="files.drawio.extension")
+    private String drawioFileTypeExtension;
+
+    @ResourceBundleBean(key="files.visio.name")
+    private String visioFileTypeFilterName;
+
+    @ResourceBundleBean(key="files.visio.extension")
+    private String visioFileTypeExtension;
+
     @ResourceBundleBean(key="files.pdf.name")
     private String pdfFileTypeFilterName;
 

@@ -1,4 +1,4 @@
-package com.horstmann.violet.framework.shape.visio;
+package com.horstmann.violet.framework.library;
 
 import java.awt.Color;
 import java.awt.geom.PathIterator;
@@ -30,11 +30,11 @@ public final class VisioStencilWriter
     /** Extension of the files written */
     public static final String EXTENSION = ".vssx";
 
-    private static final double PIXELS_PER_INCH = 72;
+    public static final double PIXELS_PER_INCH = 72;
 
-    private static final String VISIO_NAMESPACE = "http://schemas.microsoft.com/office/visio/2012/main";
-    private static final String RELATIONSHIP_NAMESPACE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-    private static final String PACKAGE_RELATIONSHIPS = "http://schemas.openxmlformats.org/package/2006/relationships";
+    public static final String VISIO_NAMESPACE = "http://schemas.microsoft.com/office/visio/2012/main";
+    public static final String RELATIONSHIP_NAMESPACE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    public static final String PACKAGE_RELATIONSHIPS = "http://schemas.openxmlformats.org/package/2006/relationships";
 
     private VisioStencilWriter()
     {
@@ -162,7 +162,7 @@ public final class VisioStencilWriter
     /**
      * @return the document part: the style sheet every shape refers to, black lines and white fill, which each shape overrides
      */
-    private static String document()
+    public static String document()
     {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<VisioDocument xmlns=\"" + VISIO_NAMESPACE
                 + "\" xmlns:r=\"" + RELATIONSHIP_NAMESPACE + "\"><DocumentSettings TopPage=\"0\" DefaultTextStyle=\"0\""
@@ -179,18 +179,42 @@ public final class VisioStencilWriter
     /**
      * The shapes of one master, made from the figures of a vector shape
      */
-    private static final class MasterContent
+    public static final class MasterContent
     {
         MasterContent(double width, double height)
         {
+            this(width, height, new int[] { 1 }, new LinkedHashMap<String, byte[]>());
+        }
+
+        /**
+         * The shapes of figures in a box, to write inside a shape of that size (a group on a page)
+         *
+         * @param nextId the next identifier of a shape, shared by the shapes of a page
+         * @param pictures the PNG of the pictures of a page, by relationship, shared by its shapes
+         */
+        public MasterContent(double width, double height, int[] nextId, Map<String, byte[]> pictures)
+        {
             this.width = width;
             this.height = height;
+            this.nextId = nextId;
+            this.pictures = pictures;
         }
 
         /**
          * @return the master part
          */
         String write(List<Figure> figures)
+        {
+            StringBuilder text = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<MasterContents xmlns=\"")
+                    .append(VISIO_NAMESPACE).append("\" xmlns:r=\"").append(RELATIONSHIP_NAMESPACE).append("\"><Shapes>");
+            writeShapes(text, figures);
+            return text.append("</Shapes></MasterContents>").toString();
+        }
+
+        /**
+         * Writes the shapes drawing figures given in fractions of the box, in the coordinates of the shape holding them
+         */
+        public void writeShapes(StringBuilder text, List<Figure> figures)
         {
             // The parts as a tree: a part "0.2" is a child of the part "0"; figures without part are parts of their own
             Part root = new Part();
@@ -205,13 +229,10 @@ public final class VisioStencilWriter
                 }
                 part.figures.add(aFigure);
             }
-            StringBuilder text = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<MasterContents xmlns=\"")
-                    .append(VISIO_NAMESPACE).append("\" xmlns:r=\"").append(RELATIONSHIP_NAMESPACE).append("\"><Shapes>");
             for (Part aPart : root.children.values())
             {
                 writePart(text, aPart);
             }
-            return text.append("</Shapes></MasterContents>").toString();
         }
 
         /**
@@ -320,7 +341,7 @@ public final class VisioStencilWriter
                 }
                 gradient = gradient != null ? gradient : aFigure.gradient();
             }
-            text.append("<Shape ID=\"").append(this.nextId++).append("\" Type=\"").append(children != null ? "Group" : "Shape")
+            text.append("<Shape ID=\"").append(this.nextId[0]++).append("\" Type=\"").append(children != null ? "Group" : "Shape")
                     .append("\" LineStyle=\"0\" FillStyle=\"0\" TextStyle=\"0\">");
             text.append(cell("PinX", this.width / 2)).append(cell("PinY", this.height / 2)).append(cell("Width", this.width))
                     .append(cell("Height", this.height)).append(cell("LocPinX", this.width / 2)).append(cell("LocPinY", this.height / 2))
@@ -422,7 +443,7 @@ public final class VisioStencilWriter
             double h = Math.max(1e-6, box.getHeight() * this.height);
             String relationship = "rId" + (this.pictures.size() + 1);
             this.pictures.put(relationship, figure.image().getPng());
-            text.append("<Shape ID=\"").append(this.nextId++).append("\" Type=\"Foreign\" LineStyle=\"0\" FillStyle=\"0\" TextStyle=\"0\">")
+            text.append("<Shape ID=\"").append(this.nextId[0]++).append("\" Type=\"Foreign\" LineStyle=\"0\" FillStyle=\"0\" TextStyle=\"0\">")
                     .append(cell("PinX", box.getCenterX() * this.width)).append(cell("PinY", (1 - box.getCenterY()) * this.height))
                     .append(cell("Width", w)).append(cell("Height", h)).append(cell("LocPinX", w / 2)).append(cell("LocPinY", h / 2))
                     .append(cell("Angle", 0)).append(cell("ImgOffsetX", 0)).append(cell("ImgOffsetY", 0)).append(cell("ImgWidth", w))
@@ -433,9 +454,9 @@ public final class VisioStencilWriter
 
         private final double width;
         private final double height;
-        private int nextId = 1;
+        private final int[] nextId;
         /** PNG of the pictures of this master, by relationship */
-        final Map<String, byte[]> pictures = new LinkedHashMap<String, byte[]>();
+        final Map<String, byte[]> pictures;
     }
 
     /** A part of a shape: its figures and the parts it groups */
@@ -450,17 +471,17 @@ public final class VisioStencilWriter
         return cell("X", x) + cell("Y", 1 - y);
     }
 
-    private static String cell(String name, double value)
+    public static String cell(String name, double value)
     {
         return "<Cell N=\"" + name + "\" V=\"" + number(value) + "\"/>";
     }
 
-    private static String cell(String name, String value)
+    public static String cell(String name, String value)
     {
         return "<Cell N=\"" + name + "\" V=\"" + escape(value) + "\"/>";
     }
 
-    private static String number(double value)
+    public static String number(double value)
     {
         if (Double.isNaN(value) || Double.isInfinite(value))
         {
@@ -471,17 +492,17 @@ public final class VisioStencilWriter
         return text.equals("-0") ? "0" : text;
     }
 
-    private static String hex(Color color)
+    public static String hex(Color color)
     {
         return String.format(Locale.ROOT, "#%02X%02X%02X", color.getRed(), color.getGreen(), color.getBlue());
     }
 
-    private static double transparency(Color color)
+    public static double transparency(Color color)
     {
         return 1 - color.getAlpha() / 255.0;
     }
 
-    private static String escape(String text)
+    public static String escape(String text)
     {
         if (text == null)
         {
@@ -514,12 +535,12 @@ public final class VisioStencilWriter
         return result.toString();
     }
 
-    private static void put(ZipOutputStream zip, String name, String text) throws IOException
+    public static void put(ZipOutputStream zip, String name, String text) throws IOException
     {
         putBytes(zip, name, text.getBytes(StandardCharsets.UTF_8));
     }
 
-    private static void putBytes(ZipOutputStream zip, String name, byte[] bytes) throws IOException
+    public static void putBytes(ZipOutputStream zip, String name, byte[] bytes) throws IOException
     {
         zip.putNextEntry(new ZipEntry(name));
         zip.write(bytes);

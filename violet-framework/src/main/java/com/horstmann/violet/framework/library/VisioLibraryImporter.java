@@ -1,4 +1,4 @@
-package com.horstmann.violet.framework.shape.visio;
+package com.horstmann.violet.framework.library;
 
 import java.awt.Color;
 import java.awt.geom.AffineTransform;
@@ -15,12 +15,12 @@ import java.util.Set;
 
 import com.horstmann.violet.framework.shape.ShapeLibrary;
 import com.horstmann.violet.framework.shape.VectorDrawing;
-import com.horstmann.violet.framework.shape.visio.VisioModel.Geometry;
-import com.horstmann.violet.framework.shape.visio.VisioModel.Master;
-import com.horstmann.violet.framework.shape.visio.VisioModel.Row;
-import com.horstmann.violet.framework.shape.visio.VisioModel.Shape;
-import com.horstmann.violet.framework.shape.visio.VisioModel.Stencil;
-import com.horstmann.violet.framework.shape.visio.VisioModel.StyleSheet;
+import com.horstmann.violet.framework.library.VisioModel.Geometry;
+import com.horstmann.violet.framework.library.VisioModel.Master;
+import com.horstmann.violet.framework.library.VisioModel.Row;
+import com.horstmann.violet.framework.library.VisioModel.Shape;
+import com.horstmann.violet.framework.library.VisioModel.Stencil;
+import com.horstmann.violet.framework.library.VisioModel.StyleSheet;
 
 /**
  * Turns a Visio stencil into a library of shapes of Violet (see {@link ShapeLibrary}), each master becoming a vector shape

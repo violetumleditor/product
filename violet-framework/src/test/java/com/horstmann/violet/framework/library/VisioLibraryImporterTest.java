@@ -1,4 +1,4 @@
-package com.horstmann.violet.framework.shape.visio;
+package com.horstmann.violet.framework.library;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

@@ -37,6 +37,7 @@ import java.util.regex.Pattern;
 import com.horstmann.violet.product.diagram.abstracts.InvertedTextZone;
 import com.horstmann.violet.product.diagram.abstracts.property.text.HtmlTextParser;
 import com.horstmann.violet.product.diagram.abstracts.property.text.StyledTextLayout;
+import com.horstmann.violet.product.diagram.abstracts.property.text.TextCapture;
 import com.horstmann.violet.product.diagram.abstracts.property.text.TextRun;
 
 
@@ -419,6 +420,11 @@ public class MultiLineString implements Serializable, Cloneable {
 			// The graph is drawn without its texts to find where they are drawn white
 			return;
 		}
+		if (TextCapture.isCapturing()) {
+			// Exported as a text of the other editor (draw.io, Visio), not as outlines
+			captureText(g2, r);
+			return;
+		}
 		this.drawnArea = g2.getTransform().createTransformedShape(r).getBounds2D();
 		this.drawnTextArea = computeDrawnTextArea(r);
 		this.drawnTransform = g2.getTransform();
@@ -439,6 +445,24 @@ public class MultiLineString implements Serializable, Cloneable {
 		outside.subtract(new Area(zone));
 		drawClipped(g2, outside, textArea, null);
 		drawClipped(g2, zone, textArea, Color.WHITE);
+	}
+
+	/**
+	 * Records this string where it would be drawn, see {@link TextCapture}
+	 */
+	private void captureText(Graphics2D g2, Rectangle2D r) {
+		if (isBlank()) {
+			return;
+		}
+		String html = startsWithHtml(text) ? text : buildHtmlFromRawText(text);
+		HtmlTextParser parser = new HtmlTextParser();
+		List<List<TextRun>> lines = parser.parse(html);
+		Rectangle2D textArea = getTextArea(r);
+		Shape zone = InvertedTextZone.getZone(g2, textArea);
+		boolean white = zone != null && zone.contains(textArea.getCenterX(), textArea.getCenterY());
+		int size = defaultSize > 0 ? defaultSize : FontSize.NORMAL;
+		TextCapture.add(this, lines, parser.getLineJustifications(), defaultJustification, size, defaultBold, defaultUnderlined,
+				g2.getColor(), white, textArea, g2.getTransform());
 	}
 
 	private void drawClipped(Graphics2D g2, Shape clip, Rectangle2D textArea, Color forcedColor) {

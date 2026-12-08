@@ -50,6 +50,7 @@ import com.horstmann.violet.framework.dialog.DialogFactory;
 import com.horstmann.violet.framework.file.GraphFile;
 import com.horstmann.violet.framework.file.IFile;
 import com.horstmann.violet.framework.file.IGraphFile;
+import com.horstmann.violet.framework.file.export.FileExportService;
 import com.horstmann.violet.framework.file.chooser.IFileChooserService;
 import com.horstmann.violet.framework.file.naming.ExtensionFilter;
 import com.horstmann.violet.framework.file.naming.FileNamingService;
@@ -223,12 +224,16 @@ public class FileMenu extends JMenu
         initFileExportToImageItem();
         initFileExportToClipboardItem();
         initFileExportToPdfItem();
+        initFileExportToOtherEditorItems();
         initFileExportToJavaItem();
         initFileExportToPythonItem();
 
-        // "Export to > This device > Image file / PDF file", the clipboard beside it (the browser version adds "Diagram file")
+        // "Export to > This device > Image file / PDF file / draw.io file / Visio file", the clipboard beside it (the browser
+        // version adds "Diagram file")
         this.fileExportToDeviceMenu.add(this.fileExportToImageItem);
         this.fileExportToDeviceMenu.add(this.fileExportToPdfItem);
+        this.fileExportToDeviceMenu.add(this.fileExportToDrawioItem);
+        this.fileExportToDeviceMenu.add(this.fileExportToVisioItem);
         this.fileExportMenu.add(this.fileExportToDeviceMenu);
         this.fileExportMenu.add(this.fileExportToClipBoardItem);
         // this.fileExportMenu.add(this.fileExportToJavaItem);
@@ -363,6 +368,61 @@ public class FileMenu extends JMenu
                 }
             }
         });
+    }
+
+    /**
+     * "draw.io file" and "Visio file": the diagram for another editor, its shapes drawn as Violet draws them, its texts editable,
+     * its links attached to their nodes
+     */
+    private void initFileExportToOtherEditorItems()
+    {
+        this.fileExportToDrawioItem.addActionListener(e -> exportToOtherEditor(this.fileNamingService.getDrawioExtensionFilter(),
+                (graph, title, out) -> FileExportService.exportToDrawio(graph, title, out)));
+        this.fileExportToVisioItem.addActionListener(e -> exportToOtherEditor(this.fileNamingService.getVisioExtensionFilter(),
+                (graph, title, out) -> FileExportService.exportToVisio(graph, title, out)));
+    }
+
+    /** Writes a diagram in the format of another editor */
+    private interface OtherEditorExport
+    {
+        void write(IGraph graph, String title, OutputStream out) throws IOException;
+    }
+
+    /**
+     * Asks where to write the active diagram, then writes it
+     */
+    private void exportToOtherEditor(ExtensionFilter extensionFilter, OtherEditorExport export)
+    {
+        IWorkspace workspace = this.mainFrame.getActiveWorkspace();
+        if (workspace == null)
+        {
+            return;
+        }
+        try
+        {
+            String filename = this.fileNamingService.getExportFilename(workspace.getGraphFile().getFilename(), extensionFilter);
+            IFileWriter fileSaver = this.fileChooserService.chooseAndGetFileWriter(filename, extensionFilter);
+            if (fileSaver == null)
+            {
+                // Action cancelled by user
+                return;
+            }
+            String title = filename.endsWith(extensionFilter.getExtension())
+                    ? filename.substring(0, filename.length() - extensionFilter.getExtension().length()) : filename;
+            try (OutputStream out = fileSaver.getOutputStream())
+            {
+                if (out == null)
+                {
+                    throw new IOException("Unable to get output stream for extension " + extensionFilter.getExtension());
+                }
+                export.write(workspace.getGraphFile().getGraph(), title, out);
+            }
+        }
+        catch (IOException | RuntimeException e1)
+        {
+            String message = MessageFormat.format(this.fileExportErrorMessage, e1.getMessage());
+            this.dialogFactory.showDialog(new JOptionPane(message, JOptionPane.ERROR_MESSAGE), this.fileExportError, true);
+        }
     }
 
     /**
@@ -886,6 +946,12 @@ public class FileMenu extends JMenu
 
     @ResourceBundleBean(key = "file.export_to_pdf")
     private JMenuItem fileExportToPdfItem;
+
+    @ResourceBundleBean(key = "file.export_to_drawio")
+    private JMenuItem fileExportToDrawioItem;
+
+    @ResourceBundleBean(key = "file.export_to_visio")
+    private JMenuItem fileExportToVisioItem;
 
     @ResourceBundleBean(key = "file.export_to_image")
     private JMenuItem fileExportToImageItem;

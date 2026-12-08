@@ -133,6 +133,32 @@ public class FileExportService
     }
 
     /**
+     * Exports the graph as a draw.io file: shapes drawn as Violet draws them, editable texts, links attached to their nodes (see
+     * {@link DiagramExport})
+     *
+     * @param graph the diagram
+     * @param title its name, the name of the page
+     * @param out output stream to the file
+     */
+    public static void exportToDrawio(IGraph graph, String title, OutputStream out) throws IOException
+    {
+        out.write(DrawioDiagramWriter.write(DiagramExport.of(graph), title).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Exports the graph as a Visio drawing (.vsdx): shapes drawn as Violet draws them, editable texts, links glued to their nodes
+     * (see {@link DiagramExport})
+     *
+     * @param graph the diagram
+     * @param title its name, the name of the page
+     * @param out output stream to the file
+     */
+    public static void exportToVisio(IGraph graph, String title, OutputStream out) throws IOException
+    {
+        out.write(VisioDiagramWriter.write(DiagramExport.of(graph), title));
+    }
+
+    /**
      * Draws a horizontal band of the image of {@link #getImage(IGraph, double)} or {@link #getDarkImage(IGraph, double)}, made
      * by {@link #createEmptyImage(IGraph, double)}: the same pixels as drawing it whole, in steps short enough to keep the
      * application responsive (see the auto-save); only the elements near the band are drawn. The band is drawn with a margin

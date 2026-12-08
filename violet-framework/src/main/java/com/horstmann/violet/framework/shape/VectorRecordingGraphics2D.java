@@ -26,7 +26,7 @@ import com.horstmann.violet.framework.file.export.PdfGraphics2D;
  * clip is applied to the fills. Each figure tells the part it was drawn for ({@link #setPart(String)}), so that a group can be
  * split again. Built on {@link PdfGraphics2D}, which keeps the state (transform, clip, colors, copies).
  */
-class VectorRecordingGraphics2D extends PdfGraphics2D
+public class VectorRecordingGraphics2D extends PdfGraphics2D
 {
     /**
      * A figure, in device space
@@ -39,7 +39,7 @@ class VectorRecordingGraphics2D extends PdfGraphics2D
      * @param png the picture drawn in the box of its path, or null
      * @param part the element it was drawn for, or null
      */
-    record RecordedFigure(Path2D path, Color fill, Color line, double weight, boolean dashed, byte[] png, String part)
+    public record RecordedFigure(Path2D path, Color fill, Color line, double weight, boolean dashed, byte[] png, String part)
     {
     }
 
@@ -48,9 +48,11 @@ class VectorRecordingGraphics2D extends PdfGraphics2D
     {
         final List<RecordedFigure> figures = new ArrayList<RecordedFigure>();
         String part;
+        /** The figures met so far, when repeated figures are skipped, else null */
+        java.util.Set<String> seen;
     }
 
-    VectorRecordingGraphics2D()
+    public VectorRecordingGraphics2D()
     {
         super(1, 1);
         this.recording = new Recording();
@@ -65,15 +67,24 @@ class VectorRecordingGraphics2D extends PdfGraphics2D
     /**
      * @param part the element the next figures are drawn for, null for none
      */
-    void setPart(String part)
+    public void setPart(String part)
     {
         this.recording.part = part;
     }
 
     /**
+     * Skips a figure drawn again the same (a parent drawing its children again after them): only its first drawing is kept,
+     * with the part current then
+     */
+    public void skipRepeatedFigures()
+    {
+        this.recording.seen = new java.util.HashSet<String>();
+    }
+
+    /**
      * @return the figures recorded, in drawing order
      */
-    List<RecordedFigure> getFigures()
+    public List<RecordedFigure> getFigures()
     {
         return this.recording.figures;
     }
@@ -198,6 +209,10 @@ class VectorRecordingGraphics2D extends PdfGraphics2D
             // Draws nothing (an empty arrow head...), and would stretch the box of the drawing to its origin
             return;
         }
+        if (this.recording.seen != null && !this.recording.seen.add(getKey(figure)))
+        {
+            return;
+        }
         List<RecordedFigure> figures = this.recording.figures;
         if (!figures.isEmpty() && figure.fill() != null && figure.line() == null && figure.png() == null)
         {
@@ -211,6 +226,32 @@ class VectorRecordingGraphics2D extends PdfGraphics2D
             }
         }
         figures.add(figure);
+    }
+
+    /**
+     * @return what tells a figure from another one, its part left out: its style and its points to a hundredth of a pixel
+     */
+    private String getKey(RecordedFigure figure)
+    {
+        StringBuilder key = new StringBuilder();
+        key.append(figure.fill() == null ? "-" : Integer.toHexString(figure.fill().getRGB())).append('/')
+                .append(figure.line() == null ? "-" : Integer.toHexString(figure.line().getRGB())).append('/')
+                .append(Math.round(figure.weight() * 100)).append(figure.dashed() ? 'd' : 's').append('/')
+                .append(figure.png() == null ? 0 : java.util.Arrays.hashCode(figure.png())).append(':');
+        double[] c = new double[6];
+        for (java.awt.geom.PathIterator it = figure.path().getPathIterator(null); !it.isDone(); it.next())
+        {
+            int type = it.currentSegment(c);
+            int count = type == java.awt.geom.PathIterator.SEG_CUBICTO ? 6
+                    : type == java.awt.geom.PathIterator.SEG_QUADTO ? 4 : type == java.awt.geom.PathIterator.SEG_CLOSE ? 0 : 2;
+            key.append(type);
+            for (int i = 0; i < count; i++)
+            {
+                key.append(',').append(Math.round(c[i] * 100));
+            }
+            key.append(';');
+        }
+        return key.toString();
     }
 
     private Color withExtraAlpha(Color c)
