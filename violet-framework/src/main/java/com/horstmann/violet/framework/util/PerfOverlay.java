@@ -39,6 +39,7 @@ public final class PerfOverlay
             {
                 enabled = true;
                 Toolkit.getDefaultToolkit().getSystemEventQueue().push(new TimingQueue());
+                javax.swing.SwingUtilities.invokeLater(() -> javax.swing.RepaintManager.setCurrentManager(new CountingRepaintManager()));
                 return;
             }
         }
@@ -142,12 +143,38 @@ public final class PerfOverlay
             lines.add(String.format(Locale.ROOT, "%-14s %5d  avg %6.2f  max %6.1f  total %6.0f ms", anEntry.getKey(), t[1],
                     t[0] / 1e6 / Math.max(1, t[1]), t[2] / 1e6, t[0] / 1e6));
         }
+        DIRTY.entrySet().stream().sorted((a, b) -> Long.compare(b.getValue()[1], a.getValue()[1])).limit(6)
+                .forEach(e -> lines.add(String.format(Locale.ROOT, "dirty %-28s %5d  %7.0f kpx", e.getKey(), e.getValue()[0],
+                        e.getValue()[1] / 1000.0)));
         return lines;
+    }
+
+    private static synchronized void recordDirty(javax.swing.JComponent c, int w, int h)
+    {
+        String name = c.getClass().getName();
+        name = name.substring(name.lastIndexOf('.') + 1);
+        long[] d = DIRTY.computeIfAbsent(name, k -> new long[2]);
+        d[0]++;
+        d[1] += (long) w * h;
+    }
+
+    /**
+     * Counts the regions asked to be painted again, by component
+     */
+    private static final class CountingRepaintManager extends javax.swing.RepaintManager
+    {
+        @Override
+        public void addDirtyRegion(javax.swing.JComponent c, int x, int y, int w, int h)
+        {
+            recordDirty(c, w, h);
+            super.addDirtyRegion(c, x, y, w, h);
+        }
     }
 
     private static synchronized void reset()
     {
         TIMES.clear();
+        DIRTY.clear();
         since = System.nanoTime();
         tiles = 0;
         revisions = 0;
@@ -238,6 +265,8 @@ public final class PerfOverlay
     private static volatile boolean enabled;
 
     private static final Map<String, long[]> TIMES = new TreeMap<String, long[]>();
+
+    private static final Map<String, long[]> DIRTY = new TreeMap<String, long[]>();
 
     private static long since = System.nanoTime();
 
