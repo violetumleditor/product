@@ -157,13 +157,17 @@ class DiagramTilesTest
         assertTrue(!tiles.takeViewDrawnAhead());
         // The tiles of the view come first
         int steps = 0;
-        boolean isViewDrawn = false;
-        while (!isViewDrawn && tiles.drawAhead(key, painter, 0))
+        java.awt.geom.Rectangle2D drawnInView = null;
+        while (drawnInView == null && tiles.drawAhead(key, painter, 0))
         {
             steps++;
-            isViewDrawn = tiles.takeViewDrawnAhead();
+            drawnInView = tiles.takeViewDrawnAheadOnEditor(new Point(0, 0));
         }
-        assertTrue(isViewDrawn, "tiles of the view drawn ahead");
+        assertTrue(drawnInView != null, "tiles of the view drawn ahead");
+        // Only where the tile drawn lies is to be painted again: one tile of the view, on the editor
+        assertTrue(drawnInView.intersects(visible), "in the view");
+        assertEquals(size + 2, drawnInView.getWidth(), 1e-9);
+        assertEquals(0, (drawnInView.getX() + 1) % size, 1e-9, "on a tile");
         while (tiles.drawAhead(key, painter, 0))
         {
             tiles.takeViewDrawnAhead();

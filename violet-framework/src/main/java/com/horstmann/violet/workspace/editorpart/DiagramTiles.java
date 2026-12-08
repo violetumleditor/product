@@ -271,7 +271,14 @@ class DiagramTiles
             int top = isRow ? aBand.y : aBand.y + first;
             drawTiles(left, top, isRow ? count : 1, isRow ? 1 : count, this.lastScreen, this.lastShiftX, this.lastShiftY, painter);
             isDrawn = true;
-            this.isViewDrawnAhead |= this.viewTiles.intersects(new Rectangle(left, top, isRow ? count : 1, isRow ? 1 : count));
+            Rectangle drawn = new Rectangle(left, top, isRow ? count : 1, isRow ? 1 : count);
+            if (this.viewTiles.intersects(drawn))
+            {
+                this.isViewDrawnAhead = true;
+                Rectangle drawnPixels = new Rectangle(drawn.x * TILE_SIZE, drawn.y * TILE_SIZE, drawn.width * TILE_SIZE,
+                        drawn.height * TILE_SIZE);
+                this.viewDrawnAhead = this.viewDrawnAhead == null ? drawnPixels : this.viewDrawnAhead.union(drawnPixels);
+            }
             if (System.nanoTime() - start >= budgetNanos)
             {
                 return true;
@@ -290,7 +297,31 @@ class DiagramTiles
     {
         boolean isDrawn = this.isViewDrawnAhead;
         this.isViewDrawnAhead = false;
+        this.viewDrawnAhead = null;
         return isDrawn;
+    }
+
+    /**
+     * @return where the tiles of the view drawn by {@link #drawAhead(List, Painter, long)} since the last call lie, in the
+     *         coordinates of the editor (with a pixel around), or null if none: only that part is to be painted again (each tile
+     *         drawn while the thumb of a scroll bar is held used to paint the whole view again, copying every tile of it)
+     * @param origin the origin of the editor's drawing area
+     */
+    java.awt.geom.Rectangle2D takeViewDrawnAheadOnEditor(Point origin)
+    {
+        Rectangle drawn = this.viewDrawnAhead;
+        this.isViewDrawnAhead = false;
+        this.viewDrawnAhead = null;
+        if (drawn == null || this.key == null)
+        {
+            return null;
+        }
+        // Tile pixel = scale x (editor point + origin) + fraction (see paint)
+        double scaleX = (Double) this.key.get(0);
+        double scaleY = (Double) this.key.get(1);
+        double x = (drawn.x - this.fractionX) / scaleX - origin.x;
+        double y = (drawn.y - this.fractionY) / scaleY - origin.y;
+        return new java.awt.geom.Rectangle2D.Double(x - 1, y - 1, drawn.width / scaleX + 2, drawn.height / scaleY + 2);
     }
 
     /**
@@ -375,6 +406,7 @@ class DiagramTiles
         this.key = null;
         this.viewTiles = null;
         this.viewOnTiles = null;
+        this.viewDrawnAhead = null;
     }
 
     /**
@@ -605,7 +637,7 @@ class DiagramTiles
     private static final int AHEAD = 2;
 
     /** Most tiles drawn ahead in one pass over the diagram: a short pause each time */
-    private static final int AHEAD_TILES_AT_ONCE = 2;
+    private static final int AHEAD_TILES_AT_ONCE = 1;
 
     /** The tiles of the view at the last paint: column, row, numbers of columns and rows */
     private Rectangle viewTiles;
@@ -618,6 +650,9 @@ class DiagramTiles
 
     /** See {@link #takeViewDrawnAhead()} */
     private boolean isViewDrawnAhead;
+
+    /** The tiles of the view drawn ahead since they were last shown, in tile pixels */
+    private Rectangle viewDrawnAhead;
 
     /** Direction of the last move of the view, -1, 0 or 1 on each axis */
     private int directionX;
