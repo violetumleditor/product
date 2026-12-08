@@ -1166,7 +1166,12 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
         List<Object> key = getDiagramKey(theme, drawnRevision);
         // While the thumb of a scroll bar is dragged, the view follows it at once: what comes into view is drawn a moment later,
         // the background and the grid standing for it meanwhile (see DiagramTiles.paint)
-        DiagramTiles.Painter placeholder = isScrollBarHeld() ? imageGraphics -> getDiagramGraphics(imageGraphics, theme, true) : null;
+        // Only the background, filled at once: the background and the grid painted through the diagram's graphics for each
+        // missing tile cost a third of a paint in the web version
+        DiagramTiles.Painter placeholder = isScrollBarHeld() ? placeholderGraphics -> {
+            placeholderGraphics.setColor(theme.getDiagramBackgroundColor());
+            placeholderGraphics.fill(placeholderGraphics.getClipBounds());
+        } : null;
         boolean isPainted = this.tiles.paint(g2, viewport.getViewRect(), new Rectangle(0, 0, getWidth(), getHeight()), this.origin,
                 key, imageGraphics -> this.graph.draw(getDiagramGraphics(imageGraphics, theme, true)), placeholder);
         if (isPainted && !getDrawAheadTimer().isRunning())
@@ -1223,10 +1228,22 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
         {
             boolean isMore = this.tiles.drawAhead(key, imageGraphics -> this.graph.draw(getDiagramGraphics(imageGraphics, theme, true)),
                     DRAW_AHEAD_STEP_NANOS);
-            if (this.tiles.takeViewDrawnAhead())
+            java.awt.geom.Rectangle2D drawnInView = this.tiles.takeViewDrawnAheadOnEditor(this.origin);
+            if (drawnInView != null)
             {
-                // Tiles of the view left out while the thumb of a scroll bar was dragged: shown now
-                repaintView();
+                // Tiles of the view left out while the thumb of a scroll bar was dragged: shown now, only where they are (the
+                // whole view copied again for each tile drawn ahead doubled the work in the web version)
+                Rectangle place = drawnInView.getBounds();
+                invalidate();
+                this.overlayRepaintDepth++;
+                try
+                {
+                    repaint(place.x, place.y, place.width, place.height);
+                }
+                finally
+                {
+                    this.overlayRepaintDepth--;
+                }
             }
             return isMore;
         }
