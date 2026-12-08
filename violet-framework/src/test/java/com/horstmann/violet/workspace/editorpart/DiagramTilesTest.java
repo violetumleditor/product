@@ -35,7 +35,7 @@ class DiagramTilesTest
         g2.setClip(visible);
         List<Object> key = List.of("content");
 
-        tiles.paint(g2, visible, new Point(0, 0), key, imageGraphics -> {
+        tiles.paint(g2, visible, visible, new Point(0, 0), key, imageGraphics -> {
             // A different color in each tile, to check where its pixels come from
             for (int column = 0; column < 3; column++)
             {
@@ -69,6 +69,88 @@ class DiagramTilesTest
             }
         }
         assertTrue(tiles.getTileCount() > 0);
+    }
+
+    /**
+     * The tiles just outside the view are drawn ahead while nothing else happens (scroll bars moving the view faster than the hand:
+     * user's report, 2026-12-08), with the same pixels as a paint there, so that a move of the view only copies them
+     */
+    @Test
+    void shouldDrawTheTilesAroundTheViewAheadWithThePixelsOfAPaint()
+    {
+        int size = DiagramTiles.TILE_SIZE;
+        Rectangle whole = new Rectangle(0, 0, 10 * size, 10 * size);
+        int[] passes = new int[1];
+        DiagramTiles.Painter painter = imageGraphics -> {
+            passes[0]++;
+            drawPattern(imageGraphics, whole);
+        };
+        List<Object> key = List.of("content");
+        DiagramTiles tiles = new DiagramTiles();
+        // The view: 3 x 2 tiles, not on their edges, in the middle of the editor
+        Rectangle visible = new Rectangle(4 * size + 100, 4 * size + 50, 3 * size - 40, 2 * size - 60);
+        paint(tiles, visible, whole, key, painter);
+        // The view moves down by a few pixels: rows below are drawn ahead first
+        visible.translate(0, 30);
+        paint(tiles, visible, whole, key, painter);
+        int steps = 0;
+        while (tiles.drawAhead(key, painter, 0))
+        {
+            steps++;
+        }
+        assertTrue(steps > 3, "a few tiles at a time");
+        assertTrue(!tiles.drawAhead(List.of("other content"), painter, 0), "nothing drawn ahead for another content");
+
+        // A move of the view by about one tile in any direction, and two downwards, now only copies tiles
+        for (int[] move : new int[][] { { 0, 2 * size }, { 0, -2 * size }, { size, 0 }, { -size, 0 }, { -size, 0 }, { size, -size } })
+        {
+            int before = passes[0];
+            visible.translate(move[0], move[1]);
+            BufferedImage shown = paint(tiles, visible, whole, key, painter);
+            assertEquals(before, passes[0], "nothing drawn for the move " + move[0] + ", " + move[1]);
+            // The same pixels as tiles drawn by a paint at that place
+            BufferedImage painted = paint(new DiagramTiles(), visible, whole, key, imageGraphics -> drawPattern(imageGraphics, whole));
+            for (int y = 0; y < shown.getHeight(); y++)
+            {
+                for (int x = 0; x < shown.getWidth(); x++)
+                {
+                    assertEquals(painted.getRGB(x, y), shown.getRGB(x, y), "pixel " + x + ", " + y);
+                }
+            }
+            // Back to rest: what is now around the view is drawn ahead in turn
+            while (tiles.drawAhead(key, painter, 0))
+            {
+            }
+        }
+    }
+
+    /** Paints the editor's visible part, as the screen would: in the coordinates of the editor, clipped to the visible part */
+    private static BufferedImage paint(DiagramTiles tiles, Rectangle visible, Rectangle whole, List<Object> key, DiagramTiles.Painter painter)
+    {
+        BufferedImage screen = new BufferedImage(visible.width, visible.height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g2 = screen.createGraphics();
+        g2.translate(-visible.x, -visible.y);
+        g2.setClip(visible);
+        assertTrue(tiles.paint(g2, visible, whole, new Point(0, 0), key, painter));
+        g2.dispose();
+        return screen;
+    }
+
+    /** A drawing whose pixels tell where they are, with antialiased shapes across the edges of the tiles, of the size of elements */
+    private static void drawPattern(Graphics2D g2, Rectangle whole)
+    {
+        g2.setColor(Color.WHITE);
+        g2.fill(whole);
+        g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+        for (int i = 0; i < 60; i++)
+        {
+            double x = (i * 173.3) % whole.width;
+            double y = (i * 97.7) % whole.height;
+            g2.setColor(new Color(i * 4, 255 - i * 4, (i * 37) % 255));
+            g2.draw(new java.awt.geom.RoundRectangle2D.Double(x, y, 120 + i, 60 + i / 2.0, 12, 12));
+            g2.draw(new java.awt.geom.Line2D.Double(x + 120 + i, y + 30, x + 400, y + 260));
+            g2.fill(new java.awt.geom.Ellipse2D.Double(x + 30.5, y + 20.3, 14, 14));
+        }
     }
 
     @SuppressWarnings("unchecked")

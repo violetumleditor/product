@@ -46,13 +46,15 @@ class DiagramTiles
      *
      * @param g2 the graphics of the editor, in its coordinates, left unchanged
      * @param visible the visible part of the editor, in its coordinates
+     * @param whole the whole editor (its drawing area), in its coordinates: where tiles may be drawn ahead, see
+     *        {@link #drawAhead(List, Painter, long)}
      * @param origin where the top left corner of the editor is on the diagram, in whole pixels (zoomed graph coordinates)
      * @param contentKey what the drawing depends on besides its place (zoom, theme, graph, its changes...): the tiles drawn for
      *        another key are forgotten
      * @param painter draws a part of the diagram
      * @return false if nothing was painted: the transform of the screen turns or flips the drawing, which tiles can't follow
      */
-    boolean paint(Graphics2D g2, Rectangle visible, Point origin, List<Object> contentKey, Painter painter)
+    boolean paint(Graphics2D g2, Rectangle visible, Rectangle whole, Point origin, List<Object> contentKey, Painter painter)
     {
         AffineTransform screen = g2.getTransform();
         int otherThanScale = screen.getType()
@@ -117,9 +119,167 @@ class DiagramTiles
             copyGraphics.dispose();
         }
         Rectangle visibleOnDevice = screen.createTransformedShape(visible).getBounds();
-        int visibleTiles = (visibleOnDevice.width / TILE_SIZE + 2) * (visibleOnDevice.height / TILE_SIZE + 2);
-        forgetOldest(Math.max(MIN_KEPT_TILES, visibleTiles * KEPT_VIEWS_PERCENT / 100));
+        rememberViewForDrawingAhead(visibleOnDevice, screen.createTransformedShape(whole).getBounds(), screen, shiftX + residualX,
+                shiftY + residualY, shiftX, shiftY);
+        forgetOldest(getKeptTiles(visibleOnDevice));
         return true;
+    }
+
+    /**
+     * @return how many tiles are kept: those of the view and a ring around it, with the rows (or columns) drawn ahead in the
+     *         direction the view moves, or 1.5 view if more
+     */
+    private int getKeptTiles(Rectangle visibleOnDevice)
+    {
+        int columns = visibleOnDevice.width / TILE_SIZE + 2;
+        int rows = visibleOnDevice.height / TILE_SIZE + 2;
+        int withRing = (columns + 2) * (rows + 2) + AHEAD * Math.max(columns + 2, rows + 2);
+        return Math.max(MIN_KEPT_TILES, Math.max(columns * rows * KEPT_VIEWS_PERCENT / 100, withRing));
+    }
+
+    /**
+     * Remembers where the view is, and where it goes, for {@link #drawAhead(List, Painter, long)}
+     */
+    private void rememberViewForDrawingAhead(Rectangle visibleOnDevice, Rectangle wholeOnDevice, AffineTransform screen, double shiftX,
+            double shiftY, int wholeShiftX, int wholeShiftY)
+    {
+        int firstColumn = Math.floorDiv(visibleOnDevice.x - wholeShiftX, TILE_SIZE);
+        int lastColumn = Math.floorDiv(visibleOnDevice.x + visibleOnDevice.width - 1 - wholeShiftX, TILE_SIZE);
+        int firstRow = Math.floorDiv(visibleOnDevice.y - wholeShiftY, TILE_SIZE);
+        int lastRow = Math.floorDiv(visibleOnDevice.y + visibleOnDevice.height - 1 - wholeShiftY, TILE_SIZE);
+        // In pixels of the tiles, which stay on the diagram: the device place of the view doesn't change when it scrolls
+        Point viewOnTiles = new Point(visibleOnDevice.x - wholeShiftX, visibleOnDevice.y - wholeShiftY);
+        if (this.viewOnTiles != null)
+        {
+            // The direction of the last move of the view keeps its value while the view stays still
+            int moveX = viewOnTiles.x - this.viewOnTiles.x;
+            int moveY = viewOnTiles.y - this.viewOnTiles.y;
+            if (moveX != 0 || moveY != 0)
+            {
+                this.directionX = Math.abs(moveX) >= Math.abs(moveY) / 2 ? Integer.signum(moveX) : 0;
+                this.directionY = Math.abs(moveY) >= Math.abs(moveX) / 2 ? Integer.signum(moveY) : 0;
+            }
+        }
+        this.viewOnTiles = viewOnTiles;
+        this.viewTiles = new Rectangle(firstColumn, firstRow, lastColumn - firstColumn + 1, lastRow - firstRow + 1);
+        this.wholeTiles = new Rectangle(Math.floorDiv(wholeOnDevice.x - wholeShiftX, TILE_SIZE),
+                Math.floorDiv(wholeOnDevice.y - wholeShiftY, TILE_SIZE), 0, 0);
+        this.wholeTiles.add(new Point(Math.floorDiv(wholeOnDevice.x + wholeOnDevice.width - 1 - wholeShiftX, TILE_SIZE),
+                Math.floorDiv(wholeOnDevice.y + wholeOnDevice.height - 1 - wholeShiftY, TILE_SIZE)));
+        this.lastScreen = new AffineTransform(screen);
+        this.lastShiftX = shiftX;
+        this.lastShiftY = shiftY;
+    }
+
+    /**
+     * Draws, while the editor has nothing else to do, the tiles just outside the view (a ring of one tile, and {@link #AHEAD}
+     * rows or columns in the direction the view last moved), so that a move of the view only copies tiles: the scroll bars move
+     * the view several times faster than the hand (the thumb covers the whole diagram), and each band of tiles coming into view
+     * drawn at that moment was a jolt (user's report, 2026-12-08: scroll bars jerky in the web version on a large diagram, the
+     * navigation tool smooth). The same pixels as tiles drawn by a paint: same transform, same painter.
+     *
+     * @param contentKey the content shown now: nothing is drawn unless the tiles are those of this content
+     * @param painter as for {@link #paint(Graphics2D, Rectangle, Rectangle, Point, List, Painter)}
+     * @param budgetNanos the time to take (at least one band of tiles is drawn, at most {@link #AHEAD_TILES_AT_ONCE} tiles)
+     * @return true while tiles remain to be drawn ahead
+     */
+    boolean drawAhead(List<Object> contentKey, Painter painter, long budgetNanos)
+    {
+        if (this.key == null || this.viewTiles == null || !this.key.get(2).equals(contentKey) || !this.changes.isEmpty())
+        {
+            return false;
+        }
+        long start = System.nanoTime();
+        boolean isDrawn = false;
+        for (Rectangle aBand : getTilesAhead())
+        {
+            // A band is one row or one column: its first missing tiles in a row drawn together, a few at a time
+            boolean isRow = aBand.height == 1;
+            int length = isRow ? aBand.width : aBand.height;
+            int first = -1;
+            int count = 0;
+            for (int i = 0; i < length && count < AHEAD_TILES_AT_ONCE; i++)
+            {
+                int column = isRow ? aBand.x + i : aBand.x;
+                int row = isRow ? aBand.y : aBand.y + i;
+                if (this.tiles.containsKey(getTileKey(column, row)))
+                {
+                    if (count > 0)
+                    {
+                        break;
+                    }
+                    continue;
+                }
+                if (count == 0)
+                {
+                    first = i;
+                }
+                count++;
+            }
+            if (count == 0)
+            {
+                continue;
+            }
+            int left = isRow ? aBand.x + first : aBand.x;
+            int top = isRow ? aBand.y : aBand.y + first;
+            drawTiles(left, top, isRow ? count : 1, isRow ? 1 : count, this.lastScreen, this.lastShiftX, this.lastShiftY, painter);
+            isDrawn = true;
+            if (System.nanoTime() - start >= budgetNanos)
+            {
+                return true;
+            }
+            // The same band may still miss tiles: looked at again from the nearest one
+            return drawAhead(contentKey, painter, Math.max(0, budgetNanos - (System.nanoTime() - start)));
+        }
+        return isDrawn;
+    }
+
+    /**
+     * @return the bands of tiles to draw ahead, nearest first: the rows (or columns) in the direction the view last moved, then the
+     *         ring around the view; only within the editor
+     */
+    private List<Rectangle> getTilesAhead()
+    {
+        List<Rectangle> bands = new ArrayList<Rectangle>();
+        Rectangle view = this.viewTiles;
+        int left = view.x - 1;
+        int right = view.x + view.width;
+        int top = view.y - 1;
+        int bottom = view.y + view.height;
+        for (int i = 1; i <= AHEAD; i++)
+        {
+            if (this.directionY > 0)
+            {
+                bands.add(new Rectangle(left, view.y + view.height - 1 + i, right - left + 1, 1));
+            }
+            else if (this.directionY < 0)
+            {
+                bands.add(new Rectangle(left, view.y - i, right - left + 1, 1));
+            }
+            if (this.directionX > 0)
+            {
+                bands.add(new Rectangle(view.x + view.width - 1 + i, top, 1, bottom - top + 1));
+            }
+            else if (this.directionX < 0)
+            {
+                bands.add(new Rectangle(view.x - i, top, 1, bottom - top + 1));
+            }
+        }
+        bands.add(new Rectangle(left, bottom, right - left + 1, 1));
+        bands.add(new Rectangle(left, top, right - left + 1, 1));
+        bands.add(new Rectangle(right, top, 1, bottom - top + 1));
+        bands.add(new Rectangle(left, top, 1, bottom - top + 1));
+        List<Rectangle> inEditor = new ArrayList<Rectangle>();
+        Rectangle whole = new Rectangle(this.wholeTiles.x, this.wholeTiles.y, this.wholeTiles.width + 1, this.wholeTiles.height + 1);
+        for (Rectangle aBand : bands)
+        {
+            Rectangle part = aBand.intersection(whole);
+            if (!part.isEmpty())
+            {
+                inEditor.add(part);
+            }
+        }
+        return inEditor;
     }
 
     /**
@@ -149,6 +309,8 @@ class DiagramTiles
         this.tiles.clear();
         this.changes.clear();
         this.key = null;
+        this.viewTiles = null;
+        this.viewOnTiles = null;
     }
 
     /**
@@ -374,6 +536,33 @@ class DiagramTiles
     private static final int KEPT_VIEWS_PERCENT = 150;
 
     private static final int MIN_KEPT_TILES = 32;
+
+    /** Rows or columns of tiles drawn ahead in the direction the view moves, see {@link #drawAhead(List, Painter, long)} */
+    private static final int AHEAD = 2;
+
+    /** Most tiles drawn ahead in one pass over the diagram: a short pause each time */
+    private static final int AHEAD_TILES_AT_ONCE = 3;
+
+    /** The tiles of the view at the last paint: column, row, numbers of columns and rows */
+    private Rectangle viewTiles;
+
+    /** The top left corner of the view at the last paint, in pixels of the tiles */
+    private Point viewOnTiles;
+
+    /** The tiles of the whole editor at the last paint: first and last column, first and last row (width and height = last - first) */
+    private Rectangle wholeTiles;
+
+    /** Direction of the last move of the view, -1, 0 or 1 on each axis */
+    private int directionX;
+
+    private int directionY;
+
+    /** The transform of the screen and the shifts of the last paint, to draw tiles ahead the same way */
+    private AffineTransform lastScreen;
+
+    private double lastShiftX;
+
+    private double lastShiftY;
 
     /** Pixels drawn again around a changed place: antialiasing, rounding of a fractional screen scale */
     private static final int CHANGE_MARGIN = 2;

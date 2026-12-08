@@ -1129,8 +1129,68 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
             return false;
         }
         List<Object> key = getDiagramKey(theme, drawnRevision);
-        return this.tiles.paint(g2, viewport.getViewRect(), this.origin, key,
-                imageGraphics -> this.graph.draw(getDiagramGraphics(imageGraphics, theme, true)));
+        boolean isPainted = this.tiles.paint(g2, viewport.getViewRect(), new Rectangle(0, 0, getWidth(), getHeight()), this.origin,
+                key, imageGraphics -> this.graph.draw(getDiagramGraphics(imageGraphics, theme, true)));
+        if (isPainted && !getDrawAheadTimer().isRunning())
+        {
+            // Also while the view keeps moving: the steps come between the events
+            getDrawAheadTimer().start();
+        }
+        return isPainted;
+    }
+
+    /**
+     * @return the timer which draws, while nothing else happens, the tiles just outside the view (see
+     *         {@link DiagramTiles#drawAhead}): a few ms at a time, the events coming in between; it stops once they are drawn, and
+     *         starts again at the next paint of the diagram from its tiles
+     */
+    private Timer getDrawAheadTimer()
+    {
+        if (this.drawAheadTimer == null)
+        {
+            this.drawAheadTimer = new Timer(DRAW_AHEAD_DELAY, event -> {
+                if (!drawAhead())
+                {
+                    this.drawAheadTimer.stop();
+                }
+            });
+            this.drawAheadTimer.setInitialDelay(DRAW_AHEAD_DELAY);
+            this.drawAheadTimer.setDelay(DRAW_AHEAD_PAUSE);
+        }
+        return this.drawAheadTimer;
+    }
+
+    /**
+     * Draws a few tiles ahead of the view, with the content shown now, unless the diagram is changing under the mouse (drawn in
+     * layers) or hidden
+     *
+     * @return true while tiles remain to be drawn ahead
+     */
+    private boolean drawAhead()
+    {
+        if (!isShowing() || !GeometryCache.isEnabled() || getComponentCount() > 0
+                || (this.isMoving && this.changingElements != NOTHING_CHANGES))
+        {
+            return false;
+        }
+        ITheme theme = ThemeManager.getInstance().getTheme();
+        List<Object> key = getDiagramKey(theme, getDrawnRevision());
+        GeometryCache.begin(getGeometrySnapshot());
+        try
+        {
+            return this.tiles.drawAhead(key, imageGraphics -> this.graph.draw(getDiagramGraphics(imageGraphics, theme, true)),
+                    DRAW_AHEAD_STEP_NANOS);
+        }
+        catch (RuntimeException e)
+        {
+            // Never a loop of failures: the tiles are drawn at the next paint instead
+            ErrorRecovery.report("EditorPart.drawAhead", e);
+            return false;
+        }
+        finally
+        {
+            GeometryCache.end();
+        }
     }
 
     /**
@@ -1725,7 +1785,7 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
             this.tiles.reuse(formerKey, key, this.staticLayerRenewal.region());
             this.staticLayerRenewal = null;
         }
-        if (this.tiles.paint(g2, visible, this.origin, key,
+        if (this.tiles.paint(g2, visible, new Rectangle(0, 0, getWidth(), getHeight()), this.origin, key,
                 imageGraphics -> this.graph.draw(getDiagramGraphics(imageGraphics, theme, true), isStatic)))
         {
             return;
@@ -1903,6 +1963,17 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
 
     /** In ms */
     private static final int DRAWING_AREA_DELAY = 150;
+
+    /** Pause after a paint before tiles are drawn ahead of the view, in ms: none while the view keeps moving fast */
+    private static final int DRAW_AHEAD_DELAY = 40;
+
+    /** Pause between two steps drawing tiles ahead of the view, in ms: the events waiting go first */
+    private static final int DRAW_AHEAD_PAUSE = 1;
+
+    /** Time of a step drawing tiles ahead of the view: well under a frame */
+    private static final long DRAW_AHEAD_STEP_NANOS = 4_000_000;
+
+    private Timer drawAheadTimer;
 
     /** In ms */
     private static final int ANIMATION_DURATION = 220;
