@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
@@ -52,17 +53,17 @@ import com.horstmann.violet.product.diagram.common.NoteNode;
 import com.horstmann.violet.product.diagram.common.ShapeNode;
 import com.horstmann.violet.workspace.Workspace;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
-import com.horstmann.violet.workspace.editorpart.behavior.IEditorPartBehavior;
-import com.horstmann.violet.workspace.editorpart.behavior.DragToLibraryBehavior;
+import com.horstmann.violet.workspace.editorpart.behavior.AddToLibraryBehavior;
 import com.horstmann.violet.workspace.sidebar.SideBar;
 
 /**
- * Elements of a diagram dragged onto a custom library become a vector shape of it (one element: named after its text; several:
- * one part each, split again by "Ungroup"), the elements going back where they were; the shapes of a library are renamed and
+ * Elements of a diagram added to a custom library by the button of its section (the selection, else the element the user then
+ * clicks) become a vector shape of it (one element: named after its text; several:
+ * one part each, split again by "Ungroup"), the diagram unchanged; the shapes of a library are renamed and
  * removed; a library is created empty
  */
 @ExtendWith(OnEventDispatchThread.class)
-class DragToLibraryTest
+class AddToLibraryTest
 {
     private File directory;
 
@@ -221,7 +222,35 @@ class DragToLibraryTest
     }
 
     @Test
-    void shouldAddTheElementsDroppedOnTheLibraryAndPutThemBack() throws IOException
+    void shouldAddTheSelectionWithTheButtonOfTheSection() throws IOException
+    {
+        Workspace workspace = new Workspace(new GraphFile(ClassDiagramGraph.class));
+        IEditorPart editorPart = workspace.getEditorPart();
+        IGraph graph = editorPart.getGraph();
+        ClassNode node = new ClassNode();
+        node.getName().setText("Order");
+        assertTrue(graph.addNode(node, new Point2D.Double(200, 200)));
+        ClassNode other = new ClassNode();
+        assertTrue(graph.addNode(other, new Point2D.Double(500, 200)));
+        ImportedShapesPanel panel = getPanel(workspace);
+        ImportedShapeLibraries.getInstance().create("Mine");
+        editorPart.getSelectionHandler().addSelectedElement(node);
+        editorPart.getSelectionHandler().addSelectedElement(other);
+        paint(editorPart);
+        assertTrue(panel.getAddButton().getText().contains("2"), "tells how many elements it adds");
+
+        panel.getAddButton().doClick();
+
+        assertFalse(getBehavior(editorPart).isPicking());
+        ImportedLibrary library = ImportedShapeLibraries.getInstance().findLibrary("Mine");
+        assertEquals(1, library.getShapes().size());
+        assertEquals(2, library.getShapes().get(0).getVectorDrawing().getParts().size(), "one part per element");
+        assertEquals(1, panel.getChosenLibrary().getShapes().size(), "shown in the section");
+        assertFalse(workspace.getGraphFile().isSaveRequired(), "nothing changed in the diagram");
+    }
+
+    @Test
+    void shouldLetTheUserPickTheElementToAddWhenNothingIsSelected() throws IOException
     {
         Workspace workspace = new Workspace(new GraphFile(ClassDiagramGraph.class));
         IEditorPart editorPart = workspace.getEditorPart();
@@ -232,47 +261,63 @@ class DragToLibraryTest
         assertTrue(graph.addNode(node, new Point2D.Double(200, 200)));
         ImportedShapesPanel panel = getPanel(workspace);
         ImportedShapeLibraries.getInstance().create("Mine");
-        // The section is over the left of the diagram: no screen in the tests
-        List<IEditorPartBehavior> behaviors = editorPart.getBehaviorManager().getBehaviors();
-        for (int i = 0; i < behaviors.size(); i++)
-        {
-            if (behaviors.get(i) instanceof DragToLibraryBehavior)
-            {
-                behaviors.set(i, new DragToLibraryBehavior(editorPart, ((SideBar) workspace.getSideBar()).getGraphToolsBar())
-                {
-                    @Override
-                    protected boolean isOverLibrary(ImportedShapesPanel aPanel, MouseEvent event)
-                    {
-                        return editorPart.toGraphPoint(event.getPoint()).getX() < 50;
-                    }
-
-                    @Override
-                    protected void runAfterGesture(Runnable addition)
-                    {
-                        addition.run();
-                    }
-                });
-            }
-        }
         editorPart.getSelectionHandler().setSelectedTool(GraphTool.SELECTION_TOOL);
+        AddToLibraryBehavior behavior = getBehavior(editorPart);
         Point2D location = node.getLocation();
-        Point2D press = new Point2D.Double(node.getBounds().getCenterX(), node.getBounds().getCenterY());
+        Point2D center = new Point2D.Double(node.getBounds().getCenterX(), node.getBounds().getCenterY());
 
-        editorPart.getBehaviorManager().fireOnMousePressed(mouse(editorPart, MouseEvent.MOUSE_PRESSED, press));
-        editorPart.getBehaviorManager().fireOnMouseDragged(mouse(editorPart, MouseEvent.MOUSE_DRAGGED, new Point2D.Double(150, press.getY())));
-        assertFalse(panel.isDropHighlighted());
-        editorPart.getBehaviorManager().fireOnMouseDragged(mouse(editorPart, MouseEvent.MOUSE_DRAGGED, new Point2D.Double(20, press.getY())));
-        assertTrue(panel.isDropHighlighted(), "the section shows where the elements go");
-        editorPart.getBehaviorManager().fireOnMouseReleased(mouse(editorPart, MouseEvent.MOUSE_RELEASED, new Point2D.Double(20, press.getY())));
+        panel.getAddButton().doClick();
 
-        assertFalse(panel.isDropHighlighted());
-        assertEquals(location, node.getLocation(), "back where it was");
-        assertTrue(graph.getAllNodes().contains(node));
+        assertTrue(behavior.isPicking());
+        assertTrue(panel.getAddButton().isSelected(), "the button gives up while picking");
+        MouseEvent move = mouse(editorPart, MouseEvent.MOUSE_MOVED, center);
+        editorPart.getBehaviorManager().fireOnMouseMoved(move);
+        assertTrue(move.isConsumed(), "no other hover meanwhile");
+        paint(editorPart);
+        MouseEvent press = mouse(editorPart, MouseEvent.MOUSE_PRESSED, center);
+        editorPart.getBehaviorManager().fireOnMousePressed(press);
+        editorPart.getBehaviorManager().fireOnMouseDragged(mouse(editorPart, MouseEvent.MOUSE_DRAGGED, new Point2D.Double(400, 400)));
+        editorPart.getBehaviorManager().fireOnMouseReleased(mouse(editorPart, MouseEvent.MOUSE_RELEASED, new Point2D.Double(400, 400)));
+
+        assertTrue(press.isConsumed());
+        assertFalse(behavior.isPicking(), "one element at a time");
+        assertFalse(panel.getAddButton().isSelected());
+        assertEquals(location, node.getLocation(), "the click moves nothing");
+        assertTrue(editorPart.getSelectionHandler().getSelectedElements().isEmpty(), "nor selects it");
         assertFalse(workspace.getGraphFile().isSaveRequired(), "nothing changed in the diagram");
         ImportedLibrary library = ImportedShapeLibraries.getInstance().findLibrary("Mine");
         assertEquals(1, library.getShapes().size());
         assertEquals("Order", library.getShapes().get(0).getName());
-        assertEquals("Order", panel.getChosenLibrary().getShapes().get(0).getName(), "shown in the section");
+
+        // Given up by Escape, by the button again, or by a click on an empty spot: nothing added
+        panel.getAddButton().doClick();
+        assertTrue(behavior.isPicking());
+        behavior.dispatchKeyEvent(new KeyEvent(editorPart.getSwingComponent(), KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_ESCAPE,
+                KeyEvent.CHAR_UNDEFINED));
+        assertFalse(behavior.isPicking());
+        panel.getAddButton().doClick();
+        panel.getAddButton().doClick();
+        assertFalse(behavior.isPicking());
+        panel.getAddButton().doClick();
+        editorPart.getBehaviorManager().fireOnMousePressed(mouse(editorPart, MouseEvent.MOUSE_PRESSED, new Point2D.Double(700, 500)));
+        assertFalse(behavior.isPicking());
+        assertEquals(1, ImportedShapeLibraries.getInstance().findLibrary("Mine").getShapes().size());
+    }
+
+    private static AddToLibraryBehavior getBehavior(IEditorPart editorPart)
+    {
+        return editorPart.getBehaviorManager().getBehaviors(AddToLibraryBehavior.class).get(0);
+    }
+
+    /**
+     * Runs the paint of the behavior, which tells the section what its button does
+     */
+    private static void paint(IEditorPart editorPart)
+    {
+        BufferedImage image = new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g2 = image.createGraphics();
+        getBehavior(editorPart).onPaint(g2);
+        g2.dispose();
     }
 
     private static ImportedShapesPanel getPanel(Workspace workspace)

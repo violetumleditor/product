@@ -54,6 +54,7 @@ import com.horstmann.violet.product.diagram.common.MarkerNode;
 import com.horstmann.violet.product.diagram.common.NoteNode;
 import com.horstmann.violet.workspace.IWorkspace;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
+import com.horstmann.violet.workspace.editorpart.behavior.AddToLibraryBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.GroupBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.IEditorPartBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.SendToBackBehavior;
@@ -115,6 +116,18 @@ public class GraphToolsBar implements IGraphToolsBar
     public ImportedShapesPanel getImportedShapesPanel()
     {
         return this.importedShapesPanel;
+    }
+
+    /**
+     * The action of the button "Add the selection" of the custom library section: adds the selection of the diagram to the
+     * library shown, or lets the user pick an element (see AddToLibraryBehavior)
+     */
+    void addSelectionToLibrary()
+    {
+        for (AddToLibraryBehavior aBehavior : getBehaviors(AddToLibraryBehavior.class))
+        {
+            aBehavior.addSelectionOrPick();
+        }
     }
 
     /**

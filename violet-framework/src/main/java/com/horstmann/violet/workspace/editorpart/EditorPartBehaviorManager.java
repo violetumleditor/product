@@ -11,6 +11,7 @@ import com.horstmann.violet.product.diagram.abstracts.IColorable;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.workspace.editorpart.behavior.IEditorPartBehavior;
+import com.horstmann.violet.workspace.editorpart.behavior.IModalBehavior;
 
 public class EditorPartBehaviorManager implements IEditorPartBehaviorManager
 {
@@ -96,8 +97,13 @@ public class EditorPartBehaviorManager implements IEditorPartBehaviorManager
     @Override
     public void fireOnMouseMoved(MouseEvent event)
     {
+        boolean wasConsumed = event.isConsumed();
         for (IEditorPartBehavior aBehavior : this.behaviors)
+        {
             aBehavior.onMouseMoved(event);
+            // Most behaviors consume a move only to keep their cursor, the next ones still follow the mouse; a modal one takes it
+            if (!wasConsumed && event.isConsumed() && aBehavior instanceof IModalBehavior) break;
+        }
     }
 
     @Override

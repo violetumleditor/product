@@ -1,12 +1,6 @@
 package com.horstmann.violet.workspace.sidebar.graphtools;
 
-import java.awt.BasicStroke;
 import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Graphics2D;
-import java.awt.Point;
-import java.awt.Rectangle;
-import java.awt.RenderingHints;
 import java.io.IOException;
 import java.awt.Component;
 import java.awt.Cursor;
@@ -52,9 +46,10 @@ import com.horstmann.violet.workspace.sidebar.SideBar;
  * and a link showing all of its shapes as tiles there (then fewer again). While the side bar searches, the section shows the
  * imported shapes found instead, with a link opening all of them in {@link ImportedShapesDialog}. Built by the {@link GraphToolsBar} of a diagram, it follows the libraries added or removed.
  * <p>
- * Elements of the diagram dragged onto this section are added to the library chosen, as a vector shape
- * ({@link #isDropPoint(Point)}, {@link #addShape(String, String)}, from DragToLibraryBehavior); the menu of a tile (right click,
- * long press on a touch screen) renames or removes its shape.
+ * Its button "Add the selection" adds the selection of the diagram to the library chosen, as a vector shape, or, without
+ * selection, lets the user click the element to add (AddToLibraryBehavior, which tells it {@link #setAddState(int, boolean)} and
+ * calls {@link #addShape(String, String)}); the menu of a tile (right click, long press on a touch screen) renames or removes its
+ * shape.
  * </p>
  */
 @ResourceBundleBean(resourceReference = SideBar.class)
@@ -62,9 +57,6 @@ public class ImportedShapesPanel extends JPanel
 {
     /** Tiles shown at most, as many as four rows of the side bar */
     private static final int MAX_TILES = 12;
-
-    /** Violet of the drop targets of the diagram (BehaviorUtils.drawDropTarget) */
-    private static final Color DROP_COLOR = new Color(0.7f, 0.4f, 0.7f);
 
     ImportedShapesPanel(GraphToolsBar graphToolsBar)
     {
@@ -100,12 +92,24 @@ public class ImportedShapesPanel extends JPanel
         this.browseButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         this.browseButton.setFont(this.browseButton.getFont().deriveFont(Font.BOLD));
         this.browseButton.addActionListener(e -> onBrowseButton());
+        this.addButton.putClientProperty(VioletStyle.BUTTON_TYPE, VioletStyle.BUTTON_TYPE_TOOLBAR_BUTTON);
+        this.addButton.setFocusable(false);
+        this.addButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        this.addButton.setIcon(new ShapeIcon(createPlusIcon(), 16));
+        this.addButton.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+        this.addButton.addActionListener(e -> {
+            // Its state is the one the diagram tells, not the one of the click
+            this.addButton.setSelected(this.isPicking);
+            this.graphToolsBar.addSelectionToLibrary();
+        });
+        setAddState(0, false);
         this.emptyHint.setBorder(new EmptyBorder(6, 6, 8, 6));
         this.emptyHint.setFont(ThemeManager.getInstance().getTheme().getToggleButtonFont());
         add(alignLeft(header));
         add(alignLeft(this.emptyHint));
         add(alignLeft(this.tilesHolder));
         add(alignLeft(this.browseButton));
+        add(alignLeft(this.addButton));
         ImportedShapeLibraries.getInstance().addChangeListener(this.librariesListener);
         refresh();
     }
@@ -335,6 +339,7 @@ public class ImportedShapesPanel extends JPanel
         this.emptyHint.setVisible(isEmpty);
         this.tilesHolder.add(this.tilesPanel, BorderLayout.CENTER);
         this.header.setVisible(!isSearching && this.libraryChoice.getItemCount() > 0);
+        this.addButton.setVisible(!isSearching && chosen != null);
         this.browseButton.setVisible(isSearching ? total > 0 : total > MAX_TILES);
         String text = isSearching ? this.resultsText : isExpanded() ? this.collapseText : this.expandText;
         this.browseButton.setText(MessageFormat.format(text, total));
@@ -496,39 +501,31 @@ public class ImportedShapesPanel extends JPanel
     }
 
     /**
-     * @param screenPoint a point on the screen
-     * @return true if elements of the diagram released there are added to the library chosen: the point is on the visible part of
-     *         this section, which shows a library
+     * Shows on the button "Add the selection" what a click does
+     *
+     * @param selectedCount the number of elements selected in the diagram: the button adds them, or, if none, lets the user pick
+     *            one
+     * @param isPicking true while the diagram waits for the click on the element to add: the button then gives up
      */
-    public boolean isDropPoint(Point screenPoint)
+    public void setAddState(int selectedCount, boolean isPicking)
     {
-        if (!isShowing() || !isShownInTools() || getChosenLibrary() == null || !this.searchText.isEmpty())
+        this.isPicking = isPicking;
+        this.addButton.setSelected(isPicking);
+        if (isPicking)
         {
-            return false;
+            this.addButton.setText(this.addCancelText);
+            this.addButton.setToolTipText(this.addCancelToolTip);
         }
-        Point p = new Point(screenPoint);
-        SwingUtilities.convertPointFromScreen(p, this);
-        return getVisibleRect().contains(p);
-    }
-
-    /**
-     * @param isHighlighted true while elements of the diagram dragged over this section would be added to its library
-     */
-    public void setDropHighlighted(boolean isHighlighted)
-    {
-        if (this.isDropHighlighted != isHighlighted)
+        else if (selectedCount > 0)
         {
-            this.isDropHighlighted = isHighlighted;
-            repaint();
+            this.addButton.setText(MessageFormat.format(this.addSelectionText, selectedCount));
+            this.addButton.setToolTipText(this.addSelectionToolTip);
         }
-    }
-
-    /**
-     * @return true while this section shows that elements released now would be added to its library
-     */
-    public boolean isDropHighlighted()
-    {
-        return this.isDropHighlighted;
+        else
+        {
+            this.addButton.setText(this.addPickText);
+            this.addButton.setToolTipText(this.addPickToolTip);
+        }
     }
 
     /**
@@ -556,49 +553,6 @@ public class ImportedShapesPanel extends JPanel
         {
             this.dialogFactory.showErrorDialog(MessageFormat.format(this.addErrorText, e.getMessage()));
             return false;
-        }
-    }
-
-    @Override
-    public void paint(java.awt.Graphics g)
-    {
-        super.paint(g);
-        if (!this.isDropHighlighted)
-        {
-            return;
-        }
-        Graphics2D g2 = (Graphics2D) g.create();
-        try
-        {
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            Rectangle area = getVisibleRect();
-            Color accent = DROP_COLOR;
-            g2.setColor(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 28));
-            g2.fillRoundRect(area.x + 2, area.y + 2, area.width - 4, area.height - 4, 12, 12);
-            g2.setColor(accent);
-            g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10f, new float[] { 5f, 4f }, 0f));
-            g2.drawRoundRect(area.x + 2, area.y + 2, area.width - 5, area.height - 5, 12, 12);
-            // A pill telling where the elements go
-            ImportedLibrary library = getChosenLibrary();
-            String text = MessageFormat.format(this.dropText, library == null ? "" : library.getName());
-            g2.setFont(getFont().deriveFont(Font.BOLD));
-            java.awt.FontMetrics metrics = g2.getFontMetrics();
-            int maxWidth = area.width - 24;
-            while (metrics.stringWidth(text) > maxWidth && text.length() > 2)
-            {
-                text = text.substring(0, text.length() - 2) + "\u2026";
-            }
-            int width = metrics.stringWidth(text) + 20;
-            int height = metrics.getHeight() + 8;
-            int x = area.x + (area.width - width) / 2;
-            int y = area.y + (area.height - height) / 2;
-            g2.fillRoundRect(x, y, width, height, height, height);
-            g2.setColor(Color.WHITE);
-            g2.drawString(text, x + 10, y + 4 + metrics.getAscent());
-        }
-        finally
-        {
-            g2.dispose();
         }
     }
 
@@ -660,6 +614,19 @@ public class ImportedShapesPanel extends JPanel
     }
 
     /**
+     * @return a plus sign, for the button adding elements of the diagram
+     */
+    private static Path2D createPlusIcon()
+    {
+        Path2D path = new Path2D.Double();
+        path.moveTo(12, 5);
+        path.lineTo(12, 19);
+        path.moveTo(5, 12);
+        path.lineTo(19, 12);
+        return path;
+    }
+
+    /**
      * @return three dots in a row, for the button of the menu
      */
     private static Path2D createDotsIcon()
@@ -691,6 +658,10 @@ public class ImportedShapesPanel extends JPanel
         {
             SwingUtilities.updateComponentTreeUI(this.browseButton);
         }
+        if (this.addButton != null)
+        {
+            SwingUtilities.updateComponentTreeUI(this.addButton);
+        }
     }
 
     /**
@@ -699,6 +670,14 @@ public class ImportedShapesPanel extends JPanel
     GraphToolsBarPanel getTilesPanel()
     {
         return this.tilesPanel;
+    }
+
+    /**
+     * @return the button adding elements of the diagram (tests)
+     */
+    javax.swing.JToggleButton getAddButton()
+    {
+        return this.addButton;
     }
 
     /**
@@ -715,13 +694,15 @@ public class ImportedShapesPanel extends JPanel
     private final JPanel header;
     private final JPanel tilesHolder = new JPanel(new BorderLayout());
     private final JButton browseButton = new JButton();
+    /** Selected while the diagram waits for the click on the element to add */
+    private final javax.swing.JToggleButton addButton = new javax.swing.JToggleButton();
+    private boolean isPicking;
     private GraphToolsBarPanel tilesPanel;
     private final Map<ShapeNode, GraphTool> tools = new IdentityHashMap<ShapeNode, GraphTool>();
     /** The shape of each tool, for the menu of its tile */
     private final Map<GraphTool, ImportedShapesDialog.Item> toolItems = new IdentityHashMap<GraphTool, ImportedShapesDialog.Item>();
     /** Shown instead of the tiles while the library chosen is empty */
     private final javax.swing.JLabel emptyHint = new javax.swing.JLabel();
-    private boolean isDropHighlighted;
     private String searchText = "";
     private int foundCount;
     private boolean isRefreshing;
@@ -754,8 +735,23 @@ public class ImportedShapesPanel extends JPanel
     @ResourceBundleBean(key = "imported.empty")
     private String emptyText;
 
-    @ResourceBundleBean(key = "imported.drop")
-    private String dropText;
+    @ResourceBundleBean(key = "imported.add.selection")
+    private String addSelectionText;
+
+    @ResourceBundleBean(key = "imported.add.selection.tooltip")
+    private String addSelectionToolTip;
+
+    @ResourceBundleBean(key = "imported.add.pick")
+    private String addPickText;
+
+    @ResourceBundleBean(key = "imported.add.pick.tooltip")
+    private String addPickToolTip;
+
+    @ResourceBundleBean(key = "imported.add.cancel")
+    private String addCancelText;
+
+    @ResourceBundleBean(key = "imported.add.cancel.tooltip")
+    private String addCancelToolTip;
 
     @ResourceBundleBean(key = "imported.drop.name")
     private String newShapeName;

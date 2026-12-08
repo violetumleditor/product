@@ -20,7 +20,7 @@ import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 
 /**
- * Turns elements of a diagram into a vector shape of a custom library (elements dragged onto the library, user's request): what
+ * Turns elements of a diagram into a vector shape of a custom library (elements added by the button of its section): what
  * they draw is recorded as figures (see {@link VectorDrawing}), as the diagram draws them, then written as the block of a shape
  * of a library file ("vector: yes", no text zone: their texts are part of the drawing). When several elements are taken, each one
  * is a part of the shape, which the side bar's "Ungroup" splits again.
