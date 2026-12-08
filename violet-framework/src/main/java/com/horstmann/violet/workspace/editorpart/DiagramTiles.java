@@ -156,6 +156,7 @@ class DiagramTiles
     private static void paintPlaceholder(Graphics2D g2, AffineTransform screen, Rectangle device, Painter placeholder)
     {
         Graphics2D placeholderGraphics = (Graphics2D) g2.create();
+        long start = System.nanoTime();
         try
         {
             AffineTransform toEditor = screen.createInverse();
@@ -169,6 +170,7 @@ class DiagramTiles
         finally
         {
             placeholderGraphics.dispose();
+            com.horstmann.violet.framework.util.PerfOverlay.time(" placeholder", System.nanoTime() - start);
         }
     }
 
@@ -508,6 +510,20 @@ class DiagramTiles
      * Draws a rectangle of tiles in one image, which they then share
      */
     private void drawTiles(int left, int top, int columns, int rows, AffineTransform screen, double shiftX, double shiftY,
+            Painter painter)
+    {
+        long perfStart = System.nanoTime();
+        try
+        {
+            drawTilesNow(left, top, columns, rows, screen, shiftX, shiftY, painter);
+        }
+        finally
+        {
+            com.horstmann.violet.framework.util.PerfOverlay.time(" tiles drawn", System.nanoTime() - perfStart);
+        }
+    }
+
+    private void drawTilesNow(int left, int top, int columns, int rows, AffineTransform screen, double shiftX, double shiftY,
             Painter painter)
     {
         int width = columns * TILE_SIZE;

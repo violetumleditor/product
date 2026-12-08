@@ -862,6 +862,19 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
             return;
         }
         getSwingComponent().revalidate(); // to inform parent scrollpane container
+        long wholeStart = System.nanoTime();
+        try
+        {
+            paintEditor(g);
+        }
+        finally
+        {
+            com.horstmann.violet.framework.util.PerfOverlay.time(" editor whole", System.nanoTime() - wholeStart);
+        }
+    }
+
+    private void paintEditor(Graphics g)
+    {
         ITheme theme = ThemeManager.getInstance().getTheme();
         // A copy: the children are painted with the same graphics, the zoom must not be left on it
         Graphics2D g2 = (Graphics2D) g.create();

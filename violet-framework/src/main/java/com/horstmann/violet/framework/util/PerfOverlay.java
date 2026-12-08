@@ -169,6 +169,22 @@ public final class PerfOverlay
             recordDirty(c, w, h);
             super.addDirtyRegion(c, x, y, w, h);
         }
+
+        @Override
+        public void validateInvalidComponents()
+        {
+            long start = System.nanoTime();
+            super.validateInvalidComponents();
+            record(" validate", System.nanoTime() - start);
+        }
+
+        @Override
+        public void paintDirtyRegions()
+        {
+            long start = System.nanoTime();
+            super.paintDirtyRegions();
+            record(" paint dirty", System.nanoTime() - start);
+        }
     }
 
     private static synchronized void reset()
@@ -184,6 +200,17 @@ public final class PerfOverlay
         dragLags = 0;
         dragLagMillis = 0;
         dragLagMax = 0;
+    }
+
+    /**
+     * Records the time of a part of the work
+     */
+    public static void time(String kind, long nanos)
+    {
+        if (enabled)
+        {
+            record(kind, nanos);
+        }
     }
 
     private static synchronized void record(String kind, long nanos)

@@ -271,7 +271,9 @@ public class WorkspacePanel extends JPanel
                 public void paint(Graphics g)
                 {
                 	editorPart.getSwingComponent().invalidate();
+                    long start = System.nanoTime();
                     super.paint(g);
+                    com.horstmann.violet.framework.util.PerfOverlay.time(" scrollpane", System.nanoTime() - start);
                 }
 
             };
