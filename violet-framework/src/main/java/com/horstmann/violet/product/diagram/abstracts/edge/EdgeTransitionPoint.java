@@ -1,6 +1,5 @@
 package com.horstmann.violet.product.diagram.abstracts.edge;
 
-import java.awt.geom.Point2D;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -39,7 +38,7 @@ public class EdgeTransitionPoint implements ITransitionPoint {
 		return this.y;
 	}
 
-	public static ITransitionPoint fromPoint2D(Point2D p) {
+	public static ITransitionPoint fromPoint2D(java.awt.geom.Point2D p) {
 		ITransitionPoint t = new EdgeTransitionPoint(p.getX(), p.getY());
 		return t;
 	}
@@ -61,7 +60,7 @@ public class EdgeTransitionPoint implements ITransitionPoint {
 	}
 
 	@Override
-	public List<Point2D> getSelectionPoints() {
+	public List<java.awt.geom.Point2D> getSelectionPoints() {
 		return Arrays.asList(this.toPoint2D());
 	}
 
@@ -70,17 +69,17 @@ public class EdgeTransitionPoint implements ITransitionPoint {
 		return Arrays.asList(new Point(this.x, this.y));
 	}
 
-	
+
 	@Override
 	public ISelectable getSelectableParent() {
 		return null;
 	}
-		
+
 	@Override
 	public List<ISelectable> getSelectableChildren() {
 		return new ArrayList<>();
 	}
-	
+
 
 
 	@Override
