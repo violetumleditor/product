@@ -1444,15 +1444,17 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
             return new IGridSticker()
             {
                 @Override
-                public Rectangle2D snap(Rectangle2D r)
+                public com.horstmann.violet.framework.graphics.Rectangle snapRectangle(
+                        com.horstmann.violet.framework.graphics.Rectangle rectangle)
                 {
-                    return r;
+                    return rectangle;
                 }
 
                 @Override
-                public Point2D snap(Point2D p)
+                public com.horstmann.violet.framework.graphics.Point snapPoint(
+                        com.horstmann.violet.framework.graphics.Point point)
                 {
-                    return p;
+                    return point;
                 }
             };
         }

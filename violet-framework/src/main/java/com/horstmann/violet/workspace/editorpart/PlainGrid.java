@@ -85,15 +85,21 @@ public class PlainGrid implements IGrid
         {
             
             @Override
-            public Rectangle2D snap(Rectangle2D r)
+            public com.horstmann.violet.framework.graphics.Rectangle snapRectangle(
+                    com.horstmann.violet.framework.graphics.Rectangle rectangle)
             {
-                return PlainGrid.this.snap(r);
+                Rectangle2D snapped = PlainGrid.this
+                        .snap(new Rectangle2D.Double(rectangle.x(), rectangle.y(), rectangle.width(), rectangle.height()));
+                return new com.horstmann.violet.framework.graphics.Rectangle(snapped.getX(), snapped.getY(), snapped.getWidth(),
+                        snapped.getHeight());
             }
             
             @Override
-            public Point2D snap(Point2D p)
+            public com.horstmann.violet.framework.graphics.Point snapPoint(
+                    com.horstmann.violet.framework.graphics.Point point)
             {
-                return PlainGrid.this.snap(p);
+                Point2D snapped = PlainGrid.this.snap(new Point2D.Double(point.x(), point.y()));
+                return new com.horstmann.violet.framework.graphics.Point(snapped.getX(), snapped.getY());
             }
         };
     }
