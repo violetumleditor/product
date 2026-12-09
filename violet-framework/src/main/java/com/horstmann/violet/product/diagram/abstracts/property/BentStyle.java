@@ -21,7 +21,6 @@
 
 package com.horstmann.violet.product.diagram.abstracts.property;
 
-import java.awt.geom.Point2D;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -49,7 +48,7 @@ public class BentStyle extends SerializableEnumeration
      *            points)
      * @return an array list of points at which to bend the segmented line joining the two rectangles
      */
-    public ArrayList<Point2D> getPath(Point2D... connectionPoints)
+    public ArrayList<java.awt.geom.Point2D> getPath(java.awt.geom.Point2D... connectionPoints)
     {
         if (connectionPoints.length < 2)
         {
@@ -63,12 +62,12 @@ public class BentStyle extends SerializableEnumeration
         return toAwtPath(getPath(frameworkPoints));
     }
 
-    private ArrayList<Point2D> toAwtPath(List<Point> frameworkPoints)
+    private ArrayList<java.awt.geom.Point2D> toAwtPath(List<Point> frameworkPoints)
     {
-        ArrayList<Point2D> path = new ArrayList<Point2D>();
+        ArrayList<java.awt.geom.Point2D> path = new ArrayList<java.awt.geom.Point2D>();
         for (Point point : frameworkPoints)
         {
-            path.add(new Point2D.Double(point.x(), point.y()));
+            path.add(new java.awt.geom.Point2D.Double(point.x(), point.y()));
         }
         return path;
     }

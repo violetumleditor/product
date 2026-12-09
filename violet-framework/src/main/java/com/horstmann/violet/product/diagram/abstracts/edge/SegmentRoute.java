@@ -1,7 +1,5 @@
 package com.horstmann.violet.product.diagram.abstracts.edge;
 
-import java.awt.geom.Point2D;
-import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -27,7 +25,7 @@ public class SegmentRoute
      * @param minStartLength the length the first segment needs for its arrow head
      * @param minEndLength the length the last segment needs for its arrow head
      */
-    public SegmentRoute(Rectangle2D startBounds, Rectangle2D endBounds, boolean isFirstHorizontal, List<Double> coordinates,
+    public SegmentRoute(java.awt.geom.Rectangle2D startBounds, java.awt.geom.Rectangle2D endBounds, boolean isFirstHorizontal, List<Double> coordinates,
             double minStartLength, double minEndLength)
     {
         this.startBounds = startBounds;
@@ -58,7 +56,7 @@ public class SegmentRoute
         return new ArrayList<Double>(this.coordinates);
     }
 
-    public Rectangle2D getStartBounds()
+    public java.awt.geom.Rectangle2D getStartBounds()
     {
         return this.startBounds;
     }
@@ -72,7 +70,7 @@ public class SegmentRoute
                 this.startBounds.getHeight());
     }
 
-    public Rectangle2D getEndBounds()
+    public java.awt.geom.Rectangle2D getEndBounds()
     {
         return this.endBounds;
     }
@@ -148,17 +146,17 @@ public class SegmentRoute
     /**
      * @return the points of the path, from the bounds of the start node to the bounds of the end node
      */
-    public List<Point2D> getPoints()
+    public List<java.awt.geom.Point2D> getPoints()
     {
-        List<Point2D> points = new ArrayList<Point2D>();
+        List<java.awt.geom.Point2D> points = new ArrayList<java.awt.geom.Point2D>();
         int last = getSegmentCount() - 1;
         for (int i = 0; i < last; i++)
         {
-            points.add(isHorizontal(i) ? new Point2D.Double(getCoordinate(i + 1), getCoordinate(i))
-                    : new Point2D.Double(getCoordinate(i), getCoordinate(i + 1)));
+            points.add(isHorizontal(i) ? new java.awt.geom.Point2D.Double(getCoordinate(i + 1), getCoordinate(i))
+                    : new java.awt.geom.Point2D.Double(getCoordinate(i), getCoordinate(i + 1)));
         }
-        Point2D afterStart = last > 0 ? points.get(0) : getCenter(this.endBounds);
-        Point2D beforeEnd = last > 0 ? points.get(last - 1) : getCenter(this.startBounds);
+        java.awt.geom.Point2D afterStart = last > 0 ? points.get(0) : getCenter(this.endBounds);
+        java.awt.geom.Point2D beforeEnd = last > 0 ? points.get(last - 1) : getCenter(this.startBounds);
         points.add(0, getPointOnBounds(this.startBounds, 0, afterStart));
         points.add(getPointOnBounds(this.endBounds, last, beforeEnd));
         return points;
@@ -169,7 +167,7 @@ public class SegmentRoute
      */
     public Direction getStartDirection()
     {
-        List<Point2D> points = getPoints();
+        List<java.awt.geom.Point2D> points = getPoints();
         return getDirection(points.get(1), points.get(0));
     }
 
@@ -178,7 +176,7 @@ public class SegmentRoute
      */
     public Direction getEndDirection()
     {
-        List<Point2D> points = getPoints();
+        List<java.awt.geom.Point2D> points = getPoints();
         return getDirection(points.get(points.size() - 2), points.get(points.size() - 1));
     }
 
@@ -201,7 +199,7 @@ public class SegmentRoute
         return true;
     }
 
-    private Direction getDirection(Point2D from, Point2D to)
+    private Direction getDirection(java.awt.geom.Point2D from, java.awt.geom.Point2D to)
     {
         double dx = to.getX() - from.getX();
         double dy = to.getY() - from.getY();
@@ -212,7 +210,7 @@ public class SegmentRoute
         return dy > 0 ? Direction.SOUTH : Direction.NORTH;
     }
 
-    private void adjustStart(Rectangle2D bounds, Rectangle2D otherBounds, double minLength)
+    private void adjustStart(java.awt.geom.Rectangle2D bounds, java.awt.geom.Rectangle2D otherBounds, double minLength)
     {
         for (int i = 0; i < MAX_PASSES; i++)
         {
@@ -255,7 +253,7 @@ public class SegmentRoute
     /**
      * @return false if the second segment lies upon the node
      */
-    private boolean keepSecondSegmentOff(Rectangle2D bounds, Rectangle2D otherBounds, double minLength)
+    private boolean keepSecondSegmentOff(java.awt.geom.Rectangle2D bounds, java.awt.geom.Rectangle2D otherBounds, double minLength)
     {
         double min = getMin(bounds, !this.isFirstHorizontal);
         double max = getMax(bounds, !this.isFirstHorizontal);
@@ -308,41 +306,41 @@ public class SegmentRoute
         Collections.reverse(this.coordinates);
     }
 
-    private Point2D getPointOnBounds(Rectangle2D bounds, int index, Point2D toward)
+    private java.awt.geom.Point2D getPointOnBounds(java.awt.geom.Rectangle2D bounds, int index, java.awt.geom.Point2D toward)
     {
         if (isHorizontal(index))
         {
-            return new Point2D.Double(toward.getX() > bounds.getCenterX() ? bounds.getMaxX() : bounds.getMinX(),
+            return new java.awt.geom.Point2D.Double(toward.getX() > bounds.getCenterX() ? bounds.getMaxX() : bounds.getMinX(),
                     getCoordinate(index));
         }
-        return new Point2D.Double(getCoordinate(index),
+        return new java.awt.geom.Point2D.Double(getCoordinate(index),
                 toward.getY() > bounds.getCenterY() ? bounds.getMaxY() : bounds.getMinY());
     }
 
-    private Point2D getCenter(Rectangle2D bounds)
+    private java.awt.geom.Point2D getCenter(java.awt.geom.Rectangle2D bounds)
     {
-        return new Point2D.Double(bounds.getCenterX(), bounds.getCenterY());
+        return new java.awt.geom.Point2D.Double(bounds.getCenterX(), bounds.getCenterY());
     }
 
     /** Extent of the bounds along the coordinate of a horizontal (y) or vertical (x) segment */
-    private double getMin(Rectangle2D bounds, boolean isHorizontal)
+    private double getMin(java.awt.geom.Rectangle2D bounds, boolean isHorizontal)
     {
         return isHorizontal ? bounds.getMinY() : bounds.getMinX();
     }
 
-    private double getMax(Rectangle2D bounds, boolean isHorizontal)
+    private double getMax(java.awt.geom.Rectangle2D bounds, boolean isHorizontal)
     {
         return isHorizontal ? bounds.getMaxY() : bounds.getMaxX();
     }
 
-    private double getMargin(Rectangle2D bounds, boolean isHorizontal)
+    private double getMargin(java.awt.geom.Rectangle2D bounds, boolean isHorizontal)
     {
         return Math.min(MARGIN, (getMax(bounds, isHorizontal) - getMin(bounds, isHorizontal)) / 2);
     }
 
-    private final Rectangle2D startBounds;
+    private final java.awt.geom.Rectangle2D startBounds;
 
-    private final Rectangle2D endBounds;
+    private final java.awt.geom.Rectangle2D endBounds;
 
     private final double minStartLength;
 

@@ -3,7 +3,6 @@ package com.horstmann.violet.product.diagram.abstracts.node;
 import java.util.List;
 import java.util.ArrayList;
 
-import java.awt.geom.Point2D;
 
 import com.horstmann.violet.framework.graphics.Point;
 
@@ -22,12 +21,12 @@ public interface IHandleNode extends INode
     /**
      * @return the handles, in graph coordinates; empty when the node has none
      */
-    default List<Point2D> getHandles()
+    default List<java.awt.geom.Point2D> getHandles()
     {
-        List<Point2D> handles = new ArrayList<Point2D>();
+        List<java.awt.geom.Point2D> handles = new ArrayList<java.awt.geom.Point2D>();
         for (Point handle : getFrameworkHandles())
         {
-            handles.add(new Point2D.Double(handle.x(), handle.y()));
+            handles.add(new java.awt.geom.Point2D.Double(handle.x(), handle.y()));
         }
         return handles;
     }
@@ -46,7 +45,7 @@ public interface IHandleNode extends INode
      * @param index of the handle, as in {@link #getHandles()}
      * @param location the wished location, in graph coordinates
      */
-    default void moveHandle(int index, Point2D location)
+    default void moveHandle(int index, java.awt.geom.Point2D location)
     {
         moveFrameworkHandle(index, new Point(location.getX(), location.getY()));
     }

@@ -1,7 +1,5 @@
 package com.horstmann.violet.product.diagram.abstracts.edge;
 
-import java.awt.geom.Point2D;
-import java.awt.geom.Rectangle2D;
 
 import com.horstmann.violet.framework.graphics.Point;
 import com.horstmann.violet.framework.graphics.Rectangle;
@@ -25,7 +23,7 @@ public record EdgeAnchor(Direction side, double fraction)
      * @param point where the user dropped the end, on the graph
      * @return the anchor on the side of the bounds nearest to the point, kept off the corners
      */
-    public static EdgeAnchor at(Rectangle2D bounds, Point2D point)
+    public static EdgeAnchor at(java.awt.geom.Rectangle2D bounds, java.awt.geom.Point2D point)
     {
         double x = Math.max(bounds.getMinX(), Math.min(bounds.getMaxX(), point.getX()));
         double y = Math.max(bounds.getMinY(), Math.min(bounds.getMaxY(), point.getY()));
@@ -49,8 +47,8 @@ public record EdgeAnchor(Direction side, double fraction)
      */
     public static EdgeAnchor at(Rectangle bounds, Point point)
     {
-        return at(new Rectangle2D.Double(bounds.x(), bounds.y(), bounds.width(), bounds.height()),
-                new Point2D.Double(point.x(), point.y()));
+        return at(new java.awt.geom.Rectangle2D.Double(bounds.x(), bounds.y(), bounds.width(), bounds.height()),
+                new java.awt.geom.Point2D.Double(point.x(), point.y()));
     }
 
     private static double getFraction(double offset, double length)
@@ -121,15 +119,15 @@ public record EdgeAnchor(Direction side, double fraction)
      * @param bounds the bounds of the node on the graph
      * @return the anchor on these bounds
      */
-    public Point2D getPoint(Rectangle2D bounds)
+    public java.awt.geom.Point2D getPoint(java.awt.geom.Rectangle2D bounds)
     {
         if (isVerticalSide())
         {
             double x = Direction.EAST.equals(this.side) ? bounds.getMaxX() : bounds.getMinX();
-            return new Point2D.Double(x, bounds.getMinY() + this.fraction * bounds.getHeight());
+            return new java.awt.geom.Point2D.Double(x, bounds.getMinY() + this.fraction * bounds.getHeight());
         }
         double y = Direction.SOUTH.equals(this.side) ? bounds.getMaxY() : bounds.getMinY();
-        return new Point2D.Double(bounds.getMinX() + this.fraction * bounds.getWidth(), y);
+        return new java.awt.geom.Point2D.Double(bounds.getMinX() + this.fraction * bounds.getWidth(), y);
     }
 
     /**
@@ -138,7 +136,7 @@ public record EdgeAnchor(Direction side, double fraction)
      */
     public Point getPoint(Rectangle bounds)
     {
-        Point2D point = getPoint(new Rectangle2D.Double(bounds.x(), bounds.y(), bounds.width(), bounds.height()));
+        java.awt.geom.Point2D point = getPoint(new java.awt.geom.Rectangle2D.Double(bounds.x(), bounds.y(), bounds.width(), bounds.height()));
         return new Point(point.getX(), point.getY());
     }
 
@@ -163,7 +161,7 @@ public record EdgeAnchor(Direction side, double fraction)
      * @param otherBounds the bounds of the node at the other end of the edge, on the graph
      * @return true if the other node reaches beyond this side, so that the edge can leave by it without going back around the node
      */
-    public boolean isFacing(Rectangle2D bounds, Rectangle2D otherBounds)
+    public boolean isFacing(java.awt.geom.Rectangle2D bounds, java.awt.geom.Rectangle2D otherBounds)
     {
         if (Direction.NORTH.equals(this.side))
         {
@@ -187,8 +185,8 @@ public record EdgeAnchor(Direction side, double fraction)
      */
     public boolean isFacing(Rectangle bounds, Rectangle otherBounds)
     {
-        return isFacing(new Rectangle2D.Double(bounds.x(), bounds.y(), bounds.width(), bounds.height()),
-                new Rectangle2D.Double(otherBounds.x(), otherBounds.y(), otherBounds.width(), otherBounds.height()));
+        return isFacing(new java.awt.geom.Rectangle2D.Double(bounds.x(), bounds.y(), bounds.width(), bounds.height()),
+                new java.awt.geom.Rectangle2D.Double(otherBounds.x(), otherBounds.y(), otherBounds.width(), otherBounds.height()));
     }
 
     /** How far beyond the side the other node must reach (one grid step) */

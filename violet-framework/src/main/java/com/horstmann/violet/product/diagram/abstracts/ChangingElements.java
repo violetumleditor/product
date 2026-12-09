@@ -1,6 +1,5 @@
 package com.horstmann.violet.product.diagram.abstracts;
 
-import java.awt.geom.Rectangle2D;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
@@ -24,7 +23,7 @@ public final class ChangingElements implements Predicate<Object>
      * @param movedNodes the nodes that move during the gesture, or are moved by it
      * @param reach where the moved nodes may go, on the graph; null if they may go anywhere
      */
-    public ChangingElements(Set<Object> elements, List<INode> movedNodes, Rectangle2D reach)
+    public ChangingElements(Set<Object> elements, List<INode> movedNodes, java.awt.geom.Rectangle2D reach)
     {
         this(elements, movedNodes, reach, List.of(), List.of());
     }
@@ -37,8 +36,8 @@ public final class ChangingElements implements Predicate<Object>
      * @param staticOverlays the bounds of the elements drawn upon the edges (notes, free texts) left out: valid only while no moved
      *            node nor changing edge comes upon them
      */
-    public ChangingElements(Set<Object> elements, List<INode> movedNodes, Rectangle2D reach, List<IEdge> changingEdges,
-            List<Rectangle2D> staticOverlays)
+    public ChangingElements(Set<Object> elements, List<INode> movedNodes, java.awt.geom.Rectangle2D reach, List<IEdge> changingEdges,
+            List<java.awt.geom.Rectangle2D> staticOverlays)
     {
         this(elements, movedNodes, reach, changingEdges, staticOverlays, List.of());
     }
@@ -53,8 +52,8 @@ public final class ChangingElements implements Predicate<Object>
      * @param nodesDrawnUpon the bounds of the nodes left out but drawn upon a changing node: valid only while no moved node comes
      *            upon them (it would be drawn upon them)
      */
-    public ChangingElements(Set<Object> elements, List<INode> movedNodes, Rectangle2D reach, List<IEdge> changingEdges,
-            List<Rectangle2D> staticOverlays, List<Rectangle2D> nodesDrawnUpon)
+    public ChangingElements(Set<Object> elements, List<INode> movedNodes, java.awt.geom.Rectangle2D reach, List<IEdge> changingEdges,
+            List<java.awt.geom.Rectangle2D> staticOverlays, List<java.awt.geom.Rectangle2D> nodesDrawnUpon)
     {
         this.elements = elements;
         this.movedNodes = movedNodes;
@@ -77,7 +76,7 @@ public final class ChangingElements implements Predicate<Object>
     {
         for (INode aNode : this.movedNodes)
         {
-            Rectangle2D onGraph = new Rectangle2D.Double(aNode.getLocationOnGraphPoint().x(), aNode.getLocationOnGraphPoint().y(),
+            java.awt.geom.Rectangle2D onGraph = new java.awt.geom.Rectangle2D.Double(aNode.getLocationOnGraphPoint().x(), aNode.getLocationOnGraphPoint().y(),
                     aNode.getFrameworkBounds().width(), aNode.getFrameworkBounds().height());
             if ((this.reach != null && !this.reach.contains(onGraph)) || isUponStaticOverlay(onGraph))
             {
@@ -86,13 +85,13 @@ public final class ChangingElements implements Predicate<Object>
             if (!this.nodesDrawnUpon.isEmpty())
             {
                 // With the text it draws outside, which may be the moved part (a dragged name)
-                Rectangle2D drawn = onGraph;
-                Rectangle2D outside = aNode.getOutsideLabelBounds();
+                java.awt.geom.Rectangle2D drawn = onGraph;
+                java.awt.geom.Rectangle2D outside = aNode.getOutsideLabelBounds();
                 if (outside != null && !outside.isEmpty())
                 {
                     drawn = drawn.createUnion(outside);
                 }
-                for (Rectangle2D aNodeDrawnUpon : this.nodesDrawnUpon)
+                for (java.awt.geom.Rectangle2D aNodeDrawnUpon : this.nodesDrawnUpon)
                 {
                     if (aNodeDrawnUpon.intersects(drawn))
                     {
@@ -125,11 +124,11 @@ public final class ChangingElements implements Predicate<Object>
         {
             return false;
         }
-        Rectangle2D inner = new Rectangle2D.Double(this.reach.getX() + RENEWAL_MARGIN, this.reach.getY() + RENEWAL_MARGIN,
+        java.awt.geom.Rectangle2D inner = new java.awt.geom.Rectangle2D.Double(this.reach.getX() + RENEWAL_MARGIN, this.reach.getY() + RENEWAL_MARGIN,
                 this.reach.getWidth() - 2 * RENEWAL_MARGIN, this.reach.getHeight() - 2 * RENEWAL_MARGIN);
         for (INode aNode : this.movedNodes)
         {
-            if (!inner.contains(new Rectangle2D.Double(aNode.getLocationOnGraphPoint().x(), aNode.getLocationOnGraphPoint().y(),
+            if (!inner.contains(new java.awt.geom.Rectangle2D.Double(aNode.getLocationOnGraphPoint().x(), aNode.getLocationOnGraphPoint().y(),
                     aNode.getFrameworkBounds().width(), aNode.getFrameworkBounds().height())))
             {
                 return true;
@@ -138,9 +137,9 @@ public final class ChangingElements implements Predicate<Object>
         return false;
     }
 
-    private boolean isUponStaticOverlay(Rectangle2D bounds)
+    private boolean isUponStaticOverlay(java.awt.geom.Rectangle2D bounds)
     {
-        for (Rectangle2D anOverlay : this.staticOverlays)
+        for (java.awt.geom.Rectangle2D anOverlay : this.staticOverlays)
         {
             if (anOverlay.intersects(bounds))
             {
@@ -168,11 +167,11 @@ public final class ChangingElements implements Predicate<Object>
 
     private final List<INode> movedNodes;
 
-    private final Rectangle2D reach;
+    private final java.awt.geom.Rectangle2D reach;
 
     private final List<IEdge> changingEdges;
 
-    private final List<Rectangle2D> staticOverlays;
+    private final List<java.awt.geom.Rectangle2D> staticOverlays;
 
-    private final List<Rectangle2D> nodesDrawnUpon;
+    private final List<java.awt.geom.Rectangle2D> nodesDrawnUpon;
 }
