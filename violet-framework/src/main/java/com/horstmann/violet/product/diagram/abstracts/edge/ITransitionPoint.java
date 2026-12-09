@@ -11,12 +11,12 @@ public interface ITransitionPoint extends ISelectable {
 	void setY(double y);
 	double getX(); 	
 	double getY();
-	Point2D toPoint2D();
+	Point toFrameworkPoint();
 
-	default Point toFrameworkPoint()
+	default Point2D toPoint2D()
 	{
-		Point2D point = toPoint2D();
-		return new Point(point.getX(), point.getY());
+		Point point = toFrameworkPoint();
+		return new Point2D.Double(point.x(), point.y());
 	}
 	
 

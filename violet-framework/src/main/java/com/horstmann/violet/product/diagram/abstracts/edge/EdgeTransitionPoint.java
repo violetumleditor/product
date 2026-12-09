@@ -56,8 +56,8 @@ public class EdgeTransitionPoint implements ITransitionPoint {
 	}
 
 	@Override
-	public Point2D toPoint2D() {
-		return new Point2D.Double(this.x, this.y);
+	public Point toFrameworkPoint() {
+		return new Point(this.x, this.y);
 	}
 
 	@Override
