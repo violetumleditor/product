@@ -1,8 +1,5 @@
 package com.horstmann.violet.product.diagram.abstracts.node;
 
-import java.awt.Shape;
-import java.awt.geom.Point2D;
-import java.awt.geom.Rectangle2D;
 import java.util.List;
 
 import com.horstmann.violet.product.diagram.abstracts.IMovableLabelElement;
@@ -19,33 +16,33 @@ public interface IMovableLabelNode extends INode, IMovableLabelElement
     /**
      * @return the bounds of the name on the graph at its automatic place, or null if it is empty
      */
-    Rectangle2D getDefaultNameBounds();
+    java.awt.geom.Rectangle2D getDefaultNameBounds();
 
     /**
      * @return the offset of the name from its automatic place, or null if it is there
      */
-    Point2D.Double getNameOffset();
+    java.awt.geom.Point2D.Double getNameOffset();
 
     /**
      * @param newValue the offset of the name from its automatic place, or null to put it back there
      */
-    void setNameOffset(Point2D.Double newValue);
+    void setNameOffset(java.awt.geom.Point2D.Double newValue);
 
     /**
      * @return the shape of the node, without its name
      */
-    Shape getShape();
+    java.awt.Shape getShape();
 
     @Override
-    default Rectangle2D getOutsideLabelBounds()
+    default java.awt.geom.Rectangle2D getOutsideLabelBounds()
     {
-        Rectangle2D bounds = getDefaultNameBounds();
-        Point2D offset = getNameOffset();
+        java.awt.geom.Rectangle2D bounds = getDefaultNameBounds();
+        java.awt.geom.Point2D offset = getNameOffset();
         if (bounds == null || offset == null)
         {
             return bounds;
         }
-        return new Rectangle2D.Double(bounds.getX() + offset.getX(), bounds.getY() + offset.getY(), bounds.getWidth(),
+        return new java.awt.geom.Rectangle2D.Double(bounds.getX() + offset.getX(), bounds.getY() + offset.getY(), bounds.getWidth(),
                 bounds.getHeight());
     }
 
@@ -53,9 +50,9 @@ public interface IMovableLabelNode extends INode, IMovableLabelElement
      * The shape of the node keeps its presses, unless the user moved the name upon it; another node upon the name keeps its own
      */
     @Override
-    default String findLabel(Point2D aPoint)
+    default String findLabel(java.awt.geom.Point2D aPoint)
     {
-        Rectangle2D bounds = getOutsideLabelBounds();
+        java.awt.geom.Rectangle2D bounds = getOutsideLabelBounds();
         if (bounds == null || !bounds.contains(aPoint))
         {
             return null;
@@ -74,32 +71,32 @@ public interface IMovableLabelNode extends INode, IMovableLabelElement
     }
 
     @Override
-    default Rectangle2D getDefaultLabelBounds(String labelName)
+    default java.awt.geom.Rectangle2D getDefaultLabelBounds(String labelName)
     {
         return getDefaultNameBounds();
     }
 
     @Override
-    default Rectangle2D getLabelBounds(String labelName)
+    default java.awt.geom.Rectangle2D getLabelBounds(String labelName)
     {
         return getOutsideLabelBounds();
     }
 
     @Override
-    default Point2D getLabelAnchor(String labelName)
+    default java.awt.geom.Point2D getLabelAnchor(String labelName)
     {
-        Rectangle2D bounds = getBounds();
-        return new Point2D.Double(bounds.getCenterX(), bounds.getCenterY());
+        java.awt.geom.Rectangle2D bounds = getBounds();
+        return new java.awt.geom.Point2D.Double(bounds.getCenterX(), bounds.getCenterY());
     }
 
     @Override
-    default Point2D.Double getLabelOffset(String labelName)
+    default java.awt.geom.Point2D.Double getLabelOffset(String labelName)
     {
         return getNameOffset();
     }
 
     @Override
-    default void setLabelOffset(String labelName, Point2D.Double offset)
+    default void setLabelOffset(String labelName, java.awt.geom.Point2D.Double offset)
     {
         setNameOffset(offset);
     }
