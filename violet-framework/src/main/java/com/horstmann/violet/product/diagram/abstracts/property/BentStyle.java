@@ -113,43 +113,6 @@ public class BentStyle extends SerializableEnumeration
         return getStraightPath(startingPoint, endingPoint);
     }
 
-    /**
-     * A bend needs both ends apart by MIN_SEGMENT along both axes. When they are less apart along one of them (nodes off the grid,
-     * placed by the magnets of a drag, can be a few pixels apart), the path is a single horizontal or vertical segment: the end
-     * whose side runs along it slides on its side (as HVH and VHV do), instead of a slanting line.
-     *
-     * @return the segment, null if both ends are close along both axes
-     */
-    private ArrayList<Point2D> getNearlyAlignedPath(Point2D startingPoint, Point2D endingPoint)
-    {
-        double x1 = startingPoint.getX();
-        double y1 = startingPoint.getY();
-        double x2 = endingPoint.getX();
-        double y2 = endingPoint.getY();
-        boolean isNearlyVertical = Math.abs(x1 - x2) < MIN_SEGMENT && Math.abs(y1 - y2) >= MIN_SEGMENT;
-        boolean isNearlyHorizontal = Math.abs(y1 - y2) < MIN_SEGMENT && Math.abs(x1 - x2) >= MIN_SEGMENT;
-        if (!isNearlyVertical && !isNearlyHorizontal)
-        {
-            return null;
-        }
-        ArrayList<Point2D> r = new ArrayList<Point2D>();
-        if (isNearlyVertical)
-        {
-            // The end on a horizontal side slides: the ending one for HV, the starting one for VH
-            double x = this == HV ? x1 : x2;
-            r.add(new Point2D.Double(x, y1));
-            r.add(new Point2D.Double(x, y2));
-        }
-        else
-        {
-            // The end on a vertical side slides: the starting one for HV, the ending one for VH
-            double y = this == HV ? y2 : y1;
-            r.add(new Point2D.Double(x1, y));
-            r.add(new Point2D.Double(x2, y));
-        }
-        return r;
-    }
-
     private ArrayList<Point> getNearlyAlignedPath(Point startingPoint, Point endingPoint)
     {
         double x1 = startingPoint.x();
@@ -176,48 +139,6 @@ public class BentStyle extends SerializableEnumeration
             path.add(new Point(x2, y));
         }
         return path;
-    }
-
-    /**
-     * Gets an Vertical-Horizontal-Vertival path
-     * 
-     * @param startingRectangle
-     * @param endingRectangle
-     * @return an array list of points
-     */
-    private ArrayList<Point2D> getVHVPath(Point2D startingPoint, Point2D endingPoint)
-    {
-
-        ArrayList<Point2D> r = new ArrayList<Point2D>();
-        double x1 = startingPoint.getX();
-        double x2 = endingPoint.getX();
-        double y1;
-        double y2;
-        if (startingPoint.getY() + 2 * MIN_SEGMENT <= endingPoint.getY())
-        {
-            y1 = startingPoint.getY();
-            y2 = endingPoint.getY();
-        }
-        else if (endingPoint.getY() + 2 * MIN_SEGMENT <= startingPoint.getY())
-        {
-            y1 = startingPoint.getY();
-            y2 = endingPoint.getY();
-
-        }
-        else return null;
-        if (Math.abs(x1 - x2) <= MIN_SEGMENT)
-        {
-            r.add(new Point2D.Double(x2, y1));
-            r.add(new Point2D.Double(x2, y2));
-        }
-        else
-        {
-            r.add(new Point2D.Double(x1, y1));
-            r.add(new Point2D.Double(x1, (y1 + y2) / 2));
-            r.add(new Point2D.Double(x2, (y1 + y2) / 2));
-            r.add(new Point2D.Double(x2, y2));
-        }
-        return r;
     }
 
     private ArrayList<Point> getVHVPath(Point startingPoint, Point endingPoint)
@@ -253,46 +174,6 @@ public class BentStyle extends SerializableEnumeration
         return path;
     }
 
-    /**
-     * Gets an Horizontal-Vertical-Horizontal path
-     * 
-     * @param startingRectangle
-     * @param endingRectangle
-     * @return an array list of points
-     */
-    private ArrayList<Point2D> getHVHPath(Point2D startingPoint, Point2D endingPoint)
-    {
-        ArrayList<Point2D> r = new ArrayList<Point2D>();
-        double x1;
-        double x2;
-        double y1 = startingPoint.getY();
-        double y2 = endingPoint.getY();
-        if (startingPoint.getX() + 2 * MIN_SEGMENT <= endingPoint.getX())
-        {
-            x1 = startingPoint.getX();
-            x2 = endingPoint.getX();
-        }
-        else if (endingPoint.getX() + 2 * MIN_SEGMENT <= startingPoint.getX())
-        {
-            x1 = startingPoint.getX();
-            x2 = endingPoint.getX();
-        }
-        else return null;
-        if (Math.abs(y1 - y2) <= MIN_SEGMENT)
-        {
-            r.add(new Point2D.Double(x1, y2));
-            r.add(new Point2D.Double(x2, y2));
-        }
-        else
-        {
-            r.add(new Point2D.Double(x1, y1));
-            r.add(new Point2D.Double((x1 + x2) / 2, y1));
-            r.add(new Point2D.Double((x1 + x2) / 2, y2));
-            r.add(new Point2D.Double(x2, y2));
-        }
-        return r;
-    }
-
     private ArrayList<Point> getHVHPath(Point startingPoint, Point endingPoint)
     {
         ArrayList<Point> path = new ArrayList<Point>();
@@ -326,32 +207,6 @@ public class BentStyle extends SerializableEnumeration
         return path;
     }
 
-    /**
-     * Gets a Vertical-Horizontal path
-     * 
-     * @param startingRectangle
-     * @param endingRectangle
-     * @return an array list of points
-     */
-    private ArrayList<Point2D> getVHPath(Point2D startingPoint, Point2D endingPoint)
-    {
-        ArrayList<Point2D> r = new ArrayList<Point2D>();
-        double x1 = startingPoint.getX();
-        double x2;
-        double y1;
-        double y2 = endingPoint.getY();
-        if (x1 + MIN_SEGMENT <= endingPoint.getX()) x2 = endingPoint.getX();
-        else if (x1 - MIN_SEGMENT >= endingPoint.getX()) x2 = endingPoint.getX();
-        else return null;
-        if (y2 + MIN_SEGMENT <= startingPoint.getY()) y1 = startingPoint.getY();
-        else if (y2 - MIN_SEGMENT >= startingPoint.getY()) y1 = startingPoint.getY();
-        else return null;
-        r.add(new Point2D.Double(x1, y1));
-        r.add(new Point2D.Double(x1, y2));
-        r.add(new Point2D.Double(x2, y2));
-        return r;
-    }
-
     private ArrayList<Point> getVHPath(Point startingPoint, Point endingPoint)
     {
         ArrayList<Point> path = new ArrayList<Point>();
@@ -369,32 +224,6 @@ public class BentStyle extends SerializableEnumeration
         path.add(new Point(x1, y2));
         path.add(new Point(x2, y2));
         return path;
-    }
-
-    /**
-     * Gets an Horizontal-Vertical path
-     * 
-     * @param startingRectangle
-     * @param endingRectangle
-     * @return an array list of points
-     */
-    private ArrayList<Point2D> getHVPath(Point2D startingPoint, Point2D endingPoint)
-    {
-        ArrayList<Point2D> r = new ArrayList<Point2D>();
-        double x1;
-        double x2 = endingPoint.getX();
-        double y1 = startingPoint.getY();
-        double y2;
-        if (x2 + MIN_SEGMENT <= startingPoint.getX()) x1 = startingPoint.getX();
-        else if (x2 - MIN_SEGMENT >= startingPoint.getX()) x1 = startingPoint.getX();
-        else return null;
-        if (y1 + MIN_SEGMENT <= endingPoint.getY()) y2 = endingPoint.getY();
-        else if (y1 - MIN_SEGMENT >= endingPoint.getY()) y2 = endingPoint.getY();
-        else return null;
-        r.add(new Point2D.Double(x1, y1));
-        r.add(new Point2D.Double(x2, y1));
-        r.add(new Point2D.Double(x2, y2));
-        return r;
     }
 
     private ArrayList<Point> getHVPath(Point startingPoint, Point endingPoint)
@@ -416,21 +245,6 @@ public class BentStyle extends SerializableEnumeration
         return path;
     }
 
-    /**
-     * Gets a straight path
-     * 
-     * @param startingRectangle
-     * @param endingRectangle
-     * @return an array list of points
-     */
-    private ArrayList<Point2D> getStraightPath(Point2D startingPoint, Point2D endingPoint)
-    {
-        ArrayList<Point2D> r = new ArrayList<Point2D>();
-        r.add(startingPoint);
-        r.add(endingPoint);
-        return r;
-    }
-
     private ArrayList<Point> getStraightPath(Point startingPoint, Point endingPoint)
     {
         ArrayList<Point> path = new ArrayList<Point>();
@@ -439,46 +253,11 @@ public class BentStyle extends SerializableEnumeration
         return path;
     }
 
-    /**
-     * Gets a free path
-     * 
-     * @param connectionPoints
-     * @return
-     */
-    private ArrayList<Point2D> getFreePath(Point2D... connectionPoints)
-    {
-        ArrayList<Point2D> r = new ArrayList<Point2D>();
-        r.addAll(Arrays.asList(connectionPoints));
-        return r;
-    }
-
     private ArrayList<Point> getFreePath(Point... connectionPoints)
     {
         ArrayList<Point> path = new ArrayList<Point>();
         path.addAll(Arrays.asList(connectionPoints));
         return path;
-    }
-
-    /**
-     * Gets the points at which a line joining two rectangles is bent according to a bent style.
-     * 
-     * @param s the starting and ending rectangle
-     */
-    private ArrayList<Point2D> getSelfPath(Point2D p)
-    {
-        ArrayList<Point2D> r = new ArrayList<Point2D>();
-        double x1 = p.getX() + SELF_WIDTH * 3 / 4;
-        double y1 = p.getY();
-        double y2 = p.getY() - SELF_HEIGHT;
-        double x2 = p.getX() + 2 * SELF_WIDTH;
-        double y3 = p.getY() + SELF_HEIGHT / 4;
-        double x3 = p.getX() + SELF_WIDTH;
-        r.add(new Point2D.Double(x1, y1));
-        r.add(new Point2D.Double(x1, y2));
-        r.add(new Point2D.Double(x2, y2));
-        r.add(new Point2D.Double(x2, y3));
-        r.add(new Point2D.Double(x3, y3));
-        return r;
     }
 
     private ArrayList<Point> getSelfPath(Point p)
