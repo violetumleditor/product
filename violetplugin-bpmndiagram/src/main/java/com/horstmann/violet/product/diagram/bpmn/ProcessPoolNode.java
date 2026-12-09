@@ -10,6 +10,8 @@ import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.horstmann.violet.framework.graphics.Line;
+import com.horstmann.violet.framework.graphics.Point;
 import com.horstmann.violet.product.diagram.abstracts.node.ISplittableNode;
 import com.horstmann.violet.product.diagram.abstracts.property.LineStyle;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
@@ -128,9 +130,9 @@ public class ProcessPoolNode extends ContainerNode implements ISplittableNode
     }
 
     @Override
-    public List<Line2D> getSeparators()
+    public List<Line> getFrameworkSeparators()
     {
-        List<Line2D> separators = new ArrayList<Line2D>();
+        List<Line> separators = new ArrayList<Line>();
         if (this.isToolPrototype)
         {
             return separators;
@@ -142,15 +144,15 @@ public class ProcessPoolNode extends ContainerNode implements ISplittableNode
         for (int i = 0; i < laneHeights.length - 1; i++)
         {
             y += laneHeights[i];
-            separators.add(new Line2D.Double(laneX, y, b.getMaxX(), y));
+            separators.add(new Line(new Point(laneX, y), new Point(b.getMaxX(), y)));
         }
         return separators;
     }
 
     @Override
-    public void moveSeparator(int index, Point2D location)
+    public void moveFrameworkSeparator(int index, Point location)
     {
-        double y = location.getY();
+        double y = location.y();
         Rectangle2D b = getBounds();
         double[] laneHeights = getLaneHeightsOnDiagram(getLaneTitles().size(), b.getHeight());
         if (index < 0 || index >= laneHeights.length - 1)
