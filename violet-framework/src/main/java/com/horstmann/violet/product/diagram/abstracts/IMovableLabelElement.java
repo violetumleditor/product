@@ -1,7 +1,5 @@
 package com.horstmann.violet.product.diagram.abstracts;
 
-import java.awt.geom.Point2D;
-import java.awt.geom.Rectangle2D;
 import java.util.List;
 
 import com.horstmann.violet.framework.graphics.Point;
@@ -23,7 +21,7 @@ public interface IMovableLabelElement
      * @param aPoint a point on the graph
      * @return the name of the text of this element a press at the point takes, or null
      */
-    String findLabel(Point2D aPoint);
+    String findLabel(java.awt.geom.Point2D aPoint);
 
     /**
      * @param point a point on the graph, with framework geometry
@@ -31,14 +29,14 @@ public interface IMovableLabelElement
      */
     default String findLabel(Point point)
     {
-        return findLabel(new Point2D.Double(point.x(), point.y()));
+        return findLabel(new java.awt.geom.Point2D.Double(point.x(), point.y()));
     }
 
     /**
      * @param labelName the name of a text of this element
      * @return its bounds on the graph at its automatic place, or null if this text is empty
      */
-    Rectangle2D getDefaultLabelBounds(String labelName);
+    java.awt.geom.Rectangle2D getDefaultLabelBounds(String labelName);
 
     /**
      * @param labelName the name of a text of this element
@@ -46,7 +44,7 @@ public interface IMovableLabelElement
      */
     default Rectangle getDefaultFrameworkLabelBounds(String labelName)
     {
-        Rectangle2D bounds = getDefaultLabelBounds(labelName);
+        java.awt.geom.Rectangle2D bounds = getDefaultLabelBounds(labelName);
         return bounds == null ? null : new Rectangle(bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight());
     }
 
@@ -54,7 +52,7 @@ public interface IMovableLabelElement
      * @param labelName the name of a text of this element
      * @return its bounds on the graph, moved by the user if it was, or null if it is empty
      */
-    Rectangle2D getLabelBounds(String labelName);
+    java.awt.geom.Rectangle2D getLabelBounds(String labelName);
 
     /**
      * @param labelName the name of a text of this element
@@ -62,7 +60,7 @@ public interface IMovableLabelElement
      */
     default Rectangle getFrameworkLabelBounds(String labelName)
     {
-        Rectangle2D bounds = getLabelBounds(labelName);
+        java.awt.geom.Rectangle2D bounds = getLabelBounds(labelName);
         return bounds == null ? null : new Rectangle(bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight());
     }
 
@@ -70,7 +68,7 @@ public interface IMovableLabelElement
      * @param labelName the name of a text of this element
      * @return the point of the element this text belongs to
      */
-    Point2D getLabelAnchor(String labelName);
+    java.awt.geom.Point2D getLabelAnchor(String labelName);
 
     /**
      * @param labelName the name of a text of this element
@@ -78,7 +76,7 @@ public interface IMovableLabelElement
      */
     default Point getFrameworkLabelAnchor(String labelName)
     {
-        Point2D anchor = getLabelAnchor(labelName);
+        java.awt.geom.Point2D anchor = getLabelAnchor(labelName);
         return new Point(anchor.getX(), anchor.getY());
     }
 
@@ -86,7 +84,7 @@ public interface IMovableLabelElement
      * @param labelName the name of a text of this element
      * @return the offset from its automatic place, or null if this text is there
      */
-    Point2D.Double getLabelOffset(String labelName);
+    java.awt.geom.Point2D.Double getLabelOffset(String labelName);
 
     /**
      * @param labelName the name of a text of this element
@@ -94,7 +92,7 @@ public interface IMovableLabelElement
      */
     default Point getFrameworkLabelOffset(String labelName)
     {
-        Point2D.Double offset = getLabelOffset(labelName);
+        java.awt.geom.Point2D.Double offset = getLabelOffset(labelName);
         return offset == null ? null : new Point(offset.getX(), offset.getY());
     }
 
@@ -102,7 +100,7 @@ public interface IMovableLabelElement
      * @param labelName the name of a text of this element
      * @param offset the offset from its automatic place, or null to put it back there
      */
-    void setLabelOffset(String labelName, Point2D.Double offset);
+    void setLabelOffset(String labelName, java.awt.geom.Point2D.Double offset);
 
     /**
      * @param labelName the name of a text of this element
@@ -110,7 +108,7 @@ public interface IMovableLabelElement
      */
     default void setFrameworkLabelOffset(String labelName, Point offset)
     {
-        setLabelOffset(labelName, offset == null ? null : new Point2D.Double(offset.x(), offset.y()));
+        setLabelOffset(labelName, offset == null ? null : new java.awt.geom.Point2D.Double(offset.x(), offset.y()));
     }
 
     /**

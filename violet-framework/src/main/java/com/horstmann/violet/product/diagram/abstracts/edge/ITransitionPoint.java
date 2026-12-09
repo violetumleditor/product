@@ -1,7 +1,5 @@
 package com.horstmann.violet.product.diagram.abstracts.edge;
 
-import java.awt.geom.Point2D;
-
 import com.horstmann.violet.framework.graphics.Point;
 import com.horstmann.violet.product.diagram.abstracts.ISelectable;
 
@@ -13,10 +11,10 @@ public interface ITransitionPoint extends ISelectable {
 	double getY();
 	Point toFrameworkPoint();
 
-	default Point2D toPoint2D()
+	default java.awt.geom.Point2D toPoint2D()
 	{
 		Point point = toFrameworkPoint();
-		return new Point2D.Double(point.x(), point.y());
+		return new java.awt.geom.Point2D.Double(point.x(), point.y());
 	}
 	
 
