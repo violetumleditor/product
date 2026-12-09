@@ -90,6 +90,24 @@ public class CanvasGraphics2D implements Graphics2D
             drawPath(path, false);
             return;
         }
+        if (shape instanceof com.horstmann.violet.framework.graphics.Ellipse ellipse)
+        {
+            drawEllipse(ellipse, false);
+            return;
+        }
+        if (shape instanceof com.horstmann.violet.framework.graphics.RoundRectangle roundRectangle)
+        {
+            drawRoundRectangle(roundRectangle, false);
+            return;
+        }
+        if (shape instanceof com.horstmann.violet.framework.graphics.LineShape line)
+        {
+            context.beginPath();
+            context.moveTo(line.x1(), line.y1());
+            context.lineTo(line.x2(), line.y2());
+            context.stroke();
+            return;
+        }
         Rectangle bounds = shape.getBounds();
         context.strokeRect(bounds.x(), bounds.y(), bounds.width(), bounds.height());
     }
@@ -100,6 +118,24 @@ public class CanvasGraphics2D implements Graphics2D
         if (shape instanceof Path path)
         {
             drawPath(path, true);
+            return;
+        }
+        if (shape instanceof com.horstmann.violet.framework.graphics.Ellipse ellipse)
+        {
+            drawEllipse(ellipse, true);
+            return;
+        }
+        if (shape instanceof com.horstmann.violet.framework.graphics.RoundRectangle roundRectangle)
+        {
+            drawRoundRectangle(roundRectangle, true);
+            return;
+        }
+        if (shape instanceof com.horstmann.violet.framework.graphics.LineShape line)
+        {
+            context.beginPath();
+            context.moveTo(line.x1(), line.y1());
+            context.lineTo(line.x2(), line.y2());
+            context.stroke();
             return;
         }
         Rectangle bounds = shape.getBounds();
@@ -203,6 +239,61 @@ public class CanvasGraphics2D implements Graphics2D
             case Stroke.JOIN_ROUND -> "round";
             default -> "miter";
         };
+    }
+
+    private void drawEllipse(com.horstmann.violet.framework.graphics.Ellipse ellipse, boolean fill)
+    {
+        double centerX = ellipse.x() + ellipse.width() / 2.0;
+        double centerY = ellipse.y() + ellipse.height() / 2.0;
+        double radiusX = ellipse.width() / 2.0;
+        double radiusY = ellipse.height() / 2.0;
+        context.save();
+        context.beginPath();
+        context.translate(centerX, centerY);
+        if (radiusX != 0.0 && radiusY != 0.0)
+        {
+            context.scale(radiusX, radiusY);
+            context.arc(0.0, 0.0, 1.0, 0.0, Math.PI * 2.0);
+        }
+        if (fill)
+        {
+            context.fill();
+        }
+        else
+        {
+            context.stroke();
+        }
+        context.restore();
+    }
+
+    private void drawRoundRectangle(com.horstmann.violet.framework.graphics.RoundRectangle shape, boolean fill)
+    {
+        double x = shape.x();
+        double y = shape.y();
+        double width = shape.width();
+        double height = shape.height();
+        double radiusX = Math.max(0.0, Math.min(shape.arcWidth() / 2.0, width / 2.0));
+        double radiusY = Math.max(0.0, Math.min(shape.arcHeight() / 2.0, height / 2.0));
+
+        context.beginPath();
+        context.moveTo(x + radiusX, y);
+        context.lineTo(x + width - radiusX, y);
+        context.quadraticCurveTo(x + width, y, x + width, y + radiusY);
+        context.lineTo(x + width, y + height - radiusY);
+        context.quadraticCurveTo(x + width, y + height, x + width - radiusX, y + height);
+        context.lineTo(x + radiusX, y + height);
+        context.quadraticCurveTo(x, y + height, x, y + height - radiusY);
+        context.lineTo(x, y + radiusY);
+        context.quadraticCurveTo(x, y, x + radiusX, y);
+        context.closePath();
+        if (fill)
+        {
+            context.fill();
+        }
+        else
+        {
+            context.stroke();
+        }
     }
 
     private void drawPath(Path path, boolean fill)

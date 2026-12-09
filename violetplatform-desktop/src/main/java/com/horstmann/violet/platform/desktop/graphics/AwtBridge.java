@@ -105,6 +105,19 @@ final class AwtBridge
         {
             return toGeneralPath(path);
         }
+        if (shape instanceof com.horstmann.violet.framework.graphics.Ellipse ellipse)
+        {
+            return new java.awt.geom.Ellipse2D.Double(ellipse.x(), ellipse.y(), ellipse.width(), ellipse.height());
+        }
+        if (shape instanceof com.horstmann.violet.framework.graphics.RoundRectangle roundRectangle)
+        {
+            return new java.awt.geom.RoundRectangle2D.Double(roundRectangle.x(), roundRectangle.y(),
+                    roundRectangle.width(), roundRectangle.height(), roundRectangle.arcWidth(), roundRectangle.arcHeight());
+        }
+        if (shape instanceof com.horstmann.violet.framework.graphics.LineShape line)
+        {
+            return new java.awt.geom.Line2D.Double(line.x1(), line.y1(), line.x2(), line.y2());
+        }
         Rectangle bounds = shape.getBounds();
         return new java.awt.geom.Rectangle2D.Double(bounds.x(), bounds.y(), bounds.width(), bounds.height());
     }
