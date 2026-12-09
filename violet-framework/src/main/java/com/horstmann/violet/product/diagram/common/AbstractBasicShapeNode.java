@@ -19,6 +19,7 @@ import java.util.Objects;
 import java.util.ResourceBundle;
 import java.util.TreeMap;
 
+import com.horstmann.violet.framework.graphics.Point;
 import com.horstmann.violet.framework.util.GeometryUtils;
 import com.horstmann.violet.framework.injection.resources.ResourceBundleConstant;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
@@ -545,19 +546,20 @@ public abstract class AbstractBasicShapeNode extends RectangularNode
      * The handles of {@link #getLocalHandles(double, double)}, turned with the shape
      */
     @Override
-    public final List<Point2D> getHandles()
+    public final List<Point> getFrameworkHandles()
     {
         Point2D size = getUnrotatedSize();
         List<Point2D> localHandles = getLocalHandles(size.getX(), size.getY());
         if (localHandles.isEmpty())
         {
-            return localHandles;
+            return Collections.emptyList();
         }
         AffineTransform toGraph = getToGraph();
-        List<Point2D> handles = new ArrayList<Point2D>();
+        List<Point> handles = new ArrayList<Point>();
         for (Point2D aHandle : localHandles)
         {
-            handles.add(toGraph.transform(aHandle, null));
+            Point2D handle = toGraph.transform(aHandle, null);
+            handles.add(new Point(handle.getX(), handle.getY()));
         }
         return handles;
     }
@@ -567,9 +569,10 @@ public abstract class AbstractBasicShapeNode extends RectangularNode
      * double)} in the coordinates of the shape before it turns
      */
     @Override
-    public final void moveHandle(int index, Point2D location)
+    public final void moveFrameworkHandle(int index, Point location)
     {
-        Point2D point = getRotationDegrees() == 0 ? snapToGrid(location) : location;
+        Point2D point = new Point2D.Double(location.x(), location.y());
+        point = getRotationDegrees() == 0 ? snapToGrid(point) : point;
         Point2D size = getUnrotatedSize();
         moveLocalHandle(index, toLocal(point), size.getX(), size.getY());
     }

@@ -15,19 +15,19 @@ import com.horstmann.violet.framework.graphics.Point;
 public interface IHandleNode extends INode
 {
     /**
-     * @return the handles, in graph coordinates; empty when the node has none
-     */
-    List<Point2D> getHandles();
-
-    /**
      * @return the handles, in graph coordinates with framework geometry; empty when the node has none
      */
-    default List<Point> getFrameworkHandles()
+    List<Point> getFrameworkHandles();
+
+    /**
+     * @return the handles, in graph coordinates; empty when the node has none
+     */
+    default List<Point2D> getHandles()
     {
-        List<Point> handles = new ArrayList<Point>();
-        for (Point2D handle : getHandles())
+        List<Point2D> handles = new ArrayList<Point2D>();
+        for (Point handle : getFrameworkHandles())
         {
-            handles.add(new Point(handle.getX(), handle.getY()));
+            handles.add(new Point2D.Double(handle.x(), handle.y()));
         }
         return handles;
     }
@@ -38,7 +38,7 @@ public interface IHandleNode extends INode
      * @param index of the handle, as in {@link #getHandles()}
      * @param location the wished location, in graph coordinates
      */
-    void moveHandle(int index, Point2D location);
+    void moveFrameworkHandle(int index, Point location);
 
     /**
      * Moves a handle toward a framework point; the node keeps it within its own limits
@@ -46,9 +46,9 @@ public interface IHandleNode extends INode
      * @param index of the handle, as in {@link #getHandles()}
      * @param location the wished location, in graph coordinates
      */
-    default void moveFrameworkHandle(int index, Point location)
+    default void moveHandle(int index, Point2D location)
     {
-        moveHandle(index, new Point2D.Double(location.x(), location.y()));
+        moveFrameworkHandle(index, new Point(location.getX(), location.getY()));
     }
 
     /**

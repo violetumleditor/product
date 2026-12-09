@@ -20,6 +20,7 @@ import java.util.Objects;
 import java.util.ResourceBundle;
 import java.util.Set;
 
+import com.horstmann.violet.framework.graphics.Point;
 import com.horstmann.violet.framework.util.GeometryUtils;
 import com.horstmann.violet.framework.propertyeditor.IDynamicPropertyBean;
 import com.horstmann.violet.framework.shape.ShapeDefinition;
@@ -1096,9 +1097,9 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     }
 
     @Override
-    public List<Point2D> getHandles()
+    public List<Point> getFrameworkHandles()
     {
-        List<Point2D> result = new ArrayList<Point2D>();
+        List<Point> result = new ArrayList<Point>();
         ShapeGeometry aGeometry = getGeometry();
         if (aGeometry == null)
         {
@@ -1107,13 +1108,14 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
         AffineTransform toGraph = getToGraph();
         for (Point2D aHandle : aGeometry.getHandles())
         {
-            result.add(toGraph.transform(aHandle, null));
+            Point2D handle = toGraph.transform(aHandle, null);
+            result.add(new Point(handle.getX(), handle.getY()));
         }
         return result;
     }
 
     @Override
-    public void moveHandle(int index, Point2D location)
+    public void moveFrameworkHandle(int index, Point location)
     {
         ShapeDefinition aShape = getShapeDefinition();
         if (aShape == null || index < 0 || index >= aShape.getGuides().size())
@@ -1124,7 +1126,7 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
         Point2D local;
         try
         {
-            local = getToGraph().inverseTransform(location, null);
+            local = getToGraph().inverseTransform(new Point2D.Double(location.x(), location.y()), null);
         }
         catch (java.awt.geom.NoninvertibleTransformException e)
         {
