@@ -25,6 +25,7 @@ import javax.swing.undo.AbstractUndoableEdit;
 import javax.swing.undo.CannotRedoException;
 import javax.swing.undo.CannotUndoException;
 
+import com.horstmann.violet.framework.graphics.Point;
 import com.horstmann.violet.framework.injection.resources.ResourceBundleInjector;
 import com.horstmann.violet.framework.injection.resources.annotation.ResourceBundleBean;
 import com.horstmann.violet.framework.util.GrabberUtils;
@@ -74,7 +75,8 @@ public class RotateNodeBehavior extends AbstractEditorPartBehavior
         this.node = aNode;
         this.rotationBefore = aNode.getRotation();
         this.locationBefore = aNode.getLocation();
-        this.center = aNode.getRotationCenter();
+        Point center = aNode.getRotationCenter();
+        this.center = new Point2D.Double(center.x(), center.y());
         this.isHandleBelow = isHandleBelow(aNode.getRotationDegrees());
         this.pressAngle = getMouseAngle(event);
         this.carried = getCarriedElements(aNode);
@@ -380,8 +382,8 @@ public class RotateNodeBehavior extends AbstractEditorPartBehavior
         }
         IRotatableNode aNode = (IRotatableNode) selectedElements.get(0);
         Rectangle2D area = this.editorPart.getDrawingArea();
-        Point2D center = aNode.getRotationCenter();
-        if (center.getX() < area.getMinX() || center.getY() < area.getMinY())
+        Point center = aNode.getRotationCenter();
+        if (center.x() < area.getMinX() || center.y() < area.getMinY())
         {
             return null; // node picked in the side bar, still off screen until it is dragged onto the diagram
         }
@@ -430,8 +432,8 @@ public class RotateNodeBehavior extends AbstractEditorPartBehavior
         double dx = side * Math.sin(radians);
         double dy = -side * Math.cos(radians);
         double length = aNode.getUnrotatedHeight() / 2 + distance;
-        Point2D aCenter = aNode.getRotationCenter();
-        return new Point2D.Double(aCenter.getX() + dx * length, aCenter.getY() + dy * length);
+        Point center = aNode.getRotationCenter();
+        return new Point2D.Double(center.x() + dx * length, center.y() + dy * length);
     }
 
     private boolean isOnHandle(MouseEvent event)

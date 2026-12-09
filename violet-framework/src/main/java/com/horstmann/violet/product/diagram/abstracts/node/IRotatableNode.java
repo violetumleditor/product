@@ -1,7 +1,5 @@
 package com.horstmann.violet.product.diagram.abstracts.node;
 
-import java.awt.geom.Point2D;
-
 import com.horstmann.violet.framework.graphics.Point;
 
 /**
@@ -39,19 +37,19 @@ public interface IRotatableNode extends INode
     /**
      * @return the center of the node on the graph, around which it turns
      */
-    default Point2D getRotationCenter()
+    default Point getRotationCenter()
     {
-        Point2D location = getLocationOnGraph();
-        return new Point2D.Double(location.getX() + getBounds().getWidth() / 2, location.getY() + getBounds().getHeight() / 2);
+        Point location = getLocationOnGraphPoint();
+        return new Point(location.x() + getBounds().getWidth() / 2, location.y() + getBounds().getHeight() / 2);
     }
 
     /**
-     * @return the center of the node on the graph, around which it turns, with framework geometry
+     * @return the center of the node on the graph, around which it turns
      */
-    default Point getFrameworkRotationCenter()
+    default java.awt.geom.Point2D getRotationCenterPoint2D()
     {
-        Point2D center = getRotationCenter();
-        return new Point(center.getX(), center.getY());
+        Point center = getRotationCenter();
+        return new java.awt.geom.Point2D.Double(center.x(), center.y());
     }
 
     /**

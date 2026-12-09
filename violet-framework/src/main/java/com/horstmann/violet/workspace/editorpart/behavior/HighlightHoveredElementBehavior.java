@@ -13,6 +13,7 @@ import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 
+import com.horstmann.violet.framework.graphics.Point;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjector;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
 import com.horstmann.violet.framework.userpreferences.LaunchingPreferences;
@@ -178,12 +179,12 @@ public class HighlightHoveredElementBehavior extends AbstractEditorPartBehavior
         {
             // The frame turns with the node
             IRotatableNode rotatable = (IRotatableNode) node;
-            Point2D center = rotatable.getRotationCenter();
+            Point center = rotatable.getRotationCenter();
             double w = rotatable.getUnrotatedWidth();
             double h = rotatable.getUnrotatedHeight();
             AffineTransform oldTransform = g2.getTransform();
-            g2.rotate(Math.toRadians(rotatable.getRotationDegrees()), center.getX(), center.getY());
-            drawHalo(g2, new Rectangle2D.Double(center.getX() - w / 2, center.getY() - h / 2, w, h));
+            g2.rotate(Math.toRadians(rotatable.getRotationDegrees()), center.x(), center.y());
+            drawHalo(g2, new Rectangle2D.Double(center.x() - w / 2, center.y() - h / 2, w, h));
             g2.setTransform(oldTransform);
             return;
         }
