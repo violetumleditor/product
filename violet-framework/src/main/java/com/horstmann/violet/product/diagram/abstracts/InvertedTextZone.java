@@ -5,7 +5,6 @@ import java.awt.Shape;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.NoninvertibleTransformException;
 import java.awt.geom.Path2D;
-import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayDeque;
@@ -161,9 +160,8 @@ public final class InvertedTextZone
 
     private Rectangle2D getBoundsOnGraph(INode node)
     {
-        Point2D location = node.getLocationOnGraph();
-        Rectangle2D bounds = node.getBounds();
-        return new Rectangle2D.Double(location.getX() - 1, location.getY() - 1, bounds.getWidth() + 2, bounds.getHeight() + 2);
+        return new Rectangle2D.Double(node.getLocationOnGraphPoint().x() - 1, node.getLocationOnGraphPoint().y() - 1,
+                node.getFrameworkBounds().width() + 2, node.getFrameworkBounds().height() + 2);
     }
 
     /**
