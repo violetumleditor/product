@@ -67,6 +67,9 @@ jobs:
         WEB_DIR=$(dirname "$WEB_INDEX")
         cp "$WEB_DIR/favicon.ico" "$WEB_DIR/favicon.svg" "$WEB_DIR/apple-touch-icon.png" gh-pages-download/
 
+        mkdir -p gh-pages-download/teavm
+        cp -a violetproduct-teavm/target/teavm/. gh-pages-download/teavm/
+
     - name: Publish latest Swing jar and index.html to GitHub Pages
       uses: peaceiris/actions-gh-pages@v4
       with:

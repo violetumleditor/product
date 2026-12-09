@@ -4,7 +4,7 @@
          http://maven.apache.org/maven-v4_0_0.xsd">
 	<modelVersion>4.0.0</modelVersion>
 	<artifactId>violetproduct-swing</artifactId>
-	<name>Violet UML Editor Pure Java packaging</name>
+	<name>Violet UML Editor Desktop (Swing/AWT)</name>
 	<version>${applicationVersion}</version>
 	<packaging>jar</packaging>
 	<parent>

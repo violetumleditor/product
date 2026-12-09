@@ -27,6 +27,7 @@
 		<module>violetplugin-statediagram</module>
 		<module>violetplugin-usecasediagram</module>
 		<module>violetproduct-swing</module>
+		<module>violetproduct-teavm</module>
 		<module>violetproduct-exe</module>
 		<module>violetproduct-deb</module>
 	</modules>

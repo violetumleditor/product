@@ -57,6 +57,11 @@ public class LaunchingPreferences
                 this.isCheerpjMode = true;
                 optionArgList.add(arg);
             }
+            if ("-teavmMode".equals(arg))
+            {
+                this.isTeavmMode = true;
+                optionArgList.add(arg);
+            }
             if ("-touchScreen".equals(arg))
             {
                 this.isTouchScreen = true;
@@ -125,6 +130,16 @@ public class LaunchingPreferences
      * @return true when the launcher runs on a touch screen without a mouse (the web page on a tablet or a phone): a drag on
      *         an empty spot of the diagram then moves the view instead of drawing a selection lasso
      */
+    public boolean isTeavmMode()
+    {
+        return isTeavmMode;
+    }
+
+    public boolean isBrowserMode()
+    {
+        return isCheerpjMode || isTeavmMode;
+    }
+
     public boolean isTouchScreen()
     {
         return isTouchScreen;
@@ -152,6 +167,7 @@ public class LaunchingPreferences
     private boolean isEnglishLanguageForced;
     private boolean isHelpRequested;
     private boolean isCheerpjMode;
+    private boolean isTeavmMode;
     private boolean isTouchScreen;
     private String fileToOpen;
     private String forcedTheme;
