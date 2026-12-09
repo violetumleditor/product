@@ -188,6 +188,21 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
     }
 
     /**
+     * Gets the pins of this node, with framework points.
+     *
+     * @return the pins on the graph, empty for a node whose edges attach anywhere on its border
+     */
+    default List<Point> getConnectionPinPoints()
+    {
+        List<Point> points = new java.util.ArrayList<Point>();
+        for (Point2D pin : getConnectionPins())
+        {
+            points.add(new Point(pin.getX(), pin.getY()));
+        }
+        return points;
+    }
+
+    /**
      * @return the pin under the point (within PIN_HIT_DISTANCE), the closest one; null if none
      */
     default Point2D findPin(Point2D point)
@@ -204,6 +219,15 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
             }
         }
         return best;
+    }
+
+    /**
+     * @return the pin under the point (within PIN_HIT_DISTANCE), with framework geometry; null if none
+     */
+    default Point findPin(Point point)
+    {
+        Point2D found = findPin(new Point2D.Double(point.x(), point.y()));
+        return found == null ? null : new Point(found.getX(), found.getY());
     }
 
     /**
