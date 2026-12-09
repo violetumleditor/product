@@ -164,6 +164,28 @@ public interface IEdge extends Serializable, Cloneable, IIdentifiable, ISelectab
     Line2D getConnectionPoints();
 
     /**
+     * Gets the start connection point with framework geometry.
+     *
+     * @return the start connection point
+     */
+    default Point getStartConnectionPoint()
+    {
+        Point2D point = getConnectionPoints().getP1();
+        return new Point(point.getX(), point.getY());
+    }
+
+    /**
+     * Gets the end connection point with framework geometry.
+     *
+     * @return the end connection point
+     */
+    default Point getEndConnectionPoint()
+    {
+        Point2D point = getConnectionPoints().getP2();
+        return new Point(point.getX(), point.getY());
+    }
+
+    /**
      * Tests whether the edge contains a point.
      * 
      * @param aPoint the point to test

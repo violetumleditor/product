@@ -1188,9 +1188,8 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
             }
             return points;
         }
-        Line2D connectionPoints = getConnectionPoints();
-        Point2D startingPoint = connectionPoints.getP1();
-        Point2D endingPoint = connectionPoints.getP2();
+        Point2D startingPoint = toAwtPoint(getStartConnectionPoint());
+        Point2D endingPoint = toAwtPoint(getEndConnectionPoint());
         
         // Path for self loop
         if (getStartNode().equals(getEndNode())) {
