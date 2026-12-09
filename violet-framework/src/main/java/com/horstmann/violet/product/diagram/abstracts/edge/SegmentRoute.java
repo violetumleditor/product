@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import com.horstmann.violet.framework.graphics.Rectangle;
 import com.horstmann.violet.product.diagram.abstracts.Direction;
 
 /**
@@ -62,9 +63,26 @@ public class SegmentRoute
         return this.startBounds;
     }
 
+    /**
+     * @return the bounds of the start node on the graph, with framework geometry
+     */
+    public Rectangle getFrameworkStartBounds()
+    {
+        return new Rectangle(this.startBounds.getX(), this.startBounds.getY(), this.startBounds.getWidth(),
+                this.startBounds.getHeight());
+    }
+
     public Rectangle2D getEndBounds()
     {
         return this.endBounds;
+    }
+
+    /**
+     * @return the bounds of the end node on the graph, with framework geometry
+     */
+    public Rectangle getFrameworkEndBounds()
+    {
+        return new Rectangle(this.endBounds.getX(), this.endBounds.getY(), this.endBounds.getWidth(), this.endBounds.getHeight());
     }
 
     /**

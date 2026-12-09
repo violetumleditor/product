@@ -1,6 +1,5 @@
 package com.horstmann.violet.product.diagram.abstracts.edge;
 
-import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.DoublePredicate;
@@ -8,6 +7,7 @@ import java.util.function.DoublePredicate;
 import com.horstmann.violet.product.diagram.abstracts.Direction;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.framework.graphics.Point;
+import com.horstmann.violet.framework.graphics.Rectangle;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.abstracts.node.RectangularNode;
 
@@ -308,14 +308,14 @@ public class EndSeparator
 
     private double getMin(SegmentRoute route, int index, boolean isStart)
     {
-        Rectangle2D bounds = isStart ? route.getStartBounds() : route.getEndBounds();
-        return route.isHorizontal(index) ? bounds.getMinY() : bounds.getMinX();
+        Rectangle bounds = isStart ? route.getFrameworkStartBounds() : route.getFrameworkEndBounds();
+        return route.isHorizontal(index) ? bounds.y() : bounds.x();
     }
 
     private double getMax(SegmentRoute route, int index, boolean isStart)
     {
-        Rectangle2D bounds = isStart ? route.getStartBounds() : route.getEndBounds();
-        return route.isHorizontal(index) ? bounds.getMaxY() : bounds.getMaxX();
+        Rectangle bounds = isStart ? route.getFrameworkStartBounds() : route.getFrameworkEndBounds();
+        return route.isHorizontal(index) ? bounds.y() + bounds.height() : bounds.x() + bounds.width();
     }
 
     /**
