@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import com.horstmann.violet.framework.graphics.Point;
 import com.horstmann.violet.product.diagram.abstracts.AbstractGraph;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.GeometryCache;
@@ -411,6 +412,17 @@ public abstract class AbstractNode implements INode, IColorable
     	Point2D p3 = new Point2D.Double(locationOnGraphX, locationOnGraphY + bounds.getHeight());
     	Point2D p4 = new Point2D.Double(locationOnGraphX + bounds.getWidth(), locationOnGraphY + bounds.getHeight());
     	return Arrays.asList(p1, p2, p3, p4);
+    }
+
+    @Override
+    public List<Point> getSelectionPointList()
+    {
+        List<Point> points = new ArrayList<Point>();
+        for (Point2D point : getSelectionPoints())
+        {
+            points.add(new Point(point.getX(), point.getY()));
+        }
+        return points;
     }
     
     

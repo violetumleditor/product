@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
+import com.horstmann.violet.framework.graphics.Point;
 import com.horstmann.violet.product.diagram.abstracts.ISelectable;
 
 public class EdgeTransitionPoint implements ITransitionPoint {
@@ -62,6 +63,11 @@ public class EdgeTransitionPoint implements ITransitionPoint {
 	@Override
 	public List<Point2D> getSelectionPoints() {
 		return Arrays.asList(this.toPoint2D());
+	}
+
+	@Override
+	public List<Point> getSelectionPointList() {
+		return Arrays.asList(new Point(this.x, this.y));
 	}
 
 	

@@ -8,14 +8,14 @@ import com.horstmann.violet.framework.graphics.Point;
 
 public interface ISelectable {
 	
-	List<Point2D> getSelectionPoints();
+	List<Point> getSelectionPointList();
 
-	default List<Point> getSelectionPointList()
+	default List<Point2D> getSelectionPoints()
 	{
-		List<Point> points = new ArrayList<Point>();
-		for (Point2D point : getSelectionPoints())
+		List<Point2D> points = new ArrayList<Point2D>();
+		for (Point point : getSelectionPointList())
 		{
-			points.add(new Point(point.getX(), point.getY()));
+			points.add(new Point2D.Double(point.x(), point.y()));
 		}
 		return points;
 	}

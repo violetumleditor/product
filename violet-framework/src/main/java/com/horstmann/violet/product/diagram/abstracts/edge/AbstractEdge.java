@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import com.horstmann.violet.framework.graphics.Point;
 import com.horstmann.violet.product.diagram.abstracts.Direction;
 import com.horstmann.violet.product.diagram.abstracts.ISelectable;
 import com.horstmann.violet.product.diagram.abstracts.Id;
@@ -333,6 +334,17 @@ public abstract class AbstractEdge implements IEdge
     	Point2D p1 = new Point2D.Double(line.getX1(), line.getY1());
     	Point2D p2 = new Point2D.Double(line.getX2(), line.getY2());
     	return Arrays.asList(p1, p2);
+    }
+
+    @Override
+    public List<Point> getSelectionPointList()
+    {
+        List<Point> points = new ArrayList<Point>();
+        for (Point2D point : getSelectionPoints())
+        {
+            points.add(new Point(point.getX(), point.getY()));
+        }
+        return points;
     }
     
 	@Override
