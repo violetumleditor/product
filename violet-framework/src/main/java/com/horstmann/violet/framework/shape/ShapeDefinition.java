@@ -1,6 +1,5 @@
 package com.horstmann.violet.framework.shape;
 
-import java.awt.geom.Path2D;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -829,7 +828,7 @@ public class ShapeDefinition
             double bestArea = Double.MAX_VALUE;
             for (List<Vertex> aLoop : loops)
             {
-                Path2D path = toVertexPath(aLoop);
+                java.awt.geom.Path2D path = toVertexPath(aLoop);
                 double loopArea = path.getBounds2D().getWidth() * path.getBounds2D().getHeight();
                 if (path.contains(aMarker.column, aMarker.row) && loopArea < bestArea)
                 {
@@ -844,9 +843,9 @@ public class ShapeDefinition
         }
     }
 
-    private Path2D toVertexPath(List<Vertex> vertices)
+    private java.awt.geom.Path2D toVertexPath(List<Vertex> vertices)
     {
-        Path2D.Double path = new Path2D.Double();
+        java.awt.geom.Path2D.Double path = new java.awt.geom.Path2D.Double();
         for (int i = 0; i < vertices.size(); i++)
         {
             if (i == 0)
@@ -916,7 +915,7 @@ public class ShapeDefinition
                 continue;
             }
             List<List<Vertex>> holes = new ArrayList<List<Vertex>>();
-            Path2D outer = toPath(face);
+            java.awt.geom.Path2D outer = toPath(face);
             for (Chain aChain : this.innerLines)
             {
                 if (aChain.closed() && !samePolygon(aChain.vertices(), polygon) && isInside(aChain.vertices(), outer))
@@ -1047,9 +1046,9 @@ public class ShapeDefinition
         return keys.toString();
     }
 
-    private Path2D toPath(List<Cell> face)
+    private java.awt.geom.Path2D toPath(List<Cell> face)
     {
-        Path2D.Double path = new Path2D.Double();
+        java.awt.geom.Path2D.Double path = new java.awt.geom.Path2D.Double();
         for (int i = 0; i < face.size(); i++)
         {
             if (i == 0)
@@ -1085,7 +1084,7 @@ public class ShapeDefinition
     /**
      * @return true if every vertex lies strictly inside the path
      */
-    private boolean isInside(List<Vertex> vertices, Path2D path)
+    private boolean isInside(List<Vertex> vertices, java.awt.geom.Path2D path)
     {
         for (Vertex v : vertices)
         {
@@ -1100,7 +1099,7 @@ public class ShapeDefinition
     /**
      * @return true if the vertex lies on the path (a vertex shared with the outer line is not inside it)
      */
-    private boolean isOnPath(Vertex v, Path2D path)
+    private boolean isOnPath(Vertex v, java.awt.geom.Path2D path)
     {
         return !path.contains(v.column() - 0.3, v.row() - 0.3) || !path.contains(v.column() + 0.3, v.row() + 0.3)
                 || !path.contains(v.column() - 0.3, v.row() + 0.3) || !path.contains(v.column() + 0.3, v.row() - 0.3);
