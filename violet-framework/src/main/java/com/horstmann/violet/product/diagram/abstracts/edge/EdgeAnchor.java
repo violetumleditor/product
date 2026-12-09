@@ -25,19 +25,8 @@ public record EdgeAnchor(Direction side, double fraction)
      */
     public static EdgeAnchor at(java.awt.geom.Rectangle2D bounds, java.awt.geom.Point2D point)
     {
-        double x = Math.max(bounds.getMinX(), Math.min(bounds.getMaxX(), point.getX()));
-        double y = Math.max(bounds.getMinY(), Math.min(bounds.getMaxY(), point.getY()));
-        double toTop = Math.abs(point.getY() - bounds.getMinY()) + Math.abs(point.getX() - x);
-        double toBottom = Math.abs(point.getY() - bounds.getMaxY()) + Math.abs(point.getX() - x);
-        double toLeft = Math.abs(point.getX() - bounds.getMinX()) + Math.abs(point.getY() - y);
-        double toRight = Math.abs(point.getX() - bounds.getMaxX()) + Math.abs(point.getY() - y);
-        double closest = Math.min(Math.min(toTop, toBottom), Math.min(toLeft, toRight));
-        if (closest == toTop || closest == toBottom)
-        {
-            return new EdgeAnchor(closest == toTop ? Direction.NORTH : Direction.SOUTH,
-                    getFraction(x - bounds.getMinX(), bounds.getWidth()));
-        }
-        return new EdgeAnchor(closest == toLeft ? Direction.WEST : Direction.EAST, getFraction(y - bounds.getMinY(), bounds.getHeight()));
+        return at(new Rectangle(bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight()),
+                new Point(point.getX(), point.getY()));
     }
 
     /**
@@ -47,8 +36,20 @@ public record EdgeAnchor(Direction side, double fraction)
      */
     public static EdgeAnchor at(Rectangle bounds, Point point)
     {
-        return at(new java.awt.geom.Rectangle2D.Double(bounds.x(), bounds.y(), bounds.width(), bounds.height()),
-                new java.awt.geom.Point2D.Double(point.x(), point.y()));
+        double x = Math.max(bounds.getMinX(), Math.min(bounds.getMaxX(), point.x()));
+        double y = Math.max(bounds.getMinY(), Math.min(bounds.getMaxY(), point.y()));
+        double toTop = Math.abs(point.y() - bounds.getMinY()) + Math.abs(point.x() - x);
+        double toBottom = Math.abs(point.y() - bounds.getMaxY()) + Math.abs(point.x() - x);
+        double toLeft = Math.abs(point.x() - bounds.getMinX()) + Math.abs(point.y() - y);
+        double toRight = Math.abs(point.x() - bounds.getMaxX()) + Math.abs(point.y() - y);
+        double closest = Math.min(Math.min(toTop, toBottom), Math.min(toLeft, toRight));
+        if (closest == toTop || closest == toBottom)
+        {
+            return new EdgeAnchor(closest == toTop ? Direction.NORTH : Direction.SOUTH,
+                    getFraction(x - bounds.getMinX(), bounds.getWidth()));
+        }
+        return new EdgeAnchor(closest == toLeft ? Direction.WEST : Direction.EAST,
+                getFraction(y - bounds.getMinY(), bounds.getHeight()));
     }
 
     private static double getFraction(double offset, double length)
@@ -121,13 +122,8 @@ public record EdgeAnchor(Direction side, double fraction)
      */
     public java.awt.geom.Point2D getPoint(java.awt.geom.Rectangle2D bounds)
     {
-        if (isVerticalSide())
-        {
-            double x = Direction.EAST.equals(this.side) ? bounds.getMaxX() : bounds.getMinX();
-            return new java.awt.geom.Point2D.Double(x, bounds.getMinY() + this.fraction * bounds.getHeight());
-        }
-        double y = Direction.SOUTH.equals(this.side) ? bounds.getMaxY() : bounds.getMinY();
-        return new java.awt.geom.Point2D.Double(bounds.getMinX() + this.fraction * bounds.getWidth(), y);
+        Point point = getPoint(new Rectangle(bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight()));
+        return new java.awt.geom.Point2D.Double(point.x(), point.y());
     }
 
     /**
@@ -136,8 +132,13 @@ public record EdgeAnchor(Direction side, double fraction)
      */
     public Point getPoint(Rectangle bounds)
     {
-        java.awt.geom.Point2D point = getPoint(new java.awt.geom.Rectangle2D.Double(bounds.x(), bounds.y(), bounds.width(), bounds.height()));
-        return new Point(point.getX(), point.getY());
+        if (isVerticalSide())
+        {
+            double x = Direction.EAST.equals(this.side) ? bounds.getMaxX() : bounds.getMinX();
+            return new Point(x, bounds.getMinY() + this.fraction * bounds.getHeight());
+        }
+        double y = Direction.SOUTH.equals(this.side) ? bounds.getMaxY() : bounds.getMinY();
+        return new Point(bounds.getMinX() + this.fraction * bounds.getWidth(), y);
     }
 
     /**
@@ -163,6 +164,17 @@ public record EdgeAnchor(Direction side, double fraction)
      */
     public boolean isFacing(java.awt.geom.Rectangle2D bounds, java.awt.geom.Rectangle2D otherBounds)
     {
+        return isFacing(new Rectangle(bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight()),
+                new Rectangle(otherBounds.getX(), otherBounds.getY(), otherBounds.getWidth(), otherBounds.getHeight()));
+    }
+
+    /**
+     * @param bounds the bounds of the node on the graph, with framework geometry
+     * @param otherBounds the bounds of the node at the other end of the edge, with framework geometry
+     * @return true if the other node reaches beyond this side
+     */
+    public boolean isFacing(Rectangle bounds, Rectangle otherBounds)
+    {
         if (Direction.NORTH.equals(this.side))
         {
             return otherBounds.getMinY() <= bounds.getMinY() - FACING_DISTANCE;
@@ -176,17 +188,6 @@ public record EdgeAnchor(Direction side, double fraction)
             return otherBounds.getMinX() <= bounds.getMinX() - FACING_DISTANCE;
         }
         return otherBounds.getMaxX() >= bounds.getMaxX() + FACING_DISTANCE;
-    }
-
-    /**
-     * @param bounds the bounds of the node on the graph, with framework geometry
-     * @param otherBounds the bounds of the node at the other end of the edge, with framework geometry
-     * @return true if the other node reaches beyond this side
-     */
-    public boolean isFacing(Rectangle bounds, Rectangle otherBounds)
-    {
-        return isFacing(new java.awt.geom.Rectangle2D.Double(bounds.x(), bounds.y(), bounds.width(), bounds.height()),
-                new java.awt.geom.Rectangle2D.Double(otherBounds.x(), otherBounds.y(), otherBounds.width(), otherBounds.height()));
     }
 
     /** How far beyond the side the other node must reach (one grid step) */
