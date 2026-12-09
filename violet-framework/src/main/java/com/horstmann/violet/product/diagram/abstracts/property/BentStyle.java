@@ -24,6 +24,7 @@ package com.horstmann.violet.product.diagram.abstracts.property;
 import java.awt.geom.Point2D;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 import com.horstmann.violet.framework.graphics.Point;
 import com.horstmann.violet.framework.util.SerializableEnumeration;
@@ -54,36 +55,22 @@ public class BentStyle extends SerializableEnumeration
         {
             throw new RuntimeException("BentStyle need at least two points to process the path of an edge");
         }
+        Point[] frameworkPoints = new Point[connectionPoints.length];
+        for (int i = 0; i < connectionPoints.length; i++)
+        {
+            frameworkPoints[i] = new Point(connectionPoints[i].getX(), connectionPoints[i].getY());
+        }
+        return toAwtPath(getPath(frameworkPoints));
+    }
 
-        Point2D startingPoint = connectionPoints[0];
-        Point2D endingPoint = connectionPoints[connectionPoints.length - 1];
-
-        ArrayList<Point2D> r = null;
-
-        // Try to get current path
-        if (this == STRAIGHT) r = getStraightPath(startingPoint, endingPoint);
-        else if (this == FREE) r = getFreePath(connectionPoints);
-        else if (this == HV) r = getHVPath(startingPoint, endingPoint);
-        else if (this == VH) r = getVHPath(startingPoint, endingPoint);
-        else if (this == HVH) r = getHVHPath(startingPoint, endingPoint);
-        else if (this == VHV) r = getVHVPath(startingPoint, endingPoint);
-        if (r != null) return r;
-
-        // Try to inverse path
-        if (startingPoint.equals(endingPoint)) r = getSelfPath(startingPoint);
-        else if (this == HVH) r = getVHVPath(startingPoint, endingPoint);
-        else if (this == VHV) r = getHVHPath(startingPoint, endingPoint);
-        else if (this == HV) r = getVHPath(startingPoint, endingPoint);
-        else if (this == VH) r = getHVPath(startingPoint, endingPoint);
-        else if (this == FREE) r = getFreePath(connectionPoints);
-        if (r != null) return r;
-
-        // Ends nearly aligned: one straight horizontal or vertical segment rather than a slanting one
-        if (this == HV || this == VH) r = getNearlyAlignedPath(startingPoint, endingPoint);
-        if (r != null) return r;
-
-        // Return default path
-        return getStraightPath(startingPoint, endingPoint);
+    private ArrayList<Point2D> toAwtPath(List<Point> frameworkPoints)
+    {
+        ArrayList<Point2D> path = new ArrayList<Point2D>();
+        for (Point point : frameworkPoints)
+        {
+            path.add(new Point2D.Double(point.x(), point.y()));
+        }
+        return path;
     }
 
     /**
