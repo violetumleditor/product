@@ -21,9 +21,6 @@
 
 package com.horstmann.violet.product.diagram.abstracts.node;
 
-import java.awt.Graphics2D;
-import java.awt.geom.Point2D;
-import java.awt.geom.Rectangle2D;
 import java.io.Serializable;
 import java.util.List;
 
@@ -67,10 +64,10 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
      * @param p the point at which the node is being added
      * @return true if this node accepts the given node as a child
      */
-    boolean addChild(INode n, Point2D p);
+    boolean addChild(INode n, java.awt.geom.Point2D p);
 
     /**
-     * Tells, without changing anything, whether {@link #addChild(INode, Point2D)} would accept this node as a child. Implemented
+     * Tells, without changing anything, whether {@link #addChild(INode, java.awt.geom.Point2D)} would accept this node as a child. Implemented
      * with the same test as {@code addChild}, which calls it.
      *
      * @param n the would-be child node
@@ -141,7 +138,7 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
      * @param aPoint the point to test
      * @return true if this node contains aPoint
      */
-    boolean contains(Point2D aPoint);
+    boolean contains(java.awt.geom.Point2D aPoint);
 
     /**
      * Tests whether the node contains a framework point.
@@ -151,7 +148,7 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
      */
     default boolean contains(Point point)
     {
-        return contains(new Point2D.Double(point.x(), point.y()));
+        return contains(new java.awt.geom.Point2D.Double(point.x(), point.y()));
     }
 
     /**
@@ -160,7 +157,7 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
      *
      * @return the bounds on the graph, or null if this node draws no text outside its bounds
      */
-    default Rectangle2D getOutsideLabelBounds()
+    default java.awt.geom.Rectangle2D getOutsideLabelBounds()
     {
         return null;
     }
@@ -172,7 +169,7 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
      * @param d the direction from the center of the bounding rectangle towards the boundary
      * @return the recommended connection point
      */
-    Point2D getConnectionPoint(IEdge e);
+    java.awt.geom.Point2D getConnectionPoint(IEdge e);
 
     /**
      * Gets the best connection point to connect this node with another node, with framework geometry.
@@ -182,7 +179,7 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
      */
     default Point getConnectionPointOnGraph(IEdge e)
     {
-        Point2D point = getConnectionPoint(e);
+        java.awt.geom.Point2D point = getConnectionPoint(e);
         return new Point(point.getX(), point.getY());
     }
 
@@ -205,7 +202,7 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
      *
      * @return the pins on the graph, empty for a node whose edges attach anywhere on its border
      */
-    default List<Point2D> getConnectionPins()
+    default List<java.awt.geom.Point2D> getConnectionPins()
     {
         return java.util.Collections.emptyList();
     }
@@ -218,7 +215,7 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
     default List<Point> getConnectionPinPoints()
     {
         List<Point> points = new java.util.ArrayList<Point>();
-        for (Point2D pin : getConnectionPins())
+        for (java.awt.geom.Point2D pin : getConnectionPins())
         {
             points.add(new Point(pin.getX(), pin.getY()));
         }
@@ -228,11 +225,11 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
     /**
      * @return the pin under the point (within PIN_HIT_DISTANCE), the closest one; null if none
      */
-    default Point2D findPin(Point2D point)
+    default java.awt.geom.Point2D findPin(java.awt.geom.Point2D point)
     {
-        Point2D best = null;
+        java.awt.geom.Point2D best = null;
         double bestDistance = PIN_HIT_DISTANCE;
-        for (Point2D aPin : getConnectionPins())
+        for (java.awt.geom.Point2D aPin : getConnectionPins())
         {
             double distance = aPin.distance(point);
             if (distance <= bestDistance)
@@ -249,7 +246,7 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
      */
     default Point findPin(Point point)
     {
-        Point2D found = findPin(new Point2D.Double(point.x(), point.y()));
+        java.awt.geom.Point2D found = findPin(new java.awt.geom.Point2D.Double(point.x(), point.y()));
         return found == null ? null : new Point(found.getX(), found.getY());
     }
 
@@ -272,7 +269,7 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
      * Set or change node location
      * @param aPoint
      */
-    void setLocation(Point2D aPoint);
+    void setLocation(java.awt.geom.Point2D aPoint);
 
     /**
      * Sets or changes node location, with framework geometry.
@@ -281,14 +278,14 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
      */
     default void setLocation(Point point)
     {
-        setLocation(new Point2D.Double(point.x(), point.y()));
+        setLocation(new java.awt.geom.Point2D.Double(point.x(), point.y()));
     }
 
     /**
      * Gets the location of this node on its parent (i.e. relative location)
      * @return the location
      */
-    Point2D getLocation();
+    java.awt.geom.Point2D getLocation();
 
     /**
      * Gets the location of this node on its parent, with framework geometry.
@@ -297,7 +294,7 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
      */
     default Point getLocationPoint()
     {
-        Point2D location = getLocation();
+        java.awt.geom.Point2D location = getLocation();
         return new Point(location.getX(), location.getY());
     }
 
@@ -305,7 +302,7 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
      * Gets the location of this node on the whole graph. (i.e. absolute location)
      * @return
      */
-    Point2D getLocationOnGraph();
+    java.awt.geom.Point2D getLocationOnGraph();
 
     /**
      * Gets the location of this node on the whole graph, with framework geometry.
@@ -314,7 +311,7 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
      */
     default Point getLocationOnGraphPoint()
     {
-        Point2D location = getLocationOnGraph();
+        java.awt.geom.Point2D location = getLocationOnGraph();
         return new Point(location.getX(), location.getY());
     }
 
@@ -323,7 +320,7 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
      * 
      * @return the bounding rectangle
      */
-    Rectangle2D getBounds();
+    java.awt.geom.Rectangle2D getBounds();
 
     /**
      * Gets the visual bounding rectangle of this node, with framework geometry.
@@ -332,7 +329,7 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
      */
     default Rectangle getFrameworkBounds()
     {
-        Rectangle2D bounds = getBounds();
+        java.awt.geom.Rectangle2D bounds = getBounds();
         return new Rectangle(bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight());
     }
 
@@ -342,7 +339,7 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
      * @param g2 the graphics context
      * @param grid the grid to snap to
      */
-    void draw(Graphics2D g2);
+    void draw(java.awt.Graphics2D g2);
 
 
     /**

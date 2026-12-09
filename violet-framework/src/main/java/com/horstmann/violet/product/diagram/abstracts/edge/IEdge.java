@@ -21,10 +21,6 @@
 
 package com.horstmann.violet.product.diagram.abstracts.edge;
 
-import java.awt.Graphics2D;
-import java.awt.geom.Line2D;
-import java.awt.geom.Point2D;
-import java.awt.geom.Rectangle2D;
 import java.io.Serializable;
 
 import com.horstmann.violet.framework.graphics.Point;
@@ -72,24 +68,24 @@ public interface IEdge extends Serializable, Cloneable, IIdentifiable, ISelectab
      * 
      * @param startingLocation
      */
-    void setStartLocation(Point2D startingLocation);
+    void setStartLocation(java.awt.geom.Point2D startingLocation);
 
     /**
      * @return the point from where this end begins location (relative to the starting node_old)
      */
-    Point2D getStartLocation();
+    java.awt.geom.Point2D getStartLocation();
 
     /**
      * @return the point from where this end begins location (absolute location on graph)
      */
-    Point2D getStartLocationOnGraph();
+    java.awt.geom.Point2D getStartLocationOnGraph();
 
     /**
      * @return the point from where this end begins location (absolute location on graph), with framework geometry
      */
     default Point getStartLocationOnGraphPoint()
     {
-        Point2D location = getStartLocationOnGraph();
+        java.awt.geom.Point2D location = getStartLocationOnGraph();
         return new Point(location.getX(), location.getY());
     }
 
@@ -98,24 +94,24 @@ public interface IEdge extends Serializable, Cloneable, IIdentifiable, ISelectab
      * 
      * @param endingLocation
      */
-    void setEndLocation(Point2D endingLocation);
+    void setEndLocation(java.awt.geom.Point2D endingLocation);
 
     /**
      * @return the point where this node_old ends (relative to the ending node_old)
      */
-    Point2D getEndLocation();
+    java.awt.geom.Point2D getEndLocation();
 
     /**
      * @return the point where this node_old ends (absolute location on graph)
      */
-    Point2D getEndLocationOnGraph();
+    java.awt.geom.Point2D getEndLocationOnGraph();
 
     /**
      * @return the point where this end ends location (absolute location on graph), with framework geometry
      */
     default Point getEndLocationOnGraphPoint()
     {
-        Point2D location = getEndLocationOnGraph();
+        java.awt.geom.Point2D location = getEndLocationOnGraph();
         return new Point(location.getX(), location.getY());
     }
     
@@ -137,7 +133,7 @@ public interface IEdge extends Serializable, Cloneable, IIdentifiable, ISelectab
      * @param p a point
      * @return a transition point t or null if nothing
      */
-    ITransitionPoint findTransitionPoint(Point2D p);
+    ITransitionPoint findTransitionPoint(java.awt.geom.Point2D p);
     
     /**
      * Remove transition points
@@ -161,7 +157,7 @@ public interface IEdge extends Serializable, Cloneable, IIdentifiable, ISelectab
      * 
      * @return a line joining the two connection points
      */
-    Line2D getConnectionPoints();
+    java.awt.geom.Line2D getConnectionPoints();
 
     /**
      * Gets the start connection point with framework geometry.
@@ -170,7 +166,7 @@ public interface IEdge extends Serializable, Cloneable, IIdentifiable, ISelectab
      */
     default Point getStartConnectionPoint()
     {
-        Point2D point = getConnectionPoints().getP1();
+        java.awt.geom.Point2D point = getConnectionPoints().getP1();
         return new Point(point.getX(), point.getY());
     }
 
@@ -181,7 +177,7 @@ public interface IEdge extends Serializable, Cloneable, IIdentifiable, ISelectab
      */
     default Point getEndConnectionPoint()
     {
-        Point2D point = getConnectionPoints().getP2();
+        java.awt.geom.Point2D point = getConnectionPoints().getP2();
         return new Point(point.getX(), point.getY());
     }
 
@@ -191,21 +187,21 @@ public interface IEdge extends Serializable, Cloneable, IIdentifiable, ISelectab
      * @param aPoint the point to test
      * @return true if this edge contains aPoint
      */
-    boolean contains(Point2D aPoint);
+    boolean contains(java.awt.geom.Point2D aPoint);
 
     /**
      * Gets the smallest rectangle that bounds this edge. The bounding rectangle contains all labels.
      * 
      * @return the bounding rectangle
      */
-    Rectangle2D getBounds();
+    java.awt.geom.Rectangle2D getBounds();
 
     /**
      * Gets the bounds of the text drawn at the middle of this edge, so that the editor doesn't cover it (with its edit button).
      *
      * @return the bounds of the middle text on the graph, or null if this edge has no such text or it is empty
      */
-    default Rectangle2D getMiddleLabelBounds()
+    default java.awt.geom.Rectangle2D getMiddleLabelBounds()
     {
         return null;
     }
@@ -245,7 +241,7 @@ public interface IEdge extends Serializable, Cloneable, IIdentifiable, ISelectab
      * 
      * @param g2 the graphics context
      */
-    void draw(Graphics2D g2);
+    void draw(java.awt.Graphics2D g2);
 
     /**
      * Gets current edge tool tip
