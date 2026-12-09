@@ -4,7 +4,6 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Path2D;
-import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -123,7 +122,7 @@ public final class DiagramExport
             this.start = start;
             this.end = end;
             this.points = new ArrayList<Point>();
-            for (Point2D point : edge.getPoints())
+            for (var point : edge.getPoints())
             {
                 this.points.add(new Point(point.getX(), point.getY()));
             }
@@ -342,9 +341,9 @@ public final class DiagramExport
     {
         ExportedShape shape = new ExportedShape(ids.get(node), node, parent);
         addFigures(shape, figuresByElement.get(ids.get(node)));
-        Point2D location = node.getLocationOnGraph();
         Rectangle2D bounds = node.getBounds();
-        Rectangle2D box = new Rectangle2D.Double(location.getX(), location.getY(), bounds.getWidth(), bounds.getHeight());
+        Rectangle2D box = new Rectangle2D.Double(node.getLocationOnGraph().getX(), node.getLocationOnGraph().getY(),
+                bounds.getWidth(), bounds.getHeight());
         Rectangle2D figuresBounds = getFiguresBounds(shape.figures);
         shape.box = figuresBounds == null ? box : box.createUnion(figuresBounds);
         shapes.put(node, shape);

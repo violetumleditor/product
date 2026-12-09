@@ -14,7 +14,6 @@ import static com.horstmann.violet.framework.library.VisioStencilWriter.putBytes
 import java.awt.Color;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Path2D;
-import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -370,10 +369,10 @@ public final class VisioDiagramWriter
         ArrowHead startHead = connector.getStartArrowHead();
         ArrowHead endHead = connector.getEndArrowHead();
         // The line stops before a black diamond, which the connector draws
-        List<Point2D> linePoints = new ArrayList<Point2D>();
+        List<Point> linePoints = new ArrayList<Point>();
         for (Point point : points)
         {
-            linePoints.add(new Point2D.Double(point.x(), point.y()));
+            linePoints.add(point);
         }
         if (ArrowHead.BLACK_DIAMOND.equals(startHead))
         {
@@ -468,7 +467,7 @@ public final class VisioDiagramWriter
             }
             else
             {
-                local = toLocal(new Point2D.Double(segment.x(), segment.y()), origin, axis);
+                local = toLocal(new Point(segment.x(), segment.y()), origin, axis);
             }
             String x = isAtEnd ? formulaCell("X", local[0], "Width-" + number(length - local[0])) : cell("X", local[0]);
             if (isMove)
@@ -485,25 +484,25 @@ public final class VisioDiagramWriter
      * @return a point of the graph in the coordinates of a connector: x along its axis from its begin point, y across it, in
      *         inches, y upwards
      */
-    private double[] toLocal(Point2D point, double[] origin, double[] axis)
+    private double[] toLocal(Point point, double[] origin, double[] axis)
     {
-        double dx = toPageX(point.getX()) - origin[0];
-        double dy = toPageY(point.getY()) - origin[1];
+        double dx = toPageX(point.x()) - origin[0];
+        double dy = toPageY(point.y()) - origin[1];
         return new double[] { dx * axis[0] + dy * axis[1], -dx * axis[1] + dy * axis[0] };
     }
 
     /**
      * @return the point at a distance from the end q of the segment pq, toward p
      */
-    private Point2D cut(Point2D p, Point2D q, double distance)
+    private Point cut(Point p, Point q, double distance)
     {
-        double length = p.distance(q);
+        double length = Math.hypot(p.x() - q.x(), p.y() - q.y());
         if (length < 1e-9)
         {
             return q;
         }
         double t = Math.min(1, distance / length);
-        return new Point2D.Double(q.getX() + (p.getX() - q.getX()) * t, q.getY() + (p.getY() - q.getY()) * t);
+        return new Point(q.x() + (p.x() - q.x()) * t, q.y() + (p.y() - q.y()) * t);
     }
 
     private Point toFrameworkPoint(Point point)
