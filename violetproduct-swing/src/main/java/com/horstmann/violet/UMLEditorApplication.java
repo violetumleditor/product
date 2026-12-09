@@ -47,12 +47,14 @@ import com.horstmann.violet.framework.file.persistence.XHTMLPersistenceService;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanFactory;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjector;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
+import com.horstmann.violet.framework.platform.IHostPlatformService;
 import com.horstmann.violet.framework.plugin.PluginLoader;
 import com.horstmann.violet.framework.userpreferences.DefaultUserPreferencesDao;
 import com.horstmann.violet.framework.userpreferences.IUserPreferencesDao;
 import com.horstmann.violet.framework.userpreferences.LaunchingPreferences;
 import com.horstmann.violet.framework.userpreferences.UserPreferencesService;
 import com.horstmann.violet.framework.util.VersionChecker;
+import com.horstmann.violet.platform.desktop.DesktopHostPlatformService;
 import com.horstmann.violet.workspace.IWorkspace;
 import com.horstmann.violet.workspace.Workspace;
 
@@ -89,6 +91,7 @@ public class UMLEditorApplication
         boolean isCheerpjMode = BeanFactory.getFactory().getBean(LaunchingPreferences.class).isCheerpjMode();
         BeanFactory.getFactory().register(IFilePersistenceService.class, new XHTMLPersistenceService(!isCheerpjMode));
         BeanFactory.getFactory().register(IUserPreferencesDao.class, new DefaultUserPreferencesDao());
+        BeanFactory.getFactory().register(IHostPlatformService.class, new DesktopHostPlatformService());
         BeanFactory.getFactory().register(IFileChooserService.class, BeanFactory.getFactory().getBean(LaunchingPreferences.class).isCheerpjMode()
                 ? new CheerpJFileChooserService()
                 : new JFileChooserService());

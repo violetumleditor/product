@@ -20,6 +20,11 @@
             <version>${applicationVersion}</version>
         </dependency>
         <dependency>
+            <groupId>com.horstmann.violet</groupId>
+            <artifactId>violetplatform-teavm</artifactId>
+            <version>${applicationVersion}</version>
+        </dependency>
+        <dependency>
             <groupId>org.teavm</groupId>
             <artifactId>teavm-classlib</artifactId>
             <version>${teavm.version}</version>

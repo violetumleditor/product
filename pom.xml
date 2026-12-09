@@ -26,6 +26,8 @@
 		<module>violetplugin-sequencediagram</module>
 		<module>violetplugin-statediagram</module>
 		<module>violetplugin-usecasediagram</module>
+		<module>violetplatform-desktop</module>
+		<module>violetplatform-teavm</module>
 		<module>violetproduct-swing</module>
 		<module>violetproduct-teavm</module>
 		<module>violetproduct-exe</module>
