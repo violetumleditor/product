@@ -144,6 +144,17 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
     boolean contains(Point2D aPoint);
 
     /**
+     * Tests whether the node contains a framework point.
+     *
+     * @param point the point to test
+     * @return true if this node contains point
+     */
+    default boolean contains(Point point)
+    {
+        return contains(new Point2D.Double(point.x(), point.y()));
+    }
+
+    /**
      * Gets the bounds of the text this node draws outside its own bounds (the name below an event). This text belongs to the node
      * for the mouse: it is found there (IGraph.findNode), unless another node lies there.
      *
@@ -162,6 +173,18 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
      * @return the recommended connection point
      */
     Point2D getConnectionPoint(IEdge e);
+
+    /**
+     * Gets the best connection point to connect this node with another node, with framework geometry.
+     *
+     * @param e an edge connected to this node
+     * @return the recommended connection point
+     */
+    default Point getConnectionPointOnGraph(IEdge e)
+    {
+        Point2D point = getConnectionPoint(e);
+        return new Point(point.getX(), point.getY());
+    }
 
     /**
      * Gets the direction in which an edge must leave its connection point: a pin of an electronic component is only reached along
@@ -250,6 +273,16 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
      * @param aPoint
      */
     void setLocation(Point2D aPoint);
+
+    /**
+     * Sets or changes node location, with framework geometry.
+     *
+     * @param point the desired location
+     */
+    default void setLocation(Point point)
+    {
+        setLocation(new Point2D.Double(point.x(), point.y()));
+    }
 
     /**
      * Gets the location of this node on its parent (i.e. relative location)

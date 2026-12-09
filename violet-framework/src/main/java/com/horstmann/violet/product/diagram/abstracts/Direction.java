@@ -23,6 +23,8 @@ package com.horstmann.violet.product.diagram.abstracts;
 
 import java.awt.geom.Point2D;
 
+import com.horstmann.violet.framework.graphics.Point;
+
 /**
  * This class describes a direction in the 2D plane. A direction is a vector of length 1 with an angle between 0 (inclusive) and 360
  * degrees (exclusive). There is also a degenerate direction of length 0.
@@ -54,6 +56,17 @@ public class Direction
     public Direction(Point2D p, Point2D q)
     {
         this(q.getX() - p.getX(), q.getY() - p.getY());
+    }
+
+    /**
+     * Constructs a direction between two framework points.
+     *
+     * @param p the starting point
+     * @param q the ending point
+     */
+    public Direction(Point p, Point q)
+    {
+        this(q.x() - p.x(), q.y() - p.y());
     }
 
     /**

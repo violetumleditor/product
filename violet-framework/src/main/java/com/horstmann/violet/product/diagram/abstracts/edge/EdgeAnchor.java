@@ -3,6 +3,8 @@ package com.horstmann.violet.product.diagram.abstracts.edge;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 
+import com.horstmann.violet.framework.graphics.Point;
+import com.horstmann.violet.framework.graphics.Rectangle;
 import com.horstmann.violet.product.diagram.abstracts.Direction;
 
 /**
@@ -38,6 +40,17 @@ public record EdgeAnchor(Direction side, double fraction)
                     getFraction(x - bounds.getMinX(), bounds.getWidth()));
         }
         return new EdgeAnchor(closest == toLeft ? Direction.WEST : Direction.EAST, getFraction(y - bounds.getMinY(), bounds.getHeight()));
+    }
+
+    /**
+     * @param bounds the bounds of the node on the graph, with framework geometry
+     * @param point where the user dropped the end, on the graph
+     * @return the anchor on the side of the bounds nearest to the point, kept off the corners
+     */
+    public static EdgeAnchor at(Rectangle bounds, Point point)
+    {
+        return at(new Rectangle2D.Double(bounds.x(), bounds.y(), bounds.width(), bounds.height()),
+                new Point2D.Double(point.x(), point.y()));
     }
 
     private static double getFraction(double offset, double length)
@@ -120,6 +133,16 @@ public record EdgeAnchor(Direction side, double fraction)
     }
 
     /**
+     * @param bounds the bounds of the node on the graph, with framework geometry
+     * @return the anchor on these bounds
+     */
+    public Point getPoint(Rectangle bounds)
+    {
+        Point2D point = getPoint(new Rectangle2D.Double(bounds.x(), bounds.y(), bounds.width(), bounds.height()));
+        return new Point(point.getX(), point.getY());
+    }
+
+    /**
      * @return true for the left or right side
      */
     public boolean isVerticalSide()
@@ -155,6 +178,17 @@ public record EdgeAnchor(Direction side, double fraction)
             return otherBounds.getMinX() <= bounds.getMinX() - FACING_DISTANCE;
         }
         return otherBounds.getMaxX() >= bounds.getMaxX() + FACING_DISTANCE;
+    }
+
+    /**
+     * @param bounds the bounds of the node on the graph, with framework geometry
+     * @param otherBounds the bounds of the node at the other end of the edge, with framework geometry
+     * @return true if the other node reaches beyond this side
+     */
+    public boolean isFacing(Rectangle bounds, Rectangle otherBounds)
+    {
+        return isFacing(new Rectangle2D.Double(bounds.x(), bounds.y(), bounds.width(), bounds.height()),
+                new Rectangle2D.Double(otherBounds.x(), otherBounds.y(), otherBounds.width(), otherBounds.height()));
     }
 
     /** How far beyond the side the other node must reach (one grid step) */

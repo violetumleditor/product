@@ -1,6 +1,5 @@
 package com.horstmann.violet.product.diagram.abstracts.edge;
 
-import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
@@ -8,6 +7,7 @@ import java.util.function.DoublePredicate;
 
 import com.horstmann.violet.product.diagram.abstracts.Direction;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
+import com.horstmann.violet.framework.graphics.Point;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.abstracts.node.RectangularNode;
 
@@ -206,12 +206,12 @@ public class EndSeparator
                 if (direction != null)
                 {
                     Direction side = direction.getNearestCardinalDirection();
-                    Point2D point = node.getConnectionPoint(anEdge);
-                    Point2D location = node.getLocation();
-                    Point2D locationOnGraph = node.getLocationOnGraph();
+                    Point point = node.getConnectionPointOnGraph(anEdge);
+                    Point location = node.getLocationPoint();
+                    Point locationOnGraph = node.getLocationOnGraphPoint();
                     boolean isVerticalSide = Direction.EAST.equals(side) || Direction.WEST.equals(side);
-                    ends.add(new End(node, side, isVerticalSide ? point.getY() + locationOnGraph.getY() - location.getY()
-                            : point.getX() + locationOnGraph.getX() - location.getX(), false));
+                    ends.add(new End(node, side, isVerticalSide ? point.y() + locationOnGraph.y() - location.y()
+                            : point.x() + locationOnGraph.x() - location.x(), false));
                 }
             }
         }
