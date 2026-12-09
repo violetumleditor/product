@@ -2,7 +2,6 @@ package com.horstmann.violet.framework.file.export;
 
 import java.awt.Color;
 import java.awt.geom.PathIterator;
-import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -14,6 +13,7 @@ import java.util.zip.Deflater;
 import com.horstmann.violet.framework.file.export.DiagramExport.ExportedConnector;
 import com.horstmann.violet.framework.file.export.DiagramExport.ExportedShape;
 import com.horstmann.violet.framework.file.export.DiagramExport.Text;
+import com.horstmann.violet.framework.graphics.Point;
 import com.horstmann.violet.framework.shape.VectorDrawing;
 import com.horstmann.violet.product.diagram.abstracts.property.ArrowHead;
 import com.horstmann.violet.product.diagram.abstracts.property.LineStyle;
@@ -189,9 +189,9 @@ public final class DrawioDiagramWriter
 
     private static String edgeCell(ExportedConnector connector)
     {
-        List<Point2D> points = connector.getPoints();
-        Point2D first = points.get(0);
-        Point2D last = points.get(points.size() - 1);
+        List<Point> points = connector.getPoints();
+        Point first = points.get(0);
+        Point last = points.get(points.size() - 1);
         Rectangle2D startBox = connector.getStart().getBox();
         Rectangle2D endBox = connector.getEnd().getBox();
         float width = connector.getWidth();
@@ -214,23 +214,23 @@ public final class DrawioDiagramWriter
                     .append(number((3 + 2 * width) / width)).append(';');
         }
         style.append(arrow("start", connector.getStartArrowHead(), width)).append(arrow("end", connector.getEndArrowHead(), width));
-        style.append("exitX=").append(fraction(first.getX() - startBox.getX(), startBox.getWidth())).append(";exitY=")
-                .append(fraction(first.getY() - startBox.getY(), startBox.getHeight())).append(";exitDx=0;exitDy=0;exitPerimeter=0;");
-        style.append("entryX=").append(fraction(last.getX() - endBox.getX(), endBox.getWidth())).append(";entryY=")
-                .append(fraction(last.getY() - endBox.getY(), endBox.getHeight())).append(";entryDx=0;entryDy=0;entryPerimeter=0;");
+        style.append("exitX=").append(fraction(first.x() - startBox.getX(), startBox.getWidth())).append(";exitY=")
+                .append(fraction(first.y() - startBox.getY(), startBox.getHeight())).append(";exitDx=0;exitDy=0;exitPerimeter=0;");
+        style.append("entryX=").append(fraction(last.x() - endBox.getX(), endBox.getWidth())).append(";entryY=")
+                .append(fraction(last.y() - endBox.getY(), endBox.getHeight())).append(";entryDx=0;entryDy=0;entryPerimeter=0;");
         StringBuilder cell = new StringBuilder("<mxCell id=\"").append(connector.getId()).append("\" value=\"\" style=\"")
                 .append(escape(style.toString())).append("\" edge=\"1\" parent=\"1\" source=\"").append(connector.getStart().getId())
                 .append("\" target=\"").append(connector.getEnd().getId()).append("\"><mxGeometry relative=\"1\" as=\"geometry\">")
-                .append("<mxPoint x=\"").append(number(first.getX())).append("\" y=\"").append(number(first.getY()))
-                .append("\" as=\"sourcePoint\"/><mxPoint x=\"").append(number(last.getX())).append("\" y=\"")
-                .append(number(last.getY())).append("\" as=\"targetPoint\"/>");
+                .append("<mxPoint x=\"").append(number(first.x())).append("\" y=\"").append(number(first.y()))
+                .append("\" as=\"sourcePoint\"/><mxPoint x=\"").append(number(last.x())).append("\" y=\"")
+                .append(number(last.y())).append("\" as=\"targetPoint\"/>");
         if (points.size() > 2)
         {
             cell.append("<Array as=\"points\">");
             for (int i = 1; i < points.size() - 1; i++)
             {
-                cell.append("<mxPoint x=\"").append(number(points.get(i).getX())).append("\" y=\"")
-                        .append(number(points.get(i).getY())).append("\"/>");
+                cell.append("<mxPoint x=\"").append(number(points.get(i).x())).append("\" y=\"")
+                        .append(number(points.get(i).y())).append("\"/>");
             }
             cell.append("</Array>");
         }

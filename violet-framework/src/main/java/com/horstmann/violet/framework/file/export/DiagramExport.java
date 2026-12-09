@@ -17,6 +17,7 @@ import java.util.Set;
 import com.horstmann.violet.framework.shape.VectorDrawing;
 import com.horstmann.violet.framework.shape.VectorRecordingGraphics2D;
 import com.horstmann.violet.framework.util.LineThickness;
+import com.horstmann.violet.framework.graphics.Point;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.edge.SegmentedLineEdge;
@@ -121,7 +122,11 @@ public final class DiagramExport
             this.edge = edge;
             this.start = start;
             this.end = end;
-            this.points = new ArrayList<Point2D>(edge.getPoints());
+            this.points = new ArrayList<Point>();
+            for (Point2D point : edge.getPoints())
+            {
+                this.points.add(new Point(point.getX(), point.getY()));
+            }
         }
 
         /** @return an identifier, unique in the export */
@@ -143,15 +148,17 @@ public final class DiagramExport
         }
 
         /** @return its corner points, ends included, on the graph */
-        public List<Point2D> getPoints()
+        public List<Point> getPoints()
         {
             return this.points;
         }
 
         /** @return the color of its line */
-        public Color getColor()
+        public com.horstmann.violet.framework.graphics.Color getColor()
         {
-            return this.edge.getBorderColor();
+            Color color = this.edge.getBorderColor();
+            return new com.horstmann.violet.framework.graphics.Color(color.getRed(), color.getGreen(), color.getBlue(),
+                    color.getAlpha());
         }
 
         /** @return the width of its line as drawn */
@@ -194,7 +201,7 @@ public final class DiagramExport
         private final SegmentedLineEdge edge;
         private final ExportedShape start;
         private final ExportedShape end;
-        private final List<Point2D> points;
+        private final List<Point> points;
         private final List<Text> texts = new ArrayList<Text>();
     }
 
@@ -485,7 +492,8 @@ public final class DiagramExport
         }
         return new Text(lines, captured.lineJustifications(), captured.justification(), captured.size() * (float) scale,
                 captured.bold(), captured.underlined(), color == null ? com.horstmann.violet.framework.graphics.Color.BLACK : color,
-                new Rectangle2D.Double(transformedCenterX - width / 2, transformedCenterY - height / 2, width, height), rotation);
+                new Rectangle2D.Double(transformedCenterX - width / 2, transformedCenterY - height / 2, width, height),
+                rotation);
     }
 
     private void computeBounds()
@@ -509,9 +517,9 @@ public final class DiagramExport
             else
             {
                 ExportedConnector connector = (ExportedConnector) anElement;
-                for (Point2D aPoint : connector.points)
+                for (Point aPoint : connector.points)
                 {
-                    boxes.add(new Rectangle2D.Double(aPoint.getX(), aPoint.getY(), 0, 0));
+                    boxes.add(new Rectangle2D.Double(aPoint.x(), aPoint.y(), 0, 0));
                 }
                 for (Text aText : connector.texts)
                 {

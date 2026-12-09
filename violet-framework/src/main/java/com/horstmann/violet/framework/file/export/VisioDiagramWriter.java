@@ -150,15 +150,15 @@ public final class VisioDiagramWriter
     private String writePage()
     {
         // The connection points of each node: one per end of a connector, where Violet draws it
-        Map<ExportedShape, List<Point2D>> connectionPoints = new IdentityHashMap<ExportedShape, List<Point2D>>();
+        Map<ExportedShape, List<Point>> connectionPoints = new IdentityHashMap<ExportedShape, List<Point>>();
         for (Object anElement : this.export.getElements())
         {
             if (anElement instanceof ExportedConnector)
             {
                 ExportedConnector connector = (ExportedConnector) anElement;
-                List<Point2D> points = connector.getPoints();
-                connectionPoints.computeIfAbsent(connector.getStart(), k -> new ArrayList<Point2D>()).add(points.get(0));
-                connectionPoints.computeIfAbsent(connector.getEnd(), k -> new ArrayList<Point2D>()).add(points.get(points.size() - 1));
+                List<Point> points = connector.getPoints();
+                connectionPoints.computeIfAbsent(connector.getStart(), k -> new ArrayList<Point>()).add(points.get(0));
+                connectionPoints.computeIfAbsent(connector.getEnd(), k -> new ArrayList<Point>()).add(points.get(points.size() - 1));
             }
         }
         StringBuilder shapes = new StringBuilder();
@@ -178,7 +178,7 @@ public final class VisioDiagramWriter
             if (anElement instanceof ExportedShape)
             {
                 ExportedShape shape = (ExportedShape) anElement;
-                List<Point2D> points = connectionPoints.getOrDefault(shape, List.of());
+                List<Point> points = connectionPoints.getOrDefault(shape, List.of());
                 if (shape.getBox() != null)
                 {
                     writeShape(shapes, shape, sheetIds.get(shape), points);
@@ -221,7 +221,7 @@ public final class VisioDiagramWriter
      * @param id the identifier of its sheet
      * @param connectionPoints where connectors are glued to it, on the graph
      */
-    private void writeShape(StringBuilder text, ExportedShape shape, int id, List<Point2D> connectionPoints)
+    private void writeShape(StringBuilder text, ExportedShape shape, int id, List<Point> connectionPoints)
     {
         Rectangle2D box = shape.getBox();
         double width = Math.max(1, box.getWidth()) / PIXELS_PER_INCH;
@@ -256,10 +256,10 @@ public final class VisioDiagramWriter
             text.append("<Section N=\"Connection\">");
             for (int i = 0; i < connectionPoints.size(); i++)
             {
-                Point2D aPoint = connectionPoints.get(i);
+                Point aPoint = connectionPoints.get(i);
                 text.append("<Row IX=\"").append(i).append("\">")
-                        .append(cell("X", (aPoint.getX() - box.getX()) / PIXELS_PER_INCH))
-                        .append(cell("Y", (box.getMaxY() - aPoint.getY()) / PIXELS_PER_INCH)).append(cell("DirX", 0))
+                        .append(cell("X", (aPoint.x() - box.getX()) / PIXELS_PER_INCH))
+                        .append(cell("Y", (box.getMaxY() - aPoint.y()) / PIXELS_PER_INCH)).append(cell("DirX", 0))
                         .append(cell("DirY", 0)).append(cell("Type", 0)).append("</Row>");
             }
             text.append("</Section>");
@@ -282,8 +282,10 @@ public final class VisioDiagramWriter
         // A little room, so that Visio's font doesn't break the lines
         double width = (textBox.getWidth() + 4) / PIXELS_PER_INCH;
         double height = Math.max(1, textBox.getHeight()) / PIXELS_PER_INCH;
-        double pinX = box == null ? toPageX(textBox.getCenterX()) : (textBox.getCenterX() - box.getX()) / PIXELS_PER_INCH;
-        double pinY = box == null ? toPageY(textBox.getCenterY()) : (box.getMaxY() - textBox.getCenterY()) / PIXELS_PER_INCH;
+        double centerX = textBox.getCenterX();
+        double centerY = textBox.getCenterY();
+        double pinX = box == null ? toPageX(centerX) : (centerX - box.getX()) / PIXELS_PER_INCH;
+        double pinY = box == null ? toPageY(centerY) : (box.getMaxY() - centerY) / PIXELS_PER_INCH;
         text.append("<Shape ID=\"").append(this.nextId[0]++).append("\" Type=\"Shape\" LineStyle=\"0\" FillStyle=\"0\" TextStyle=\"0\">")
                 .append(cell("PinX", pinX)).append(cell("PinY", pinY)).append(cell("Width", width)).append(cell("Height", height))
                 .append(cell("LocPinX", width / 2)).append(cell("LocPinY", height / 2))
@@ -363,25 +365,31 @@ public final class VisioDiagramWriter
     private void writeConnector(StringBuilder text, StringBuilder connects, ExportedConnector connector, int id, int startSheet, int startRow,
             int endSheet, int endRow)
     {
-        List<Point2D> points = connector.getPoints();
+        List<Point> points = connector.getPoints();
         float lineWidth = connector.getWidth();
         ArrowHead startHead = connector.getStartArrowHead();
         ArrowHead endHead = connector.getEndArrowHead();
         // The line stops before a black diamond, which the connector draws
-        List<Point2D> linePoints = new ArrayList<Point2D>(points);
+        List<Point2D> linePoints = new ArrayList<Point2D>();
+        for (Point point : points)
+        {
+            linePoints.add(new Point2D.Double(point.x(), point.y()));
+        }
         if (ArrowHead.BLACK_DIAMOND.equals(startHead))
         {
-            linePoints.set(0, cut(points.get(1), points.get(0), startHead.getLineCut(points.get(1), points.get(0), lineWidth)));
+            linePoints.set(0, cut(linePoints.get(1), linePoints.get(0),
+                    startHead.getLineCut(points.get(1), points.get(0), lineWidth)));
         }
         if (ArrowHead.BLACK_DIAMOND.equals(endHead))
         {
             int n = points.size();
-            linePoints.set(n - 1, cut(points.get(n - 2), points.get(n - 1), endHead.getLineCut(points.get(n - 2), points.get(n - 1), lineWidth)));
+            linePoints.set(n - 1, cut(linePoints.get(n - 2), linePoints.get(n - 1),
+                    endHead.getLineCut(points.get(n - 2), points.get(n - 1), lineWidth)));
         }
-        double beginX = toPageX(points.get(0).getX());
-        double beginY = toPageY(points.get(0).getY());
-        double endX = toPageX(points.get(points.size() - 1).getX());
-        double endY = toPageY(points.get(points.size() - 1).getY());
+        double beginX = toPageX(points.get(0).x());
+        double beginY = toPageY(points.get(0).y());
+        double endX = toPageX(points.get(points.size() - 1).x());
+        double endY = toPageY(points.get(points.size() - 1).y());
         double length = Math.hypot(endX - beginX, endY - beginY);
         double angle = length < 1e-9 ? 0 : Math.atan2(endY - beginY, endX - beginX);
         String beginFormula = "PAR(PNT(Sheet." + startSheet + "!Connections.X" + (startRow + 1) + ",Sheet." + startSheet
@@ -397,12 +405,12 @@ public final class VisioDiagramWriter
                 .append(formulaCell("Angle", angle, "GUARD(ATAN2(EndY-BeginY,EndX-BeginX))"))
                 .append(formulaCell("BeginX", beginX, beginFormula)).append(formulaCell("BeginY", beginY, beginFormula))
                 .append(formulaCell("EndX", endX, endFormula)).append(formulaCell("EndY", endY, endFormula))
-                .append(cell("ObjType", 2)).append(cell("LineColor", hex(connector.getColor())))
+                .append(cell("ObjType", 2)).append(cell("LineColor", hex(toAwtColor(connector.getColor()))))
                 .append(cell("LineWeight", lineWidth / PIXELS_PER_INCH)).append(cell("LinePattern", linePattern(connector.getLineStyle())))
                 .append(cell("BeginArrow", arrow(startHead))).append(cell("EndArrow", arrow(endHead)))
                 .append(cell("BeginArrowSize", lineWidth > 2 ? 2 : 1)).append(cell("EndArrowSize", lineWidth > 2 ? 2 : 1))
                 .append(cell("Rounding", connector.getCornerRadius() / PIXELS_PER_INCH))
-                .append(cell("FillForegnd", hex(connector.getColor()))).append(cell("FillPattern", 1));
+                .append(cell("FillForegnd", hex(toAwtColor(connector.getColor())))).append(cell("FillPattern", 1));
         double[] origin = { beginX, beginY };
         double[] axis = { Math.cos(angle), Math.sin(angle) };
         // The line, its points stretching with the connector along its axis
@@ -498,9 +506,9 @@ public final class VisioDiagramWriter
         return new Point2D.Double(q.getX() + (p.getX() - q.getX()) * t, q.getY() + (p.getY() - q.getY()) * t);
     }
 
-    private Point toFrameworkPoint(Point2D point)
+    private Point toFrameworkPoint(Point point)
     {
-        return new Point(point.getX(), point.getY());
+        return point;
     }
 
     /**
