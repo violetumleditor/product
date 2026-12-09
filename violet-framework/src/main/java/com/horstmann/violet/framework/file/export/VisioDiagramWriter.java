@@ -14,7 +14,6 @@ import static com.horstmann.violet.framework.library.VisioStencilWriter.putBytes
 import java.awt.Color;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Path2D;
-import java.awt.geom.PathIterator;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.io.ByteArrayOutputStream;
@@ -29,6 +28,8 @@ import java.util.zip.ZipOutputStream;
 import com.horstmann.violet.framework.file.export.DiagramExport.ExportedConnector;
 import com.horstmann.violet.framework.file.export.DiagramExport.ExportedShape;
 import com.horstmann.violet.framework.file.export.DiagramExport.Text;
+import com.horstmann.violet.framework.graphics.Path;
+import com.horstmann.violet.framework.graphics.Point;
 import com.horstmann.violet.framework.shape.VectorDrawing.Figure;
 import com.horstmann.violet.framework.library.VisioStencilWriter;
 import com.horstmann.violet.product.diagram.abstracts.property.ArrowHead;
@@ -336,10 +337,15 @@ public final class VisioDiagramWriter
 
     private String characterRow(TextStyle style, Text text)
     {
-        Color color = style.color() != null ? style.color() : text.color();
+        Color color = style.color() != null ? toAwtColor(style.color()) : toAwtColor(text.color());
         float size = style.size() > 0 ? style.size() : text.size();
         int bits = (style.bold() || text.bold() ? 1 : 0) + (style.italic() ? 2 : 0) + (style.underlined() || text.underlined() ? 4 : 0);
         return cell("Color", hex(color)) + cell("Size", size / PIXELS_PER_INCH) + cell("Style", bits);
+    }
+
+    private Color toAwtColor(com.horstmann.violet.framework.graphics.Color color)
+    {
+        return new Color(color.red(), color.green(), color.blue(), color.alpha());
     }
 
     private int horizontalAlign(int justification)
@@ -413,12 +419,15 @@ public final class VisioDiagramWriter
         int section = 1;
         if (ArrowHead.BLACK_DIAMOND.equals(startHead))
         {
-            writeHead(text, section++, startHead.getPath(points.get(1), points.get(0), lineWidth), origin, axis, length, false);
+            writeHead(text, section++, startHead.getPath(toFrameworkPoint(points.get(1)), toFrameworkPoint(points.get(0)), lineWidth),
+                    origin, axis, length, false);
         }
         if (ArrowHead.BLACK_DIAMOND.equals(endHead))
         {
             int n = points.size();
-            writeHead(text, section, endHead.getPath(points.get(n - 2), points.get(n - 1), lineWidth), origin, axis, length, true);
+            writeHead(text, section,
+                    endHead.getPath(toFrameworkPoint(points.get(n - 2)), toFrameworkPoint(points.get(n - 1)), lineWidth), origin,
+                    axis, length, true);
         }
         text.append("</Shape>");
         connects.append("<Connect FromSheet=\"").append(id).append("\" FromCell=\"BeginX\" FromPart=\"9\" ToSheet=\"").append(startSheet)
@@ -431,18 +440,17 @@ public final class VisioDiagramWriter
      * Writes an arrow head drawn by the connector, filled with its line color, which keeps its distance to its end of the
      * connector
      */
-    private void writeHead(StringBuilder text, int index, Path2D head, double[] origin, double[] axis, double length, boolean isAtEnd)
+    private void writeHead(StringBuilder text, int index, Path head, double[] origin, double[] axis, double length, boolean isAtEnd)
     {
         text.append("<Section N=\"Geometry\" IX=\"").append(index).append("\">").append(cell("NoFill", 0)).append(cell("NoLine", 0))
                 .append(cell("NoShow", 0)).append(cell("NoSnap", 0));
         int row = 1;
-        double[] c = new double[6];
         double[] start = null;
-        for (PathIterator it = head.getPathIterator(null, 0.1); !it.isDone(); it.next())
+        for (Path.Segment segment : head.getSegments())
         {
-            int type = it.currentSegment(c);
             double[] local;
-            if (type == PathIterator.SEG_CLOSE)
+            boolean isMove = segment.command() == Path.Command.MOVE_TO;
+            if (segment.command() == Path.Command.CLOSE)
             {
                 if (start == null)
                 {
@@ -452,10 +460,9 @@ public final class VisioDiagramWriter
             }
             else
             {
-                local = toLocal(new Point2D.Double(c[0], c[1]), origin, axis);
+                local = toLocal(new Point2D.Double(segment.x(), segment.y()), origin, axis);
             }
             String x = isAtEnd ? formulaCell("X", local[0], "Width-" + number(length - local[0])) : cell("X", local[0]);
-            boolean isMove = type == PathIterator.SEG_MOVETO;
             if (isMove)
             {
                 start = local;
@@ -489,6 +496,11 @@ public final class VisioDiagramWriter
         }
         double t = Math.min(1, distance / length);
         return new Point2D.Double(q.getX() + (p.getX() - q.getX()) * t, q.getY() + (p.getY() - q.getY()) * t);
+    }
+
+    private Point toFrameworkPoint(Point2D point)
+    {
+        return new Point(point.getX(), point.getY());
     }
 
     /**

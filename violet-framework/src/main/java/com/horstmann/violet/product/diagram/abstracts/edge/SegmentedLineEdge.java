@@ -50,6 +50,7 @@ import com.horstmann.violet.product.diagram.abstracts.property.LineStyle;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 import com.horstmann.violet.product.diagram.common.ShapeNode;
 import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
+import com.horstmann.violet.framework.graphics.Point;
 import com.horstmann.violet.framework.util.GeometryUtils;
 import com.horstmann.violet.framework.util.LineThickness;
 
@@ -618,14 +619,16 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
             }
             if (arrow != null)
             {
-                Rectangle2D arrowBounds = arrow.getPath(p, q, LineThickness.getDrawnWidth(getBorderWidth())).getBounds2D();
+                com.horstmann.violet.framework.graphics.Rectangle arrowBounds = arrow
+                        .getPath(toFrameworkPoint(p), toFrameworkPoint(q), LineThickness.getDrawnWidth(getBorderWidth()))
+                        .getBounds();
                 if (p.getX() < q.getX())
                 {
-                    xoff -= arrowBounds.getWidth();
+                    xoff -= arrowBounds.width();
                 }
                 else
                 {
-                    xoff += arrowBounds.getWidth();
+                    xoff += arrowBounds.width();
                 }
             }
         }
@@ -648,6 +651,11 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
         Dimension d = new Dimension((int) Math.ceil(textBounds.getWidth()), (int) Math.ceil(textBounds.getHeight()));
         Point2D a = getAttachmentPoint(p, q, arrow, d, center);
         return moveOffSegment(new Rectangle2D.Double(a.getX(), a.getY(), d.getWidth(), d.getHeight()), p, q);
+    }
+
+    private Point toFrameworkPoint(Point2D point)
+    {
+        return new Point(point.getX(), point.getY());
     }
 
     @Override
@@ -712,8 +720,9 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
         float bw = LineThickness.getDrawnWidth(getBorderWidth());
 
         // Shorten start and end to avoid the thick line showing behind arrows
-        double startCut = getStartArrowHead().getLineCut(points.get(1), points.get(0), bw);
-        double endCut = getEndArrowHead().getLineCut(points.get(points.size() - 2), points.get(points.size() - 1), bw);
+        double startCut = getStartArrowHead().getLineCut(toFrameworkPoint(points.get(1)), toFrameworkPoint(points.get(0)), bw);
+        double endCut = getEndArrowHead().getLineCut(toFrameworkPoint(points.get(points.size() - 2)),
+                toFrameworkPoint(points.get(points.size() - 1)), bw);
 
         // Clone points so we can modify endpoints without affecting the originals
         ArrayList<Point2D> pts = new ArrayList<>(points);

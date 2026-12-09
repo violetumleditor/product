@@ -1,11 +1,15 @@
 package com.horstmann.violet.platform.teavm.graphics;
 
 import org.teavm.jso.canvas.CanvasRenderingContext2D;
+import org.teavm.jso.JSObject;
+import org.teavm.jso.core.JSArray;
+import org.teavm.jso.core.JSNumber;
 
 import com.horstmann.violet.framework.graphics.Color;
 import com.horstmann.violet.framework.graphics.Font;
 import com.horstmann.violet.framework.graphics.Graphics2D;
 import com.horstmann.violet.framework.graphics.Image;
+import com.horstmann.violet.framework.graphics.Path;
 import com.horstmann.violet.framework.graphics.Rectangle;
 import com.horstmann.violet.framework.graphics.Shape;
 import com.horstmann.violet.framework.graphics.Stroke;
@@ -39,6 +43,24 @@ public class CanvasGraphics2D implements Graphics2D
     {
         this.stroke = stroke;
         context.setLineWidth(stroke.width());
+        context.setLineCap(toCanvasCap(stroke.cap()));
+        context.setLineJoin(toCanvasJoin(stroke.join()));
+        context.setMiterLimit(stroke.miterLimit());
+        if (stroke.dashArray() != null)
+        {
+            JSArray<JSObject> dash = JSArray.create();
+            for (float value : stroke.dashArray())
+            {
+                dash.push(JSNumber.valueOf(value));
+            }
+            context.setLineDash(dash);
+            context.setLineDashOffset(stroke.dashPhase());
+        }
+        else
+        {
+            context.setLineDash(JSArray.create());
+            context.setLineDashOffset(0);
+        }
     }
 
     @Override
@@ -63,6 +85,11 @@ public class CanvasGraphics2D implements Graphics2D
     @Override
     public void draw(Shape shape)
     {
+        if (shape instanceof Path path)
+        {
+            drawPath(path, false);
+            return;
+        }
         Rectangle bounds = shape.getBounds();
         context.strokeRect(bounds.x(), bounds.y(), bounds.width(), bounds.height());
     }
@@ -70,6 +97,11 @@ public class CanvasGraphics2D implements Graphics2D
     @Override
     public void fill(Shape shape)
     {
+        if (shape instanceof Path path)
+        {
+            drawPath(path, true);
+            return;
+        }
         Rectangle bounds = shape.getBounds();
         context.fillRect(bounds.x(), bounds.y(), bounds.width(), bounds.height());
     }
@@ -152,4 +184,47 @@ public class CanvasGraphics2D implements Graphics2D
     private Stroke stroke = new Stroke(1f);
     private Font font = new Font("sans-serif", Font.PLAIN, 12f);
     private Transform transform = Transform.identity();
+
+    private String toCanvasCap(int cap)
+    {
+        return switch (cap)
+        {
+            case Stroke.CAP_BUTT -> "butt";
+            case Stroke.CAP_ROUND -> "round";
+            default -> "square";
+        };
+    }
+
+    private String toCanvasJoin(int join)
+    {
+        return switch (join)
+        {
+            case Stroke.JOIN_BEVEL -> "bevel";
+            case Stroke.JOIN_ROUND -> "round";
+            default -> "miter";
+        };
+    }
+
+    private void drawPath(Path path, boolean fill)
+    {
+        context.beginPath();
+        for (Path.Segment segment : path.getSegments())
+        {
+            switch (segment.command())
+            {
+                case MOVE_TO -> context.moveTo(segment.x(), segment.y());
+                case LINE_TO -> context.lineTo(segment.x(), segment.y());
+                case CLOSE -> context.closePath();
+                default -> throw new IllegalStateException("Unsupported path command " + segment.command());
+            }
+        }
+        if (fill)
+        {
+            context.fill();
+        }
+        else
+        {
+            context.stroke();
+        }
+    }
 }

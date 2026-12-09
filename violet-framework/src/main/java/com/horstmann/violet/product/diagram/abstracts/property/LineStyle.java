@@ -79,6 +79,52 @@ public class LineStyle extends SerializableEnumeration
         return new BasicStroke(width);
     }
 
+    /**
+     * Gets a framework stroke with which to draw this line style (default width 1).
+     *
+     * @return the framework stroke
+     */
+    public com.horstmann.violet.framework.graphics.Stroke getFrameworkStroke()
+    {
+        return getFrameworkStroke(1.0f);
+    }
+
+    /**
+     * Gets a framework stroke with the given width.
+     *
+     * @param width the desired line width in pixels
+     * @return the framework stroke at the given width
+     */
+    public com.horstmann.violet.framework.graphics.Stroke getFrameworkStroke(float width)
+    {
+        if (width < 1.0f) width = 1.0f;
+        if (this == DOTTED)
+        {
+            float[] dash = new float[]
+            {
+                    2.5f + 1.5f * width,
+                    1.5f + 1.0f * width
+            };
+            return new com.horstmann.violet.framework.graphics.Stroke(width,
+                    com.horstmann.violet.framework.graphics.Stroke.CAP_BUTT,
+                    com.horstmann.violet.framework.graphics.Stroke.JOIN_MITER, 10.0f, dash, 0.0f);
+        }
+        if (this == DASHED)
+        {
+            float[] dash = new float[]
+            {
+                    5.0f + 3.0f * width,
+                    3.0f + 2.0f * width
+            };
+            return new com.horstmann.violet.framework.graphics.Stroke(width,
+                    com.horstmann.violet.framework.graphics.Stroke.CAP_BUTT,
+                    com.horstmann.violet.framework.graphics.Stroke.JOIN_MITER, 10.0f, dash, 0.0f);
+        }
+        return new com.horstmann.violet.framework.graphics.Stroke(width,
+                com.horstmann.violet.framework.graphics.Stroke.CAP_SQUARE,
+                com.horstmann.violet.framework.graphics.Stroke.JOIN_MITER, 10.0f, null, 0.0f);
+    }
+
     /** The unique solid linestyle instance */
     public static final LineStyle SOLID = new LineStyle();
 

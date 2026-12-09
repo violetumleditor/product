@@ -56,19 +56,13 @@ public class AwtGraphics2D implements Graphics2D
     @Override
     public void draw(Shape shape)
     {
-        if (shape instanceof AwtShape awtShape)
-        {
-            delegate.draw(awtShape.delegate());
-        }
+        delegate.draw(AwtBridge.toAwtShape(shape));
     }
 
     @Override
     public void fill(Shape shape)
     {
-        if (shape instanceof AwtShape awtShape)
-        {
-            delegate.fill(awtShape.delegate());
-        }
+        delegate.fill(AwtBridge.toAwtShape(shape));
     }
 
     @Override
@@ -120,10 +114,7 @@ public class AwtGraphics2D implements Graphics2D
     @Override
     public void clip(Shape shape)
     {
-        if (shape instanceof AwtShape awtShape)
-        {
-            delegate.clip(awtShape.delegate());
-        }
+        delegate.clip(AwtBridge.toAwtShape(shape));
     }
 
     @Override

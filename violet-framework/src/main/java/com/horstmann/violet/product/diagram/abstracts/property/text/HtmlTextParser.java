@@ -1,17 +1,16 @@
 package com.horstmann.violet.product.diagram.abstracts.property.text;
 
-import java.awt.Color;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import javax.swing.text.html.StyleSheet;
-
+import com.horstmann.violet.framework.graphics.Color;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 
 /**
@@ -390,8 +389,93 @@ public class HtmlTextParser
 
     private TextStyle readColor(TextStyle style, String value)
     {
-        Color color = value == null ? null : getColorParser().stringToColor(value);
+        Color color = value == null ? null : parseColor(value);
         return color == null ? style : style.withColor(color);
+    }
+
+    private Color parseColor(String source)
+    {
+        String value = source.trim().toLowerCase();
+        if (value.startsWith("#"))
+        {
+            return parseHexColor(value.substring(1));
+        }
+        if (value.startsWith("rgb(") && value.endsWith(")"))
+        {
+            return parseRgbColor(value.substring(4, value.length() - 1), false);
+        }
+        if (value.startsWith("rgba(") && value.endsWith(")"))
+        {
+            return parseRgbColor(value.substring(5, value.length() - 1), true);
+        }
+        return NAMED_COLORS.get(value);
+    }
+
+    private Color parseHexColor(String hex)
+    {
+        try
+        {
+            if (hex.length() == 3)
+            {
+                int red = Integer.parseInt(hex.substring(0, 1) + hex.substring(0, 1), 16);
+                int green = Integer.parseInt(hex.substring(1, 2) + hex.substring(1, 2), 16);
+                int blue = Integer.parseInt(hex.substring(2, 3) + hex.substring(2, 3), 16);
+                return new Color(red, green, blue);
+            }
+            if (hex.length() == 6)
+            {
+                int red = Integer.parseInt(hex.substring(0, 2), 16);
+                int green = Integer.parseInt(hex.substring(2, 4), 16);
+                int blue = Integer.parseInt(hex.substring(4, 6), 16);
+                return new Color(red, green, blue);
+            }
+        }
+        catch (NumberFormatException ignored)
+        {
+        }
+        return null;
+    }
+
+    private Color parseRgbColor(String csv, boolean withAlpha)
+    {
+        String[] parts = csv.split(",");
+        if (parts.length != (withAlpha ? 4 : 3))
+        {
+            return null;
+        }
+        try
+        {
+            int red = parseRgbComponent(parts[0]);
+            int green = parseRgbComponent(parts[1]);
+            int blue = parseRgbComponent(parts[2]);
+            int alpha = 255;
+            if (withAlpha)
+            {
+                double a = Double.parseDouble(parts[3].trim());
+                alpha = (int) Math.round(Math.max(0, Math.min(1, a)) * 255);
+            }
+            return new Color(red, green, blue, alpha);
+        }
+        catch (NumberFormatException ignored)
+        {
+            return null;
+        }
+    }
+
+    private int parseRgbComponent(String part)
+    {
+        String value = part.trim();
+        if (value.endsWith("%"))
+        {
+            double percentage = Double.parseDouble(value.substring(0, value.length() - 1).trim());
+            return clamp((int) Math.round(percentage * 2.55));
+        }
+        return clamp((int) Math.round(Double.parseDouble(value)));
+    }
+
+    private int clamp(int value)
+    {
+        return Math.max(0, Math.min(255, value));
     }
 
     /**
@@ -590,18 +674,6 @@ public class HtmlTextParser
     }
 
     /**
-     * @return what turns an HTML color (#rrggbb, name, rgb()) into a color: only a parser, nothing is drawn with it
-     */
-    private StyleSheet getColorParser()
-    {
-        if (this.colorParser == null)
-        {
-            this.colorParser = new StyleSheet();
-        }
-        return this.colorParser;
-    }
-
-    /**
      * An inline tag met and not closed yet.
      *
      * @param name of the tag
@@ -664,7 +736,6 @@ public class HtmlTextParser
     private Deque<OpenTag> openTags;
     private Deque<OpenBlock> openBlocks;
     private List<Integer> lineJustifications;
-    private StyleSheet colorParser;
     private Integer justification;
     private Integer bodyJustification;
     private Float defaultSize;
@@ -677,4 +748,23 @@ public class HtmlTextParser
     /** True when the last text read ends with a line break of the HTML source: the spaces that follow are its indentation */
     private boolean isAfterSourceLineBreak;
     private int hiddenDepth;
+
+    private static final Map<String, Color> NAMED_COLORS = Map.ofEntries(
+            Map.entry("black", new Color(0, 0, 0)),
+            Map.entry("silver", new Color(192, 192, 192)),
+            Map.entry("gray", new Color(128, 128, 128)),
+            Map.entry("white", new Color(255, 255, 255)),
+            Map.entry("maroon", new Color(128, 0, 0)),
+            Map.entry("red", new Color(255, 0, 0)),
+            Map.entry("purple", new Color(128, 0, 128)),
+            Map.entry("fuchsia", new Color(255, 0, 255)),
+            Map.entry("green", new Color(0, 128, 0)),
+            Map.entry("lime", new Color(0, 255, 0)),
+            Map.entry("olive", new Color(128, 128, 0)),
+            Map.entry("yellow", new Color(255, 255, 0)),
+            Map.entry("navy", new Color(0, 0, 128)),
+            Map.entry("blue", new Color(0, 0, 255)),
+            Map.entry("teal", new Color(0, 128, 128)),
+            Map.entry("aqua", new Color(0, 255, 255)),
+            Map.entry("orange", new Color(255, 165, 0)));
 }

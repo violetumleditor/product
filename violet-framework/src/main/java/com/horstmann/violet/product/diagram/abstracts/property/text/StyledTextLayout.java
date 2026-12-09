@@ -99,7 +99,7 @@ public class StyledTextLayout
             g2.translate(x, y + line.baseline());
             for (Piece piece : line.pieces())
             {
-                g2.setColor(forcedColor != null ? forcedColor : piece.color() == null ? defaultColor : piece.color());
+                g2.setColor(forcedColor != null ? forcedColor : piece.color() == null ? defaultColor : toAwtColor(piece.color()));
                 g2.fill(piece.shape());
             }
             g2.setTransform(transform);
@@ -194,7 +194,12 @@ public class StyledTextLayout
      * @param shape to fill
      * @param color to fill it with, null for the color of the graphics
      */
-    private record Piece(Shape shape, Color color)
+    private Color toAwtColor(com.horstmann.violet.framework.graphics.Color color)
+    {
+        return new Color(color.red(), color.green(), color.blue(), color.alpha());
+    }
+
+    private record Piece(Shape shape, com.horstmann.violet.framework.graphics.Color color)
     {
     }
 

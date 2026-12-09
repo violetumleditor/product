@@ -442,6 +442,11 @@ public final class DrawioDiagramWriter
         return color == null ? "none" : String.format(Locale.ROOT, "#%02X%02X%02X", color.getRed(), color.getGreen(), color.getBlue());
     }
 
+    private static String hex(com.horstmann.violet.framework.graphics.Color color)
+    {
+        return color == null ? "none" : String.format(Locale.ROOT, "#%02X%02X%02X", color.red(), color.green(), color.blue());
+    }
+
     private static String escape(String text)
     {
         if (text == null)

@@ -2,7 +2,9 @@ package com.horstmann.violet.platform.desktop.graphics;
 
 import java.awt.BasicStroke;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.GeneralPath;
 
+import com.horstmann.violet.framework.graphics.Path;
 import com.horstmann.violet.framework.graphics.Color;
 import com.horstmann.violet.framework.graphics.Font;
 import com.horstmann.violet.framework.graphics.Rectangle;
@@ -38,14 +40,39 @@ final class AwtBridge
 
     static java.awt.Stroke toAwtStroke(Stroke stroke)
     {
-        return new BasicStroke(stroke.width());
+        int cap = switch (stroke.cap())
+        {
+            case Stroke.CAP_BUTT -> BasicStroke.CAP_BUTT;
+            case Stroke.CAP_ROUND -> BasicStroke.CAP_ROUND;
+            default -> BasicStroke.CAP_SQUARE;
+        };
+        int join = switch (stroke.join())
+        {
+            case Stroke.JOIN_BEVEL -> BasicStroke.JOIN_BEVEL;
+            case Stroke.JOIN_ROUND -> BasicStroke.JOIN_ROUND;
+            default -> BasicStroke.JOIN_MITER;
+        };
+        return new BasicStroke(stroke.width(), cap, join, stroke.miterLimit(), stroke.dashArray(), stroke.dashPhase());
     }
 
     static Stroke fromAwtStroke(java.awt.Stroke stroke)
     {
         if (stroke instanceof BasicStroke basicStroke)
         {
-            return new Stroke(basicStroke.getLineWidth());
+            int cap = switch (basicStroke.getEndCap())
+            {
+                case BasicStroke.CAP_BUTT -> Stroke.CAP_BUTT;
+                case BasicStroke.CAP_ROUND -> Stroke.CAP_ROUND;
+                default -> Stroke.CAP_SQUARE;
+            };
+            int join = switch (basicStroke.getLineJoin())
+            {
+                case BasicStroke.JOIN_BEVEL -> Stroke.JOIN_BEVEL;
+                case BasicStroke.JOIN_ROUND -> Stroke.JOIN_ROUND;
+                default -> Stroke.JOIN_MITER;
+            };
+            return new Stroke(basicStroke.getLineWidth(), cap, join, basicStroke.getMiterLimit(), basicStroke.getDashArray(),
+                    basicStroke.getDashPhase());
         }
         return new Stroke(1f);
     }
@@ -66,5 +93,35 @@ final class AwtBridge
     static Rectangle fromAwtRectangle(java.awt.Rectangle rectangle)
     {
         return new Rectangle(rectangle.getX(), rectangle.getY(), rectangle.getWidth(), rectangle.getHeight());
+    }
+
+    static java.awt.Shape toAwtShape(com.horstmann.violet.framework.graphics.Shape shape)
+    {
+        if (shape instanceof AwtShape awtShape)
+        {
+            return awtShape.delegate();
+        }
+        if (shape instanceof Path path)
+        {
+            return toGeneralPath(path);
+        }
+        Rectangle bounds = shape.getBounds();
+        return new java.awt.geom.Rectangle2D.Double(bounds.x(), bounds.y(), bounds.width(), bounds.height());
+    }
+
+    static GeneralPath toGeneralPath(Path path)
+    {
+        GeneralPath generalPath = new GeneralPath();
+        for (Path.Segment segment : path.getSegments())
+        {
+            switch (segment.command())
+            {
+                case MOVE_TO -> generalPath.moveTo(segment.x(), segment.y());
+                case LINE_TO -> generalPath.lineTo(segment.x(), segment.y());
+                case CLOSE -> generalPath.closePath();
+                default -> throw new IllegalStateException("Unsupported path command " + segment.command());
+            }
+        }
+        return generalPath;
     }
 }

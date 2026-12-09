@@ -50,7 +50,7 @@ public final class DiagramExport
      * @param rotation degrees clockwise around the center of the box
      */
     public record Text(List<List<TextRun>> lines, List<Integer> lineJustifications, int justification, float size, boolean bold,
-            boolean underlined, Color color, Rectangle2D box, double rotation)
+            boolean underlined, com.horstmann.violet.framework.graphics.Color color, Rectangle2D box, double rotation)
     {
     }
 
@@ -452,20 +452,24 @@ public final class DiagramExport
 
     private Text toText(TextCapture.CapturedText captured)
     {
-        AffineTransform transform = captured.transform();
-        Rectangle2D area = captured.area();
-        Point2D center = transform.transform(new Point2D.Double(area.getCenterX(), area.getCenterY()), null);
-        double scale = Math.sqrt(Math.abs(transform.getDeterminant()));
-        double width = area.getWidth() * scale;
-        double height = area.getHeight() * scale;
-        double rotation = Math.toDegrees(Math.atan2(transform.getShearY(), transform.getScaleX()));
+        com.horstmann.violet.framework.graphics.Transform transform = captured.transform();
+        com.horstmann.violet.framework.graphics.Rectangle area = captured.area();
+        double centerX = area.x() + area.width() / 2;
+        double centerY = area.y() + area.height() / 2;
+        double transformedCenterX = transform.m00() * centerX + transform.m01() * centerY + transform.m02();
+        double transformedCenterY = transform.m10() * centerX + transform.m11() * centerY + transform.m12();
+        double determinant = transform.m00() * transform.m11() - transform.m01() * transform.m10();
+        double scale = Math.sqrt(Math.abs(determinant));
+        double width = area.width() * scale;
+        double height = area.height() * scale;
+        double rotation = Math.toDegrees(Math.atan2(transform.m10(), transform.m00()));
         rotation = Math.abs(rotation) < 1e-6 ? 0 : (rotation + 360) % 360;
         List<List<TextRun>> lines = captured.lines();
-        Color color = captured.color();
+        com.horstmann.violet.framework.graphics.Color color = captured.color();
         if (captured.white())
         {
             // Drawn white upon a node filled with its border color, whatever the colors of its characters
-            color = Color.WHITE;
+            color = com.horstmann.violet.framework.graphics.Color.WHITE;
             List<List<TextRun>> whiteLines = new ArrayList<List<TextRun>>();
             for (List<TextRun> aLine : lines)
             {
@@ -480,8 +484,8 @@ public final class DiagramExport
             lines = whiteLines;
         }
         return new Text(lines, captured.lineJustifications(), captured.justification(), captured.size() * (float) scale,
-                captured.bold(), captured.underlined(), color == null ? Color.BLACK : color,
-                new Rectangle2D.Double(center.getX() - width / 2, center.getY() - height / 2, width, height), rotation);
+                captured.bold(), captured.underlined(), color == null ? com.horstmann.violet.framework.graphics.Color.BLACK : color,
+                new Rectangle2D.Double(transformedCenterX - width / 2, transformedCenterY - height / 2, width, height), rotation);
     }
 
     private void computeBounds()

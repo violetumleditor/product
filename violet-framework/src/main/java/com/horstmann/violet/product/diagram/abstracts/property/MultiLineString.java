@@ -461,8 +461,15 @@ public class MultiLineString implements Serializable, Cloneable {
 		Shape zone = InvertedTextZone.getZone(g2, textArea);
 		boolean white = zone != null && zone.contains(textArea.getCenterX(), textArea.getCenterY());
 		int size = defaultSize > 0 ? defaultSize : FontSize.NORMAL;
+		Color defaultColor = g2.getColor();
+		AffineTransform transform = g2.getTransform();
 		TextCapture.add(this, lines, parser.getLineJustifications(), defaultJustification, size, defaultBold, defaultUnderlined,
-				g2.getColor(), white, textArea, g2.getTransform());
+				new com.horstmann.violet.framework.graphics.Color(defaultColor.getRed(), defaultColor.getGreen(),
+						defaultColor.getBlue(), defaultColor.getAlpha()),
+				white, new com.horstmann.violet.framework.graphics.Rectangle(textArea.getX(), textArea.getY(), textArea.getWidth(),
+						textArea.getHeight()),
+				new com.horstmann.violet.framework.graphics.Transform(transform.getScaleX(), transform.getShearY(),
+						transform.getShearX(), transform.getScaleY(), transform.getTranslateX(), transform.getTranslateY()));
 	}
 
 	private void drawClipped(Graphics2D g2, Shape clip, Rectangle2D textArea, Color forcedColor) {

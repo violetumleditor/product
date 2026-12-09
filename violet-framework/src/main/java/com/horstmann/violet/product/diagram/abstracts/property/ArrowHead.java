@@ -28,6 +28,8 @@ import java.awt.Stroke;
 import java.awt.geom.GeneralPath;
 import java.awt.geom.Point2D;
 
+import com.horstmann.violet.framework.graphics.Path;
+import com.horstmann.violet.framework.graphics.Point;
 import com.horstmann.violet.framework.util.SerializableEnumeration;
 
 /**
@@ -75,6 +77,49 @@ public class ArrowHead extends SerializableEnumeration
         else if (this == DIAMOND || this == TRIANGLE)
         {
             g2.setColor(Color.WHITE);
+            g2.fill(path);
+        }
+        g2.setColor(oldColor);
+        g2.draw(path);
+        g2.setStroke(oldStroke);
+    }
+
+    /**
+     * Draws the arrowhead with the framework graphics abstraction.
+     *
+     * @param g2 the graphics context
+     * @param p a point on the axis of the arrow head
+     * @param q the end point of the arrow head
+     */
+    public void draw(com.horstmann.violet.framework.graphics.Graphics2D g2, Point p, Point q)
+    {
+        draw(g2, p, q, 1.0f);
+    }
+
+    /**
+     * Draws the arrowhead with the framework graphics abstraction.
+     *
+     * @param g2 the graphics context
+     * @param p a point on the axis of the arrow head, usually the other end of the last segment
+     * @param q the end point of the arrow head
+     * @param lineWidth the width of the line
+     */
+    public void draw(com.horstmann.violet.framework.graphics.Graphics2D g2, Point p, Point q, float lineWidth)
+    {
+        Path path = getPath(p, q, lineWidth);
+        com.horstmann.violet.framework.graphics.Color oldColor = g2.getColor();
+        com.horstmann.violet.framework.graphics.Stroke oldStroke = g2.getStroke();
+        float strokeWidth = (float) getOutlineWidth(lineWidth);
+        g2.setStroke(new com.horstmann.violet.framework.graphics.Stroke(strokeWidth,
+                com.horstmann.violet.framework.graphics.Stroke.CAP_ROUND,
+                com.horstmann.violet.framework.graphics.Stroke.JOIN_ROUND, 10.0f, null, 0.0f));
+        if (this == BLACK_DIAMOND || this == BLACK_TRIANGLE)
+        {
+            g2.fill(path);
+        }
+        else if (this == DIAMOND || this == TRIANGLE)
+        {
+            g2.setColor(com.horstmann.violet.framework.graphics.Color.WHITE);
             g2.fill(path);
         }
         g2.setColor(oldColor);
@@ -138,6 +183,62 @@ public class ArrowHead extends SerializableEnumeration
         return path;
     }
 
+    /**
+     * Gets the path of the arrowhead of a line of the default width with framework points.
+     *
+     * @param p a point on the axis of the arrow head
+     * @param q the end point of the arrow head
+     * @return the path
+     */
+    public Path getPath(Point p, Point q)
+    {
+        return getPath(p, q, 1.0f);
+    }
+
+    /**
+     * Gets the path of the arrowhead of a line of the given width with framework points.
+     *
+     * @param p a point on the axis of the arrow head
+     * @param q the end point of the arrow head
+     * @param lineWidth the width of the line
+     * @return the path
+     */
+    public Path getPath(Point p, Point q, float lineWidth)
+    {
+        Path path = new Path();
+        if (this == NONE || this == HALF_V) return path;
+        double outline = getOutlineWidth(lineWidth);
+        double tip = outline / 2;
+        double length = getTotalLength(lineWidth) - outline;
+        double base = tip + length;
+        double angle = Math.atan2(q.y() - p.y(), q.x() - p.x());
+        if (this == V)
+        {
+            double halfHeight = length * HALF_HEIGHT;
+            moveTo(path, q, angle, base, -halfHeight);
+            lineTo(path, q, angle, tip, 0);
+            lineTo(path, q, angle, base, halfHeight);
+        }
+        else if (this == TRIANGLE || this == BLACK_TRIANGLE)
+        {
+            double halfHeight = length * HALF_HEIGHT;
+            moveTo(path, q, angle, tip, 0);
+            lineTo(path, q, angle, base, -halfHeight);
+            lineTo(path, q, angle, base, halfHeight);
+            path.closePath();
+        }
+        else
+        {
+            double middle = tip + length / 2;
+            moveTo(path, q, angle, tip, 0);
+            lineTo(path, q, angle, middle, -length / 2);
+            lineTo(path, q, angle, base, 0);
+            lineTo(path, q, angle, middle, length / 2);
+            path.closePath();
+        }
+        return path;
+    }
+
     private void moveTo(GeneralPath path, Point2D q, double angle, double back, double side)
     {
         path.moveTo(q.getX() - back * Math.cos(angle) - side * Math.sin(angle),
@@ -148,6 +249,18 @@ public class ArrowHead extends SerializableEnumeration
     {
         path.lineTo(q.getX() - back * Math.cos(angle) - side * Math.sin(angle),
                 q.getY() - back * Math.sin(angle) + side * Math.cos(angle));
+    }
+
+    private void moveTo(Path path, Point q, double angle, double back, double side)
+    {
+        path.moveTo(q.x() - back * Math.cos(angle) - side * Math.sin(angle),
+                q.y() - back * Math.sin(angle) + side * Math.cos(angle));
+    }
+
+    private void lineTo(Path path, Point q, double angle, double back, double side)
+    {
+        path.lineTo(q.x() - back * Math.cos(angle) - side * Math.sin(angle),
+                q.y() - back * Math.sin(angle) + side * Math.cos(angle));
     }
 
     /**
@@ -211,6 +324,29 @@ public class ArrowHead extends SerializableEnumeration
         // The end of the line is square: it extends by half of its width, which may be more than the outline's
         double cut = this == V ? lineWidth : getTotalLength(lineWidth) - outline + lineWidth / 2;
         return Math.min(p.distance(q), cut);
+    }
+
+    /**
+     * Returns how far from the end point the line has to stop, with framework points.
+     *
+     * @param p a point on the axis of the arrow head
+     * @param q the end point of the arrow head
+     * @param lineWidth the width of the line
+     * @return the distance, 0 without head, at most the length of the segment
+     */
+    public double getLineCut(Point p, Point q, float lineWidth)
+    {
+        if (this == NONE || this == HALF_V) return 0;
+        double outline = getOutlineWidth(lineWidth);
+        double cut = this == V ? lineWidth : getTotalLength(lineWidth) - outline + lineWidth / 2;
+        return Math.min(distance(p, q), cut);
+    }
+
+    private double distance(Point p, Point q)
+    {
+        double dx = p.x() - q.x();
+        double dy = p.y() - q.y();
+        return Math.sqrt(dx * dx + dy * dy);
     }
 
     /** Same opening for the open, white and black arrows, in proportion to their length */

@@ -1,6 +1,6 @@
 package com.horstmann.violet.product.diagram.abstracts.property.text;
 
-import java.awt.Color;
+import com.horstmann.violet.framework.graphics.Color;
 
 /**
  * The style of a piece of text of a {@link MultiLineString}, as read from its HTML.

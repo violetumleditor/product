@@ -1,10 +1,11 @@
 package com.horstmann.violet.product.diagram.abstracts.property.text;
 
-import java.awt.Color;
-import java.awt.geom.AffineTransform;
-import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
+
+import com.horstmann.violet.framework.graphics.Color;
+import com.horstmann.violet.framework.graphics.Rectangle;
+import com.horstmann.violet.framework.graphics.Transform;
 
 /**
  * Records the texts of a drawing of the graph instead of drawing them, so that an export to another editor (draw.io, Visio)
@@ -31,8 +32,8 @@ public final class TextCapture
      * @param transform from that user space to the device space of the graphics
      */
     public record CapturedText(Object owner, Object source, List<List<TextRun>> lines, List<Integer> lineJustifications,
-            int justification, float size, boolean bold, boolean underlined, Color color, boolean white, Rectangle2D area,
-            AffineTransform transform)
+            int justification, float size, boolean bold, boolean underlined, Color color, boolean white, Rectangle area,
+            Transform transform)
     {
     }
 
@@ -72,7 +73,7 @@ public final class TextCapture
      * Records a text drawn by the current thread, if it is recording
      */
     public static void add(Object source, List<List<TextRun>> lines, List<Integer> lineJustifications, int justification,
-            float size, boolean bold, boolean underlined, Color color, boolean white, Rectangle2D area, AffineTransform transform)
+            float size, boolean bold, boolean underlined, Color color, boolean white, Rectangle area, Transform transform)
     {
         TextCapture capture = CURRENT.get();
         if (capture == null)

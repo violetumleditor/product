@@ -204,7 +204,8 @@ class MultiLineStringRenderingTest
         assertEquals(new TextRun("b", TextStyle.PLAIN.withBold(true)), runs.get(1));
         assertEquals(new TextRun("c", TextStyle.PLAIN.withItalic(true)), runs.get(2));
         assertEquals(new TextRun("d", TextStyle.PLAIN.withUnderlined(true)), runs.get(3));
-        assertEquals(new TextRun("e", TextStyle.PLAIN.withColor(Color.RED).withSize(24)), runs.get(4));
+        assertEquals(new TextRun("e", TextStyle.PLAIN.withColor(new com.horstmann.violet.framework.graphics.Color(255, 0, 0)).withSize(24)),
+                runs.get(4));
         assertEquals(new TextRun("<é& ", TextStyle.PLAIN), runs.get(5));
     }
 
