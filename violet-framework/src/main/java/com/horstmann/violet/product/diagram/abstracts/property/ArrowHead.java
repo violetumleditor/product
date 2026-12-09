@@ -149,38 +149,30 @@ public class ArrowHead extends SerializableEnumeration
      */
     public GeneralPath getPath(Point2D p, Point2D q, float lineWidth)
     {
-        GeneralPath path = new GeneralPath();
-        if (this == NONE || this == HALF_V) return path;
-        double outline = getOutlineWidth(lineWidth);
-        double tip = outline / 2;
-        double length = getTotalLength(lineWidth) - outline;
-        double base = tip + length;
-        double angle = Math.atan2(q.getY() - p.getY(), q.getX() - p.getX());
-        if (this == V)
+        return toGeneralPath(getPath(new Point(p.getX(), p.getY()), new Point(q.getX(), q.getY()), lineWidth));
+    }
+
+    private GeneralPath toGeneralPath(Path path)
+    {
+        GeneralPath generalPath = new GeneralPath();
+        for (Path.Segment segment : path.getSegments())
         {
-            double halfHeight = length * HALF_HEIGHT;
-            moveTo(path, q, angle, base, -halfHeight);
-            lineTo(path, q, angle, tip, 0);
-            lineTo(path, q, angle, base, halfHeight);
+            switch (segment.command())
+            {
+            case MOVE_TO:
+                generalPath.moveTo(segment.x(), segment.y());
+                break;
+            case LINE_TO:
+                generalPath.lineTo(segment.x(), segment.y());
+                break;
+            case CLOSE:
+                generalPath.closePath();
+                break;
+            default:
+                break;
+            }
         }
-        else if (this == TRIANGLE || this == BLACK_TRIANGLE)
-        {
-            double halfHeight = length * HALF_HEIGHT;
-            moveTo(path, q, angle, tip, 0);
-            lineTo(path, q, angle, base, -halfHeight);
-            lineTo(path, q, angle, base, halfHeight);
-            path.closePath();
-        }
-        else
-        {
-            double middle = tip + length / 2;
-            moveTo(path, q, angle, tip, 0);
-            lineTo(path, q, angle, middle, -length / 2);
-            lineTo(path, q, angle, base, 0);
-            lineTo(path, q, angle, middle, length / 2);
-            path.closePath();
-        }
-        return path;
+        return generalPath;
     }
 
     /**
@@ -237,18 +229,6 @@ public class ArrowHead extends SerializableEnumeration
             path.closePath();
         }
         return path;
-    }
-
-    private void moveTo(GeneralPath path, Point2D q, double angle, double back, double side)
-    {
-        path.moveTo(q.getX() - back * Math.cos(angle) - side * Math.sin(angle),
-                q.getY() - back * Math.sin(angle) + side * Math.cos(angle));
-    }
-
-    private void lineTo(GeneralPath path, Point2D q, double angle, double back, double side)
-    {
-        path.lineTo(q.getX() - back * Math.cos(angle) - side * Math.sin(angle),
-                q.getY() - back * Math.sin(angle) + side * Math.cos(angle));
     }
 
     private void moveTo(Path path, Point q, double angle, double back, double side)
@@ -319,11 +299,7 @@ public class ArrowHead extends SerializableEnumeration
      */
     public double getLineCut(Point2D p, Point2D q, float lineWidth)
     {
-        if (this == NONE || this == HALF_V) return 0;
-        double outline = getOutlineWidth(lineWidth);
-        // The end of the line is square: it extends by half of its width, which may be more than the outline's
-        double cut = this == V ? lineWidth : getTotalLength(lineWidth) - outline + lineWidth / 2;
-        return Math.min(p.distance(q), cut);
+        return getLineCut(new Point(p.getX(), p.getY()), new Point(q.getX(), q.getY()), lineWidth);
     }
 
     /**
