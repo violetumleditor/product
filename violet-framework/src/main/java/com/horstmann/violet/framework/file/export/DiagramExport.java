@@ -337,9 +337,9 @@ public final class DiagramExport
     {
         ExportedShape shape = new ExportedShape(ids.get(node), node, parent);
         addFigures(shape, figuresByElement.get(ids.get(node)));
-        Rectangle2D bounds = node.getBounds();
-        Rectangle2D box = new Rectangle2D.Double(node.getLocationOnGraph().getX(), node.getLocationOnGraph().getY(),
-                bounds.getWidth(), bounds.getHeight());
+        var bounds = node.getFrameworkBounds();
+        Point location = node.getLocationOnGraphPoint();
+        Rectangle2D box = new Rectangle2D.Double(location.x(), location.y(), bounds.width(), bounds.height());
         Rectangle2D figuresBounds = getFiguresBounds(shape.figures);
         shape.box = figuresBounds == null ? box : box.createUnion(figuresBounds);
         shapes.put(node, shape);

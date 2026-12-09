@@ -27,6 +27,7 @@ import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.io.Serializable;
 
+import com.horstmann.violet.framework.graphics.Point;
 import com.horstmann.violet.product.diagram.abstracts.Direction;
 import com.horstmann.violet.product.diagram.abstracts.IIdentifiable;
 import com.horstmann.violet.product.diagram.abstracts.ISelectable;
@@ -84,6 +85,15 @@ public interface IEdge extends Serializable, Cloneable, IIdentifiable, ISelectab
     Point2D getStartLocationOnGraph();
 
     /**
+     * @return the point from where this end begins location (absolute location on graph), with framework geometry
+     */
+    default Point getStartLocationOnGraphPoint()
+    {
+        Point2D location = getStartLocationOnGraph();
+        return new Point(location.getX(), location.getY());
+    }
+
+    /**
      * Sets the point where this node_old ends (relative to the ending node_old)
      * 
      * @param endingLocation
@@ -99,6 +109,15 @@ public interface IEdge extends Serializable, Cloneable, IIdentifiable, ISelectab
      * @return the point where this node_old ends (absolute location on graph)
      */
     Point2D getEndLocationOnGraph();
+
+    /**
+     * @return the point where this end ends location (absolute location on graph), with framework geometry
+     */
+    default Point getEndLocationOnGraphPoint()
+    {
+        Point2D location = getEndLocationOnGraph();
+        return new Point(location.getX(), location.getY());
+    }
     
     /**
      * Sets transition points for edge which supports free path 

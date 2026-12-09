@@ -27,6 +27,8 @@ import java.awt.geom.Rectangle2D;
 import java.io.Serializable;
 import java.util.List;
 
+import com.horstmann.violet.framework.graphics.Point;
+import com.horstmann.violet.framework.graphics.Rectangle;
 import com.horstmann.violet.product.diagram.abstracts.Direction;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.IIdentifiable;
@@ -232,10 +234,32 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
     Point2D getLocation();
 
     /**
+     * Gets the location of this node on its parent, with framework geometry.
+     *
+     * @return the relative location
+     */
+    default Point getLocationPoint()
+    {
+        Point2D location = getLocation();
+        return new Point(location.getX(), location.getY());
+    }
+
+    /**
      * Gets the location of this node on the whole graph. (i.e. absolute location)
      * @return
      */
     Point2D getLocationOnGraph();
+
+    /**
+     * Gets the location of this node on the whole graph, with framework geometry.
+     *
+     * @return the absolute location
+     */
+    default Point getLocationOnGraphPoint()
+    {
+        Point2D location = getLocationOnGraph();
+        return new Point(location.getX(), location.getY());
+    }
 
     /**
      * Get the visual bounding rectangle of the shape of this node
@@ -243,6 +267,17 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
      * @return the bounding rectangle
      */
     Rectangle2D getBounds();
+
+    /**
+     * Gets the visual bounding rectangle of this node, with framework geometry.
+     *
+     * @return the bounds
+     */
+    default Rectangle getFrameworkBounds()
+    {
+        Rectangle2D bounds = getBounds();
+        return new Rectangle(bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight());
+    }
 
     /**
      * Draw the node.
