@@ -50,6 +50,7 @@ import com.horstmann.violet.product.diagram.abstracts.property.LineStyle;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 import com.horstmann.violet.product.diagram.common.ShapeNode;
 import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
+import com.horstmann.violet.framework.graphics.Path;
 import com.horstmann.violet.framework.graphics.Point;
 import com.horstmann.violet.framework.util.GeometryUtils;
 import com.horstmann.violet.framework.util.LineThickness;
@@ -707,10 +708,33 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     {
         GeneralPath path = getSegmentPath();
         ArrayList<Point2D> points = getPoints();
-        path.append(getStartArrowHead().getPath((Point2D) points.get(1), (Point2D) points.get(0), LineThickness.getDrawnWidth(getBorderWidth())), false);
-        path.append(getEndArrowHead().getPath((Point2D) points.get(points.size() - 2), (Point2D) points.get(points.size() - 1),
-                LineThickness.getDrawnWidth(getBorderWidth())), false);
+        float width = LineThickness.getDrawnWidth(getBorderWidth());
+        appendPath(path, getStartArrowHead().getPath(toFrameworkPoint(points.get(1)), toFrameworkPoint(points.get(0)), width));
+        appendPath(path,
+                getEndArrowHead().getPath(toFrameworkPoint(points.get(points.size() - 2)),
+                        toFrameworkPoint(points.get(points.size() - 1)), width));
         return path;
+    }
+
+    private void appendPath(GeneralPath target, Path source)
+    {
+        for (Path.Segment segment : source.getSegments())
+        {
+            switch (segment.command())
+            {
+            case MOVE_TO:
+                target.moveTo((float) segment.x(), (float) segment.y());
+                break;
+            case LINE_TO:
+                target.lineTo((float) segment.x(), (float) segment.y());
+                break;
+            case CLOSE:
+                target.closePath();
+                break;
+            default:
+                break;
+            }
+        }
     }
 
     private GeneralPath getSegmentPath()
