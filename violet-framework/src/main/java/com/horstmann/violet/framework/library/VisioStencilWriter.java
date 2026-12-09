@@ -497,9 +497,19 @@ public final class VisioStencilWriter
         return String.format(Locale.ROOT, "#%02X%02X%02X", color.getRed(), color.getGreen(), color.getBlue());
     }
 
+    public static String hex(com.horstmann.violet.framework.graphics.Color color)
+    {
+        return String.format(Locale.ROOT, "#%02X%02X%02X", color.red(), color.green(), color.blue());
+    }
+
     public static double transparency(Color color)
     {
         return 1 - color.getAlpha() / 255.0;
+    }
+
+    public static double transparency(com.horstmann.violet.framework.graphics.Color color)
+    {
+        return 1 - color.alpha() / 255.0;
     }
 
     public static String escape(String text)

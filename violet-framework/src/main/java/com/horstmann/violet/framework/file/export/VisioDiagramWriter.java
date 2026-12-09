@@ -11,7 +11,6 @@ import static com.horstmann.violet.framework.library.VisioStencilWriter.number;
 import static com.horstmann.violet.framework.library.VisioStencilWriter.put;
 import static com.horstmann.violet.framework.library.VisioStencilWriter.putBytes;
 
-import java.awt.Color;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
@@ -338,15 +337,10 @@ public final class VisioDiagramWriter
 
     private String characterRow(TextStyle style, Text text)
     {
-        Color color = style.color() != null ? toAwtColor(style.color()) : toAwtColor(text.color());
+        com.horstmann.violet.framework.graphics.Color color = style.color() != null ? style.color() : text.color();
         float size = style.size() > 0 ? style.size() : text.size();
         int bits = (style.bold() || text.bold() ? 1 : 0) + (style.italic() ? 2 : 0) + (style.underlined() || text.underlined() ? 4 : 0);
         return cell("Color", hex(color)) + cell("Size", size / PIXELS_PER_INCH) + cell("Style", bits);
-    }
-
-    private Color toAwtColor(com.horstmann.violet.framework.graphics.Color color)
-    {
-        return new Color(color.red(), color.green(), color.blue(), color.alpha());
     }
 
     private int horizontalAlign(int justification)
@@ -404,12 +398,12 @@ public final class VisioDiagramWriter
                 .append(formulaCell("Angle", angle, "GUARD(ATAN2(EndY-BeginY,EndX-BeginX))"))
                 .append(formulaCell("BeginX", beginX, beginFormula)).append(formulaCell("BeginY", beginY, beginFormula))
                 .append(formulaCell("EndX", endX, endFormula)).append(formulaCell("EndY", endY, endFormula))
-                .append(cell("ObjType", 2)).append(cell("LineColor", hex(toAwtColor(connector.getColor()))))
+                .append(cell("ObjType", 2)).append(cell("LineColor", hex(connector.getColor())))
                 .append(cell("LineWeight", lineWidth / PIXELS_PER_INCH)).append(cell("LinePattern", linePattern(connector.getLineStyle())))
                 .append(cell("BeginArrow", arrow(startHead))).append(cell("EndArrow", arrow(endHead)))
                 .append(cell("BeginArrowSize", lineWidth > 2 ? 2 : 1)).append(cell("EndArrowSize", lineWidth > 2 ? 2 : 1))
                 .append(cell("Rounding", connector.getCornerRadius() / PIXELS_PER_INCH))
-                .append(cell("FillForegnd", hex(toAwtColor(connector.getColor())))).append(cell("FillPattern", 1));
+                .append(cell("FillForegnd", hex(connector.getColor()))).append(cell("FillPattern", 1));
         double[] origin = { beginX, beginY };
         double[] axis = { Math.cos(angle), Math.sin(angle) };
         // The line, its points stretching with the connector along its axis
