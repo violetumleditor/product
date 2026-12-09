@@ -88,9 +88,19 @@ public class ColorChoice
         return backgroundColor;
     }
 
+    public com.horstmann.violet.framework.graphics.Color getFrameworkBackgroundColor()
+    {
+        return toFrameworkColor(this.backgroundColor);
+    }
+
     public Color getBorderColor()
     {
         return borderColor;
+    }
+
+    public com.horstmann.violet.framework.graphics.Color getFrameworkBorderColor()
+    {
+        return toFrameworkColor(this.borderColor);
     }
 
     /**
@@ -162,6 +172,12 @@ public class ColorChoice
             borderColors.add(aChoice.getBorderColor());
         }
         return borderColors;
+    }
+
+    private static com.horstmann.violet.framework.graphics.Color toFrameworkColor(Color color)
+    {
+        return color == null ? null : new com.horstmann.violet.framework.graphics.Color(color.getRed(), color.getGreen(),
+                color.getBlue(), color.getAlpha());
     }
 
 }
