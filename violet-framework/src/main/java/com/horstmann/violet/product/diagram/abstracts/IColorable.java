@@ -1,21 +1,39 @@
 package com.horstmann.violet.product.diagram.abstracts;
 
-import java.awt.Color;
+import com.horstmann.violet.framework.graphics.Color;
 
 public interface IColorable
 {
 
-    public void setBackgroundColor(Color bgColor);
-    
-    public Color getBackgroundColor();
-    
-    public void setBorderColor(Color borderColor);
+    default void setBackgroundColor(java.awt.Color bgColor)
+    {
+        setFrameworkBackgroundColor(toFrameworkColor(bgColor));
+    }
 
-    public Color getBorderColor();
-    
-    public void setTextColor(Color textColor);
-    
-    public Color getTextColor();
+    default java.awt.Color getBackgroundColor()
+    {
+        return toAwtColor(getFrameworkBackgroundColor());
+    }
+
+    default void setBorderColor(java.awt.Color borderColor)
+    {
+        setFrameworkBorderColor(toFrameworkColor(borderColor));
+    }
+
+    default java.awt.Color getBorderColor()
+    {
+        return toAwtColor(getFrameworkBorderColor());
+    }
+
+    default void setTextColor(java.awt.Color textColor)
+    {
+        setFrameworkTextColor(toFrameworkColor(textColor));
+    }
+
+    default java.awt.Color getTextColor()
+    {
+        return toAwtColor(getFrameworkTextColor());
+    }
 
     /**
      * Sets the background color with framework color.
@@ -71,12 +89,12 @@ public interface IColorable
         return toFrameworkColor(getTextColor());
     }
 
-    private static Color toAwtColor(com.horstmann.violet.framework.graphics.Color color)
+    private static java.awt.Color toAwtColor(com.horstmann.violet.framework.graphics.Color color)
     {
-        return color == null ? null : new Color(color.red(), color.green(), color.blue(), color.alpha());
+        return color == null ? null : new java.awt.Color(color.red(), color.green(), color.blue(), color.alpha());
     }
 
-    private static com.horstmann.violet.framework.graphics.Color toFrameworkColor(Color color)
+    private static com.horstmann.violet.framework.graphics.Color toFrameworkColor(java.awt.Color color)
     {
         return color == null ? null : new com.horstmann.violet.framework.graphics.Color(color.getRed(), color.getGreen(),
                 color.getBlue(), color.getAlpha());
