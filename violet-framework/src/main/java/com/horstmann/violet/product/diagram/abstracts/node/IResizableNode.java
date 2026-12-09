@@ -1,6 +1,5 @@
 package com.horstmann.violet.product.diagram.abstracts.node;
 
-import java.awt.geom.Rectangle2D;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -15,11 +14,11 @@ public interface IResizableNode
 {
     static final int RESIZABLE_POINT_SIZE = 20;
 
-    void setPreferredSize(Rectangle2D size);
+    void setPreferredSize(java.awt.geom.Rectangle2D size);
 
-    Rectangle2D getPreferredSize();
+    java.awt.geom.Rectangle2D getPreferredSize();
 
-    Rectangle2D getBounds();
+    java.awt.geom.Rectangle2D getBounds();
 
     /**
      * Returns a hit-test rectangle for every resize direction.
@@ -28,11 +27,11 @@ public interface IResizableNode
      *
      * @return ordered map of resize direction → drag-handle bounding box
      */
-    default Map<ResizeDirection, Rectangle2D> getResizableDragPoints()
+    default Map<ResizeDirection, java.awt.geom.Rectangle2D> getResizableDragPoints()
     {
-        Rectangle2D b = getBounds();
+        java.awt.geom.Rectangle2D b = getBounds();
         int s = RESIZABLE_POINT_SIZE;
-        Map<ResizeDirection, Rectangle2D> points = new LinkedHashMap<>();
+        Map<ResizeDirection, java.awt.geom.Rectangle2D> points = new LinkedHashMap<>();
         points.put(ResizeDirection.NW, makeHandle(b.getMinX(), b.getMinY(), s));
         points.put(ResizeDirection.NE, makeHandle(b.getMaxX(), b.getMinY(), s));
         points.put(ResizeDirection.SW, makeHandle(b.getMinX(), b.getMaxY(), s));
@@ -58,13 +57,13 @@ public interface IResizableNode
      * @deprecated Use {@link #getResizableDragPoints()} for full eight-direction support.
      */
     @Deprecated
-    default Rectangle2D getResizableDragPoint()
+    default java.awt.geom.Rectangle2D getResizableDragPoint()
     {
         return getResizableDragPoints().get(ResizeDirection.SE);
     }
 
-    private static Rectangle2D makeHandle(double cx, double cy, int size)
+    private static java.awt.geom.Rectangle2D makeHandle(double cx, double cy, int size)
     {
-        return new Rectangle2D.Double(cx - size / 2.0, cy - size / 2.0, size, size);
+        return new java.awt.geom.Rectangle2D.Double(cx - size / 2.0, cy - size / 2.0, size, size);
     }
 }

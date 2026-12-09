@@ -1,6 +1,5 @@
 package com.horstmann.violet.product.diagram.abstracts.node;
 
-import java.awt.geom.Rectangle2D;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -35,7 +34,7 @@ public interface ICroppableNode
      * Returns the full (uncropped) bounds of the node.
      * Used as the basis for computing the visible (cropped) bounds.
      */
-    Rectangle2D getUncroppedBounds();
+    java.awt.geom.Rectangle2D getUncroppedBounds();
 
     // ------------------------------------------------------------------
     // Default helpers
@@ -48,9 +47,9 @@ public interface ICroppableNode
      * to this method so that hit-testing, painting and connection points
      * all use the cropped area.</p>
      */
-    default Rectangle2D getCroppedBounds()
+    default java.awt.geom.Rectangle2D getCroppedBounds()
     {
-        Rectangle2D full = getUncroppedBounds();
+        java.awt.geom.Rectangle2D full = getUncroppedBounds();
         CropInsets ci = getCropInsets();
         if (ci == null || ci.isEmpty())
         {
@@ -62,7 +61,7 @@ public interface ICroppableNode
         double h = full.getHeight() - ci.getTop()  - ci.getBottom();
         w = Math.max(w, MIN_VISIBLE);
         h = Math.max(h, MIN_VISIBLE);
-        return new Rectangle2D.Double(x, y, w, h);
+        return new java.awt.geom.Rectangle2D.Double(x, y, w, h);
     }
 
     /**
@@ -71,11 +70,11 @@ public interface ICroppableNode
      *
      * @return ordered map of {@link ResizeDirection} → handle bounding box
      */
-    default Map<ResizeDirection, Rectangle2D> getCropDragPoints()
+    default Map<ResizeDirection, java.awt.geom.Rectangle2D> getCropDragPoints()
     {
-        Rectangle2D v = getCroppedBounds();
+        java.awt.geom.Rectangle2D v = getCroppedBounds();
         int s = CROP_POINT_SIZE;
-        Map<ResizeDirection, Rectangle2D> points = new LinkedHashMap<>();
+        Map<ResizeDirection, java.awt.geom.Rectangle2D> points = new LinkedHashMap<>();
         points.put(ResizeDirection.N, makeHandle(v.getCenterX(), v.getMinY(), s));
         points.put(ResizeDirection.S, makeHandle(v.getCenterX(), v.getMaxY(), s));
         points.put(ResizeDirection.W, makeHandle(v.getMinX(),    v.getCenterY(), s));
@@ -83,8 +82,8 @@ public interface ICroppableNode
         return points;
     }
 
-    private static Rectangle2D makeHandle(double cx, double cy, int size)
+    private static java.awt.geom.Rectangle2D makeHandle(double cx, double cy, int size)
     {
-        return new Rectangle2D.Double(cx - size / 2.0, cy - size / 2.0, size, size);
+        return new java.awt.geom.Rectangle2D.Double(cx - size / 2.0, cy - size / 2.0, size, size);
     }
 }
