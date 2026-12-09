@@ -1,6 +1,5 @@
 package com.horstmann.violet.framework.file.export;
 
-import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Path2D;
@@ -151,9 +150,7 @@ public final class DiagramExport
         /** @return the color of its line */
         public com.horstmann.violet.framework.graphics.Color getColor()
         {
-            Color color = this.edge.getBorderColor();
-            return new com.horstmann.violet.framework.graphics.Color(color.getRed(), color.getGreen(), color.getBlue(),
-                    color.getAlpha());
+            return this.edge.getFrameworkBorderColor();
         }
 
         /** @return the width of its line as drawn */
