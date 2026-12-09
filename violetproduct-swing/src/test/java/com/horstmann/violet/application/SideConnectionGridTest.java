@@ -81,15 +81,18 @@ class SideConnectionGridTest
     private static final class RoundingGridSticker implements IGridSticker
     {
         @Override
-        public Rectangle2D snap(Rectangle2D r)
+        public com.horstmann.violet.framework.graphics.Rectangle snapRectangle(
+                com.horstmann.violet.framework.graphics.Rectangle r)
         {
             return r;
         }
 
         @Override
-        public Point2D snap(Point2D p)
+        public com.horstmann.violet.framework.graphics.Point snapPoint(
+                com.horstmann.violet.framework.graphics.Point p)
         {
-            return new Point2D.Double(Math.round(p.getX() / GRID) * GRID, Math.round(p.getY() / GRID) * GRID);
+            return new com.horstmann.violet.framework.graphics.Point(
+                    Math.round(p.getX() / GRID) * GRID, Math.round(p.getY() / GRID) * GRID);
         }
     }
 }

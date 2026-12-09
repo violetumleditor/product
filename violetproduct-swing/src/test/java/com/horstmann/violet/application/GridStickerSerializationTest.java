@@ -9,6 +9,8 @@ import java.io.IOException;
 
 import org.junit.jupiter.api.Test;
 
+import com.horstmann.violet.framework.graphics.Point;
+import com.horstmann.violet.framework.graphics.Rectangle;
 import com.horstmann.violet.framework.file.persistence.IFilePersistenceService;
 import com.horstmann.violet.framework.file.persistence.XMLPersistenceService;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
@@ -25,13 +27,13 @@ class GridStickerSerializationTest
         graph.setGridSticker(new IGridSticker()
         {
             @Override
-            public Rectangle2D snap(Rectangle2D r)
+            public Rectangle snapRectangle(Rectangle r)
             {
                 return r;
             }
 
             @Override
-            public Point2D snap(Point2D p)
+            public Point snapPoint(Point p)
             {
                 return p;
             }
