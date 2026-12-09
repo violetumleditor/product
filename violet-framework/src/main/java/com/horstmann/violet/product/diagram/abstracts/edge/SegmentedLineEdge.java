@@ -659,6 +659,31 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
         return new Point(point.getX(), point.getY());
     }
 
+    private Point2D toAwtPoint(Point point)
+    {
+        return new Point2D.Double(point.x(), point.y());
+    }
+
+    private ArrayList<Point> toFrameworkPoints(List<Point2D> points)
+    {
+        ArrayList<Point> frameworkPoints = new ArrayList<Point>();
+        for (Point2D point : points)
+        {
+            frameworkPoints.add(toFrameworkPoint(point));
+        }
+        return frameworkPoints;
+    }
+
+    private ArrayList<Point2D> toAwtPoints(List<Point> points)
+    {
+        ArrayList<Point2D> awtPoints = new ArrayList<Point2D>();
+        for (Point point : points)
+        {
+            awtPoints.add(toAwtPoint(point));
+        }
+        return awtPoints;
+    }
+
     @Override
     public Rectangle2D getBounds()
     {
@@ -877,12 +902,7 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
      */
     public ArrayList<Point> getFrameworkPoints()
     {
-        ArrayList<Point> points = new ArrayList<Point>();
-        for (Point2D point : getPoints())
-        {
-            points.add(new Point(point.getX(), point.getY()));
-        }
-        return points;
+        return toFrameworkPoints(getPoints());
     }
 
     /**
@@ -1211,9 +1231,8 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
                 bentStylePoints.add(aTransitionPoint.toPoint2D());
             }
             bentStylePoints.add(endingPoint);
-
-            Point2D[] bentStylePointsAsArray = bentStylePoints.toArray(new Point2D[bentStylePoints.size()]);
-            return keepOffAdaptedEdges(getBentStyle().getPath(bentStylePointsAsArray), startingPoint);
+            Point[] frameworkBentPoints = toFrameworkPoints(bentStylePoints).toArray(new Point[0]);
+            return keepOffAdaptedEdges(toAwtPoints(getBentStyle().getPath(frameworkBentPoints)), startingPoint);
         }
 
         // A wire between pins: it leaves each pin along its leg
@@ -1230,24 +1249,28 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
         if ((Direction.NORTH.equals(startingCardinalDirection) || Direction.SOUTH.equals(startingCardinalDirection))
                 && (Direction.NORTH.equals(endingCardinalDirection) || Direction.SOUTH.equals(endingCardinalDirection)))
         {
-            return keepOffAdaptedEdges(BentStyle.VHV.getPath(startingPoint, endingPoint), startingPoint);
+            return keepOffAdaptedEdges(
+                    toAwtPoints(BentStyle.VHV.getPath(toFrameworkPoint(startingPoint), toFrameworkPoint(endingPoint))),
+                    startingPoint);
         }
         if ((Direction.NORTH.equals(startingCardinalDirection) || Direction.SOUTH.equals(startingCardinalDirection))
                 && (Direction.EAST.equals(endingCardinalDirection) || Direction.WEST.equals(endingCardinalDirection)))
         {
-            return BentStyle.VH.getPath(startingPoint, endingPoint);
+            return toAwtPoints(BentStyle.VH.getPath(toFrameworkPoint(startingPoint), toFrameworkPoint(endingPoint)));
         }
         if ((Direction.EAST.equals(startingCardinalDirection) || Direction.WEST.equals(startingCardinalDirection))
                 && (Direction.NORTH.equals(endingCardinalDirection) || Direction.SOUTH.equals(endingCardinalDirection)))
         {
-            return BentStyle.HV.getPath(startingPoint, endingPoint);
+            return toAwtPoints(BentStyle.HV.getPath(toFrameworkPoint(startingPoint), toFrameworkPoint(endingPoint)));
         }
         if ((Direction.EAST.equals(startingCardinalDirection) || Direction.WEST.equals(startingCardinalDirection))
                 && (Direction.EAST.equals(endingCardinalDirection) || Direction.WEST.equals(endingCardinalDirection)))
         {
-            return keepOffAdaptedEdges(BentStyle.HVH.getPath(startingPoint, endingPoint), startingPoint);
+            return keepOffAdaptedEdges(
+                    toAwtPoints(BentStyle.HVH.getPath(toFrameworkPoint(startingPoint), toFrameworkPoint(endingPoint))),
+                    startingPoint);
         }
-        return BentStyle.STRAIGHT.getPath(startingPoint, endingPoint);
+        return toAwtPoints(BentStyle.STRAIGHT.getPath(toFrameworkPoint(startingPoint), toFrameworkPoint(endingPoint)));
     }
 
     /**
