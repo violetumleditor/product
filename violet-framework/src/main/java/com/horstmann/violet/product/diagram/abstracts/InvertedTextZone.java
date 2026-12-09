@@ -1,6 +1,5 @@
 package com.horstmann.violet.product.diagram.abstracts;
 
-import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Shape;
 import java.awt.geom.AffineTransform;
@@ -16,6 +15,7 @@ import java.util.List;
 
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.common.IStrokeNode;
+import com.horstmann.violet.framework.graphics.Color;
 
 /**
  * The zone of a drawing of a graph where the texts are drawn white: upon the nodes filled with their border color (the third
@@ -154,9 +154,9 @@ public final class InvertedTextZone
         {
             return null;
         }
-        Color background = ((IColorable) node).getBackgroundColor();
-        Color border = ((IColorable) node).getBorderColor();
-        return background != null && background.getAlpha() == 255 && background.equals(border) ? background : null;
+        Color background = ((IColorable) node).getFrameworkBackgroundColor();
+        Color border = ((IColorable) node).getFrameworkBorderColor();
+        return background != null && background.alpha() == 255 && background.equals(border) ? background : null;
     }
 
     private Rectangle2D getBoundsOnGraph(INode node)
@@ -259,9 +259,9 @@ public final class InvertedTextZone
 
     private boolean isFill(int argb, Color fill)
     {
-        return (argb >>> 24) == 255 && Math.abs(((argb >> 16) & 0xFF) - fill.getRed()) <= COLOR_TOLERANCE
-                && Math.abs(((argb >> 8) & 0xFF) - fill.getGreen()) <= COLOR_TOLERANCE
-                && Math.abs((argb & 0xFF) - fill.getBlue()) <= COLOR_TOLERANCE;
+        return (argb >>> 24) == 255 && Math.abs(((argb >> 16) & 0xFF) - fill.red()) <= COLOR_TOLERANCE
+                && Math.abs(((argb >> 8) & 0xFF) - fill.green()) <= COLOR_TOLERANCE
+                && Math.abs((argb & 0xFF) - fill.blue()) <= COLOR_TOLERANCE;
     }
 
     private void appendRuns(Path2D path, int[] runs, int startY, int endY, double x0, double y0, double scale)
