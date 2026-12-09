@@ -1,6 +1,5 @@
 package com.horstmann.violet.product.diagram.abstracts;
 
-import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.Collection;
 import java.util.List;
@@ -78,9 +77,8 @@ public final class ChangingElements implements Predicate<Object>
     {
         for (INode aNode : this.movedNodes)
         {
-            Point2D location = aNode.getLocationOnGraph();
-            Rectangle2D bounds = aNode.getBounds();
-            Rectangle2D onGraph = new Rectangle2D.Double(location.getX(), location.getY(), bounds.getWidth(), bounds.getHeight());
+            Rectangle2D onGraph = new Rectangle2D.Double(aNode.getLocationOnGraphPoint().x(), aNode.getLocationOnGraphPoint().y(),
+                    aNode.getFrameworkBounds().width(), aNode.getFrameworkBounds().height());
             if ((this.reach != null && !this.reach.contains(onGraph)) || isUponStaticOverlay(onGraph))
             {
                 return false;
@@ -131,9 +129,8 @@ public final class ChangingElements implements Predicate<Object>
                 this.reach.getWidth() - 2 * RENEWAL_MARGIN, this.reach.getHeight() - 2 * RENEWAL_MARGIN);
         for (INode aNode : this.movedNodes)
         {
-            Point2D location = aNode.getLocationOnGraph();
-            Rectangle2D bounds = aNode.getBounds();
-            if (!inner.contains(new Rectangle2D.Double(location.getX(), location.getY(), bounds.getWidth(), bounds.getHeight())))
+            if (!inner.contains(new Rectangle2D.Double(aNode.getLocationOnGraphPoint().x(), aNode.getLocationOnGraphPoint().y(),
+                    aNode.getFrameworkBounds().width(), aNode.getFrameworkBounds().height())))
             {
                 return true;
             }
