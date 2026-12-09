@@ -21,8 +21,6 @@
 
 package com.horstmann.violet.product.diagram.abstracts;
 
-import java.awt.geom.Point2D;
-
 import com.horstmann.violet.framework.graphics.Point;
 
 /**
@@ -45,17 +43,6 @@ public class Direction
         if (length == 0) return;
         x = x / length;
         y = y / length;
-    }
-
-    /**
-     * Constructs a direction between two points
-     * 
-     * @param p the starting point
-     * @param q the ending point
-     */
-    public Direction(Point2D p, Point2D q)
-    {
-        this(q.getX() - p.getX(), q.getY() - p.getY());
     }
 
     /**

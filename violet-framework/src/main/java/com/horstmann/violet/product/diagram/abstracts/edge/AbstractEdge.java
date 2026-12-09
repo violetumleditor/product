@@ -205,19 +205,21 @@ public abstract class AbstractEdge implements IEdge
         if (node.equals(startNode)) {
             if (isTransitionPointsSupported() && this.transitionPoints != null && this.transitionPoints.length > 0) {
                 Point2D firstTransitionPoint = this.transitionPoints[0].toPoint2D();
-                Direction fromStart = new Direction(firstTransitionPoint, startCenter);
+                Direction fromStart = new Direction(startCenter.getX() - firstTransitionPoint.getX(),
+                        startCenter.getY() - firstTransitionPoint.getY());
                 return fromStart;
             }
-            Direction fromStart = new Direction(endCenter, startCenter);
+            Direction fromStart = new Direction(startCenter.getX() - endCenter.getX(), startCenter.getY() - endCenter.getY());
             return fromStart;
         }
         if (node.equals(endNode)) {
             if (isTransitionPointsSupported() && this.transitionPoints != null && this.transitionPoints.length > 0) {
                 Point2D lastTransitionPoint = this.transitionPoints[this.transitionPoints.length - 1].toPoint2D();
-                Direction toEnd = new Direction(lastTransitionPoint, endCenter);
+                Direction toEnd = new Direction(endCenter.getX() - lastTransitionPoint.getX(),
+                        endCenter.getY() - lastTransitionPoint.getY());
                 return toEnd;
             }
-            Direction toEnd = new Direction(startCenter, endCenter);
+            Direction toEnd = new Direction(endCenter.getX() - startCenter.getX(), endCenter.getY() - startCenter.getY());
             return toEnd;
         }
         return null;

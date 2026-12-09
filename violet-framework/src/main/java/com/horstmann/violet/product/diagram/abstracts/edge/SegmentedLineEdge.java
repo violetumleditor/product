@@ -1857,7 +1857,7 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
         Point2D stub = new Point2D.Double(otherPoint.getX() + otherAnchor.side().getX() * PIN_STUB,
                 otherPoint.getY() + otherAnchor.side().getY() * PIN_STUB);
         Rectangle2D bounds = getBoundsOnGraph(node);
-        return new Direction(stub, new Point2D.Double(bounds.getCenterX(), bounds.getCenterY()));
+        return new Direction(bounds.getCenterX() - stub.getX(), bounds.getCenterY() - stub.getY());
     }
 
     private LineStyle lineStyle;
