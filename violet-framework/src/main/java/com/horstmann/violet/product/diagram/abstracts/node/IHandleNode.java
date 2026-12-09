@@ -1,8 +1,11 @@
 package com.horstmann.violet.product.diagram.abstracts.node;
 
 import java.util.List;
+import java.util.ArrayList;
 
 import java.awt.geom.Point2D;
+
+import com.horstmann.violet.framework.graphics.Point;
 
 /**
  * A node whose shape has salient points the user moves with a handle (the tip of an arrow, the corner of a parallelogram): while
@@ -17,12 +20,36 @@ public interface IHandleNode extends INode
     List<Point2D> getHandles();
 
     /**
+     * @return the handles, in graph coordinates with framework geometry; empty when the node has none
+     */
+    default List<Point> getFrameworkHandles()
+    {
+        List<Point> handles = new ArrayList<Point>();
+        for (Point2D handle : getHandles())
+        {
+            handles.add(new Point(handle.getX(), handle.getY()));
+        }
+        return handles;
+    }
+
+    /**
      * Moves a handle toward a point; the node keeps it within its own limits
      *
      * @param index of the handle, as in {@link #getHandles()}
      * @param location the wished location, in graph coordinates
      */
     void moveHandle(int index, Point2D location);
+
+    /**
+     * Moves a handle toward a framework point; the node keeps it within its own limits
+     *
+     * @param index of the handle, as in {@link #getHandles()}
+     * @param location the wished location, in graph coordinates
+     */
+    default void moveFrameworkHandle(int index, Point location)
+    {
+        moveHandle(index, new Point2D.Double(location.x(), location.y()));
+    }
 
     /**
      * @return the positions of the handles, as saved in the file, so that a move can be undone; null when never moved

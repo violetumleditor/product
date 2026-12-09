@@ -2,6 +2,8 @@ package com.horstmann.violet.product.diagram.abstracts.node;
 
 import java.awt.geom.Point2D;
 
+import com.horstmann.violet.framework.graphics.Point;
+
 /**
  * A node that the user can turn around its center (a free text): with the selection tool, a round handle drawn off its top turns
  * it ({@code RotateNodeBehavior}), and its properties dialog offers the angle.
@@ -41,6 +43,15 @@ public interface IRotatableNode extends INode
     {
         Point2D location = getLocationOnGraph();
         return new Point2D.Double(location.getX() + getBounds().getWidth() / 2, location.getY() + getBounds().getHeight() / 2);
+    }
+
+    /**
+     * @return the center of the node on the graph, around which it turns, with framework geometry
+     */
+    default Point getFrameworkRotationCenter()
+    {
+        Point2D center = getRotationCenter();
+        return new Point(center.getX(), center.getY());
     }
 
     /**
