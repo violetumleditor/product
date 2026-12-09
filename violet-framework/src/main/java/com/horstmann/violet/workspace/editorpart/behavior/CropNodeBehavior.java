@@ -80,8 +80,8 @@ public class CropNodeBehavior extends AbstractEditorPartBehavior
             if (direction != null || isCropping)
             {
                 int cursorType = direction != null
-                        ? direction.getCursorType()
-                        : (activeDirection != null ? activeDirection.getCursorType() : Cursor.N_RESIZE_CURSOR);
+                        ? getCursorType(direction)
+                        : (activeDirection != null ? getCursorType(activeDirection) : Cursor.N_RESIZE_CURSOR);
                 editorPart.getSwingComponent().setCursor(Cursor.getPredefinedCursor(cursorType));
                 DragSelectedBehavior.lock();
             }
@@ -141,7 +141,7 @@ public class CropNodeBehavior extends AbstractEditorPartBehavior
 
         isCropping = true;
         editorPart.getSwingComponent().setCursor(
-                Cursor.getPredefinedCursor(activeDirection.getCursorType()));
+                Cursor.getPredefinedCursor(getCursorType(activeDirection)));
         editorPart.getSwingComponent().repaint();
     }
 
@@ -201,6 +201,21 @@ public class CropNodeBehavior extends AbstractEditorPartBehavior
     private static double clamp(double value, double min, double max)
     {
         return Math.max(min, Math.min(max, value));
+    }
+
+    private int getCursorType(ResizeDirection direction)
+    {
+        return switch (direction)
+        {
+            case NW -> Cursor.NW_RESIZE_CURSOR;
+            case N -> Cursor.N_RESIZE_CURSOR;
+            case NE -> Cursor.NE_RESIZE_CURSOR;
+            case W -> Cursor.W_RESIZE_CURSOR;
+            case E -> Cursor.E_RESIZE_CURSOR;
+            case SW -> Cursor.SW_RESIZE_CURSOR;
+            case S -> Cursor.S_RESIZE_CURSOR;
+            case SE -> Cursor.SE_RESIZE_CURSOR;
+        };
     }
 
     // ------------------------------------------------------------------

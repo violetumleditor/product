@@ -86,8 +86,8 @@ public class ResizeNodeBehavior extends AbstractEditorPartBehavior
             if (direction != null || isResizing)
             {
                 int cursorType = direction != null
-                        ? direction.getCursorType()
-                        : (activeDirection != null ? activeDirection.getCursorType() : Cursor.SE_RESIZE_CURSOR);
+                        ? getCursorType(direction)
+                        : (activeDirection != null ? getCursorType(activeDirection) : Cursor.SE_RESIZE_CURSOR);
                 editorPart.getSwingComponent().setCursor(Cursor.getPredefinedCursor(cursorType));
                 DragSelectedBehavior.lock();
             }
@@ -231,7 +231,7 @@ public class ResizeNodeBehavior extends AbstractEditorPartBehavior
         }
         isResizing = true;
         editorPart.getSwingComponent().setCursor(
-                Cursor.getPredefinedCursor(activeDirection.getCursorType()));
+                Cursor.getPredefinedCursor(getCursorType(activeDirection)));
         editorPart.getSwingComponent().repaint();
     }
 
@@ -330,6 +330,21 @@ public class ResizeNodeBehavior extends AbstractEditorPartBehavior
     private boolean isWestSide(ResizeDirection direction)
     {
         return direction == ResizeDirection.NW || direction == ResizeDirection.W || direction == ResizeDirection.SW;
+    }
+
+    private int getCursorType(ResizeDirection direction)
+    {
+        return switch (direction)
+        {
+            case NW -> Cursor.NW_RESIZE_CURSOR;
+            case N -> Cursor.N_RESIZE_CURSOR;
+            case NE -> Cursor.NE_RESIZE_CURSOR;
+            case W -> Cursor.W_RESIZE_CURSOR;
+            case E -> Cursor.E_RESIZE_CURSOR;
+            case SW -> Cursor.SW_RESIZE_CURSOR;
+            case S -> Cursor.S_RESIZE_CURSOR;
+            case SE -> Cursor.SE_RESIZE_CURSOR;
+        };
     }
 
     private boolean isNorthSide(ResizeDirection direction)
