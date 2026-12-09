@@ -871,6 +871,21 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     }
 
     /**
+     * Gets the corner points of this segmented line edge, with framework points.
+     *
+     * @return the corner points with framework geometry
+     */
+    public ArrayList<Point> getFrameworkPoints()
+    {
+        ArrayList<Point> points = new ArrayList<Point>();
+        for (Point2D point : getPoints())
+        {
+            points.add(new Point(point.getX(), point.getY()));
+        }
+        return points;
+    }
+
+    /**
      * The automatic path of a wire with an end on a pin: horizontal and vertical segments, leaving each pin along its leg for a
      * short stub, never going back over it; the shortest of the paths with one or two bends that respect this, fewer bends first
      *

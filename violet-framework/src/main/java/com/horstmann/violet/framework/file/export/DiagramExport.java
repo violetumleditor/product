@@ -121,11 +121,7 @@ public final class DiagramExport
             this.edge = edge;
             this.start = start;
             this.end = end;
-            this.points = new ArrayList<Point>();
-            for (var point : edge.getPoints())
-            {
-                this.points.add(new Point(point.getX(), point.getY()));
-            }
+            this.points = edge.getFrameworkPoints();
         }
 
         /** @return an identifier, unique in the export */
