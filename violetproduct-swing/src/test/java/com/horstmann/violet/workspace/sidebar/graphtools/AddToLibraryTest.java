@@ -34,11 +34,13 @@ import com.horstmann.violet.framework.file.chooser.JFileChooserService;
 import com.horstmann.violet.framework.file.persistence.IFilePersistenceService;
 import com.horstmann.violet.framework.file.persistence.XHTMLPersistenceService;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanFactory;
-import com.horstmann.violet.framework.shape.DiagramShapeCapture;
-import com.horstmann.violet.framework.shape.ImportedShapeLibraries;
-import com.horstmann.violet.framework.shape.ImportedShapeLibraries.ImportedLibrary;
-import com.horstmann.violet.framework.shape.ShapeDefinition;
-import com.horstmann.violet.framework.shape.ShapeLibrary;
+import com.horstmann.violet.framework.shape.library.vector.VectorShapeCapture;
+import com.horstmann.violet.framework.shape.library.common.UserLibraries;
+import com.horstmann.violet.framework.shape.library.common.UserLibraries.UserLibrary;
+import com.horstmann.violet.framework.shape.IShape;
+import com.horstmann.violet.framework.shape.library.ShapeLibrary;
+import com.horstmann.violet.framework.shape.library.common.ShapeReader;
+import com.horstmann.violet.framework.shape.library.vector.VectorShape;
 import com.horstmann.violet.framework.theme.FlatLightTheme;
 import com.horstmann.violet.framework.theme.ITheme;
 import com.horstmann.violet.framework.theme.ThemeManager;
@@ -53,7 +55,7 @@ import com.horstmann.violet.product.diagram.common.NoteNode;
 import com.horstmann.violet.product.diagram.common.ShapeNode;
 import com.horstmann.violet.workspace.Workspace;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
-import com.horstmann.violet.workspace.editorpart.behavior.AddToLibraryBehavior;
+import com.horstmann.violet.workspace.editorpart.behavior.AddToShapeLibraryBehavior;
 import com.horstmann.violet.workspace.sidebar.SideBar;
 
 /**
@@ -92,66 +94,66 @@ class AddToLibraryTest
     void useAFolderOfTheirOwn() throws IOException
     {
         this.directory = Files.createTempDirectory("violet-libraries").toFile();
-        ImportedShapeLibraries.getInstance().setStorageDirectory(this.directory);
+        UserLibraries.getInstance().setStorageDirectory(this.directory);
     }
 
     @AfterEach
     void forgetThem()
     {
-        ImportedShapeLibraries.getInstance().setStorageDirectory(null);
-        ImportedShapeLibraries.getInstance().setShownInTools(true);
+        UserLibraries.getInstance().setStorageDirectory(null);
+        UserLibraries.getInstance().setShownInTools(true);
     }
 
     @Test
     void shouldCreateAnEmptyLibraryKeptInItsFolderAndShownInTheSideBar() throws IOException
     {
         Workspace workspace = new Workspace(new GraphFile(ClassDiagramGraph.class));
-        ImportedShapesPanel panel = getPanel(workspace);
+        UserLibraryPanel panel = getPanel(workspace);
         assertFalse(panel.isShownInTools());
 
-        ImportedLibrary library = ImportedShapeLibraries.getInstance().create("Mine");
+        UserLibrary library = UserLibraries.getInstance().create("Mine");
 
         assertEquals(0, library.getShapes().size());
         assertTrue(new File(this.directory, library.getFileName()).isFile());
         assertTrue(panel.isShownInTools(), "an empty library is offered, to be filled");
         assertEquals("Mine", panel.getChosenLibrary().getName());
         // Read again, as at the next start
-        ImportedShapeLibraries.getInstance().setStorageDirectory(this.directory);
-        assertNotNull(ImportedShapeLibraries.getInstance().findLibrary("Mine"));
-        assertThrows(IllegalArgumentException.class, () -> ImportedShapeLibraries.getInstance().create("mine"));
-        assertThrows(IllegalArgumentException.class, () -> ImportedShapeLibraries.getInstance().create("  "));
+        UserLibraries.getInstance().setStorageDirectory(this.directory);
+        assertNotNull(UserLibraries.getInstance().findLibrary("Mine"));
+        assertThrows(IllegalArgumentException.class, () -> UserLibraries.getInstance().create("mine"));
+        assertThrows(IllegalArgumentException.class, () -> UserLibraries.getInstance().create("  "));
     }
 
     @Test
     void shouldAddRenameAndRemoveTheShapesOfALibrary() throws IOException
     {
-        ImportedShapeLibraries libraries = ImportedShapeLibraries.getInstance();
-        ImportedLibrary library = libraries.add("Network", ImportedShapeLibrariesTest.createLibrary("Network"));
+        UserLibraries libraries = UserLibraries.getInstance();
+        UserLibrary library = libraries.add("Network", UserLibrariesTest.createLibrary("Network"));
         int count = library.getShapes().size();
         String block = "size: 40 x 20\nvector: yes\ntext: none\nfigure fill=#ff0000 line=none weight=1 dash=no : M 0 0 L 1 0 L 1 1 Z\n";
 
         library = libraries.addShape(library, "Switch", block);
         assertEquals("Switch 2", libraries.getLastAddedShapeName(), "a name not taken");
         assertEquals(count + 1, library.getShapes().size());
-        ShapeDefinition added = library.findShape("Switch 2");
-        assertTrue(added.isVector());
-        assertEquals(40, added.getWidth(), 0.01);
+        IShape added = library.findShape("Switch 2");
+        assertTrue(added instanceof VectorShape);
+        assertEquals(40, added.getDefaultWidth(), 0.01);
         assertEquals(added, library.getRecentShapes().get(0), "shown first among the tiles");
 
         // Renamed in every language, in its file too
         String fileText = "=== Router 2 ===\nname_fr: Routeur 2\nname_de: Router 2\n";
-        library = libraries.add("Network", ImportedShapeLibrariesTest.createLibrary("Network").replace("=== Router 2 ===\n", fileText));
+        library = libraries.add("Network", UserLibrariesTest.createLibrary("Network").replace("=== Router 2 ===\n", fileText));
         library = libraries.renameShape(library, library.findShape("Router 2"), "Edge router");
         assertNull(library.findShape("Router 2"));
-        ShapeDefinition renamed = library.findShape("Edge router");
+        IShape renamed = library.findShape("Edge router");
         assertNotNull(renamed);
         assertEquals("Edge router", renamed.getLocalizedName());
         String written = new String(Files.readAllBytes(new File(this.directory, library.getFileName()).toPath()), StandardCharsets.UTF_8);
         assertTrue(written.contains("=== Edge router ==="));
         assertFalse(written.contains("Routeur 2"));
-        ShapeDefinition router3 = library.findShape("Router 3");
-        assertThrows(IllegalArgumentException.class, () -> ImportedShapeLibraries.getInstance()
-                .renameShape(ImportedShapeLibraries.getInstance().findLibrary("Network"), router3, "Router 4"));
+        IShape router3 = library.findShape("Router 3");
+        assertThrows(IllegalArgumentException.class, () -> UserLibraries.getInstance()
+                .renameShape(UserLibraries.getInstance().findLibrary("Network"), router3, "Router 4"));
 
         // Removed, the others kept
         int before = library.getShapes().size();
@@ -160,8 +162,8 @@ class AddToLibraryTest
         assertNull(library.findShape("Edge router"));
         assertNotNull(library.findShape("Router 1"));
         assertNotNull(library.findShape("Router 3"));
-        ImportedShapeLibraries.getInstance().setStorageDirectory(this.directory);
-        assertEquals(before - 1, ImportedShapeLibraries.getInstance().findLibrary("Network").getShapes().size());
+        UserLibraries.getInstance().setStorageDirectory(this.directory);
+        assertEquals(before - 1, UserLibraries.getInstance().findLibrary("Network").getShapes().size());
     }
 
     @Test
@@ -174,18 +176,18 @@ class AddToLibraryTest
         node.setBorderColor(new Color(0x2050a0));
         assertTrue(graph.addNode(node, new Point2D.Double(100, 100)));
 
-        DiagramShapeCapture.Result result = new DiagramShapeCapture(graph).capture(List.of(node), Collections.emptyList());
+        VectorShapeCapture.Result result = new VectorShapeCapture(graph).capture(List.of(node), Collections.emptyList());
 
         assertNotNull(result);
         assertEquals("Client", result.suggestedName());
-        ShapeDefinition shape = ShapeLibrary.parseSingleShape("library: Mine\n\n=== Client ===\n" + result.block());
+        IShape shape = ShapeReader.read("library: Mine\n\n=== Client ===\n" + result.block());
         assertNotNull(shape);
-        assertTrue(shape.isVector());
-        assertTrue(shape.getZones().isEmpty(), "its text is part of the drawing");
-        assertEquals(1, shape.getVectorDrawing().getParts().size());
+        assertTrue(shape instanceof VectorShape);
+        assertTrue(shape.getTextZones().isEmpty(), "its text is part of the drawing");
+        assertTrue(shape.getParts().isEmpty(), "one element: nothing to split");
         Rectangle2D bounds = node.getBounds();
-        assertEquals(bounds.getWidth(), shape.getWidth(), 2);
-        assertEquals(bounds.getHeight(), shape.getHeight(), 2);
+        assertEquals(bounds.getWidth(), shape.getDefaultWidth(), 2);
+        assertEquals(bounds.getHeight(), shape.getDefaultHeight(), 2);
 
         // Drawn as the class was, in its own colors
         ShapeNode shapeNode = ShapeNode.createPrototype(shape);
@@ -211,14 +213,14 @@ class AddToLibraryTest
         ClassNode other = new ClassNode();
         assertTrue(graph.addNode(other, new Point2D.Double(100, 400)));
 
-        DiagramShapeCapture.Result result = new DiagramShapeCapture(graph).capture(List.of(node, note), Collections.emptyList());
+        VectorShapeCapture.Result result = new VectorShapeCapture(graph).capture(List.of(node, note), Collections.emptyList());
 
         assertNull(result.suggestedName());
-        ShapeDefinition shape = ShapeLibrary.parseSingleShape("library: Mine\n\n=== Group ===\n" + result.block());
-        assertEquals(3, shape.getVectorDrawing().getParts().size(), "the class, the note and the edge between them");
+        IShape shape = ShapeReader.read("library: Mine\n\n=== Group ===\n" + result.block());
+        assertEquals(3, shape.getParts().size(), "the class, the note and the edge between them");
         Rectangle2D both = node.getBounds().createUnion(note.getBounds());
-        assertEquals(both.getWidth(), shape.getWidth(), 4);
-        assertTrue(shape.getHeight() < 300, "the class left out isn't drawn");
+        assertEquals(both.getWidth(), shape.getDefaultWidth(), 4);
+        assertTrue(shape.getDefaultHeight() < 300, "the class left out isn't drawn");
     }
 
     @Test
@@ -232,8 +234,8 @@ class AddToLibraryTest
         assertTrue(graph.addNode(node, new Point2D.Double(200, 200)));
         ClassNode other = new ClassNode();
         assertTrue(graph.addNode(other, new Point2D.Double(500, 200)));
-        ImportedShapesPanel panel = getPanel(workspace);
-        ImportedShapeLibraries.getInstance().create("Mine");
+        UserLibraryPanel panel = getPanel(workspace);
+        UserLibraries.getInstance().create("Mine");
         editorPart.getSelectionHandler().addSelectedElement(node);
         editorPart.getSelectionHandler().addSelectedElement(other);
         paint(editorPart);
@@ -243,9 +245,9 @@ class AddToLibraryTest
         panel.getAddTile().tap();
 
         assertFalse(getBehavior(editorPart).isPicking());
-        ImportedLibrary library = ImportedShapeLibraries.getInstance().findLibrary("Mine");
+        UserLibrary library = UserLibraries.getInstance().findLibrary("Mine");
         assertEquals(1, library.getShapes().size());
-        assertEquals(2, library.getShapes().get(0).getVectorDrawing().getParts().size(), "one part per element");
+        assertEquals(2, library.getShapes().get(0).getParts().size(), "one part per element");
         assertEquals(1, panel.getChosenLibrary().getShapes().size(), "shown in the section");
         assertFalse(workspace.getGraphFile().isSaveRequired(), "nothing changed in the diagram");
     }
@@ -260,10 +262,10 @@ class AddToLibraryTest
         ClassNode node = new ClassNode();
         node.getName().setText("Order");
         assertTrue(graph.addNode(node, new Point2D.Double(200, 200)));
-        ImportedShapesPanel panel = getPanel(workspace);
-        ImportedShapeLibraries.getInstance().create("Mine");
+        UserLibraryPanel panel = getPanel(workspace);
+        UserLibraries.getInstance().create("Mine");
         editorPart.getSelectionHandler().setSelectedTool(GraphTool.SELECTION_TOOL);
-        AddToLibraryBehavior behavior = getBehavior(editorPart);
+        AddToShapeLibraryBehavior behavior = getBehavior(editorPart);
         Point2D location = node.getLocation();
         Point2D center = new Point2D.Double(node.getBounds().getCenterX(), node.getBounds().getCenterY());
 
@@ -286,7 +288,7 @@ class AddToLibraryTest
         assertEquals(location, node.getLocation(), "the click moves nothing");
         assertTrue(editorPart.getSelectionHandler().getSelectedElements().isEmpty(), "nor selects it");
         assertFalse(workspace.getGraphFile().isSaveRequired(), "nothing changed in the diagram");
-        ImportedLibrary library = ImportedShapeLibraries.getInstance().findLibrary("Mine");
+        UserLibrary library = UserLibraries.getInstance().findLibrary("Mine");
         assertEquals(1, library.getShapes().size());
         assertEquals("Order", library.getShapes().get(0).getName());
 
@@ -302,12 +304,12 @@ class AddToLibraryTest
         panel.getAddTile().tap();
         editorPart.getBehaviorManager().fireOnMousePressed(mouse(editorPart, MouseEvent.MOUSE_PRESSED, new Point2D.Double(700, 500)));
         assertFalse(behavior.isPicking());
-        assertEquals(1, ImportedShapeLibraries.getInstance().findLibrary("Mine").getShapes().size());
+        assertEquals(1, UserLibraries.getInstance().findLibrary("Mine").getShapes().size());
     }
 
-    private static AddToLibraryBehavior getBehavior(IEditorPart editorPart)
+    private static AddToShapeLibraryBehavior getBehavior(IEditorPart editorPart)
     {
-        return editorPart.getBehaviorManager().getBehaviors(AddToLibraryBehavior.class).get(0);
+        return editorPart.getBehaviorManager().getBehaviors(AddToShapeLibraryBehavior.class).get(0);
     }
 
     /**
@@ -321,9 +323,9 @@ class AddToLibraryTest
         g2.dispose();
     }
 
-    private static ImportedShapesPanel getPanel(Workspace workspace)
+    private static UserLibraryPanel getPanel(Workspace workspace)
     {
-        return ((GraphToolsBar) ((SideBar) workspace.getSideBar()).getGraphToolsBar()).getImportedShapesPanel();
+        return ((GraphToolsBar) ((SideBar) workspace.getSideBar()).getGraphToolsBar()).getUserLibraryPanel();
     }
 
     private static MouseEvent mouse(IEditorPart editorPart, int id, Point2D pointOnGraph)

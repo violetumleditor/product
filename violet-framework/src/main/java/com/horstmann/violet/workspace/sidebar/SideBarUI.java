@@ -25,7 +25,7 @@ import com.horstmann.violet.framework.injection.resources.annotation.ResourceBun
 import com.horstmann.violet.framework.theme.ThemeManager;
 import com.horstmann.violet.workspace.sidebar.graphtools.GraphToolsBar;
 import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
-import com.horstmann.violet.workspace.sidebar.graphtools.ImportedShapesPanel;
+import com.horstmann.violet.workspace.sidebar.graphtools.UserLibraryPanel;
 
 @ResourceBundleBean(resourceReference=SideBar.class)
 public class SideBarUI extends PanelUI
@@ -53,14 +53,14 @@ public class SideBarUI extends PanelUI
                 toolsIcon(), 1));
         this.searchSection = addSection(graphToolsBar.getSearchResultsAWTComponent(), "", searchIcon(), 2);
         this.importedSection = null;
-        this.importedPanel = null;
-        if (graphToolsBar instanceof GraphToolsBar && ((GraphToolsBar) graphToolsBar).getImportedShapesPanel() != null)
+        this.userLibraryPanel = null;
+        if (graphToolsBar instanceof GraphToolsBar && ((GraphToolsBar) graphToolsBar).getUserLibraryPanel() != null)
         {
             // The libraries the user imported, below the tools of the diagram; only while there is one
             GraphToolsBar concreteBar = (GraphToolsBar) graphToolsBar;
-            this.importedPanel = concreteBar.getImportedShapesPanel();
-            this.importedSection = addSection(this.importedPanel, importedTitle, GraphToolsBar.createLibraryIcon(), 3);
-            this.importedPanel.setVisibilityListener(() -> {
+            this.userLibraryPanel = concreteBar.getUserLibraryPanel();
+            this.importedSection = addSection(this.userLibraryPanel, importedTitle, GraphToolsBar.createLibraryIcon(), 3);
+            this.userLibraryPanel.setVisibilityListener(() -> {
                 concreteBar.refreshImportedLibrariesButton();
                 refreshImportedSection();
             });
@@ -99,9 +99,9 @@ public class SideBarUI extends PanelUI
         {
             aSection.setVisible(!isSearching);
         }
-        if (this.importedPanel != null)
+        if (this.userLibraryPanel != null)
         {
-            this.importedPanel.setSearchText(searchText);
+            this.userLibraryPanel.setSearchText(searchText);
             refreshImportedSection();
         }
         this.sectionsPanel.revalidate();
@@ -119,8 +119,8 @@ public class SideBarUI extends PanelUI
             return;
         }
         String searchText = this.sideBar.getSearchText();
-        boolean isVisible = this.importedPanel.isShownInTools()
-                && (searchText.isEmpty() || this.importedPanel.getFoundCount() > 0);
+        boolean isVisible = this.userLibraryPanel.isShownInTools()
+                && (searchText.isEmpty() || this.userLibraryPanel.getFoundCount() > 0);
         if (this.importedSection.isVisible() != isVisible)
         {
             this.importedSection.setVisible(isVisible);
@@ -204,7 +204,7 @@ public class SideBarUI extends PanelUI
     private SideBarSection searchSection;
     /** Section of the libraries the user imported, null if the tools bar has none */
     private SideBarSection importedSection;
-    private ImportedShapesPanel importedPanel;
+    private UserLibraryPanel userLibraryPanel;
 
     @ResourceBundleBean(key = "title.imported.text")
     private String importedTitle;

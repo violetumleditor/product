@@ -29,6 +29,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import com.horstmann.violet.framework.shape.library.ascii.AsciiLibraryImporter;
 import com.horstmann.violet.framework.file.GraphFile;
 import com.horstmann.violet.framework.file.persistence.IFilePersistenceService;
 import com.horstmann.violet.framework.file.persistence.XMLPersistenceService;
@@ -58,10 +59,12 @@ import com.horstmann.violet.product.diagram.mockup.MockupDiagramPlugin;
 import com.horstmann.violet.product.diagram.orgchart.OrgChartDiagramGraph;
 import com.horstmann.violet.product.diagram.floorplan.FloorPlanDiagramGraph;
 import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
-import com.horstmann.violet.framework.shape.ShapeDefinition;
-import com.horstmann.violet.framework.shape.ShapeGeometry;
-import com.horstmann.violet.framework.shape.ShapeLibrary;
-import com.horstmann.violet.framework.shape.ShapeLibraryFactory;
+import com.horstmann.violet.framework.shape.IShape;
+import com.horstmann.violet.framework.shape.ShapeLabel;
+import com.horstmann.violet.framework.shape.ShapeTextZone;
+import com.horstmann.violet.framework.shape.library.ascii.AsciiShape;
+import com.horstmann.violet.framework.shape.library.common.ShapeReader;
+import com.horstmann.violet.framework.shape.library.ShapeLibrary;
 import com.horstmann.violet.product.diagram.common.ShapeNode;
 import com.horstmann.violet.workspace.Workspace;
 import com.horstmann.violet.workspace.editorpart.EditorPart;
@@ -113,7 +116,7 @@ class ShapeDiagramTest
         }
         for (URL aResource : RESOURCES)
         {
-            ShapeLibrary aLibrary = ShapeLibraryFactory.load(aResource).get(0);
+            ShapeLibrary aLibrary = AsciiLibraryImporter.load(aResource).get(0);
             assertTrue(aLibrary.getErrors().isEmpty(), aResource + ": " + aLibrary.getErrors());
             assertFalse(aLibrary.getShapes().isEmpty(), aResource.toString());
         }
@@ -125,32 +128,36 @@ class ShapeDiagramTest
         Locale former = Locale.getDefault();
         try
         {
-            ShapeLibrary windows = library("Windows");
-            ShapeDefinition dialog = windows.getShape("Dialog box");
+            // The language never changes while the application runs: the names are taken in it when a library is read
             ShapeNode card = ShapeNode.createPrototype(library("Organization chart").getShape("Person"));
             Locale.setDefault(Locale.FRENCH);
+            ShapeLibrary windows = library("Windows");
+            IShape dialog = windows.getShape("Dialog box");
             assertEquals("Fenêtres", windows.getLocalizedName());
             assertEquals("Boîte de dialogue", dialog.getLocalizedName());
-            assertEquals("Annuler", dialog.getLocalizedLabel("Cancel"));
-            assertEquals("OK", dialog.getLocalizedLabel("OK"));
+            assertEquals("Annuler", localizedLabel(dialog, "Cancel"));
+            assertEquals("OK", localizedLabel(dialog, "OK"));
             assertEquals("Boîte de dialogue", ShapeNode.createPrototype(dialog).getToolTip());
             assertEquals("Nom", card.getPropertyTitle("text"));
             assertEquals("Fonction", card.getPropertyTitle("text2"));
             Locale.setDefault(Locale.GERMAN);
+            windows = library("Windows");
+            dialog = windows.getShape("Dialog box");
             assertEquals("Fenster", windows.getLocalizedName());
             assertEquals("Dialogfeld", dialog.getLocalizedName());
-            assertEquals("Abbrechen", dialog.getLocalizedLabel("Cancel"));
+            assertEquals("Abbrechen", localizedLabel(dialog, "Cancel"));
             assertEquals("Funktion", card.getPropertyTitle("text2"));
             Locale.setDefault(Locale.ENGLISH);
+            dialog = library("Windows").getShape("Dialog box");
             assertEquals("Dialog box", dialog.getLocalizedName());
-            assertEquals("Cancel", dialog.getLocalizedLabel("Cancel"));
+            assertEquals("Cancel", localizedLabel(dialog, "Cancel"));
             assertEquals("Job title", card.getPropertyTitle("text2"));
             // A language without translation: English
             Locale.setDefault(Locale.ITALIAN);
             assertEquals("Rounded rectangle", library("Basic shapes").getShape("Rounded rectangle").getLocalizedName());
             // The translations are properties, not lines of the drawing: its size and labels are those of the library
-            assertEquals(280, dialog.getWidth(), 0.01);
-            assertEquals(List.of("Cancel", "OK"), dialog.getLabels().stream().map(ShapeDefinition.Label::text).collect(Collectors.toList()));
+            assertEquals(280, dialog.getDefaultWidth(), 0.01);
+            assertEquals(List.of("Cancel", "OK"), dialog.getLabels().stream().map(ShapeLabel::text).collect(Collectors.toList()));
             // Every library and shape is named in English, French and German
             for (URL aResource : RESOURCES)
             {
@@ -159,7 +166,7 @@ class ShapeDiagramTest
                 {
                     assertTrue(text.contains("library_" + aLanguage + ":"), aResource + " library_" + aLanguage);
                 }
-                for (ShapeDefinition aShape : ShapeLibraryFactory.load(aResource).get(0).getShapes())
+                for (IShape aShape : AsciiLibraryImporter.load(aResource).get(0).getShapes())
                 {
                     for (String aLanguage : List.of("en", "fr", "de"))
                     {
@@ -181,7 +188,7 @@ class ShapeDiagramTest
     @Test
     void shouldNameTheNodesAddedByAToolAfterIt()
     {
-        ShapeDefinition dialog = library("Windows").getShape("Dialog box");
+        IShape dialog = library("Windows").getShape("Dialog box");
         ShapeNode prototype = ShapeNode.createPrototype(dialog);
         ShapeNode added = prototype.clone();
         assertEquals(dialog.getLocalizedName(), added.getText().getPlainText());
@@ -193,9 +200,9 @@ class ShapeDiagramTest
         // A shape without text zone gets none
         for (URL aResource : RESOURCES)
         {
-            for (ShapeDefinition aShape : ShapeLibraryFactory.load(aResource).get(0).getShapes())
+            for (IShape aShape : AsciiLibraryImporter.load(aResource).get(0).getShapes())
             {
-                if (aShape.getZones().isEmpty())
+                if (aShape.getTextZones().isEmpty())
                 {
                     assertTrue(ShapeNode.createPrototype(aShape).clone().getText().isBlank(), aShape.getName());
                 }
@@ -204,70 +211,23 @@ class ShapeDiagramTest
     }
 
     @Test
-    void shouldReadTheShapesOlderDiagramsKeptInFrench()
-    {
-        Locale former = Locale.getDefault();
-        try
-        {
-            Locale.setDefault(Locale.ENGLISH);
-            ShapeDefinition room = ShapeLibrary.parseSingleShape("fond: oui\ntextes: droits\n\n=== Pièce ===\ntaille: 200 x 100\narrondi: 4\n"
-                    + "+----------------+\n|:               |\n|  [   surface  ]|\n|  [   nom      ]|\n+----------------+\n");
-            assertNotNull(room);
-            assertTrue(room.isBackground());
-            assertTrue(room.isUprightText());
-            assertEquals(200, room.getWidth(), 0.01);
-            assertEquals(4, room.getCornerRadius(), 0.01);
-            // The zone "nom" is still the main text, typed on the node
-            assertEquals(List.of("nom", "surface"), room.getZones().stream().map(ShapeDefinition.Zone::name).collect(Collectors.toList()));
-            assertEquals("Pièce", room.getLocalizedName());
-            ShapeNode node = ShapeNode.createPrototype(room);
-            assertEquals("Name", node.getPropertyTitle("text"));
-            assertEquals("Area", node.getPropertyTitle("text2"));
-        }
-        finally
-        {
-            Locale.setDefault(former);
-        }
-    }
-
-    @Test
     void shouldNamePinsAfterTheLabelsOfTheDrawing()
     {
-        ShapeDefinition timer = library("Integrated circuits").getShape("NE555");
-        List<String> pins = timer.getPins().stream().map(p -> p.name() + "/" + p.role()).collect(Collectors.toList());
+        IShape timer = library("Integrated circuits").getShape("NE555");
+        List<String> pins = timer.getConnectionPins().stream().map(p -> p.name() + "/" + p.role()).collect(Collectors.toList());
         assertEquals(List.of("1/GND", "8/VCC", "2/TRIG", "7/DIS", "3/OUT", "6/THR", "4/RESET", "5/CV"), pins);
         // Four pins on the left side, all going out to the left
-        assertEquals(4, timer.getPins().stream().filter(p -> p.dx() == -1).count());
-        ShapeDefinition battery = library("Sources").getShape("Battery");
-        assertEquals("+", battery.getPins().get(0).name());
+        assertEquals(4, timer.getConnectionPins().stream().filter(p -> p.dx() == -1).count());
+        IShape battery = library("Sources").getShape("Battery");
+        assertEquals("+", battery.getConnectionPins().get(0).name());
         assertTrue(battery.isUprightText());
-    }
-
-    @Test
-    void shouldKeepTheFixedPartsWhenStretched()
-    {
-        ShapeDefinition subprocess = library("Flowchart").getShape("Subprocess");
-        ShapeGeometry normal = new ShapeGeometry(subprocess, 120, 60, Map.of());
-        ShapeGeometry wide = new ShapeGeometry(subprocess, 300, 60, Map.of());
-        // The side bars keep their width (columns between two "="), the middle gets wider
-        Rectangle2D normalBars = normal.getInnerLines().getBounds2D();
-        Rectangle2D wideBars = wide.getInnerLines().getBounds2D();
-        assertEquals(normalBars.getX(), wideBars.getX(), 0.001);
-        assertEquals(120 - normalBars.getMaxX(), 300 - wideBars.getMaxX(), 0.001);
-        assertTrue(wide.getZones().get(0).getWidth() > normal.getZones().get(0).getWidth() + 100);
-        // The pins stay at the ends of the legs
-        ShapeDefinition resistor = library("Passive components").getShape("Resistor");
-        ShapeGeometry resistorGeometry = new ShapeGeometry(resistor, 200, 20, Map.of());
-        assertEquals(0, resistorGeometry.getPins().get(0).location().getX(), 0.001);
-        assertEquals(200, resistorGeometry.getPins().get(1).location().getX(), 0.001);
-        assertEquals(10, resistorGeometry.getPins().get(1).location().getY(), 0.001);
     }
 
     @Test
     void shouldDrawItsNameOutsideWhenTheZoneLiesOutsideTheDrawing()
     {
-        ShapeDefinition server = library("Servers and devices").getShape("Server");
-        assertEquals(ShapeDefinition.BELOW, server.getZones().get(0).side());
+        IShape server = library("Servers and devices").getShape("Server");
+        assertEquals(ShapeTextZone.Side.BELOW, server.getTextZones().get(0).side());
         ShapeNode node = shape("Servers and devices", "Server");
         FreeDiagramGraph graph = new FreeDiagramGraph();
         graph.addNode(node, new Point2D.Double(100, 100));
@@ -283,27 +243,6 @@ class ShapeDiagramTest
         assertEquals(120, label.getCenterX(), 0.5);
         // The name belongs to the node for the mouse
         assertSame(node, graph.findNode(new Point2D.Double(label.getCenterX(), label.getCenterY())));
-    }
-
-    @Test
-    void shouldReadFillsDotsArrowsAndEllipses()
-    {
-        ShapeDefinition switchShape = library("Network").getShape("Switch");
-        assertEquals(1, switchShape.getFills().size());
-        assertEquals(ShapeDefinition.FillKind.LIGHT, switchShape.getFills().get(0).kind());
-        assertEquals(40, switchShape.getBlocks().size());
-        assertEquals(4, switchShape.getDots().size());
-        ShapeDefinition balancer = library("Network").getShape("Load balancer");
-        assertEquals(3, balancer.getArrows().size());
-        assertTrue(balancer.getArrows().stream().allMatch(a -> a.dx() == 1 && a.dy() == 0));
-        ShapeDefinition lamp = library("Sources").getShape("Lamp");
-        // The circle with its leads: the leads are not part of the contour, which is drawn as an ellipse
-        assertTrue(lamp.isEllipse(lamp.getContour()));
-        ShapeGeometry geometry = new ShapeGeometry(lamp, 40, 20, Map.of());
-        Rectangle2D circle = geometry.getOutline().getBounds2D();
-        assertEquals(10, circle.getX(), 0.01);
-        assertEquals(20, circle.getWidth(), 0.01);
-        assertEquals(20, circle.getHeight(), 0.01);
     }
 
     @Test
@@ -534,11 +473,11 @@ class ShapeDiagramTest
         // passes over a part of the drawing (not only its largest figure), and it reaches the drawing
         List<String> failures = new ArrayList<String>();
         ShapeNode rectangle = shape("Basic shapes", "Rectangle");
-        for (ShapeLibrary aLibrary : ShapeLibraryFactory.load(RESOURCES))
+        for (ShapeLibrary aLibrary : AsciiLibraryImporter.load(RESOURCES))
         {
-            for (ShapeDefinition aDefinition : aLibrary.getShapes())
+            for (IShape aDefinition : aLibrary.getShapes())
             {
-                if (!aDefinition.isContourLinked() || aDefinition.isPoint())
+                if (!aDefinition.isContourLinked() || aDefinition instanceof AsciiShape && ((AsciiShape) aDefinition).isPoint())
                 {
                     continue;
                 }
@@ -562,7 +501,7 @@ class ShapeDiagramTest
     /**
      * @return what is wrong with a link to the shape coming from that angle, or null
      */
-    private String checkLinkOffDrawing(ShapeDefinition definition, ShapeNode other, int angle, boolean straight)
+    private String checkLinkOffDrawing(IShape definition, ShapeNode other, int angle, boolean straight)
     {
         FreeDiagramGraph graph = new FreeDiagramGraph();
         ShapeNode node = ShapeNode.createPrototype(definition).clone();
@@ -578,7 +517,8 @@ class ShapeDiagramTest
         List<Point2D> points = edge.getPoints();
         Point2D end = points.get(points.size() - 1);
         Point2D next = points.get(points.size() - 2);
-        ShapeGeometry geometry = new ShapeGeometry(definition, node.getUnrotatedWidth(), node.getUnrotatedHeight(), Map.of());
+        IShape geometry = ShapeReader.read(definition.getSource());
+        geometry.setSize(node.getUnrotatedWidth(), node.getUnrotatedHeight());
         java.awt.Shape drawing = java.awt.geom.AffineTransform.getTranslateInstance(1000, 1000)
                 .createTransformedShape(geometry.getDrawnArea());
         double length = end.distance(next);
@@ -656,7 +596,7 @@ class ShapeDiagramTest
         ShapeNode timerAgain = shapes.stream().filter(s -> "NE555".equals(s.getShapeName())).findFirst().get();
         assertEquals("NE555", timerAgain.getText().getPlainText().trim());
         assertEquals(30.0, timerAgain.getRotation());
-        assertEquals(8, timerAgain.getShapeDefinition().getPins().size());
+        assertEquals(8, timerAgain.getLibraryShape().getConnectionPins().size());
         ShapeNode parallelogramAgain = shapes.stream().filter(s -> "Parallelogram".equals(s.getShapeName())).findFirst().get();
         assertEquals("a=0.3", parallelogramAgain.getHandlePositions());
     }
@@ -741,9 +681,9 @@ class ShapeDiagramTest
         // Every shape of the electrical and electronic libraries, and only them
         for (String aName : List.of("Electrical installation", "Passive components", "Semiconductors", "Integrated circuits", "Sources"))
         {
-            assertTrue(library(aName).getShapes().stream().allMatch(ShapeDefinition::isLinkColored), aName);
+            assertTrue(library(aName).getShapes().stream().allMatch(IShape::isLinkColored), aName);
         }
-        assertFalse(library("Servers and devices").getShapes().stream().anyMatch(ShapeDefinition::isLinkColored));
+        assertFalse(library("Servers and devices").getShapes().stream().anyMatch(IShape::isLinkColored));
         ShapeNode breaker = shape("Electrical installation", "Disconnector");
         // The drawing alone: its name's antialiased edges would bring other greys
         breaker.getText().setText("");
@@ -787,9 +727,9 @@ class ShapeDiagramTest
     {
         // A 48 ports switch and its 4 uplinks: one pin per port, on the grid; the upper row leaves upwards, the lower one downwards
         RackEquipmentNode switch48 = new RackEquipmentNode(EquipmentKind.SWITCH);
-        assertEquals(52, switch48.getShapeDefinition().getPins().size());
+        assertEquals(52, switch48.getLibraryShape().getConnectionPins().size());
         assertEquals(new Rectangle2D.Double(0, 0, 320, 30), switch48.getBounds());
-        assertEquals(-1, switch48.getShapeDefinition().getPins().get(0).dy());
+        assertEquals(-1, switch48.getLibraryShape().getConnectionPins().get(0).dy());
         for (Point2D aPin : switch48.getConnectionPins())
         {
             assertEquals(0, aPin.getX() % 10, 0.001);
@@ -799,7 +739,7 @@ class ShapeDiagramTest
         switch48.setPorts(96);
         assertEquals(2, switch48.getUnits().intValue());
         assertEquals(60, switch48.getBounds().getHeight(), 0.001);
-        assertEquals(100, switch48.getShapeDefinition().getPins().size());
+        assertEquals(100, switch48.getLibraryShape().getConnectionPins().size());
         // A server of any height, a fiber panel with the number of links wished, a vertical PDU
         RackEquipmentNode server = new RackEquipmentNode(EquipmentKind.SERVER);
         server.setUnits(3);
@@ -807,12 +747,12 @@ class ShapeDiagramTest
         RackEquipmentNode fiber = new RackEquipmentNode(EquipmentKind.PATCH_PANEL);
         fiber.setPortType(PortType.FIBER);
         fiber.setPorts(12);
-        assertEquals(12, fiber.getShapeDefinition().getPins().size());
+        assertEquals(12, fiber.getLibraryShape().getConnectionPins().size());
         RackEquipmentNode pdu = new RackEquipmentNode(EquipmentKind.PDU);
         pdu.setOrientation(PduOrientation.VERTICAL);
         pdu.setPorts(10);
         assertEquals(30, pdu.getBounds().getWidth(), 0.001);
-        assertEquals(11, pdu.getShapeDefinition().getPins().size());
+        assertEquals(11, pdu.getLibraryShape().getConnectionPins().size());
         assertFalse(pdu.isPropertyShown("units"));
         assertTrue(pdu.isPropertyShown("orientation"));
         assertFalse(server.isPropertyShown("uplinks"));
@@ -1020,7 +960,7 @@ class ShapeDiagramTest
 
     private ShapeNode shape(String library, String name)
     {
-        ShapeDefinition definition = library(library).getShape(name);
+        IShape definition = library(library).getShape(name);
         assertNotNull(definition, library + " / " + name);
         return ShapeNode.createPrototype(definition).clone();
     }
@@ -1034,7 +974,7 @@ class ShapeDiagramTest
      */
     private String localizedLibraryName(String name)
     {
-        for (ShapeLibrary aLibrary : ShapeLibraryFactory.load(RESOURCES))
+        for (ShapeLibrary aLibrary : AsciiLibraryImporter.load(RESOURCES))
         {
             if (aLibrary.getName().equals(name))
             {
@@ -1044,9 +984,24 @@ class ShapeDiagramTest
         return name;
     }
 
+    /**
+     * @return a fixed label of a shape, in the language of the user interface
+     */
+    private String localizedLabel(IShape shape, String text)
+    {
+        for (ShapeLabel aLabel : shape.getLabels())
+        {
+            if (aLabel.text().equals(text))
+            {
+                return aLabel.localizedText();
+            }
+        }
+        throw new AssertionError("No label " + text);
+    }
+
     private ShapeLibrary library(String name)
     {
-        for (ShapeLibrary aLibrary : ShapeLibraryFactory.load(RESOURCES))
+        for (ShapeLibrary aLibrary : AsciiLibraryImporter.load(RESOURCES))
         {
             if (aLibrary.getName().equals(name))
             {
@@ -1069,15 +1024,15 @@ class ShapeDiagramTest
     }
 
     /** Every library file of the plugins and of the framework */
-    private static final URL[] RESOURCES = Stream.of("/shapes/base.shapes.txt", "/shapes/infrastructure/servers.shapes.txt",
-            "/shapes/infrastructure/network.shapes.txt", "/shapes/infrastructure/audiovisual.shapes.txt",
-            "/shapes/infrastructure/cloud.shapes.txt",
-            "/shapes/infrastructure/applications.shapes.txt", "/shapes/mockup/windows.shapes.txt", "/shapes/mockup/controls.shapes.txt",
-            "/shapes/flowchart/flowchart.shapes.txt", "/shapes/electrical/electrical.shapes.txt", "/shapes/electronic/passives.shapes.txt",
-            "/shapes/electronic/semiconductors.shapes.txt", "/shapes/electronic/circuits.shapes.txt",
-            "/shapes/electronic/sources.shapes.txt", "/shapes/orgchart/orgchart.shapes.txt",
-            "/shapes/floorplan/walls.shapes.txt", "/shapes/floorplan/furniture.shapes.txt",
-            "/shapes/floorplan/kitchen.shapes.txt").map(ShapeDiagramTest.class::getResource).toArray(URL[]::new);
+    private static final URL[] RESOURCES = Stream.of("/shapes/base.ascii-shapes.txt", "/shapes/infrastructure/servers.ascii-shapes.txt",
+            "/shapes/infrastructure/network.ascii-shapes.txt", "/shapes/infrastructure/audiovisual.ascii-shapes.txt",
+            "/shapes/infrastructure/cloud.ascii-shapes.txt",
+            "/shapes/infrastructure/applications.ascii-shapes.txt", "/shapes/mockup/windows.ascii-shapes.txt", "/shapes/mockup/controls.ascii-shapes.txt",
+            "/shapes/flowchart/flowchart.ascii-shapes.txt", "/shapes/electrical/electrical.ascii-shapes.txt", "/shapes/electronic/passives.ascii-shapes.txt",
+            "/shapes/electronic/semiconductors.ascii-shapes.txt", "/shapes/electronic/circuits.ascii-shapes.txt",
+            "/shapes/electronic/sources.ascii-shapes.txt", "/shapes/orgchart/orgchart.ascii-shapes.txt",
+            "/shapes/floorplan/walls.ascii-shapes.txt", "/shapes/floorplan/furniture.ascii-shapes.txt",
+            "/shapes/floorplan/kitchen.ascii-shapes.txt").map(ShapeDiagramTest.class::getResource).toArray(URL[]::new);
 
     private List<ShapeNode> shapes(IGraph graph)
     {

@@ -1,7 +1,7 @@
 package com.horstmann.violet.product.diagram.infrastructure.datacenter;
 
 /**
- * Draws a rack and its equipment, seen from the front, in the ASCII language of the shapes (see {@code ShapeDefinition}), at the
+ * Draws a rack and its equipment, seen from the front, in the ASCII language of the shapes (see {@code AsciiShapeReader}), at the
  * proportions of a real rack: equipment 320 px wide (5 px per column), 1U = 30 px (6 rows of 5 px). Each port or outlet is a pin
  * on the 10 px grid, with its socket ({@code #}) on one side and a short leg on the other, which gives the cable its direction.
  */

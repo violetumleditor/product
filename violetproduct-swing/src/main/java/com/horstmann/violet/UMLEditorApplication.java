@@ -32,7 +32,7 @@ import javax.swing.JFrame;
 import com.horstmann.violet.framework.util.ErrorRecovery;
 import com.horstmann.violet.application.cheerpj.CheerpJFileChooserService;
 import com.horstmann.violet.application.cheerpj.CheerpJInterfaceService;
-import com.horstmann.violet.framework.shape.ImportedShapeLibraries;
+import com.horstmann.violet.framework.shape.library.common.UserLibraries;
 import com.horstmann.violet.application.gui.MainFrame;
 import com.horstmann.violet.application.help.GettingStartedDialog;
 import com.horstmann.violet.application.gui.SplashScreen;
@@ -95,7 +95,7 @@ public class UMLEditorApplication
         BeanFactory.getFactory().register(CheerpJInterfaceService.class, new CheerpJInterfaceService());
         // The libraries imported by the user (Library > Import from > This device > Visio library): in the browser storage, beside the diagrams
         // (which only list their own files), else in a folder of the user
-        ImportedShapeLibraries.getInstance().setStorageDirectory(isCheerpjMode ? new File("/files")
+        UserLibraries.getInstance().setStorageDirectory(isCheerpjMode ? new File("/files")
                 : new File(new File(System.getProperty("user.home"), ".violet"), "libraries"));
         // Before the main frame is injected: its menus (File > New) and side bars list the plugins
         BeanFactory.getFactory().getBean(PluginLoader.class).installPlugins();
@@ -109,7 +109,7 @@ public class UMLEditorApplication
             System.out.println("User preferences reset done.");
         }
         // Before the first side bar: whether it shows the imported libraries (Library > Show in tools)
-        ImportedShapeLibraries.getInstance().setShownInTools(this.userPreferencesService.isCustomLibrariesShownInTools());
+        UserLibraries.getInstance().setShownInTools(this.userPreferencesService.isCustomLibrariesShownInTools());
         if (this.launchingPreferences.isEnglishLanguageForced())
         {
             Locale.setDefault(Locale.ENGLISH);

@@ -3,7 +3,8 @@ package com.horstmann.violet.product.diagram.floorplan;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.horstmann.violet.framework.shape.ShapeLibraryFactory;
+import com.horstmann.violet.framework.shape.ShapeToolFactory;
+import com.horstmann.violet.framework.shape.library.ascii.AsciiLibraryImporter;
 import com.horstmann.violet.product.diagram.abstracts.AbstractGraph;
 import com.horstmann.violet.product.diagram.abstracts.ToolCategory;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
@@ -46,12 +47,12 @@ public class FloorPlanDiagramGraph extends AbstractGraph
     }
 
     /** The libraries of shapes, loaded in this order: one section of the side bar each */
-    private static final List<ToolCategory> TOOL_CATEGORIES = ShapeLibraryFactory.createToolCategories(
-            FloorPlanDiagramGraph.class.getResource("/shapes/floorplan/walls.shapes.txt"),
-            FloorPlanDiagramGraph.class.getResource("/shapes/floorplan/furniture.shapes.txt"),
-            FloorPlanDiagramGraph.class.getResource("/shapes/floorplan/kitchen.shapes.txt"));
+    private static final List<ToolCategory> TOOL_CATEGORIES = new ShapeToolFactory().createToolCategories(AsciiLibraryImporter.load(
+            FloorPlanDiagramGraph.class.getResource("/shapes/floorplan/walls.ascii-shapes.txt"),
+            FloorPlanDiagramGraph.class.getResource("/shapes/floorplan/furniture.ascii-shapes.txt"),
+            FloorPlanDiagramGraph.class.getResource("/shapes/floorplan/kitchen.ascii-shapes.txt")));
 
-    private static final List<INode> NODE_PROTOTYPES = ShapeLibraryFactory.createNodePrototypes(TOOL_CATEGORIES);
+    private static final List<INode> NODE_PROTOTYPES = new ShapeToolFactory().createNodePrototypes(TOOL_CATEGORIES);
 
     private static final List<IEdge> EDGE_PROTOTYPES = new ArrayList<IEdge>(GenericEdge.createToolPrototypes());
 

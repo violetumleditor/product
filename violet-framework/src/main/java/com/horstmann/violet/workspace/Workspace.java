@@ -39,7 +39,7 @@ import com.horstmann.violet.product.diagram.abstracts.Id;
 import com.horstmann.violet.workspace.editorpart.EditorPart;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
 import com.horstmann.violet.workspace.editorpart.IEditorPartBehaviorManager;
-import com.horstmann.violet.workspace.editorpart.behavior.AddToLibraryBehavior;
+import com.horstmann.violet.workspace.editorpart.behavior.AddToShapeLibraryBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.AddContainerByFrameBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.MoveHandleBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.AddEdgeBehavior;
@@ -184,7 +184,7 @@ public class Workspace implements IWorkspace
             // First, as it consumes the gesture of the first finger once the second one makes it a pinch
             behaviorManager.addBehavior(new ZoomByPinchBehavior(newEditor));
             // Then, as it takes every mouse event while the user picks an element to add to the custom library
-            behaviorManager.addBehavior(new AddToLibraryBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
+            behaviorManager.addBehavior(new AddToShapeLibraryBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
             // Before the behaviors that consume their gestures, as it only watches them
             behaviorManager.addBehavior(new AutoScrollOnDragBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
             // Then, as it consumes the gestures of the marker tool, upon any element

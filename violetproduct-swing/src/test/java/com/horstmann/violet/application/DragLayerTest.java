@@ -238,8 +238,8 @@ class DragLayerTest
     @ValueSource(strings = { "size: 40 x 40\n", "size: 40 x 10\ntext: inside\n" })
     void shouldRepaintTheLongNameOfAnImportedShapeDraggedFromTheToolBar(String properties)
     {
-        com.horstmann.violet.framework.shape.ShapeDefinition shape = com.horstmann.violet.framework.shape.ShapeLibrary
-                .parseSingleShape("library: Imported\nvector: yes\n\n=== A shape with a very very long name ===\n" + properties
+        com.horstmann.violet.framework.shape.IShape shape = com.horstmann.violet.framework.shape.library.common.ShapeReader
+                .read("library: Imported\nvector: yes\n\n=== A shape with a very very long name ===\n" + properties
                         + "figure fill=#ffcc00 line=#333333 weight=1 dash=no : M 0 0 L 1 0 L 1 1 L 0 1 Z\n");
         com.horstmann.violet.product.diagram.common.ShapeNode prototype = com.horstmann.violet.product.diagram.common.ShapeNode
                 .createPrototype(shape);

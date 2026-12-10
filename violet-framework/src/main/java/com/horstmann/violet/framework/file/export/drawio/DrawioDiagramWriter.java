@@ -15,7 +15,7 @@ import com.horstmann.violet.framework.file.export.DiagramExport;
 import com.horstmann.violet.framework.file.export.DiagramExport.ExportedConnector;
 import com.horstmann.violet.framework.file.export.DiagramExport.ExportedShape;
 import com.horstmann.violet.framework.file.export.DiagramExport.Text;
-import com.horstmann.violet.framework.shape.VectorDrawing;
+import com.horstmann.violet.framework.shape.library.vector.VectorFigure;
 import com.horstmann.violet.product.diagram.abstracts.property.ArrowHead;
 import com.horstmann.violet.product.diagram.abstracts.property.LineStyle;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
@@ -129,7 +129,7 @@ public final class DrawioDiagramWriter
         Rectangle2D box = shape.getBox();
         StringBuilder xml = new StringBuilder("<shape name=\"violet\" w=\"").append(number(Math.max(1, box.getWidth())))
                 .append("\" h=\"").append(number(Math.max(1, box.getHeight()))).append("\" aspect=\"variable\"><foreground>");
-        for (VectorDrawing.Figure aFigure : shape.getFigures())
+        for (VectorFigure aFigure : shape.getFigures())
         {
             double dx = -box.getX();
             double dy = -box.getY();

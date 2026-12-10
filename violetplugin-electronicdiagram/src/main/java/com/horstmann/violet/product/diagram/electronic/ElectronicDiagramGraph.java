@@ -3,7 +3,8 @@ package com.horstmann.violet.product.diagram.electronic;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.horstmann.violet.framework.shape.ShapeLibraryFactory;
+import com.horstmann.violet.framework.shape.ShapeToolFactory;
+import com.horstmann.violet.framework.shape.library.ascii.AsciiLibraryImporter;
 import com.horstmann.violet.product.diagram.abstracts.AbstractGraph;
 import com.horstmann.violet.product.diagram.abstracts.ToolCategory;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
@@ -46,13 +47,13 @@ public class ElectronicDiagramGraph extends AbstractGraph
     }
 
     /** The libraries of shapes, loaded in this order: one section of the side bar each */
-    private static final List<ToolCategory> TOOL_CATEGORIES = ShapeLibraryFactory.createToolCategories(
-            ElectronicDiagramGraph.class.getResource("/shapes/electronic/passives.shapes.txt"),
-            ElectronicDiagramGraph.class.getResource("/shapes/electronic/semiconductors.shapes.txt"),
-            ElectronicDiagramGraph.class.getResource("/shapes/electronic/circuits.shapes.txt"),
-            ElectronicDiagramGraph.class.getResource("/shapes/electronic/sources.shapes.txt"));
+    private static final List<ToolCategory> TOOL_CATEGORIES = new ShapeToolFactory().createToolCategories(AsciiLibraryImporter.load(
+            ElectronicDiagramGraph.class.getResource("/shapes/electronic/passives.ascii-shapes.txt"),
+            ElectronicDiagramGraph.class.getResource("/shapes/electronic/semiconductors.ascii-shapes.txt"),
+            ElectronicDiagramGraph.class.getResource("/shapes/electronic/circuits.ascii-shapes.txt"),
+            ElectronicDiagramGraph.class.getResource("/shapes/electronic/sources.ascii-shapes.txt")));
 
-    private static final List<INode> NODE_PROTOTYPES = ShapeLibraryFactory.createNodePrototypes(TOOL_CATEGORIES);
+    private static final List<INode> NODE_PROTOTYPES = new ShapeToolFactory().createNodePrototypes(TOOL_CATEGORIES);
 
     private static final List<IEdge> EDGE_PROTOTYPES = new ArrayList<IEdge>(GenericEdge.createToolPrototypes());
 

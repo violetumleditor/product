@@ -16,16 +16,16 @@ import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjecto
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
 import com.horstmann.violet.framework.injection.resources.ResourceBundleInjector;
 import com.horstmann.violet.framework.injection.resources.annotation.ResourceBundleBean;
-import com.horstmann.violet.framework.shape.ImportedShapeLibraries;
-import com.horstmann.violet.framework.shape.ImportedShapeLibraries.ImportedLibrary;
+import com.horstmann.violet.framework.shape.library.common.UserLibraries;
+import com.horstmann.violet.framework.shape.library.common.UserLibraries.UserLibrary;
 import com.horstmann.violet.framework.userpreferences.UserPreferencesService;
 import com.horstmann.violet.workspace.IWorkspace;
 import com.horstmann.violet.workspace.sidebar.ISideBar;
 import com.horstmann.violet.workspace.sidebar.SideBar;
-import com.horstmann.violet.workspace.sidebar.graphtools.CustomLibraryActions;
+import com.horstmann.violet.workspace.sidebar.graphtools.UserLibraryActions;
 import com.horstmann.violet.workspace.sidebar.graphtools.GraphToolsBar;
 import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
-import com.horstmann.violet.workspace.sidebar.graphtools.ImportedShapesPanel;
+import com.horstmann.violet.workspace.sidebar.graphtools.UserLibraryPanel;
 
 /**
  * Library menu, the same on the desktop and in the browser: "New library" (empty, filled by dragging elements of a diagram onto
@@ -65,7 +65,7 @@ public class LibraryMenu extends JMenu
         this.showInToolsItem.addActionListener(e -> {
             boolean isShown = this.showInToolsItem.isSelected();
             this.userPreferencesService.setCustomLibrariesShownInTools(isShown);
-            ImportedShapeLibraries.getInstance().setShownInTools(isShown);
+            UserLibraries.getInstance().setShownInTools(isShown);
         });
         addMenuListener(new MenuListener()
         {
@@ -100,12 +100,12 @@ public class LibraryMenu extends JMenu
         addSeparator();
         add(this.importMenu);
         add(this.exportMenu);
-        List<ImportedLibrary> libraries = ImportedShapeLibraries.getInstance().getLibraries();
+        List<UserLibrary> libraries = UserLibraries.getInstance().getLibraries();
         this.exportVisioLibraryItem.setEnabled(!libraries.isEmpty());
         if (!libraries.isEmpty())
         {
             addSeparator();
-            for (ImportedLibrary aLibrary : libraries)
+            for (UserLibrary aLibrary : libraries)
             {
                 JMenuItem item = new DocumentMenuItem(aLibrary.getName(),
                         () -> MessageFormat.format(this.shapeCountText, aLibrary.getShapes().size()), () -> removeFromMenu(aLibrary),
@@ -115,7 +115,7 @@ public class LibraryMenu extends JMenu
             }
         }
         addSeparator();
-        this.showInToolsItem.setSelected(ImportedShapeLibraries.getInstance().isShownInTools());
+        this.showInToolsItem.setSelected(UserLibraries.getInstance().isShownInTools());
         add(this.showInToolsItem);
         if (getPopupMenu().isVisible())
         {
@@ -128,7 +128,7 @@ public class LibraryMenu extends JMenu
      */
     private void createLibrary()
     {
-        ImportedShapesPanel panel = getImportedShapesPanel();
+        UserLibraryPanel panel = getUserLibraryPanel();
         if (panel != null)
         {
             panel.createLibrary();
@@ -142,7 +142,7 @@ public class LibraryMenu extends JMenu
     /**
      * Removes a library from the cross of its entry: the confirmation needs the menu closed first
      */
-    private void removeFromMenu(ImportedLibrary library)
+    private void removeFromMenu(UserLibrary library)
     {
         MenuSelectionManager.defaultManager().clearSelectedPath();
         SwingUtilities.invokeLater(() -> getActions().remove(library));
@@ -151,9 +151,9 @@ public class LibraryMenu extends JMenu
     /**
      * Opens the shapes of a library, which also becomes the library chosen in the side bar of the diagram shown
      */
-    private void openLibrary(ImportedLibrary library)
+    private void openLibrary(UserLibrary library)
     {
-        ImportedShapesPanel panel = getImportedShapesPanel();
+        UserLibraryPanel panel = getUserLibraryPanel();
         if (panel != null)
         {
             panel.openBrowser(library);
@@ -163,16 +163,16 @@ public class LibraryMenu extends JMenu
     /**
      * @return the library chosen in the side bar of the diagram shown, null if none
      */
-    private ImportedLibrary getChosenLibrary()
+    private UserLibrary getChosenLibrary()
     {
-        ImportedShapesPanel panel = getImportedShapesPanel();
+        UserLibraryPanel panel = getUserLibraryPanel();
         return panel == null ? null : panel.getChosenLibrary();
     }
 
     /**
      * @return the section of the custom libraries in the side bar of the diagram shown, null without diagram
      */
-    private ImportedShapesPanel getImportedShapesPanel()
+    private UserLibraryPanel getUserLibraryPanel()
     {
         IWorkspace workspace = this.mainFrame.getActiveWorkspace();
         if (workspace == null)
@@ -181,21 +181,21 @@ public class LibraryMenu extends JMenu
         }
         ISideBar sideBar = workspace.getSideBar();
         IGraphToolsBar toolsBar = sideBar instanceof SideBar ? ((SideBar) sideBar).getGraphToolsBar() : null;
-        return toolsBar instanceof GraphToolsBar ? ((GraphToolsBar) toolsBar).getImportedShapesPanel() : null;
+        return toolsBar instanceof GraphToolsBar ? ((GraphToolsBar) toolsBar).getUserLibraryPanel() : null;
     }
 
-    private CustomLibraryActions getActions()
+    private UserLibraryActions getActions()
     {
         if (this.actions == null)
         {
-            this.actions = new CustomLibraryActions();
+            this.actions = new UserLibraryActions();
         }
         return this.actions;
     }
 
     private final MainFrame mainFrame;
 
-    private CustomLibraryActions actions;
+    private UserLibraryActions actions;
 
     @InjectedBean
     private UserPreferencesService userPreferencesService;

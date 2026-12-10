@@ -54,7 +54,7 @@ import com.horstmann.violet.product.diagram.common.MarkerNode;
 import com.horstmann.violet.product.diagram.common.NoteNode;
 import com.horstmann.violet.workspace.IWorkspace;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
-import com.horstmann.violet.workspace.editorpart.behavior.AddToLibraryBehavior;
+import com.horstmann.violet.workspace.editorpart.behavior.AddToShapeLibraryBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.GroupBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.IEditorPartBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.SendToBackBehavior;
@@ -105,7 +105,7 @@ public class GraphToolsBar implements IGraphToolsBar
         {
             this.searchPanel.addTiles(aCategory.getTools());
         }
-        this.importedShapesPanel = new ImportedShapesPanel(this);
+        this.importedShapesPanel = new UserLibraryPanel(this);
         reset();
         editorPart.getSelectionHandler().setSelectedTool(getSelectedTool());
     }
@@ -113,18 +113,18 @@ public class GraphToolsBar implements IGraphToolsBar
     /**
      * @return the shapes of the libraries the user imported, shown by the side bar in a section of their own
      */
-    public ImportedShapesPanel getImportedShapesPanel()
+    public UserLibraryPanel getUserLibraryPanel()
     {
         return this.importedShapesPanel;
     }
 
     /**
      * The action of the button "Add the selection" of the custom library section: adds the selection of the diagram to the
-     * library shown, or lets the user pick an element (see AddToLibraryBehavior)
+     * library shown, or lets the user pick an element (see AddToShapeLibraryBehavior)
      */
     void addSelectionToLibrary()
     {
-        for (AddToLibraryBehavior aBehavior : getBehaviors(AddToLibraryBehavior.class))
+        for (AddToShapeLibraryBehavior aBehavior : getBehaviors(AddToShapeLibraryBehavior.class))
         {
             aBehavior.addSelectionOrPick();
         }
@@ -662,7 +662,7 @@ public class GraphToolsBar implements IGraphToolsBar
     private PluginRegistry pluginRegistry;
 
     /** Shapes of the libraries the user imported */
-    private ImportedShapesPanel importedShapesPanel;
+    private UserLibraryPanel importedShapesPanel;
 
     /** Button of the imported libraries in the reduced side bar, null until it is built */
     private GraphToolsBarActionButton importedRailButton;

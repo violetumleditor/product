@@ -5,7 +5,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
-import com.horstmann.violet.framework.shape.ShapeLibraryFactory;
+import com.horstmann.violet.framework.shape.ShapeToolFactory;
+import com.horstmann.violet.framework.shape.library.ascii.AsciiLibraryImporter;
 import com.horstmann.violet.product.diagram.abstracts.AbstractGraph;
 import com.horstmann.violet.product.diagram.abstracts.ToolCategory;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
@@ -56,12 +57,12 @@ public class InfrastructureDiagramGraph extends AbstractGraph
     }
 
     /** The sections of the side bar: the libraries of shapes, loaded in this order, with the datacenter after the network, before the audiovisual and telephony */
-    private static final List<ToolCategory> TOOL_CATEGORIES = new ArrayList<ToolCategory>(ShapeLibraryFactory.createToolCategories(
-            InfrastructureDiagramGraph.class.getResource("/shapes/infrastructure/servers.shapes.txt"),
-            InfrastructureDiagramGraph.class.getResource("/shapes/infrastructure/network.shapes.txt"),
-            InfrastructureDiagramGraph.class.getResource("/shapes/infrastructure/audiovisual.shapes.txt"),
-            InfrastructureDiagramGraph.class.getResource("/shapes/infrastructure/cloud.shapes.txt"),
-            InfrastructureDiagramGraph.class.getResource("/shapes/infrastructure/applications.shapes.txt")));
+    private static final List<ToolCategory> TOOL_CATEGORIES = new ArrayList<ToolCategory>(new ShapeToolFactory().createToolCategories(AsciiLibraryImporter.load(
+            InfrastructureDiagramGraph.class.getResource("/shapes/infrastructure/servers.ascii-shapes.txt"),
+            InfrastructureDiagramGraph.class.getResource("/shapes/infrastructure/network.ascii-shapes.txt"),
+            InfrastructureDiagramGraph.class.getResource("/shapes/infrastructure/audiovisual.ascii-shapes.txt"),
+            InfrastructureDiagramGraph.class.getResource("/shapes/infrastructure/cloud.ascii-shapes.txt"),
+            InfrastructureDiagramGraph.class.getResource("/shapes/infrastructure/applications.ascii-shapes.txt"))));
 
     static
     {
@@ -101,7 +102,7 @@ public class InfrastructureDiagramGraph extends AbstractGraph
         TOOL_CATEGORIES.add(2, new ToolCategory(rs.getString("datacenter.category"), datacenter.toArray()));
     }
 
-    private static final List<INode> NODE_PROTOTYPES = ShapeLibraryFactory.createNodePrototypes(TOOL_CATEGORIES);
+    private static final List<INode> NODE_PROTOTYPES = new ShapeToolFactory().createNodePrototypes(TOOL_CATEGORIES);
 
     private static final List<IEdge> EDGE_PROTOTYPES = new ArrayList<IEdge>(GenericEdge.createToolPrototypes());
 

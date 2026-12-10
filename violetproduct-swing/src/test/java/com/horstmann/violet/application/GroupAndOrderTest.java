@@ -272,7 +272,7 @@ class GroupAndOrderTest
     void shouldSplitAnImportedGroupIntoItsShapesLevelByLevelAndUndoIt() throws Exception
     {
         com.horstmann.violet.product.diagram.common.ShapeNode stack = com.horstmann.violet.product.diagram.common.ShapeNode
-                .createPrototype(com.horstmann.violet.framework.shape.ShapeLibrary.parseSingleShape(GROUP_SHAPE)).clone();
+                .createPrototype(com.horstmann.violet.framework.shape.library.common.ShapeReader.read(GROUP_SHAPE)).clone();
         stack.getText().setText("Stack");
         assertTrue(this.graph.addNode(stack, new Point2D.Double(100, 300)));
         com.horstmann.violet.product.diagram.common.GenericEdge link = new com.horstmann.violet.product.diagram.common.GenericEdge();

@@ -25,8 +25,8 @@ import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjecto
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
 import com.horstmann.violet.framework.injection.resources.ResourceBundleInjector;
 import com.horstmann.violet.framework.injection.resources.annotation.ResourceBundleBean;
-import com.horstmann.violet.framework.library.visio.VisioLibraryImporter;
-import com.horstmann.violet.framework.shape.ImportedShapeLibraries;
+import com.horstmann.violet.framework.shape.library.visio.VisioLibraryImporter;
+import com.horstmann.violet.framework.shape.library.common.UserLibraries;
 import com.horstmann.violet.workspace.IWorkspace;
 import com.horstmann.violet.workspace.sidebar.ISideBar;
 import com.horstmann.violet.workspace.sidebar.SideBar;
@@ -36,7 +36,7 @@ import com.horstmann.violet.application.gui.MainFrame;
 /**
  * Library &gt; Import from &gt; This device &gt; Visio library: picks Visio stencils on the computer (or the phone, in the browser), several at once,
  * also whole folders of them on the desktop, turns their masters
- * into shapes ({@link VisioLibraryImporter}) and keeps them as an imported library ({@link ImportedShapeLibraries}), offered from
+ * into shapes ({@link VisioLibraryImporter}) and keeps them as an imported library ({@link UserLibraries}), offered from
  * then on in a section of the side bar of every diagram. The conversion runs out of the event thread (a stencil may hold hundreds
  * of masters), then a message tells what was imported.
  */
@@ -261,9 +261,9 @@ public class ImportShapeLibraryCommand
             VisioLibraryImporter.Result result = anOutcome.result();
             try
             {
-                isReplacing = ImportedShapeLibraries.getInstance().findLibrary(result.name()) != null;
+                isReplacing = UserLibraries.getInstance().findLibrary(result.name()) != null;
                 showLibraryInSideBars(result.name());
-                ImportedShapeLibraries.getInstance().add(result.name(), result.text());
+                UserLibraries.getInstance().add(result.name(), result.text());
                 libraryCount++;
                 shapeCount += result.shapeCount();
                 lastName = result.name();
@@ -331,9 +331,9 @@ public class ImportShapeLibraryCommand
             if (sideBar instanceof SideBar && ((SideBar) sideBar).getGraphToolsBar() instanceof GraphToolsBar)
             {
                 GraphToolsBar toolsBar = (GraphToolsBar) ((SideBar) sideBar).getGraphToolsBar();
-                if (toolsBar.getImportedShapesPanel() != null)
+                if (toolsBar.getUserLibraryPanel() != null)
                 {
-                    toolsBar.getImportedShapesPanel().showLibraryOnNextRefresh(libraryName);
+                    toolsBar.getUserLibraryPanel().showLibraryOnNextRefresh(libraryName);
                 }
             }
         }

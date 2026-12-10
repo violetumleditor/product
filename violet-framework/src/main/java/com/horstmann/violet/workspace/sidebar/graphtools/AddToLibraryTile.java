@@ -20,12 +20,12 @@ import com.horstmann.violet.framework.theme.ThemeManager;
  * The last tile of the custom library section (user's choices among proposals, 2026-12-08: a tile, as large as the shapes', so
  * easy to tap, rather than a link; then, among six drawings, "1": an empty place): a small "+" in a dashed circle, in a very pale
  * dashed frame, grey, the circle and the "+" in the accent color while hovered. A tap adds the selection of the diagram to the library, or lets the
- * user pick an element (AddToLibraryBehavior); what it does is told by its tool tip. The number of selected elements shows in a
+ * user pick an element (AddToShapeLibraryBehavior); what it does is told by its tool tip. The number of selected elements shows in a
  * badge; while picking, the tile is tinted teal, the color of the highlight on the diagram, and shows a "×" (a tap gives up).
  */
 class AddToLibraryTile extends GraphToolsBarActionButton
 {
-    /** Teal of the elements highlighted while picking (AddToLibraryBehavior) */
+    /** Teal of the elements highlighted while picking (AddToShapeLibraryBehavior) */
     private static final Color PICK_COLOR = new Color(0, 153, 128);
 
     private static final int ARC = 10;

@@ -22,10 +22,14 @@ import java.util.Set;
 
 import com.horstmann.violet.framework.util.GeometryUtils;
 import com.horstmann.violet.framework.propertyeditor.IDynamicPropertyBean;
-import com.horstmann.violet.framework.shape.ShapeDefinition;
-import com.horstmann.violet.framework.shape.ShapeGeometry;
-import com.horstmann.violet.framework.shape.ShapeLibrary;
-import com.horstmann.violet.framework.shape.VectorDrawing;
+import com.horstmann.violet.framework.shape.IShape;
+import com.horstmann.violet.framework.shape.ShapeColors;
+import com.horstmann.violet.framework.shape.ShapeConnectionPin;
+import com.horstmann.violet.framework.shape.ShapeHandle;
+import com.horstmann.violet.framework.shape.ShapeLabel;
+import com.horstmann.violet.framework.shape.ShapeTextZone;
+import com.horstmann.violet.framework.shape.library.common.LibraryTextFile;
+import com.horstmann.violet.framework.shape.library.common.ShapeReader;
 import com.horstmann.violet.product.diagram.abstracts.Direction;
 import com.horstmann.violet.product.diagram.abstracts.IMovableLabelElement;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
@@ -42,11 +46,10 @@ import com.horstmann.violet.product.diagram.abstracts.property.LineStyle;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
 import com.horstmann.violet.framework.util.LineThickness;
-import com.horstmann.violet.framework.util.SmoothImage;
 
 /**
  * The node of the diagrams of shapes (free diagram, electronic schematic...): it draws whatever shape it is given, read from an
- * ASCII drawing of a library (see {@link com.horstmann.violet.framework.shape.ShapeLibraryFactory}). It keeps a copy of
+ * ASCII drawing of a library (see {@link com.horstmann.violet.framework.shape.ShapeToolFactory}). It keeps a copy of
  * that drawing ({@code definition}), so the diagram opens as it was without the library.
  * <p>
  * It can be resized, its salient points moved by handles ({@link IHandleNode}), turned around its center like a free text
@@ -72,30 +75,30 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     }
 
     /**
-     * @param shape a shape of a library
+     * @param shape a shape of a library; the prototype takes it as its own (a node sizes its shape)
      * @return the prototype of the tool of this shape
      */
-    public static ShapeNode createPrototype(ShapeDefinition shape)
+    public static ShapeNode createPrototype(IShape shape)
     {
         ShapeNode node = new ShapeNode();
         node.definition = shape.getSource();
         node.parsedDefinition = node.definition;
         node.parsedShape = shape;
-        node.setPreferredSize(new Rectangle2D.Double(0, 0, shape.getWidth(), shape.getHeight()));
+        node.setPreferredSize(new Rectangle2D.Double(0, 0, shape.getDefaultWidth(), shape.getDefaultHeight()));
         node.setToolTip(shape.getLocalizedName());
         return node;
     }
 
     /**
-     * @return the shape drawn, read from the copy this node keeps; null if it can't be read
+     * @return the shape drawn, read from the copy this node keeps, an instance of its own; null if it can't be read
      */
-    public ShapeDefinition getShapeDefinition()
+    public IShape getLibraryShape()
     {
         if (this.parsedShape == null || !Objects.equals(this.parsedDefinition, this.definition))
         {
             this.parsedDefinition = this.definition;
-            this.parsedShape = this.definition == null ? null : ShapeLibrary.parseSingleShape(this.definition);
-            this.geometry = null;
+            this.parsedShape = this.definition == null ? null : ShapeReader.read(this.definition);
+            this.placedHandles = null;
             this.labelTexts = null;
         }
         return this.parsedShape;
@@ -104,24 +107,26 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     /**
      * @return the shape at the current size and handles, in the coordinates of the node before it turns; null if unreadable
      */
-    private ShapeGeometry getGeometry()
+    private IShape getPlacedShape()
     {
-        ShapeDefinition aShape = getShapeDefinition();
+        IShape aShape = getLibraryShape();
         if (aShape == null)
         {
             return null;
         }
-        double w = getUnrotatedWidth();
-        double h = getUnrotatedHeight();
-        if (this.geometry == null || w != this.geometryWidth || h != this.geometryHeight
-                || !Objects.equals(this.handles, this.geometryHandles))
+        aShape.setSize(getUnrotatedWidth(), getUnrotatedHeight());
+        String wanted = this.handles == null ? "" : this.handles;
+        if (!wanted.equals(this.placedHandles))
         {
-            this.geometry = new ShapeGeometry(aShape, w, h, getHandleValues());
-            this.geometryWidth = w;
-            this.geometryHeight = h;
-            this.geometryHandles = this.handles;
+            Map<Character, Double> values = getHandleValues();
+            for (ShapeHandle aHandle : aShape.getHandles())
+            {
+                Double value = values.get(aHandle.letter());
+                aShape.setHandle(aHandle.moveTo(value == null ? aHandle.defaultFraction() : value.doubleValue()));
+            }
+            this.placedHandles = wanted;
         }
-        return this.geometry;
+        return aShape;
     }
 
     @Override
@@ -132,8 +137,8 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
         {
             return size.getWidth();
         }
-        ShapeDefinition aShape = getShapeDefinition();
-        return aShape == null ? DEFAULT_SIZE : aShape.getWidth();
+        IShape aShape = getLibraryShape();
+        return aShape == null ? DEFAULT_SIZE : aShape.getDefaultWidth();
     }
 
     @Override
@@ -144,8 +149,8 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
         {
             return size.getHeight();
         }
-        ShapeDefinition aShape = getShapeDefinition();
-        return aShape == null ? DEFAULT_SIZE : aShape.getHeight();
+        IShape aShape = getLibraryShape();
+        return aShape == null ? DEFAULT_SIZE : aShape.getDefaultHeight();
     }
 
     /**
@@ -217,12 +222,12 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     @Override
     public void draw(Graphics2D g2)
     {
-        ShapeGeometry aGeometry = getGeometry();
+        IShape aGeometry = getPlacedShape();
         if (aGeometry == null)
         {
             return;
         }
-        ShapeDefinition aShape = aGeometry.getShape();
+        IShape aShape = aGeometry;
         AffineTransform toGraph = getToGraph();
         Color oldColor = g2.getColor();
         Stroke oldStroke = g2.getStroke();
@@ -230,37 +235,14 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
         {
             g2.setStroke(new BasicStroke(LineThickness.getDrawnWidth(getBorderWidth()), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         }
-        Shape outline = toGraph.createTransformedShape(aGeometry.getOutline());
-        if (aShape.isVector())
-        {
-            drawVectorFigures(g2, aShape.getVectorDrawing(), aGeometry, toGraph);
-        }
-        else if (aShape.isPoint())
-        {
-            g2.setColor(getLineColor(aShape));
-            g2.fill(outline);
-        }
-        else
-        {
-            Color background = isContaining() ? getContainerBackgroundColor() : getBackgroundColor();
-            Color line = getLineColor(aShape);
-            g2.setColor(background);
-            g2.fill(outline);
-            List<Area> fills = aGeometry.getFills();
-            for (int i = 0; i < fills.size(); i++)
-            {
-                g2.setColor(getFillColor(aGeometry.getFillKinds().get(i), background, line));
-                g2.fill(toGraph.createTransformedShape(fills.get(i)));
-            }
-            g2.setColor(line);
-            g2.fill(toGraph.createTransformedShape(aGeometry.getBlocks()));
-            g2.fill(toGraph.createTransformedShape(aGeometry.getDots()));
-            g2.draw(outline);
-            g2.draw(toGraph.createTransformedShape(aGeometry.getInnerLines()));
-        }
+        boolean isDefaultColors = ColorChoice.DEFAULT.getBorderColor().equals(getBorderColor())
+                && ColorChoice.DEFAULT.getBackgroundColor().equals(getBackgroundColor());
+        // A container keeps the lighter background of the grouping areas, so that what it carries stands out
+        Color background = isContaining() ? getContainerBackgroundColor() : getBackgroundColor();
+        aShape.draw(g2, toGraph, new ShapeColors(background, getLineColor(aShape), isDefaultColors, this.lineStyle));
         g2.setStroke(oldStroke);
         g2.setColor(getTextColor());
-        List<Rectangle2D> zones = aGeometry.getZones();
+        List<Rectangle2D> zones = aGeometry.getTextZoneAreas();
         for (int i = 0; i < zones.size() && i < MAX_ZONES; i++)
         {
             TextPlacement placement = getTextPlacement(i, aGeometry, toGraph);
@@ -269,7 +251,7 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
             getZoneText(i).draw(g2, placement.area());
             g2.setTransform(oldTransform);
         }
-        List<Rectangle2D> labelAreas = aGeometry.getLabels();
+        List<Rectangle2D> labelAreas = aGeometry.getLabelAreas();
         List<MultiLineString> labels = getLabelTexts(aShape);
         for (int i = 0; i < labelAreas.size(); i++)
         {
@@ -279,121 +261,10 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     }
 
     /**
-     * Draws the figures of a vector shape (imported library) in their order: in their own colors while the node keeps the default
-     * colors, else in the colors chosen for the node (lines in the border color, fills as tints of it, darker where the figure was
-     * darker), so that an imported shape follows the style of the diagram like the others
-     */
-    private void drawVectorFigures(Graphics2D g2, VectorDrawing drawing, ShapeGeometry aGeometry, AffineTransform toGraph)
-    {
-        boolean isOwnColors = ColorChoice.DEFAULT.getBorderColor().equals(getBorderColor())
-                && ColorChoice.DEFAULT.getBackgroundColor().equals(getBackgroundColor());
-        // A container keeps the lighter background of the grouping areas, so that what it carries stands out
-        Color background = isContaining() ? getContainerBackgroundColor() : getBackgroundColor();
-        Color line = getBorderColor();
-        Stroke base = g2.getStroke();
-        float baseWidth = base instanceof BasicStroke ? ((BasicStroke) base).getLineWidth() : 1f;
-        List<VectorDrawing.Figure> figures = drawing.getFigures();
-        List<java.awt.geom.Path2D> paths = aGeometry.getVectorFigures();
-        for (int i = 0; i < figures.size() && i < paths.size(); i++)
-        {
-            VectorDrawing.Figure aFigure = figures.get(i);
-            Shape path = toGraph.createTransformedShape(paths.get(i));
-            if (aFigure.image() != null)
-            {
-                drawPicture(g2, aFigure.image().getSmoothImage(), paths.get(i).getBounds2D(), toGraph);
-                continue;
-            }
-            if (aFigure.fill() != null)
-            {
-                VectorDrawing.Gradient gradient = aFigure.gradient();
-                if (isOwnColors && gradient != null)
-                {
-                    java.awt.Paint oldPaint = g2.getPaint();
-                    g2.setPaint(createGradientPaint(gradient, paths.get(i), toGraph));
-                    g2.fill(path);
-                    g2.setPaint(oldPaint);
-                }
-                else
-                {
-                    g2.setColor(isOwnColors ? aFigure.fill() : getVectorTint(aFigure.fill(), background, line));
-                    g2.fill(path);
-                }
-            }
-            if (aFigure.line() != null)
-            {
-                g2.setColor(isOwnColors ? aFigure.line() : line);
-                float width = (float) Math.max(0.25, baseWidth * aFigure.weight());
-                if (this.lineStyle != null)
-                {
-                    // Chosen by the user for every line, as for the basic shapes
-                    g2.setStroke(this.lineStyle.getStroke(width));
-                }
-                else
-                {
-                    g2.setStroke(aFigure.dashed()
-                            ? new BasicStroke(width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10f, new float[] { 3 * width, 2 * width }, 0f)
-                            : new BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                }
-                g2.draw(path);
-                g2.setStroke(base);
-            }
-        }
-    }
-
-    /**
-     * Draws a picture of a vector shape (imported from a stencil) stretched to its box
-     */
-    private void drawPicture(Graphics2D g2, SmoothImage image, Rectangle2D box, AffineTransform toGraph)
-    {
-        if (image == null || box.getWidth() <= 0 || box.getHeight() <= 0)
-        {
-            return;
-        }
-        // Shrunk smoothly to the pixels it covers on the device (a one step shrink skips pixels and looks jagged)
-        AffineTransform saved = g2.getTransform();
-        g2.transform(toGraph);
-        image.draw(g2, box);
-        g2.setTransform(saved);
-    }
-
-    /**
-     * @return the paint of a gradient across a figure: along its angle, from one side of the figure's box to the other
-     */
-    private java.awt.Paint createGradientPaint(VectorDrawing.Gradient gradient, java.awt.geom.Path2D figure, AffineTransform toGraph)
-    {
-        Rectangle2D box = figure.getBounds2D();
-        double dx = Math.cos(gradient.angle());
-        double dy = Math.sin(gradient.angle());
-        double half = (Math.abs(dx) * box.getWidth() + Math.abs(dy) * box.getHeight()) / 2;
-        Point2D start = toGraph.transform(new Point2D.Double(box.getCenterX() - dx * half, box.getCenterY() - dy * half), null);
-        Point2D end = toGraph.transform(new Point2D.Double(box.getCenterX() + dx * half, box.getCenterY() + dy * half), null);
-        if (start.distance(end) < 1e-6)
-        {
-            return gradient.colors().get(0);
-        }
-        return new java.awt.LinearGradientPaint(start, end, gradient.positions(), gradient.colors().toArray(new Color[0]));
-    }
-
-    /**
-     * @return the color a fill of a vector shape takes in the colors chosen for the node: between the background (white figure)
-     *         and the border color (black figure), after its lightness; its transparency kept
-     */
-    private Color getVectorTint(Color original, Color background, Color line)
-    {
-        double lightness = (0.299 * original.getRed() + 0.587 * original.getGreen() + 0.114 * original.getBlue()) / 255;
-        double ratio = 1 - lightness;
-        return new Color((int) Math.round(background.getRed() + (line.getRed() - background.getRed()) * ratio),
-                (int) Math.round(background.getGreen() + (line.getGreen() - background.getGreen()) * ratio),
-                (int) Math.round(background.getBlue() + (line.getBlue() - background.getBlue()) * ratio),
-                // A transparent background lets the lightest parts of the figure show what lies behind
-                (int) Math.round(original.getAlpha() * (ratio + (1 - ratio) * background.getAlpha() / 255.0)));
-    }
-
-    /**
      * @return the color of the lines: the border color, but the default color of the links while no color was chosen for a shape
      *         of a library saying so ("couleur: liens"), so that the components of a schematic look like its wires
      */
-    private Color getLineColor(ShapeDefinition aShape)
+    private Color getLineColor(IShape aShape)
     {
         Color border = getBorderColor();
         if (aShape.isLinkColored() && ColorChoice.DEFAULT.getBorderColor().equals(border))
@@ -401,17 +272,6 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
             return ColorChoice.DEFAULT_EDGE_COLOR;
         }
         return border;
-    }
-
-    /**
-     * @return the color of an area filled with the line color, or a tint of it
-     */
-    private Color getFillColor(ShapeDefinition.FillKind kind, Color background, Color line)
-    {
-        double ratio = kind == ShapeDefinition.FillKind.SOLID ? 1 : (kind == ShapeDefinition.FillKind.MEDIUM ? MEDIUM_TINT : LIGHT_TINT);
-        return new Color((int) Math.round(background.getRed() + (line.getRed() - background.getRed()) * ratio),
-                (int) Math.round(background.getGreen() + (line.getGreen() - background.getGreen()) * ratio),
-                (int) Math.round(background.getBlue() + (line.getBlue() - background.getBlue()) * ratio));
     }
 
     /**
@@ -427,7 +287,7 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     /**
      * @return where the text of a zone is drawn, moved by its offset if the user dragged it
      */
-    private TextPlacement getTextPlacement(int index, ShapeGeometry aGeometry, AffineTransform toGraph)
+    private TextPlacement getTextPlacement(int index, IShape aGeometry, AffineTransform toGraph)
     {
         TextPlacement placement = getUnmovedTextPlacement(index, aGeometry, toGraph);
         Point2D offset = getZoneOffset(index);
@@ -445,17 +305,17 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
      *         node for a zone lying outside the drawing (a name below an icon); turned with the node but never upside down, or
      *         upright where the turned area lies for the shapes whose texts stay upright
      */
-    private TextPlacement getUnmovedTextPlacement(int index, ShapeGeometry aGeometry, AffineTransform toGraph)
+    private TextPlacement getUnmovedTextPlacement(int index, IShape aGeometry, AffineTransform toGraph)
     {
-        ShapeDefinition aShape = aGeometry.getShape();
+        IShape aShape = aGeometry;
         MultiLineString text = getZoneText(index);
         boolean outside = isZoneOutside(aShape, index);
         if (outside && aShape.isUprightText())
         {
             return new TextPlacement(getUprightOutsideArea(text, aGeometry, index, toGraph), new AffineTransform());
         }
-        Rectangle2D area = outside ? getOutsideArea(text, aGeometry, index) : aGeometry.getZones().get(index);
-        if (!outside && aShape.isVector() && isContaining())
+        Rectangle2D area = outside ? getOutsideArea(text, aGeometry, index) : aGeometry.getTextZoneAreas().get(index);
+        if (!outside && isMadeContainer(aShape))
         {
             // A container keeps its middle for what it carries: its title at the top, as a grouping area's, 6 px off its sides
             double textHeight = Math.max(text.getBounds().getHeight(), 1);
@@ -478,21 +338,30 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     }
 
     /**
-     * @return true if the text of a zone lies outside the drawing (a name below an icon); an imported shape made a container
+     * @return true if the text of a zone lies outside the drawing (a name below an icon); a shape the user made a container
      *         keeps its text inside, as a title at the top
      */
-    private boolean isZoneOutside(ShapeDefinition aShape, int index)
+    private boolean isZoneOutside(IShape aShape, int index)
     {
-        return aShape.getZones().get(index).isOutside() && !(aShape.isVector() && isContaining());
+        return aShape.getTextZones().get(index).isOutside() && !isMadeContainer(aShape);
+    }
+
+    /**
+     * @return true for a shape the user made a container, its library not drawing it as one: its text, below it or inside it,
+     *         becomes a title at the top inside it, as a grouping area's
+     */
+    private boolean isMadeContainer(IShape aShape)
+    {
+        return Boolean.TRUE.equals(this.container) && !aShape.isBackground();
     }
 
     /**
      * @return where a zone outside the drawing is drawn, in the coordinates of the node before it turns
      */
-    private Rectangle2D getOutsideArea(MultiLineString text, ShapeGeometry aGeometry, int index)
+    private Rectangle2D getOutsideArea(MultiLineString text, IShape aGeometry, int index)
     {
-        ShapeDefinition.Zone zone = aGeometry.getShape().getZones().get(index);
-        Rectangle2D band = aGeometry.getZones().get(index);
+        ShapeTextZone zone = aGeometry.getTextZones().get(index);
+        Rectangle2D band = aGeometry.getTextZoneAreas().get(index);
         Rectangle2D textBounds = text.getBounds();
         double textWidth = Math.max(textBounds.getWidth(), 1);
         double textHeight = Math.max(textBounds.getHeight(), 1);
@@ -500,14 +369,14 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
         double h = getUnrotatedHeight();
         switch (zone.side())
         {
-        case ShapeDefinition.ABOVE:
-        case ShapeDefinition.BELOW:
+        case ABOVE:
+        case BELOW:
             double width = Math.max(band.getWidth(), textWidth);
-            double x = zone.justification() == ShapeDefinition.LEFT ? band.getX()
-                    : (zone.justification() == ShapeDefinition.RIGHT ? band.getMaxX() - width : band.getCenterX() - width / 2);
-            double y = zone.side() == ShapeDefinition.ABOVE ? -OUTSIDE_GAP - textHeight : h + OUTSIDE_GAP;
+            double x = zone.justification() == MultiLineString.Justification.LEFT ? band.getX()
+                    : (zone.justification() == MultiLineString.Justification.RIGHT ? band.getMaxX() - width : band.getCenterX() - width / 2);
+            double y = zone.side() == ShapeTextZone.Side.ABOVE ? -OUTSIDE_GAP - textHeight : h + OUTSIDE_GAP;
             return new Rectangle2D.Double(x, y, width, textHeight);
-        case ShapeDefinition.LEFT_SIDE:
+        case LEFT:
             return new Rectangle2D.Double(-OUTSIDE_GAP - textWidth, band.getCenterY() - textHeight / 2, textWidth, textHeight);
         default:
             return new Rectangle2D.Double(w + OUTSIDE_GAP, band.getCenterY() - textHeight / 2, textWidth, textHeight);
@@ -518,25 +387,25 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
      * @return where a zone outside the drawing is drawn on the graph when the texts stay upright: beside the side of the turned
      *         node it faces now
      */
-    private Rectangle2D getUprightOutsideArea(MultiLineString text, ShapeGeometry aGeometry, int index, AffineTransform toGraph)
+    private Rectangle2D getUprightOutsideArea(MultiLineString text, IShape aGeometry, int index, AffineTransform toGraph)
     {
-        ShapeDefinition.Zone zone = aGeometry.getShape().getZones().get(index);
-        Rectangle2D band = aGeometry.getZones().get(index);
+        ShapeTextZone zone = aGeometry.getTextZones().get(index);
+        Rectangle2D band = aGeometry.getTextZoneAreas().get(index);
         double w = getUnrotatedWidth();
         double h = getUnrotatedHeight();
         Point2D anchor;
         Point2D outwards;
         switch (zone.side())
         {
-        case ShapeDefinition.ABOVE:
+        case ABOVE:
             anchor = new Point2D.Double(band.getCenterX(), 0);
             outwards = new Point2D.Double(0, -1);
             break;
-        case ShapeDefinition.BELOW:
+        case BELOW:
             anchor = new Point2D.Double(band.getCenterX(), h);
             outwards = new Point2D.Double(0, 1);
             break;
-        case ShapeDefinition.LEFT_SIDE:
+        case LEFT:
             anchor = new Point2D.Double(0, band.getCenterY());
             outwards = new Point2D.Double(-1, 0);
             break;
@@ -574,12 +443,12 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     @Override
     public Rectangle2D getOutsideLabelBounds()
     {
-        ShapeGeometry aGeometry = getGeometry();
+        IShape aGeometry = getPlacedShape();
         if (aGeometry == null)
         {
             return null;
         }
-        List<ShapeDefinition.Zone> zones = aGeometry.getShape().getZones();
+        List<ShapeTextZone> zones = aGeometry.getTextZones();
         Rectangle2D result = null;
         Rectangle2D frame = null;
         for (int i = 0; i < zones.size() && i < MAX_ZONES; i++)
@@ -589,7 +458,7 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
             {
                 continue;
             }
-            if (!isZoneOutside(aGeometry.getShape(), i) && getZoneOffset(i) == null)
+            if (!isZoneOutside(aGeometry, i) && getZoneOffset(i) == null)
             {
                 // A text inside the shape counts only where it overflows it: a long name in a small symbol of an imported
                 // library (user's report: it left trails while dragged, as it lay beyond what the node tells it draws)
@@ -625,22 +494,22 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     @Override
     public List<String> getLabelNames()
     {
-        ShapeDefinition aShape = getShapeDefinition();
-        int count = aShape == null ? 0 : Math.min(aShape.getZones().size(), MAX_ZONES);
+        IShape aShape = getLibraryShape();
+        int count = aShape == null ? 0 : Math.min(aShape.getTextZones().size(), MAX_ZONES);
         return List.of(ZONE_PROPERTIES).subList(0, count);
     }
 
     @Override
     public String findLabel(Point2D aPoint)
     {
-        ShapeDefinition aShape = getShapeDefinition();
+        IShape aShape = getLibraryShape();
         if (aShape == null)
         {
             return null;
         }
         String found = null;
         double foundArea = Double.MAX_VALUE;
-        for (int i = 0; i < aShape.getZones().size() && i < MAX_ZONES; i++)
+        for (int i = 0; i < aShape.getTextZones().size() && i < MAX_ZONES; i++)
         {
             Rectangle2D bounds = getLabelBounds(ZONE_PROPERTIES[i]);
             if (bounds != null && bounds.contains(aPoint) && bounds.getWidth() * bounds.getHeight() < foundArea)
@@ -659,8 +528,8 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     public Rectangle2D getDefaultLabelBounds(String labelName)
     {
         int index = getZoneIndex(labelName);
-        ShapeGeometry aGeometry = getGeometry();
-        if (index < 0 || aGeometry == null || index >= aGeometry.getShape().getZones().size())
+        IShape aGeometry = getPlacedShape();
+        if (index < 0 || aGeometry == null || index >= aGeometry.getTextZoneAreas().size())
         {
             return null;
         }
@@ -718,12 +587,12 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     public Point2D getLabelAnchor(String labelName)
     {
         int index = getZoneIndex(labelName);
-        ShapeGeometry aGeometry = getGeometry();
+        IShape aGeometry = getPlacedShape();
         AffineTransform toGraph = getToGraph();
-        if (index >= 0 && aGeometry != null && index < aGeometry.getZones().size()
-                && !isZoneOutside(aGeometry.getShape(), index))
+        if (index >= 0 && aGeometry != null && index < aGeometry.getTextZoneAreas().size()
+                && !isZoneOutside(aGeometry, index))
         {
-            Rectangle2D zone = aGeometry.getZones().get(index);
+            Rectangle2D zone = aGeometry.getTextZoneAreas().get(index);
             return toGraph.transform(new Point2D.Double(zone.getCenterX(), zone.getCenterY()), null);
         }
         return toGraph.transform(new Point2D.Double(getUnrotatedWidth() / 2, getUnrotatedHeight() / 2), null);
@@ -845,17 +714,17 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     /**
      * @return the fixed labels of the shape, as small centered texts
      */
-    private List<MultiLineString> getLabelTexts(ShapeDefinition aShape)
+    private List<MultiLineString> getLabelTexts(IShape aShape)
     {
         if (this.labelTexts == null)
         {
             this.labelTexts = new ArrayList<MultiLineString>();
-            for (ShapeDefinition.Label aLabel : aShape.getLabels())
+            for (ShapeLabel aLabel : aShape.getLabels())
             {
                 MultiLineString text = new MultiLineString();
                 text.setSize(MultiLineString.FontSize.SMALL);
                 text.setJustification(MultiLineString.Justification.CENTER);
-                text.setText(aShape.getLocalizedLabel(aLabel.text()).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"));
+                text.setText(aLabel.localizedText().replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"));
                 this.labelTexts.add(text);
             }
         }
@@ -893,10 +762,10 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     private MultiLineString createZoneText(int index)
     {
         MultiLineString text = new MultiLineString();
-        ShapeDefinition aShape = getShapeDefinition();
-        if (aShape != null && index < aShape.getZones().size())
+        IShape aShape = getLibraryShape();
+        if (aShape != null && index < aShape.getTextZones().size())
         {
-            text.setJustification(aShape.getZones().get(index).justification());
+            text.setJustification(aShape.getTextZones().get(index).justification());
         }
         return text;
     }
@@ -965,32 +834,31 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     {
         if ("container".equals(propertyName) || "lineStyle".equals(propertyName))
         {
-            // Imported shapes only: those of the built-in libraries are drawn for their role
-            ShapeDefinition aShape = getShapeDefinition();
-            return aShape != null && aShape.isVector();
+            IShape aShape = getLibraryShape();
+            return aShape != null && aShape.isRestylable();
         }
         int index = getZoneIndex(propertyName);
         if (index < 0)
         {
             return true;
         }
-        ShapeDefinition aShape = getShapeDefinition();
-        return aShape != null && index < aShape.getZones().size();
+        IShape aShape = getLibraryShape();
+        return aShape != null && index < aShape.getTextZones().size();
     }
 
     @Override
     public String getPropertyTitle(String propertyName)
     {
         int index = getZoneIndex(propertyName);
-        ShapeDefinition aShape = getShapeDefinition();
-        if (index < 0 || aShape == null || index >= aShape.getZones().size())
+        IShape aShape = getLibraryShape();
+        if (index < 0 || aShape == null || index >= aShape.getTextZones().size())
         {
             return null;
         }
-        String zoneName = aShape.getZones().get(index).name();
+        String zoneName = aShape.getTextZones().get(index).name();
         // The zones are named in French in the libraries; the usual names are translated
         ResourceBundle rs = ResourceBundle.getBundle("properties.ShapeDiagramStrings", Locale.getDefault());
-        String key = "zone." + ShapeDefinition.normalizeKey(zoneName).replace(' ', '_');
+        String key = "zone." + LibraryTextFile.normalizeKey(zoneName).replace(' ', '_');
         if (rs.containsKey(key))
         {
             return rs.getString(key);
@@ -1099,13 +967,13 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     public List<Point2D> getHandles()
     {
         List<Point2D> result = new ArrayList<Point2D>();
-        ShapeGeometry aGeometry = getGeometry();
+        IShape aGeometry = getPlacedShape();
         if (aGeometry == null)
         {
             return result;
         }
         AffineTransform toGraph = getToGraph();
-        for (Point2D aHandle : aGeometry.getHandles())
+        for (Point2D aHandle : aGeometry.getHandlePoints())
         {
             result.add(toGraph.transform(aHandle, null));
         }
@@ -1115,12 +983,12 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     @Override
     public void moveHandle(int index, Point2D location)
     {
-        ShapeDefinition aShape = getShapeDefinition();
-        if (aShape == null || index < 0 || index >= aShape.getGuides().size())
+        IShape aShape = getLibraryShape();
+        if (aShape == null || index < 0 || index >= aShape.getHandles().size())
         {
             return;
         }
-        ShapeDefinition.Guide guide = aShape.getGuides().get(index);
+        ShapeHandle guide = aShape.getHandles().get(index);
         Point2D local;
         try
         {
@@ -1159,17 +1027,17 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     @Override
     public boolean isContaining()
     {
-        ShapeDefinition aShape = getShapeDefinition();
-        if (aShape != null && aShape.isVector() && this.container != null)
+        IShape aShape = getLibraryShape();
+        if (aShape != null && this.container != null)
         {
-            // An imported shape the user made a container, or not
+            // A shape the user made a container, or not
             return this.container.booleanValue();
         }
         return aShape != null && aShape.isBackground();
     }
 
     /**
-     * @return true if this imported shape is a container: drawn in background, it carries what it surrounds like a grouping area
+     * @return true if this shape is a container: drawn in background, it carries what it surrounds like a grouping area
      *         (its library decides until the user chooses)
      */
     public Boolean getContainer()
@@ -1178,7 +1046,7 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     }
 
     /**
-     * @param newValue true to make this imported shape a container
+     * @param newValue true to make this shape a container
      */
     public void setContainer(Boolean newValue)
     {
@@ -1186,7 +1054,7 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     }
 
     /**
-     * @return the style of the lines of this imported shape: solid unless chosen (its figures keep their own dashes then)
+     * @return the style of the lines of this shape: solid unless chosen (its own lines then: the dashes of the figures of a vector shape)
      */
     public LineStyle getLineStyle()
     {
@@ -1194,7 +1062,7 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     }
 
     /**
-     * @param newValue the style of every line of this imported shape
+     * @param newValue the style of every line of this shape
      */
     public void setLineStyle(LineStyle newValue)
     {
@@ -1249,7 +1117,7 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     @Override
     public boolean isConnectionPointFixed()
     {
-        ShapeDefinition aShape = getShapeDefinition();
+        IShape aShape = getLibraryShape();
         return aShape != null && !aShape.isContourLinked();
     }
 
@@ -1262,16 +1130,16 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     @Override
     public Point2D getConnectionPoint(IEdge e)
     {
-        ShapeGeometry aGeometry = getGeometry();
+        IShape aGeometry = getPlacedShape();
         if (aGeometry == null)
         {
             return super.getConnectionPoint(e);
         }
         AffineTransform toGraph = getToGraph();
-        if (!aGeometry.getShape().isContourLinked() && !aGeometry.getPins().isEmpty())
+        if (!aGeometry.isContourLinked() && !aGeometry.getConnectionPins().isEmpty())
         {
             int pin = getPinIndex(e, aGeometry, toGraph);
-            return toGraph.transform(aGeometry.getPins().get(pin).location(), null);
+            return toGraph.transform(aGeometry.getConnectionPins().get(pin).location(), null);
         }
         double offset = LineThickness.getLinkEndOffset(this, e);
         if (isRoutedAlongSides(e))
@@ -1318,7 +1186,7 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
      */
     public Point2D getDrawingPointFrom(Point2D from, Point2D through)
     {
-        ShapeGeometry aGeometry = getGeometry();
+        IShape aGeometry = getPlacedShape();
         if (aGeometry == null)
         {
             return null;
@@ -1342,7 +1210,7 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
      * @return the pin of the link: the one at the end location of the link on this node (put there by {@link #attachToPin},
      *         following its pin whatever this node does); the pin facing its other end while it has no location
      */
-    private int getPinIndex(IEdge e, ShapeGeometry aGeometry, AffineTransform toGraph)
+    private int getPinIndex(IEdge e, IShape aGeometry, AffineTransform toGraph)
     {
         Point2D end = getEndLocationOnGraph(e);
         if (end == null)
@@ -1351,7 +1219,7 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
         }
         int best = 0;
         double bestDistance = Double.MAX_VALUE;
-        List<ShapeGeometry.PlacedPin> pins = aGeometry.getPins();
+        List<ShapeConnectionPin> pins = aGeometry.getConnectionPins();
         for (int i = 0; i < pins.size(); i++)
         {
             double distance = toGraph.transform(pins.get(i).location(), null).distance(end);
@@ -1370,8 +1238,8 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     @Override
     public void attachToPin(IEdge e)
     {
-        ShapeGeometry aGeometry = getGeometry();
-        if (aGeometry == null || aGeometry.getShape().isContourLinked() || aGeometry.getPins().isEmpty())
+        IShape aGeometry = getPlacedShape();
+        if (aGeometry == null || aGeometry.isContourLinked() || aGeometry.getConnectionPins().isEmpty())
         {
             return;
         }
@@ -1381,7 +1249,7 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
         {
             AffineTransform toGraph = getToGraph();
             int index = getFacingPin(e, aGeometry, toGraph, getUsedPins(e, aGeometry, toGraph));
-            pin = toGraph.transform(aGeometry.getPins().get(index).location(), null);
+            pin = toGraph.transform(aGeometry.getConnectionPins().get(index).location(), null);
         }
         setEndLocation(e, pin);
     }
@@ -1391,9 +1259,11 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
      */
     private void keepLinksOnPins(Runnable change)
     {
-        ShapeGeometry before = getGeometry();
+        IShape before = getPlacedShape();
         Map<IEdge, Integer> pins = new HashMap<IEdge, Integer>();
-        if (getGraph() != null && before != null && !before.getShape().isContourLinked() && !before.getPins().isEmpty())
+        // Kept apart: the shape may be the same object after the change, placed otherwise
+        List<ShapeConnectionPin> pinsBefore = before == null ? List.of() : new ArrayList<ShapeConnectionPin>(before.getConnectionPins());
+        if (getGraph() != null && before != null && !before.isContourLinked() && !before.getConnectionPins().isEmpty())
         {
             AffineTransform toGraph = getToGraph();
             for (IEdge anEdge : getGraph().getAllEdges())
@@ -1409,18 +1279,17 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
         {
             return;
         }
-        ShapeGeometry after = getGeometry();
-        if (after == null || after.getPins().isEmpty())
+        IShape after = getPlacedShape();
+        if (after == null || after.getConnectionPins().isEmpty())
         {
             return;
         }
-        List<ShapeDefinition.Pin> pinsBefore = before.getShape().getPins();
-        List<ShapeDefinition.Pin> pinsAfter = after.getShape().getPins();
+        List<ShapeConnectionPin> pinsAfter = after.getConnectionPins();
         AffineTransform toGraph = getToGraph();
         for (Map.Entry<IEdge, Integer> anEntry : pins.entrySet())
         {
             int index = getSamePin(pinsBefore.get(anEntry.getValue()), pinsAfter, anEntry.getValue());
-            setEndLocation(anEntry.getKey(), toGraph.transform(after.getPins().get(index).location(), null));
+            setEndLocation(anEntry.getKey(), toGraph.transform(pinsAfter.get(index).location(), null));
         }
     }
 
@@ -1431,19 +1300,16 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
      * @return the same pin after the change: the one at the same place in the drawing (a drawing made again with more ports
      *         numbers them otherwise), else the one with the same number, else the last one
      */
-    private int getSamePin(ShapeDefinition.Pin pin, List<ShapeDefinition.Pin> pinsAfter, int index)
+    private int getSamePin(ShapeConnectionPin pin, List<ShapeConnectionPin> pinsAfter, int index)
     {
-        if (pinsAfter.size() == getGeometry().getPins().size())
+        for (int i = 0; i < pinsAfter.size(); i++)
         {
-            for (int i = 0; i < pinsAfter.size(); i++)
+            if (Objects.equals(pinsAfter.get(i).id(), pin.id()))
             {
-                if (pinsAfter.get(i).column() == pin.column() && pinsAfter.get(i).row() == pin.row())
-                {
-                    return i;
-                }
+                return i;
             }
         }
-        return Math.min(index, getGeometry().getPins().size() - 1);
+        return Math.min(index, pinsAfter.size() - 1);
     }
 
     /**
@@ -1493,13 +1359,13 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     public List<Point2D> getConnectionPins()
     {
         List<Point2D> result = new ArrayList<Point2D>();
-        ShapeGeometry aGeometry = getGeometry();
-        if (aGeometry == null || aGeometry.getShape().isContourLinked())
+        IShape aGeometry = getPlacedShape();
+        if (aGeometry == null || aGeometry.isContourLinked())
         {
             return result;
         }
         AffineTransform toGraph = getToGraph();
-        for (ShapeGeometry.PlacedPin aPin : aGeometry.getPins())
+        for (ShapeConnectionPin aPin : aGeometry.getConnectionPins())
         {
             result.add(toGraph.transform(aPin.location(), null));
         }
@@ -1527,7 +1393,7 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     /**
      * @return the pins taken by the other links of this node
      */
-    private Set<Integer> getUsedPins(IEdge e, ShapeGeometry aGeometry, AffineTransform toGraph)
+    private Set<Integer> getUsedPins(IEdge e, IShape aGeometry, AffineTransform toGraph)
     {
         Set<Integer> used = new HashSet<Integer>();
         if (getGraph() == null)
@@ -1548,15 +1414,15 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
      * @return the free pin closest to the other end of the link, each pin taken a little out along its leg so that the pins
      *         turned toward it win (a link coming from the left takes the left pin of a resistor); a taken pin only if all are
      */
-    private int getFacingPin(IEdge e, ShapeGeometry aGeometry, AffineTransform toGraph, Set<Integer> used)
+    private int getFacingPin(IEdge e, IShape aGeometry, AffineTransform toGraph, Set<Integer> used)
     {
         Point2D target = getOtherEnd(e);
         int best = 0;
         double bestScore = Double.MAX_VALUE;
-        List<ShapeGeometry.PlacedPin> pins = aGeometry.getPins();
+        List<ShapeConnectionPin> pins = aGeometry.getConnectionPins();
         for (int i = 0; i < pins.size(); i++)
         {
-            ShapeGeometry.PlacedPin aPin = pins.get(i);
+            ShapeConnectionPin aPin = pins.get(i);
             Point2D p = toGraph.transform(aPin.location(), null);
             Point2D out = toGraph.deltaTransform(new Point2D.Double(aPin.dx(), aPin.dy()), null);
             double length = Math.hypot(out.getX(), out.getY());
@@ -1581,13 +1447,13 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     @Override
     public Direction getConnectionDirection(IEdge e)
     {
-        ShapeGeometry aGeometry = getGeometry();
-        if (aGeometry == null || aGeometry.getShape().isContourLinked() || aGeometry.getPins().isEmpty())
+        IShape aGeometry = getPlacedShape();
+        if (aGeometry == null || aGeometry.isContourLinked() || aGeometry.getConnectionPins().isEmpty())
         {
             return null;
         }
         AffineTransform toGraph = getToGraph();
-        ShapeGeometry.PlacedPin aPin = aGeometry.getPins().get(getPinIndex(e, aGeometry, toGraph));
+        ShapeConnectionPin aPin = aGeometry.getConnectionPins().get(getPinIndex(e, aGeometry, toGraph));
         if (aPin.dx() == 0 && aPin.dy() == 0)
         {
             return null;
@@ -1624,12 +1490,12 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
      */
     public String getPinLabel(IEdge e)
     {
-        ShapeGeometry aGeometry = getGeometry();
-        if (aGeometry == null || aGeometry.getShape().isContourLinked() || aGeometry.getPins().isEmpty())
+        IShape aGeometry = getPlacedShape();
+        if (aGeometry == null || aGeometry.isContourLinked() || aGeometry.getConnectionPins().isEmpty())
         {
             return null;
         }
-        ShapeGeometry.PlacedPin pin = aGeometry.getPins().get(getPinIndex(e, aGeometry, getToGraph()));
+        ShapeConnectionPin pin = aGeometry.getConnectionPins().get(getPinIndex(e, aGeometry, getToGraph()));
         if (pin.name() == null)
         {
             return null;
@@ -1644,75 +1510,45 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
      */
     public String getShapeName()
     {
-        ShapeDefinition aShape = getShapeDefinition();
+        IShape aShape = getLibraryShape();
         return aShape == null ? null : aShape.getName();
     }
 
     // ---------- Split ----------
 
     /**
-     * @return true if this node is an imported shape made of several shapes (a group in Visio), which {@link #split()} separates
+     * @return true if this node is a shape made of several shapes (an imported group in Visio), which {@link #split()} separates
      */
     public boolean isSplittable()
     {
-        ShapeDefinition aShape = getShapeDefinition();
-        return aShape != null && aShape.isVector() && aShape.getVectorDrawing().getParts().size() > 1;
+        IShape aShape = getPlacedShape();
+        return aShape != null && !aShape.getParts().isEmpty();
     }
 
     /**
-     * Separates an imported shape made of several shapes (a group in Visio) into one node per shape, one level of grouping at a
-     * time (see {@link VectorDrawing#getParts()}): each new node draws its shape exactly where it was drawn, at the same angle,
-     * with the style of this node; the largest one takes its text. Nothing changes in this node nor in the graph.
+     * Separates a shape made of several shapes (an imported group in Visio) into one node per shape, one level of grouping at a
+     * time (see {@link IShape#getParts()}): each new node draws its shape exactly where it was drawn, at the same angle, with
+     * the style of this node; the largest one takes its text. Nothing changes in this node nor in the graph.
      *
      * @return the new nodes, in drawing order, located on the graph but not added to it; empty if this node can't be split
      */
     public List<ShapeNode> split()
     {
         List<ShapeNode> parts = new ArrayList<ShapeNode>();
-        if (!isSplittable())
+        IShape aShape = getPlacedShape();
+        if (aShape == null || aShape.getParts().isEmpty())
         {
             return parts;
         }
-        ShapeDefinition aShape = getShapeDefinition();
-        List<VectorDrawing.Figure> figures = aShape.getVectorDrawing().getFigures();
-        double w = getUnrotatedWidth();
-        double h = getUnrotatedHeight();
         AffineTransform toGraph = getToGraph();
         ShapeNode largest = null;
         double largestArea = -1;
-        for (List<Integer> aPart : aShape.getVectorDrawing().getParts())
+        for (IShape aPartShape : aShape.getParts())
         {
-            Rectangle2D box = null;
-            for (int index : aPart)
-            {
-                Rectangle2D figureBox = figures.get(index).path().getBounds2D();
-                box = box == null ? figureBox : box.createUnion(figureBox);
-            }
-            // A line alone still gets a little room across it
-            double minWidth = Math.min(1, MIN_PART_SIZE / w);
-            double minHeight = Math.min(1, MIN_PART_SIZE / h);
-            if (box.getWidth() < minWidth)
-            {
-                box = new Rectangle2D.Double(box.getCenterX() - minWidth / 2, box.getY(), minWidth, box.getHeight());
-            }
-            if (box.getHeight() < minHeight)
-            {
-                box = new Rectangle2D.Double(box.getX(), box.getCenterY() - minHeight / 2, box.getWidth(), minHeight);
-            }
-            AffineTransform toPart = new AffineTransform(1 / box.getWidth(), 0, 0, 1 / box.getHeight(),
-                    -box.getX() / box.getWidth(), -box.getY() / box.getHeight());
-            List<String> figureLines = new ArrayList<String>();
-            for (int index : aPart)
-            {
-                VectorDrawing.Figure aFigure = figures.get(index);
-                figureLines.add(VectorDrawing.format(new java.awt.geom.Path2D.Double(aFigure.path(), toPart), aFigure.fill(),
-                        aFigure.line(), aFigure.weight(), aFigure.dashed(), aFigure.gradient(),
-                        aFigure.image() == null ? null : aFigure.image().getPng(), aFigure.part(), PART_DECIMALS));
-            }
-            double partWidth = round(box.getWidth() * w);
-            double partHeight = round(box.getHeight() * h);
+            double partWidth = aPartShape.getDefaultWidth();
+            double partHeight = aPartShape.getDefaultHeight();
             ShapeNode part = clone();
-            part.definition = replaceFigures(this.definition, figureLines, partWidth, partHeight);
+            part.definition = aPartShape.getSource();
             part.setPreferredSizeUnturned(new Rectangle2D.Double(0, 0, partWidth, partHeight));
             part.text = null;
             part.text2 = null;
@@ -1723,7 +1559,8 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
             part.text3Offset = null;
             part.text4Offset = null;
             part.handles = null;
-            Point2D center = toGraph.transform(new Point2D.Double(box.getCenterX() * w, box.getCenterY() * h), null);
+            Rectangle2D box = aPartShape.getBounds();
+            Point2D center = toGraph.transform(new Point2D.Double(box.getCenterX(), box.getCenterY()), null);
             Rectangle2D bounds = part.getBounds();
             part.setLocation(new Point2D.Double(round(center.getX() - bounds.getWidth() / 2),
                     round(center.getY() - bounds.getHeight() / 2)));
@@ -1742,43 +1579,9 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
      * @return the value to the thousandth, so that the parts of a shape fall exactly where computing errors would leave them a hair
      *         away
      */
-    private static double round(double value)
+    private double round(double value)
     {
         return Math.round(value * 1000) / 1000.0;
-    }
-
-    /**
-     * @return the shape given as a library of one shape with other figures and size
-     */
-    private static String replaceFigures(String source, List<String> figureLines, double width, double height)
-    {
-        StringBuilder result = new StringBuilder();
-        boolean isInShape = false;
-        boolean isSizeWritten = false;
-        for (String aLine : source.split("\\R", -1))
-        {
-            String trimmed = aLine.trim();
-            if (trimmed.startsWith(VectorDrawing.FIGURE_KEYWORD + " ") || trimmed.equals(VectorDrawing.FIGURE_KEYWORD))
-            {
-                continue;
-            }
-            if (trimmed.startsWith("==="))
-            {
-                isInShape = true;
-            }
-            else if (isInShape && trimmed.toLowerCase(java.util.Locale.ROOT).startsWith("size:"))
-            {
-                aLine = "size: " + VectorDrawing.formatNumber(width) + " x " + VectorDrawing.formatNumber(height);
-                isSizeWritten = true;
-            }
-            result.append(aLine).append('\n');
-        }
-        String text = result.toString().stripTrailing() + "\n";
-        if (!isSizeWritten)
-        {
-            text += "size: " + VectorDrawing.formatNumber(width) + " x " + VectorDrawing.formatNumber(height) + "\n";
-        }
-        return text + String.join("\n", figureLines) + "\n";
     }
 
     @Override
@@ -1793,8 +1596,10 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
         cloned.text2Offset = copy(this.text2Offset);
         cloned.text3Offset = copy(this.text3Offset);
         cloned.text4Offset = copy(this.text4Offset);
-        // The shape read is shared (it never changes), its geometry isn't
-        cloned.geometry = null;
+        // Each node sizes a shape of its own: read again by the copy
+        cloned.parsedShape = null;
+        cloned.parsedDefinition = null;
+        cloned.placedHandles = null;
         cloned.labelTexts = null;
         if (getPreferredSize() != null)
         {
@@ -1825,8 +1630,8 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
      */
     private void nameAfterTool(String toolName)
     {
-        ShapeDefinition aShape = getShapeDefinition();
-        if (toolName == null || toolName.isBlank() || aShape == null || aShape.getZones().isEmpty()
+        IShape aShape = getLibraryShape();
+        if (toolName == null || toolName.isBlank() || aShape == null || aShape.getTextZones().isEmpty()
                 || !getText().isBlank())
         {
             return;
@@ -1846,9 +1651,9 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
 
     /** Copy of its shape, a library of one shape */
     private String definition;
-    /** Imported shape made a container (true) or not (false) by the user; null = as its library says */
+    /** Shape made a container (true) or not (false) by the user; null = as its library says */
     private Boolean container;
-    /** Style of the lines of an imported shape chosen by the user; null = the figures' own */
+    /** Style of the lines of the shape chosen by the user; null = its own */
     private LineStyle lineStyle;
 
     /** True for the prototype of a tool, whose copies are named after the tool */
@@ -1872,27 +1677,15 @@ public class ShapeNode extends RectangularNode implements IRotatableNode, IResiz
     private Point2D.Double text4Offset;
 
     private transient String parsedDefinition;
-    private transient ShapeDefinition parsedShape;
-    private transient ShapeGeometry geometry;
-    private transient double geometryWidth;
-    private transient double geometryHeight;
-    private transient String geometryHandles;
+    private transient IShape parsedShape;
+    /** The handle positions last given to the shape ("" for none), null until given */
+    private transient String placedHandles;
     private transient List<MultiLineString> labelTexts;
 
     private static final double DEFAULT_SIZE = 60;
 
-    /** Least width or height of a shape split from a group, in pixels: a line gets a little room across it */
-    private static final double MIN_PART_SIZE = 4;
-
-    /** Decimals of the coordinates of a shape split from its group, which would otherwise lose a little at each split */
-    private static final int PART_DECIMALS = 7;
-
     /** Space between a node and a text it draws outside */
     private static final double OUTSIDE_GAP = 3;
-
-    /** Share of the line color in the tints of the fills ( % and : ) */
-    private static final double MEDIUM_TINT = 0.45;
-    private static final double LIGHT_TINT = 0.16;
 
     /** How far out along its leg a pin is taken to find the one facing a link */
     private static final double PIN_REACH = 20;

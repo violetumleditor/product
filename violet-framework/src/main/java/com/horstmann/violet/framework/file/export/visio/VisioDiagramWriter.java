@@ -1,15 +1,15 @@
 package com.horstmann.violet.framework.file.export.visio;
 
-import static com.horstmann.violet.framework.library.visio.VisioStencilWriter.PACKAGE_RELATIONSHIPS;
-import static com.horstmann.violet.framework.library.visio.VisioStencilWriter.PIXELS_PER_INCH;
-import static com.horstmann.violet.framework.library.visio.VisioStencilWriter.RELATIONSHIP_NAMESPACE;
-import static com.horstmann.violet.framework.library.visio.VisioStencilWriter.VISIO_NAMESPACE;
-import static com.horstmann.violet.framework.library.visio.VisioStencilWriter.cell;
-import static com.horstmann.violet.framework.library.visio.VisioStencilWriter.escape;
-import static com.horstmann.violet.framework.library.visio.VisioStencilWriter.hex;
-import static com.horstmann.violet.framework.library.visio.VisioStencilWriter.number;
-import static com.horstmann.violet.framework.library.visio.VisioStencilWriter.put;
-import static com.horstmann.violet.framework.library.visio.VisioStencilWriter.putBytes;
+import static com.horstmann.violet.framework.shape.library.visio.VisioLibraryExporter.PACKAGE_RELATIONSHIPS;
+import static com.horstmann.violet.framework.shape.library.visio.VisioLibraryExporter.PIXELS_PER_INCH;
+import static com.horstmann.violet.framework.shape.library.visio.VisioLibraryExporter.RELATIONSHIP_NAMESPACE;
+import static com.horstmann.violet.framework.shape.library.visio.VisioLibraryExporter.VISIO_NAMESPACE;
+import static com.horstmann.violet.framework.shape.library.visio.VisioLibraryExporter.cell;
+import static com.horstmann.violet.framework.shape.library.visio.VisioLibraryExporter.escape;
+import static com.horstmann.violet.framework.shape.library.visio.VisioLibraryExporter.hex;
+import static com.horstmann.violet.framework.shape.library.visio.VisioLibraryExporter.number;
+import static com.horstmann.violet.framework.shape.library.visio.VisioLibraryExporter.put;
+import static com.horstmann.violet.framework.shape.library.visio.VisioLibraryExporter.putBytes;
 
 import java.awt.Color;
 import java.awt.geom.AffineTransform;
@@ -30,8 +30,8 @@ import com.horstmann.violet.framework.file.export.DiagramExport;
 import com.horstmann.violet.framework.file.export.DiagramExport.ExportedConnector;
 import com.horstmann.violet.framework.file.export.DiagramExport.ExportedShape;
 import com.horstmann.violet.framework.file.export.DiagramExport.Text;
-import com.horstmann.violet.framework.library.visio.VisioStencilWriter;
-import com.horstmann.violet.framework.shape.VectorDrawing.Figure;
+import com.horstmann.violet.framework.shape.library.visio.VisioLibraryExporter;
+import com.horstmann.violet.framework.shape.library.vector.VectorFigure;
 import com.horstmann.violet.product.diagram.abstracts.property.ArrowHead;
 import com.horstmann.violet.product.diagram.abstracts.property.LineStyle;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
@@ -40,7 +40,7 @@ import com.horstmann.violet.product.diagram.abstracts.property.text.TextStyle;
 
 /**
  * Writes a diagram as a Visio drawing of Visio 2013 and later (.vsdx), one page at 72 px per inch: each node is a group holding
- * the shapes of its figures (as {@link VisioStencilWriter} writes a master) and its texts as Visio texts (color, size, bold,
+ * the shapes of its figures (as {@link VisioLibraryExporter} writes a master) and its texts as Visio texts (color, size, bold,
  * italic, underline of each piece, alignment of each line); each plain link is a 1-D connector glued to a connection point of each
  * node at the very place Violet draws its end, with its corner points (which stretch with it), color, weight, dashes and arrow heads
  * (Visio's own, but for the black diamond, which Visio lacks: drawn by the connector); other links are groups drawing their
@@ -92,7 +92,7 @@ public final class VisioDiagramWriter
             put(zip, "docProps/app.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
                     + "<Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/extended-properties\">"
                     + "<Application>Violet UML Editor</Application><Template/></Properties>");
-            put(zip, "visio/document.xml", VisioStencilWriter.document());
+            put(zip, "visio/document.xml", VisioLibraryExporter.document());
             put(zip, "visio/_rels/document.xml.rels", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\""
                     + PACKAGE_RELATIONSHIPS + "\">"
                     + "<Relationship Id=\"rId1\" Type=\"http://schemas.microsoft.com/visio/2010/relationships/pages\" Target=\"pages/pages.xml\"/>"
@@ -232,13 +232,13 @@ public final class VisioDiagramWriter
             // The figures in fractions of the box, as the shapes of a master
             AffineTransform toFractions = new AffineTransform(1 / Math.max(1, box.getWidth()), 0, 0, 1 / Math.max(1, box.getHeight()),
                     -box.getX() / Math.max(1, box.getWidth()), -box.getY() / Math.max(1, box.getHeight()));
-            List<Figure> figures = new ArrayList<Figure>();
-            for (Figure aFigure : shape.getFigures())
+            List<VectorFigure> figures = new ArrayList<VectorFigure>();
+            for (VectorFigure aFigure : shape.getFigures())
             {
-                figures.add(new Figure(new Path2D.Double(aFigure.path(), toFractions), aFigure.fill(), aFigure.line(), aFigure.weight(),
+                figures.add(new VectorFigure(new Path2D.Double(aFigure.path(), toFractions), aFigure.fill(), aFigure.line(), aFigure.weight(),
                         aFigure.dashed(), aFigure.gradient(), aFigure.image(), "0"));
             }
-            new VisioStencilWriter.MasterContent(width, height, this.nextId, this.pictures).writeShapes(inside, figures);
+            new VisioLibraryExporter.MasterContent(width, height, this.nextId, this.pictures).writeShapes(inside, figures);
         }
         for (Text aText : shape.getTexts())
         {

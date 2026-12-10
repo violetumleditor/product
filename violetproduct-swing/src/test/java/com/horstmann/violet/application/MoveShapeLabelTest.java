@@ -20,6 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import com.horstmann.violet.framework.shape.library.ascii.AsciiLibraryImporter;
 import com.horstmann.violet.framework.file.GraphFile;
 import com.horstmann.violet.framework.file.chooser.IFileChooserService;
 import com.horstmann.violet.framework.file.chooser.JFileChooserService;
@@ -27,9 +28,8 @@ import com.horstmann.violet.framework.file.persistence.IFilePersistenceService;
 import com.horstmann.violet.framework.file.persistence.XHTMLPersistenceService;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanFactory;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjector;
-import com.horstmann.violet.framework.shape.ShapeDefinition;
-import com.horstmann.violet.framework.shape.ShapeLibrary;
-import com.horstmann.violet.framework.shape.ShapeLibraryFactory;
+import com.horstmann.violet.framework.shape.IShape;
+import com.horstmann.violet.framework.shape.library.ShapeLibrary;
 import com.horstmann.violet.framework.userpreferences.DefaultUserPreferencesDao;
 import com.horstmann.violet.framework.userpreferences.IUserPreferencesDao;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
@@ -81,10 +81,10 @@ class MoveShapeLabelTest
     void createDiagram()
     {
         this.graph = new GraphFile(FreeDiagramGraph.class).getGraph();
-        this.server = shape("/shapes/infrastructure/servers.shapes.txt", "Server");
+        this.server = shape("/shapes/infrastructure/servers.ascii-shapes.txt", "Server");
         assertTrue(this.graph.addNode(this.server, new Point2D.Double(100, 100)));
         this.server.getText().setText("Web server");
-        this.process = shape("/shapes/flowchart/flowchart.shapes.txt", "Process");
+        this.process = shape("/shapes/flowchart/flowchart.ascii-shapes.txt", "Process");
         assertTrue(this.graph.addNode(this.process, new Point2D.Double(400, 100)));
         this.process.getText().setText("Check");
         this.editorPart = new EditorPart(this.graph);
@@ -247,9 +247,9 @@ class MoveShapeLabelTest
     private ShapeNode shape(String libraryFile, String name)
     {
         URL resource = getClass().getResource(libraryFile);
-        for (ShapeLibrary aLibrary : ShapeLibraryFactory.load(new URL[] { resource }))
+        for (ShapeLibrary aLibrary : AsciiLibraryImporter.load(new URL[] { resource }))
         {
-            ShapeDefinition definition = aLibrary.getShape(name);
+            IShape definition = aLibrary.getShape(name);
             if (definition != null)
             {
                 return ShapeNode.createPrototype(definition).clone();

@@ -14,8 +14,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import com.horstmann.violet.framework.shape.VectorDrawing;
-import com.horstmann.violet.framework.shape.VectorRecordingGraphics2D;
+import com.horstmann.violet.framework.shape.library.vector.VectorFigure;
+import com.horstmann.violet.framework.shape.library.vector.VectorRecordingGraphics2D;
 import com.horstmann.violet.framework.util.LineThickness;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
@@ -91,7 +91,7 @@ public final class DiagramExport
         }
 
         /** @return what it draws, its texts left out, on the graph */
-        public List<VectorDrawing.Figure> getFigures()
+        public List<VectorFigure> getFigures()
         {
             return this.figures;
         }
@@ -106,7 +106,7 @@ public final class DiagramExport
         private final INode node;
         private final ExportedShape parent;
         private Rectangle2D box;
-        private final List<VectorDrawing.Figure> figures = new ArrayList<VectorDrawing.Figure>();
+        private final List<VectorFigure> figures = new ArrayList<VectorFigure>();
         private final List<Text> texts = new ArrayList<Text>();
     }
 
@@ -391,16 +391,16 @@ public final class DiagramExport
         }
         for (VectorRecordingGraphics2D.RecordedFigure aFigure : figures)
         {
-            VectorDrawing.Picture picture = aFigure.png() == null ? null : new VectorDrawing.Picture(aFigure.png());
-            shape.figures.add(new VectorDrawing.Figure(new Path2D.Double(aFigure.path()), aFigure.fill(), aFigure.line(),
+            VectorFigure.Picture picture = aFigure.png() == null ? null : new VectorFigure.Picture(aFigure.png());
+            shape.figures.add(new VectorFigure(new Path2D.Double(aFigure.path()), aFigure.fill(), aFigure.line(),
                     aFigure.weight(), aFigure.dashed(), null, picture, null));
         }
     }
 
-    private Rectangle2D getFiguresBounds(List<VectorDrawing.Figure> figures)
+    private Rectangle2D getFiguresBounds(List<VectorFigure> figures)
     {
         Rectangle2D bounds = null;
-        for (VectorDrawing.Figure aFigure : figures)
+        for (VectorFigure aFigure : figures)
         {
             Rectangle2D figureBounds = aFigure.path().getBounds2D();
             if (aFigure.line() != null)
