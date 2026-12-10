@@ -1,15 +1,15 @@
-package com.horstmann.violet.framework.file.export;
+package com.horstmann.violet.framework.file.export.visio;
 
-import static com.horstmann.violet.framework.library.VisioStencilWriter.PACKAGE_RELATIONSHIPS;
-import static com.horstmann.violet.framework.library.VisioStencilWriter.PIXELS_PER_INCH;
-import static com.horstmann.violet.framework.library.VisioStencilWriter.RELATIONSHIP_NAMESPACE;
-import static com.horstmann.violet.framework.library.VisioStencilWriter.VISIO_NAMESPACE;
-import static com.horstmann.violet.framework.library.VisioStencilWriter.cell;
-import static com.horstmann.violet.framework.library.VisioStencilWriter.escape;
-import static com.horstmann.violet.framework.library.VisioStencilWriter.hex;
-import static com.horstmann.violet.framework.library.VisioStencilWriter.number;
-import static com.horstmann.violet.framework.library.VisioStencilWriter.put;
-import static com.horstmann.violet.framework.library.VisioStencilWriter.putBytes;
+import static com.horstmann.violet.framework.library.visio.VisioStencilWriter.PACKAGE_RELATIONSHIPS;
+import static com.horstmann.violet.framework.library.visio.VisioStencilWriter.PIXELS_PER_INCH;
+import static com.horstmann.violet.framework.library.visio.VisioStencilWriter.RELATIONSHIP_NAMESPACE;
+import static com.horstmann.violet.framework.library.visio.VisioStencilWriter.VISIO_NAMESPACE;
+import static com.horstmann.violet.framework.library.visio.VisioStencilWriter.cell;
+import static com.horstmann.violet.framework.library.visio.VisioStencilWriter.escape;
+import static com.horstmann.violet.framework.library.visio.VisioStencilWriter.hex;
+import static com.horstmann.violet.framework.library.visio.VisioStencilWriter.number;
+import static com.horstmann.violet.framework.library.visio.VisioStencilWriter.put;
+import static com.horstmann.violet.framework.library.visio.VisioStencilWriter.putBytes;
 
 import java.awt.Color;
 import java.awt.geom.AffineTransform;
@@ -26,11 +26,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipOutputStream;
 
+import com.horstmann.violet.framework.file.export.DiagramExport;
 import com.horstmann.violet.framework.file.export.DiagramExport.ExportedConnector;
 import com.horstmann.violet.framework.file.export.DiagramExport.ExportedShape;
 import com.horstmann.violet.framework.file.export.DiagramExport.Text;
+import com.horstmann.violet.framework.library.visio.VisioStencilWriter;
 import com.horstmann.violet.framework.shape.VectorDrawing.Figure;
-import com.horstmann.violet.framework.library.VisioStencilWriter;
 import com.horstmann.violet.product.diagram.abstracts.property.ArrowHead;
 import com.horstmann.violet.product.diagram.abstracts.property.LineStyle;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;

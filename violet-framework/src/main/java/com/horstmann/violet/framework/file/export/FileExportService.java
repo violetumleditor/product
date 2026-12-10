@@ -21,6 +21,9 @@
 
 package com.horstmann.violet.framework.file.export;
 
+import com.horstmann.violet.framework.file.export.drawio.DrawioDiagramWriter;
+import com.horstmann.violet.framework.file.export.pdf.PdfGraphics2D;
+import com.horstmann.violet.framework.file.export.visio.VisioDiagramWriter;
 import com.horstmann.violet.framework.theme.DarkDiagramGraphics2D;
 import com.horstmann.violet.framework.util.ClipboardPipe;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;

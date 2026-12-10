@@ -1,4 +1,4 @@
-package com.horstmann.violet.framework.library;
+package com.horstmann.violet.framework.library.visio;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -21,12 +21,12 @@ import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
-import com.horstmann.violet.framework.library.VisioModel.Geometry;
-import com.horstmann.violet.framework.library.VisioModel.Master;
-import com.horstmann.violet.framework.library.VisioModel.Row;
-import com.horstmann.violet.framework.library.VisioModel.Shape;
-import com.horstmann.violet.framework.library.VisioModel.Stencil;
-import com.horstmann.violet.framework.library.VisioModel.StyleSheet;
+import com.horstmann.violet.framework.library.visio.VisioModel.Geometry;
+import com.horstmann.violet.framework.library.visio.VisioModel.Master;
+import com.horstmann.violet.framework.library.visio.VisioModel.Row;
+import com.horstmann.violet.framework.library.visio.VisioModel.Shape;
+import com.horstmann.violet.framework.library.visio.VisioModel.Stencil;
+import com.horstmann.violet.framework.library.visio.VisioModel.StyleSheet;
 
 /**
  * Reads the masters of a Visio stencil: the Open Packaging format of Visio 2013 and later (.vssx, also .vsdx, .vstx and their

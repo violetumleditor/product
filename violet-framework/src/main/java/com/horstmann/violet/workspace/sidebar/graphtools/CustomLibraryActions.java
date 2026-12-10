@@ -20,10 +20,10 @@ import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjecto
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
 import com.horstmann.violet.framework.injection.resources.ResourceBundleInjector;
 import com.horstmann.violet.framework.injection.resources.annotation.ResourceBundleBean;
+import com.horstmann.violet.framework.library.visio.VisioStencilWriter;
 import com.horstmann.violet.framework.shape.ImportedShapeLibraries;
 import com.horstmann.violet.framework.shape.ImportedShapeLibraries.ImportedLibrary;
 import com.horstmann.violet.framework.shape.ShapeDefinition;
-import com.horstmann.violet.framework.library.VisioStencilWriter;
 import com.horstmann.violet.workspace.sidebar.SideBar;
 
 /**

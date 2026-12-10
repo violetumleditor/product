@@ -17,7 +17,7 @@ import java.util.List;
 
 import javax.imageio.ImageIO;
 
-import com.horstmann.violet.framework.file.export.PdfGraphics2D;
+import com.horstmann.violet.framework.file.export.pdf.PdfGraphics2D;
 
 /**
  * A Graphics2D recording what is drawn as the figures of a vector shape (see {@link VectorDrawing}), in device space: a plain

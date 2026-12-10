@@ -1,4 +1,4 @@
-package com.horstmann.violet.framework.file.export;
+package com.horstmann.violet.framework.file.export.pdf;
 
 import java.awt.AlphaComposite;
 import java.awt.BasicStroke;

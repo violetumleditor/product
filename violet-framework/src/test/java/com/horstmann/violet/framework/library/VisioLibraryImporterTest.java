@@ -21,6 +21,7 @@ import java.util.zip.ZipOutputStream;
 
 import org.junit.jupiter.api.Test;
 
+import com.horstmann.violet.framework.library.visio.VisioLibraryImporter;
 import com.horstmann.violet.framework.shape.ShapeDefinition;
 import com.horstmann.violet.framework.shape.ShapeLibrary;
 import com.horstmann.violet.framework.shape.VectorDrawing;

@@ -1,4 +1,4 @@
-package com.horstmann.violet.framework.file.export;
+package com.horstmann.violet.framework.file.export.drawio;
 
 import java.awt.Color;
 import java.awt.geom.PathIterator;
@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.zip.Deflater;
 
+import com.horstmann.violet.framework.file.export.DiagramExport;
 import com.horstmann.violet.framework.file.export.DiagramExport.ExportedConnector;
 import com.horstmann.violet.framework.file.export.DiagramExport.ExportedShape;
 import com.horstmann.violet.framework.file.export.DiagramExport.Text;

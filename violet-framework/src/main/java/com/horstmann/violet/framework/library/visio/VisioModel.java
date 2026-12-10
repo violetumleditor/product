@@ -1,4 +1,4 @@
-package com.horstmann.violet.framework.library;
+package com.horstmann.violet.framework.library.visio;
 
 import java.util.ArrayList;
 import java.util.HashMap;
