@@ -69,7 +69,6 @@ public class PreferencesConstant
      * Key to store whether the side bars show the custom libraries ("false" once the user hid them)
      */
     public static final PreferencesConstant SHOW_CUSTOM_LIBRARIES = new PreferencesConstant("show_custom_libraries");
-    public static final PreferencesConstant MCP_SERVER_AUTO_START = new PreferencesConstant("mcp_server_auto_start");
 
     /**
      * Key to store recently opened files

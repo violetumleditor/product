@@ -13,12 +13,9 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
 import java.awt.Insets;
-import java.awt.LayoutManager;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
-import java.awt.Toolkit;
 import java.awt.Window;
-import java.awt.datatransfer.StringSelection;
 import java.awt.event.KeyEvent;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Line2D;
@@ -32,7 +29,6 @@ import java.util.ResourceBundle;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
-import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
@@ -44,57 +40,27 @@ import javax.swing.Scrollable;
 import javax.swing.WindowConstants;
 import javax.swing.border.EmptyBorder;
 
-import com.horstmann.violet.application.mcp.IMcpServerControl;
 import com.horstmann.violet.framework.file.chooser.IFileChooserService;
 import com.horstmann.violet.framework.file.naming.ExtensionFilter;
 import com.horstmann.violet.framework.file.persistence.IFileWriter;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjector;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
 import com.horstmann.violet.framework.swingextension.ToolShapes;
-import com.horstmann.violet.framework.userpreferences.UserPreferencesService;
-import com.horstmann.violet.mcpserver.SkillResources;
 
 /**
- * File &gt; Artificial intelligence: what an AI assistant can do with Violet, then the two ways, as two cards side by side
- * (one below the other when narrow). The skill {@code violet-diagram}, to download: it teaches an assistant to write Violet
- * files without any access to Violet. The MCP server of this window, which goes further: the assistant works with Violet
- * itself, sees the diagram Violet drew right in its conversation, gets the rules checked, opens the diagram here; its state,
- * start / stop, start with Violet, its address to copy. No instruction specific to one assistant. Where no server can run (the web version),
- * that card says so. Always a floating dialog, never a whole page, at most as large as its owner.
+ * File &gt; Artificial intelligence: what an AI assistant can do with Violet, then the skill {@code violet-diagram} as a card,
+ * to download (a download in the web version too): it teaches an assistant to write Violet files without any access to Violet,
+ * and carries Violet's jar, which draws their pictures where Java is. The website hands it out too (get-skill.html). No
+ * instruction specific to one assistant. Always a floating dialog, never a whole page, at most as large as its owner.
  */
 public class ArtificialIntelligenceDialog extends JDialog
 {
-    private static final int CARD_GAP = 16;
-
     private static final int SIDE_MARGIN = 22;
 
     /** Room left around the dialog within its owner */
     private static final int OWNER_MARGIN = 24;
 
     private final ResourceBundle bundle;
-
-    private final StatusPill serverState = new StatusPill();
-
-    private PillButton startStopButton;
-
-    private final JCheckBox autoStartCheckBox = new JCheckBox()
-    {
-        @Override
-        public Dimension getPreferredSize()
-        {
-            // Some room more: its text may be painted with other metrics than it was measured with, and cut
-            Dimension size = super.getPreferredSize();
-            return new Dimension(size.width + 12, size.height);
-        }
-
-        @Override
-        public Dimension getMaximumSize()
-        {
-            return getPreferredSize();
-        }
-    };
-
-    private final WrappedText serverMessage = new WrappedText("", Font.PLAIN, 12.5f, WrappedText.Tone.TEXT);
 
     private final StatusPill skillState = new StatusPill();
 
@@ -115,8 +81,8 @@ public class ArtificialIntelligenceDialog extends JDialog
         Body body = new Body();
         body.add(createHeader());
         ColumnPanel cardsArea = new ColumnPanel(0, new Insets(20, SIDE_MARGIN, 20, SIDE_MARGIN),
-                2 * WayCard.NOMINAL_WIDTH + CARD_GAP + 2 * SIDE_MARGIN);
-        cardsArea.add(new TwoCards(createSkillCard(), createServerCard()));
+                SkillCard.NOMINAL_WIDTH + 2 * SIDE_MARGIN);
+        cardsArea.add(createSkillCard());
         body.add(cardsArea);
         JScrollPane scrollPane = new JScrollPane(body, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                 JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
@@ -140,7 +106,6 @@ public class ArtificialIntelligenceDialog extends JDialog
         getRootPane().registerKeyboardAction(e -> dispose(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
                 JComponent.WHEN_IN_FOCUSED_WINDOW);
 
-        refreshServer();
         refreshSkill();
         fitToOwner();
         setLocationRelativeTo(owner);
@@ -186,10 +151,10 @@ public class ArtificialIntelligenceDialog extends JDialog
         return header;
     }
 
-    private WayCard createSkillCard()
+    private SkillCard createSkillCard()
     {
-        WayCard card = new WayCard("1", this.bundle.getString("skill.title"), this.bundle.getString("skill.badge"), false);
-        card.addWithGap(new WaysPicture(WaysPicture.Way.SKILL, this.bundle), 14);
+        SkillCard card = new SkillCard(this.bundle.getString("skill.title"), this.bundle.getString("skill.badge"));
+        card.addWithGap(new SkillPicture(this.bundle), 14);
         card.addWithGap(new WrappedText(this.bundle.getString("skill.text"), Font.PLAIN, 13f, WrappedText.Tone.TEXT), 14);
         addPoints(card, "skill.point.", WrappedText.Mark.COMMON);
         card.pushDownFrom(card.getComponentCount());
@@ -198,51 +163,13 @@ public class ArtificialIntelligenceDialog extends JDialog
         downloadButton.addActionListener(e -> downloadSkill());
         card.add(row(downloadButton));
         card.addWithGap(new WrappedText(this.bundle.getString("skill.hint"), Font.PLAIN, 12f, WrappedText.Tone.MUTED), 8);
+        card.addWithGap(new WrappedText(this.bundle.getString("skill.web"), Font.PLAIN, 12f, WrappedText.Tone.MUTED), 4);
         this.skillMessage.setVisible(false);
         card.addWithGap(this.skillMessage, 8);
         return card;
     }
 
-    private WayCard createServerCard()
-    {
-        WayCard card = new WayCard("2", this.bundle.getString("server.title"), this.bundle.getString("server.badge"), true);
-        card.addWithGap(new WaysPicture(WaysPicture.Way.MCP, this.bundle), 14);
-        card.addWithGap(new WrappedText(this.bundle.getString("server.text"), Font.PLAIN, 13f, WrappedText.Tone.TEXT), 14);
-        addPoints(card, "server.point.", WrappedText.Mark.ACCENT);
-        card.pushDownFrom(card.getComponentCount());
-        card.addWithGap(this.serverState, 18);
-        if (!this.mcpServerControl.isAvailable())
-        {
-            // Where no server can run (the web version), only why
-            this.serverState.setState(StatusPill.State.OFF, this.bundle.getString("server.state.unavailable"));
-            card.add(new WrappedText(this.bundle.getString("server.unavailable"), Font.PLAIN, 12.5f, WrappedText.Tone.MUTED));
-            return card;
-        }
-        this.startStopButton = new PillButton(this.bundle.getString("server.start"), PillButton.Kind.PRIMARY);
-        this.startStopButton.addActionListener(e -> setRunning(!this.mcpServerControl.isRunning()));
-        this.autoStartCheckBox.setText(this.bundle.getString("server.auto_start"));
-        this.autoStartCheckBox.setOpaque(false);
-        this.autoStartCheckBox.setFont(AiPalette.font(Font.PLAIN, 13f));
-        this.autoStartCheckBox.addActionListener(e -> {
-            boolean isStarted = this.autoStartCheckBox.isSelected();
-            this.userPreferencesService.setMcpServerStartedAtLaunch(isStarted);
-            // Wanted at each launch: wanted now too
-            if (isStarted && !this.mcpServerControl.isRunning())
-            {
-                setRunning(true);
-            }
-        });
-        card.add(row(this.startStopButton, this.autoStartCheckBox));
-        PillButton copyButton = new PillButton(this.bundle.getString("server.copy_address"), PillButton.Kind.LINK);
-        copyButton.addActionListener(e -> copyAddress());
-        card.addWithGap(row(copyButton), 4);
-        card.addWithGap(new WrappedText(this.bundle.getString("server.hint"), Font.PLAIN, 12f, WrappedText.Tone.MUTED), 2);
-        this.serverMessage.setVisible(false);
-        card.addWithGap(this.serverMessage, 8);
-        return card;
-    }
-
-    private void addPoints(WayCard card, String prefix, WrappedText.Mark mark)
+    private void addPoints(SkillCard card, String prefix, WrappedText.Mark mark)
     {
         for (int i = 1; this.bundle.containsKey(prefix + i); i++)
         {
@@ -293,54 +220,6 @@ public class ArtificialIntelligenceDialog extends JDialog
         footer.add(closeButton);
         getRootPane().setDefaultButton(closeButton);
         return footer;
-    }
-
-    /**
-     * Shows the state of the server, which may change elsewhere (started at launch)
-     */
-    private void refreshServer()
-    {
-        if (!this.mcpServerControl.isAvailable())
-        {
-            return;
-        }
-        boolean isRunning = this.mcpServerControl.isRunning();
-        this.serverState.setState(isRunning ? StatusPill.State.ON : StatusPill.State.OFF, isRunning
-                ? MessageFormat.format(this.bundle.getString("server.state.running"), this.mcpServerControl.getAddress())
-                : this.bundle.getString("server.state.stopped"));
-        this.startStopButton.setText(this.bundle.getString(isRunning ? "server.stop" : "server.start"));
-        this.startStopButton.setKind(isRunning ? PillButton.Kind.SECONDARY : PillButton.Kind.PRIMARY);
-        this.autoStartCheckBox.setSelected(this.userPreferencesService.isMcpServerStartedAtLaunch());
-    }
-
-    private void setRunning(boolean isRunning)
-    {
-        this.serverMessage.setVisible(false);
-        if (!isRunning)
-        {
-            this.mcpServerControl.stop();
-        }
-        else
-        {
-            try
-            {
-                this.mcpServerControl.start();
-            }
-            catch (IOException e)
-            {
-                showMessage(this.serverMessage, MessageFormat.format(this.bundle.getString("server.start_failed"),
-                        this.mcpServerControl.getAddress(), e.getMessage()), true);
-            }
-        }
-        refreshServer();
-        relayout();
-    }
-
-    private void copyAddress()
-    {
-        Toolkit.getDefaultToolkit().getSystemClipboard()
-                .setContents(new StringSelection(this.mcpServerControl.getAddress()), null);
-        showMessage(this.serverMessage, this.bundle.getString("server.copied"), false);
     }
 
     private void refreshSkill()
@@ -446,7 +325,7 @@ public class ArtificialIntelligenceDialog extends JDialog
     {
         Body()
         {
-            super(0, new Insets(0, 0, 0, 0), 2 * WayCard.NOMINAL_WIDTH + CARD_GAP + 2 * SIDE_MARGIN);
+            super(0, new Insets(0, 0, 0, 0), SkillCard.NOMINAL_WIDTH + 2 * SIDE_MARGIN);
         }
 
         @Override
@@ -491,101 +370,6 @@ public class ArtificialIntelligenceDialog extends JDialog
             return parent instanceof JViewport && parent.getHeight() > getPreferredSize().height;
         }
     }
-
-    /**
-     * The two cards side by side, as high as the higher one, or one below the other when there isn't room for both
-     */
-    private static class TwoCards extends JPanel implements HeightForWidth
-    {
-        private static final int MIN_CARD_WIDTH = 300;
-
-        TwoCards(WayCard first, WayCard second)
-        {
-            setOpaque(false);
-            setLayout(new TwoCardsLayout());
-            add(first);
-            add(second);
-        }
-
-        private boolean isSideBySide(int width)
-        {
-            return width >= 2 * MIN_CARD_WIDTH + CARD_GAP;
-        }
-
-        @Override
-        public int getHeightForWidth(int width)
-        {
-            Component first = getComponent(0);
-            Component second = getComponent(1);
-            if (isSideBySide(width))
-            {
-                int cardWidth = (width - CARD_GAP) / 2;
-                return Math.max(HeightForWidth.of(first, cardWidth), HeightForWidth.of(second, cardWidth));
-            }
-            return HeightForWidth.of(first, width) + CARD_GAP + HeightForWidth.of(second, width);
-        }
-
-        @Override
-        public Dimension getPreferredSize()
-        {
-            int width = 2 * WayCard.NOMINAL_WIDTH + CARD_GAP;
-            return new Dimension(width, getHeightForWidth(getWidth() > 0 ? getWidth() : width));
-        }
-
-        private class TwoCardsLayout implements LayoutManager
-        {
-            @Override
-            public void addLayoutComponent(String name, Component component)
-            {
-                // Nothing to remember
-            }
-
-            @Override
-            public void removeLayoutComponent(Component component)
-            {
-                // Nothing to forget
-            }
-
-            @Override
-            public Dimension preferredLayoutSize(Container parent)
-            {
-                return getPreferredSize();
-            }
-
-            @Override
-            public Dimension minimumLayoutSize(Container parent)
-            {
-                return new Dimension(0, 0);
-            }
-
-            @Override
-            public void layoutContainer(Container parent)
-            {
-                Component first = getComponent(0);
-                Component second = getComponent(1);
-                int width = getWidth();
-                if (isSideBySide(width))
-                {
-                    int cardWidth = (width - CARD_GAP) / 2;
-                    int height = getHeightForWidth(width);
-                    first.setBounds(0, 0, cardWidth, height);
-                    second.setBounds(width - cardWidth, 0, cardWidth, height);
-                }
-                else
-                {
-                    int firstHeight = HeightForWidth.of(first, width);
-                    first.setBounds(0, 0, width, firstHeight);
-                    second.setBounds(0, firstHeight + CARD_GAP, width, HeightForWidth.of(second, width));
-                }
-            }
-        }
-    }
-
-    @InjectedBean
-    private IMcpServerControl mcpServerControl;
-
-    @InjectedBean
-    private UserPreferencesService userPreferencesService;
 
     @InjectedBean
     private IFileChooserService fileChooserService;

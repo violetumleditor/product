@@ -9,17 +9,6 @@ A Violet file is an HTML page (a self-contained viewer) holding the diagram as X
 
 Without Violet you can't see the result, so coherence comes from three things: the rules in the references, a careful layout on paper (coordinates), and `scripts/violet.py`, which completes, checks and wraps the XML.
 
-## With Violet's MCP server
-
-Look at your tools first. If they include Violet's (`render_diagram`, `check_diagram`, `save_diagram`, `show_diagram`...), the user's Violet is reachable: it draws and checks diagrams itself, so use it on top of this skill (the references still tell what to write):
-
-- `render_diagram` with the XML returns the picture **exactly as Violet draws it**, with the problems found (refused links, elements lying upon each other). Look at it after each draft and fix the XML until it is right: this is the preview the user sees in the conversation too.
-- `check_diagram` is cheaper: the problems and the bounds of every element, to fix a layout.
-- `describe_diagram_type` gives a type's elements, rules and a sample made by Violet itself.
-- `save_diagram` writes the `.violet.html` (with its picture, unlike the build), `show_diagram` opens it in the user's Violet window, `read_diagram` reads a file back after the user changed it.
-
-`scripts/violet.py build` stays useful for its completions (shortcuts, shape definitions): write with it, then render with the server. Without these tools, follow the workflow below alone; the server can't be reached from a skill, it must be added to the assistant's MCP servers by the user (Violet desktop, *File > Artificial intelligence*).
-
 ## Workflow
 
 1. **Pick the diagram type** in the table below and read its reference file (`references/<key>.md`): the hand-written part explains the notation and how to model it; the generated part lists every element, link, property, default size, connection rule and containment rule. Read `references/common.md` if you use notes, grouping areas, free texts, images, lines or basic shapes, and `references/style.md` for colors, texts and fonts.
@@ -27,7 +16,7 @@ Look at your tools first. If they include Violet's (`render_diagram`, `check_dia
 3. **Lay it out**: give every element a `location` (top left corner, in pixels, x to the right, y down) from its size in the reference. Leave 60-100 px between elements (labels need room), align rows and columns on multiples of 10, keep the main flow left to right or top down. Elements grow with their texts: count about 7 px per character at 12 pt.
 4. **Write the XML** in a file (e.g. `diagram.xml`), with the shortcuts below.
 5. **Build**: `python scripts/violet.py build diagram.xml -o "Name.violet.html"`. It completes the shortcuts, checks everything it can (tags, ids, references, connection rules, containment, enum values, colors, overlaps, sequence and BPMN rules) and writes the page. Fix every ERROR and read every WARNING; build again until clean. Where Java 17 or later is installed, the build has Violet itself (its jar, `assets/violetumleditor.jar`, put in this skill by Violet) write the file, with the pictures of the diagram, so it shows the diagram wherever it is opened, the preview of this conversation included. Without Java (or without the jar), the file is written with a "no picture yet" placeholder and a WARNING says why.
-6. **Deliver** the `.violet.html` (with Violet's MCP server: render it first, then `save_diagram` / `show_diagram`). Tell the user how to open it: Violet desktop, *File > Open*; Violet online, *File > Import from > This device > Diagram file*; or open the file in a browser and click **Edit online**. If the build warned that the file has no picture, say so: the page shows a "no picture yet" placeholder until Violet opens the file and saves it once (Violet draws the picture).
+6. **Deliver** the `.violet.html`. Tell the user how to open it: Violet desktop, *File > Open*; Violet online, *File > Import from > This device > Diagram file*; or open the file in a browser and click **Edit online**. If the build warned that the file has no picture, say so: the page shows a "no picture yet" placeholder until Violet opens the file and saves it once (Violet draws the picture).
 
 To change an existing file: `python scripts/violet.py extract file.violet.html > diagram.xml`, edit, build again. Keep the existing ids.
 

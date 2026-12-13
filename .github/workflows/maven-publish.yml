@@ -66,6 +66,8 @@ jobs:
         cp "$WEB_INDEX" gh-pages-download/index.html
         WEB_DIR=$(dirname "$WEB_INDEX")
         cp "$WEB_DIR/favicon.ico" "$WEB_DIR/favicon.svg" "$WEB_DIR/apple-touch-icon.png" gh-pages-download/
+        # The page handing out the skill for AI assistants, beside index.html (runs the same jar)
+        cp "$WEB_DIR/get-skill.html" gh-pages-download/get-skill.html
 
     - name: Publish latest Swing jar and index.html to GitHub Pages
       uses: peaceiris/actions-gh-pages@v4

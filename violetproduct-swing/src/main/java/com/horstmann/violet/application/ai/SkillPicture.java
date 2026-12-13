@@ -21,30 +21,19 @@ import javax.swing.JComponent;
 import com.horstmann.violet.framework.swingextension.ToolShapes;
 
 /**
- * The little picture of a way, drawn on a stage of {@value #STAGE_WIDTH} x {@value #STAGE_HEIGHT} scaled to the card. The
- * skill: the assistant writes, alone, a file that is then opened in Violet. The MCP server: the assistant and Violet talk to
- * each other, and the assistant's conversation shows the diagram Violet drew and checked. Colors of the current theme, read
- * when painting.
+ * The little picture of the skill, drawn on a stage of {@value #STAGE_WIDTH} x {@value #STAGE_HEIGHT} scaled to the card: the
+ * assistant writes, alone, a file that is then opened in Violet. Colors of the current theme, read when painting.
  */
-class WaysPicture extends JComponent implements HeightForWidth
+class SkillPicture extends JComponent implements HeightForWidth
 {
-    /** Which way */
-    enum Way
-    {
-        SKILL, MCP
-    }
-
     private static final int STAGE_WIDTH = 316;
 
     private static final int STAGE_HEIGHT = 124;
 
-    private final Way way;
-
     private final ResourceBundle bundle;
 
-    WaysPicture(Way way, ResourceBundle bundle)
+    SkillPicture(ResourceBundle bundle)
     {
-        this.way = way;
         this.bundle = bundle;
     }
 
@@ -79,14 +68,7 @@ class WaysPicture extends JComponent implements HeightForWidth
             double scale = getScale(getWidth());
             g2.translate((getWidth() - STAGE_WIDTH * scale) / 2, 0);
             g2.scale(scale, scale);
-            if (this.way == Way.SKILL)
-            {
-                paintSkill(g2, p);
-            }
-            else
-            {
-                paintMcp(g2, p);
-            }
+            paintSkill(g2, p);
         }
         finally
         {
@@ -156,7 +138,7 @@ class WaysPicture extends JComponent implements HeightForWidth
         paintArrow(g2, p.common, 194, 50, 214, 50);
 
         // ...opened in Violet
-        paintVioletWindow(g2, p, new Rectangle2D.Double(221, 14, 90, 72), false);
+        paintVioletWindow(g2, p, new Rectangle2D.Double(221, 14, 90, 72));
 
         Font label = AiPalette.font(Font.PLAIN, 10.5f);
         drawCentered(g2, this.bundle.getString("picture.skill.assistant"), 52, 116, label, p.textMuted, 100);
@@ -164,53 +146,10 @@ class WaysPicture extends JComponent implements HeightForWidth
         drawCentered(g2, this.bundle.getString("picture.skill.violet"), 266, 116, label, p.textMuted, 100);
     }
 
-    private void paintMcp(Graphics2D g2, AiPalette p)
-    {
-        // The assistant's conversation, showing the diagram
-        RoundRectangle2D window = new RoundRectangle2D.Double(4, 4, 150, 96, 12, 12);
-        g2.setColor(p.isDark ? p.elementFill : new Color(0xF4F1FB));
-        g2.fill(window);
-        g2.setColor(p.line);
-        g2.setStroke(new BasicStroke(1f));
-        g2.draw(window);
-        paintSparkles(g2, p, 15, 15, 7);
-        paintBars(g2, AiPalette.alpha(p.textMuted, 0.45), 27, 12, new double[] { 40 });
-        g2.setColor(p.line);
-        g2.draw(new Line2D.Double(4, 26, 154, 26));
-        RoundRectangle2D question = new RoundRectangle2D.Double(84, 32, 64, 13, 13, 13);
-        g2.setColor(AiPalette.alpha(p.accent, p.isDark ? 0.35 : 0.18));
-        g2.fill(question);
-        RoundRectangle2D answer = new RoundRectangle2D.Double(10, 50, 112, 44, 10, 10);
-        g2.setColor(p.canvas);
-        g2.fill(answer);
-        g2.setColor(AiPalette.alpha(p.accent, 0.6));
-        g2.setStroke(new BasicStroke(1.2f));
-        g2.draw(answer);
-        paintMiniDiagram(g2, p, new Rectangle2D.Double(16, 54, 100, 36));
-
-        // Both ways through MCP
-        paintArrow(g2, p.accent, 160, 40, 201, 40);
-        paintArrow(g2, p.accent, 201, 66, 160, 66);
-        Font pillFont = AiPalette.font(Font.BOLD, 9f);
-        String link = this.bundle.getString("picture.mcp.link");
-        double pillWidth = g2.getFontMetrics(pillFont).stringWidth(link) + 14;
-        RoundRectangle2D pill = new RoundRectangle2D.Double(180.5 - pillWidth / 2, 45, pillWidth, 16, 16, 16);
-        g2.setColor(p.brand);
-        g2.fill(pill);
-        drawCentered(g2, link, pill.getCenterX(), pill.getCenterY() + 3.2, pillFont, Color.WHITE, pillWidth);
-
-        // Violet, which draws and checks
-        paintVioletWindow(g2, p, new Rectangle2D.Double(207, 12, 98, 80), true);
-
-        Font label = AiPalette.font(Font.PLAIN, 10.5f);
-        drawCentered(g2, this.bundle.getString("picture.mcp.assistant"), 79, 116, label, p.textMuted, 150);
-        drawCentered(g2, this.bundle.getString("picture.mcp.violet"), 256, 116, label, p.textMuted, 118);
-    }
-
     /**
-     * A small window of Violet showing a diagram, with a check mark when it was checked
+     * A small window of Violet showing a diagram
      */
-    private void paintVioletWindow(Graphics2D g2, AiPalette p, Rectangle2D r, boolean isChecked)
+    private void paintVioletWindow(Graphics2D g2, AiPalette p, Rectangle2D r)
     {
         RoundRectangle2D window = new RoundRectangle2D.Double(r.getX(), r.getY(), r.getWidth(), r.getHeight(), 10, 10);
         g2.setColor(p.canvas);
@@ -230,27 +169,10 @@ class WaysPicture extends JComponent implements HeightForWidth
             g2.fill(new Ellipse2D.Double(r.getMaxX() - 26 + i * 7, r.getY() + 5.5, 4, 4));
         }
         paintMiniDiagram(g2, p, new Rectangle2D.Double(r.getX() + 6, r.getY() + 21, r.getWidth() - 12, r.getHeight() - 27));
-        if (isChecked)
-        {
-            double cx = r.getMaxX() - 2;
-            double cy = r.getMaxY() - 2;
-            double radius = 10;
-            g2.setColor(p.background);
-            g2.fill(new Ellipse2D.Double(cx - radius - 2, cy - radius - 2, 2 * radius + 4, 2 * radius + 4));
-            g2.setColor(p.success);
-            g2.fill(new Ellipse2D.Double(cx - radius, cy - radius, 2 * radius, 2 * radius));
-            Path2D check = new Path2D.Double();
-            check.moveTo(cx - 4.5, cy + 0.3);
-            check.lineTo(cx - 1.3, cy + 3.5);
-            check.lineTo(cx + 4.8, cy - 3.2);
-            g2.setColor(Color.WHITE);
-            g2.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g2.draw(check);
-        }
     }
 
     /**
-     * Three classes linked, the same in Violet and in the assistant's preview
+     * Three classes linked
      */
     private void paintMiniDiagram(Graphics2D g2, AiPalette p, Rectangle2D r)
     {

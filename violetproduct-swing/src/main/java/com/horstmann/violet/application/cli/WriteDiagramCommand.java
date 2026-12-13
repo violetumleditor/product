@@ -6,7 +6,7 @@ import java.nio.file.Path;
 
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanFactory;
 import com.horstmann.violet.framework.userpreferences.LaunchingPreferences;
-import com.horstmann.violet.mcpserver.DiagramFiles;
+import com.horstmann.violet.framework.file.persistence.DiagramFiles;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 
 /**
@@ -33,7 +33,7 @@ public class WriteDiagramCommand
         }
         try
         {
-            // As the MCP server alone: the beans read while loading a diagram find the launching options
+            // Without the application: the beans read while loading a diagram find the launching options
             if (!BeanFactory.getFactory().contains(LaunchingPreferences.class))
             {
                 BeanFactory.getFactory().register(LaunchingPreferences.class, new LaunchingPreferences(new String[0]));

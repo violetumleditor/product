@@ -101,7 +101,7 @@ final class AiPalette
     final Color brandLight = new Color(0x8C70E2);
     final Color brandDark = new Color(0x52379E);
 
-    /** Violet for texts and lines upon the theme's background: the MCP server */
+    /** Violet for texts and lines upon the theme's background: the Close button, the diagram of the picture */
     final Color accent;
     final Color bandTop;
     final Color bandBottom;

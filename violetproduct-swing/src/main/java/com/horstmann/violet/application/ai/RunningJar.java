@@ -1,6 +1,7 @@
 package com.horstmann.violet.application.ai;
 
 import java.io.IOException;
+import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
@@ -31,7 +32,7 @@ public class RunningJar
             URL location = source != null ? source.getLocation() : null;
             if (location == null)
             {
-                return null;
+                return findFromClassResource();
             }
             Path path = Path.of(location.toURI());
             if (Files.isRegularFile(path) && path.getFileName().toString().endsWith(".jar"))
@@ -48,6 +49,27 @@ public class RunningJar
             // Not found: the skill goes without it
         }
         return null;
+    }
+
+    /**
+     * @return the jar holding the class of the application, read from its resource URL ({@code jar:file:/...!/...}), when the
+     *         Java running Violet gives no code source; else null
+     */
+    private Path findFromClassResource() throws URISyntaxException
+    {
+        URL resource = UMLEditorApplication.class.getResource(UMLEditorApplication.class.getSimpleName() + ".class");
+        if (resource == null || !"jar".equals(resource.getProtocol()))
+        {
+            return null;
+        }
+        String url = resource.toString();
+        int separator = url.indexOf("!/");
+        if (separator < 0)
+        {
+            return null;
+        }
+        Path path = Path.of(new URI(url.substring("jar:".length(), separator)));
+        return Files.isRegularFile(path) ? path : null;
     }
 
     /**

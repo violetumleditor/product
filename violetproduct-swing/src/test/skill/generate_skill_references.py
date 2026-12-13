@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Regenerates the generated parts of the violet-diagram skill (violetproduct-mcpserver/src/main/resources/skill/violet-diagram) from the catalogs that
+Regenerates the generated parts of the violet-diagram skill (violetproduct-swing/src/main/resources/ai/violet-diagram) from the catalogs that
 SkillCatalogDumpTest writes. See README.md next to this file.
 
     python generate_skill_references.py <dump dir holding catalog-en.json and catalog-fr.json> <skill dir>
