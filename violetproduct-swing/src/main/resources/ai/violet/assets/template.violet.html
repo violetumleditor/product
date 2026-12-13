@@ -360,6 +360,7 @@
 	.is-full-screen .enter-full-screen { display: none; }
 	.is-full-screen .exit-full-screen { display: block; }
 	.no-full-screen .full-screen-part { display: none !important; }
+	.no-edit-online .edit-online-part { display: none !important; }
 
 	@media (max-width: 640px) {
 		.chip, .zoom .level, .separator { display: none; }
@@ -444,6 +445,22 @@
 			binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
 		}
 		return btoa(binary);
+	}
+
+	// The transfer to the online editor needs a page of its own: shown in a frame (an assistant's preview, claude.ai),
+	// the page is sandboxed, its pop-up opens without the diagram, so the button is left out there
+	function canTransferToOnlineEditor() {
+		try {
+			return window.self === window.top;
+		} catch (e) {
+			return false;
+		}
+	}
+
+	function setUpEditOnline() {
+		if (!canTransferToOnlineEditor()) {
+			document.getElementById("bar").classList.add("no-edit-online");
+		}
 	}
 
 	function openInOnlineEditor() {
@@ -809,6 +826,7 @@
 		showFileIdentity();
 		setUpThemeSwitch();
 		setUpFullScreen();
+		setUpEditOnline();
 		setUpViewer();
 	});
 </script>
@@ -870,7 +888,7 @@
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
 			<span class="label">Get Violet. It's free!</span>
 		</a>
-		<a class="btn" href="#" onclick="return openInOnlineEditor();" title="Open in the online editor" aria-label="Edit online">
+		<a class="btn edit-online-part" href="#" onclick="return openInOnlineEditor();" title="Open in the online editor" aria-label="Edit online">
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg>
 			<span class="label">Edit online</span>
 		</a>
