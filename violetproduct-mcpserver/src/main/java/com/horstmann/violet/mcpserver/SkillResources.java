@@ -48,6 +48,9 @@ public class SkillResources
      */
     public static final String VERSION_TOKEN = "@VIOLET_VERSION@";
 
+    /** Where Violet's jar goes in the archive of the skill, as its script looks for it */
+    public static final String JAR_ENTRY = SKILL_NAME + "/assets/violetumleditor.jar";
+
     /** Version of a development build, whose number isn't known (the page then says "development build") */
     private static final String UNKNOWN_VERSION = "0.0.0";
 
@@ -175,7 +178,26 @@ public class SkillResources
      */
     public void writeArchive(OutputStream out) throws IOException
     {
+        writeArchive(out, null);
+    }
+
+    /**
+     * Writes the skill as {@link #writeArchive(OutputStream)} does, with Violet's jar: its script runs it, where Java is, to write
+     * the files with their pictures and the version of that jar (never offered as an MCP resource: the server draws them itself)
+     *
+     * @param out where to write it, left open
+     * @param violetJar Violet's jar, put in the skill as {@link #JAR_ENTRY}, or null for a skill without it (files written without
+     *            pictures)
+     */
+    public void writeArchive(OutputStream out, Path violetJar) throws IOException
+    {
         ZipOutputStream zip = new ZipOutputStream(out);
+        if (violetJar != null)
+        {
+            zip.putNextEntry(new ZipEntry(JAR_ENTRY));
+            Files.copy(violetJar, zip);
+            zip.closeEntry();
+        }
         for (SkillFile aFile : getFiles().values())
         {
             String path = aFile.uri().substring(SCHEME.length());

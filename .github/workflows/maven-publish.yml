@@ -66,8 +66,6 @@ jobs:
         cp "$WEB_INDEX" gh-pages-download/index.html
         WEB_DIR=$(dirname "$WEB_INDEX")
         cp "$WEB_DIR/favicon.ico" "$WEB_DIR/favicon.svg" "$WEB_DIR/apple-touch-icon.png" gh-pages-download/
-        # Draws the images of a diagram file saved without them (render.html?version=<version>)
-        cp "$WEB_DIR/render.html" gh-pages-download/render.html
 
     - name: Publish latest Swing jar and index.html to GitHub Pages
       uses: peaceiris/actions-gh-pages@v4

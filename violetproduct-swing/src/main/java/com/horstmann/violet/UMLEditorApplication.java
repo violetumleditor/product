@@ -37,6 +37,7 @@ import java.util.Locale;
 import javax.swing.JFrame;
 
 import com.horstmann.violet.framework.util.ErrorRecovery;
+import com.horstmann.violet.application.cli.WriteDiagramCommand;
 import com.horstmann.violet.application.cheerpj.CheerpJFileChooserService;
 import com.horstmann.violet.application.cheerpj.CheerpJInterfaceService;
 import com.horstmann.violet.framework.shape.library.common.UserLibraries;
@@ -83,6 +84,12 @@ public class UMLEditorApplication
      */
     public static void main(String[] args)
     {
+        if (args.length > 0 && WriteDiagramCommand.OPTION.equals(args[0]))
+        {
+            // A command, not the application: no window, nothing else started (the skill violet-diagram runs it)
+            System.setProperty("java.awt.headless", "true");
+            System.exit(new WriteDiagramCommand().run(Arrays.copyOfRange(args, 1, args.length), System.err));
+        }
         if (Arrays.asList(args).contains(MCP_SERVER_OPTION))
         {
             // Before anything touches AWT: no window, no icon in the dock, the server only draws into images
@@ -160,6 +167,8 @@ public class UMLEditorApplication
                 System.out.println("-mcpPort=<port> for the local port of the MCP server of the Violet window (default "
                         + McpHttpServer.DEFAULT_PORT + "),");
                 System.out.println("-mcpFolder=<folder> for the folder of the relative paths given to the MCP server (default: home).");
+                System.out.println(WriteDiagramCommand.OPTION + " <diagram> <file.violet.html>, alone, to write a diagram (its XML or a"
+                        + " .violet.html file) as Violet saves it, pictures included, without window.");
                 System.exit(0);
         }
         createDefaultWorkspace();

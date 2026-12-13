@@ -1,0 +1,64 @@
+package com.horstmann.violet.mcpserver;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * The skill handed out by Violet carries Violet's jar, which its script runs to write the files with their pictures
+ */
+class SkillArchiveTest
+{
+    @TempDir
+    Path folder;
+
+    @Test
+    void shouldPutVioletsJarInTheSkill() throws IOException
+    {
+        Path jar = this.folder.resolve("violet.jar");
+        byte[] content = "the jar".getBytes(StandardCharsets.UTF_8);
+        Files.write(jar, content);
+
+        Map<String, byte[]> entries = read(jar);
+        assertArrayEquals(content, entries.get(SkillResources.JAR_ENTRY));
+        assertTrue(entries.containsKey("violet-diagram/SKILL.md"));
+        assertTrue(entries.containsKey("violet-diagram/scripts/violet.py"));
+    }
+
+    @Test
+    void shouldGoWithoutTheJarWhenThereIsNone() throws IOException
+    {
+        Map<String, byte[]> entries = read(null);
+        assertFalse(entries.containsKey(SkillResources.JAR_ENTRY));
+        assertTrue(entries.containsKey("violet-diagram/SKILL.md"));
+    }
+
+    private Map<String, byte[]> read(Path jar) throws IOException
+    {
+        ByteArrayOutputStream archive = new ByteArrayOutputStream();
+        new SkillResources().writeArchive(archive, jar);
+        Map<String, byte[]> entries = new HashMap<String, byte[]>();
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(archive.toByteArray())))
+        {
+            for (ZipEntry anEntry = zip.getNextEntry(); anEntry != null; anEntry = zip.getNextEntry())
+            {
+                entries.put(anEntry.getName(), zip.readAllBytes());
+            }
+        }
+        return entries;
+    }
+}

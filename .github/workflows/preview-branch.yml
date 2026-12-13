@@ -56,14 +56,12 @@ jobs:
         cp "$JAR" "gh-pages-preview/violetumleditor-${SLUG}-${SHORT_SHA}.jar"
         # The branch's page too, under its own name (index.html stays master's), for changes of the page itself
         cp violetproduct-swing/src/main/resources/web/index.html "gh-pages-preview/preview-${SLUG}.html"
-        cp violetproduct-swing/src/main/resources/web/render.html "gh-pages-preview/preview-render-${SLUG}.html"
         {
           echo "### Preview of ${GITHUB_REF_NAME}"
           echo ""
           echo "- Latest build of the branch: https://violetumleditor.github.io/product/?version=${SLUG}"
           echo "- This commit: https://violetumleditor.github.io/product/?version=${SLUG}-${SHORT_SHA}"
           echo "- Page and jar of the branch: https://violetumleditor.github.io/product/preview-${SLUG}.html?version=${SLUG}"
-          echo "- Rendering page of the branch: https://violetumleditor.github.io/product/preview-render-${SLUG}.html?version=${SLUG}"
         } >> "$GITHUB_STEP_SUMMARY"
 
     - name: Publish the branch jar to GitHub Pages

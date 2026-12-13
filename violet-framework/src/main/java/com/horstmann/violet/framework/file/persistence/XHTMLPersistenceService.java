@@ -332,10 +332,9 @@ public class XHTMLPersistenceService implements IFilePersistenceService
 
     /**
      * @param imageSize size of the diagram's image at scale 1
-     * @return the number of image pixels per graph unit, {@link #IMAGE_SCALE} unless the image would get too large (also the
-     *         scale of the images the web page {@code render.html} sends back to a file saved without them)
+     * @return the number of image pixels per graph unit, {@link #IMAGE_SCALE} unless the image would get too large
      */
-    public double getImageScale(Dimension imageSize)
+    private double getImageScale(Dimension imageSize)
     {
         double scale = IMAGE_SCALE;
         scale = Math.min(scale, Math.sqrt(MAX_IMAGE_PIXELS / ((double) imageSize.width * imageSize.height)));

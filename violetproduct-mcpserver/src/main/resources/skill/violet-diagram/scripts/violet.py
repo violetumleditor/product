@@ -10,19 +10,30 @@ Builds and checks Violet UML Editor diagram files (*.violet.html) without the ap
     python violet.py types                                             # lists the diagram types and their root element
 
 Only the Python standard library is used. catalog.json (next to this script) was extracted from Violet itself.
+
+build: when Java 17 or later is installed and the skill holds Violet's jar (assets/violetumleditor.jar, added by Violet when it
+hands the skill out), Violet itself writes the file, with its pictures and the version of that jar. Else the file is written
+without pictures (a "no picture yet" placeholder) and a WARNING says why.
 """
 import argparse
 import html
 import json
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import uuid
+import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CATALOG = json.loads((HERE / "catalog.json").read_text(encoding="utf-8"))
 TEMPLATE = HERE.parent / "assets" / "template.violet.html"
+# Violet's jar, put in the skill by Violet when it hands the skill out (absent from Violet's sources)
+VIOLET_JAR = HERE.parent / "assets" / "violetumleditor.jar"
+JAVA_TIMEOUT_SECONDS = 300
 
 TEXT_PROPS_NODE_COMMON = {"text", "title", "name"}
 ENUMS = {
@@ -567,21 +578,69 @@ def to_xml(root):
     return ET.tostring(root, encoding="unicode")
 
 
+def jar_version():
+    """The version of the embedded jar, as Violet writes it in its files, or None without jar"""
+    try:
+        with zipfile.ZipFile(VIOLET_JAR) as jar:
+            text = jar.read("properties/OtherStrings.properties").decode("latin-1")
+    except (OSError, KeyError, zipfile.BadZipFile):
+        return None
+    match = re.search(r"^app\.version\.number\s*[=:]\s*(\S+)", text, re.M)
+    return match.group(1) if match else None
+
+
 def violet_version():
-    """The version of the Violet that gave this skill (written in catalog.json when Violet hands the skill out); a skill taken
-    from Violet's sources, where it is still a mark, writes the version of a development build."""
-    version = str(CATALOG.get("version", "")).strip()
+    """The version written in the files: the embedded jar's, else the one of the Violet that gave this skill (catalog.json); a
+    skill taken from Violet's sources, where it is still a mark, writes the version of a development build."""
+    version = jar_version() or str(CATALOG.get("version", "")).strip()
     return "0.0.0" if not version or version.startswith("@") else version
 
 
+def write_with_violet(xml, output):
+    """Has the embedded Violet write the file, pictures included. Returns None once written, else why it couldn't."""
+    if not VIOLET_JAR.is_file():
+        return "Violet's jar is not in this skill (assets/violetumleditor.jar: download the skill from Violet)"
+    java = shutil.which("java")
+    if not java:
+        return "Java is not installed where this script runs"
+    with tempfile.TemporaryDirectory() as folder:
+        source = Path(folder) / "diagram.xml"
+        written = Path(folder) / "diagram.violet.html"
+        source.write_text(xml, encoding="utf-8")
+        try:
+            run = subprocess.run([java, "-Djava.awt.headless=true", "-jar", str(VIOLET_JAR), "-writeDiagram", str(source),
+                                  str(written)], capture_output=True, text=True, timeout=JAVA_TIMEOUT_SECONDS)
+        except subprocess.TimeoutExpired:
+            return f"Violet took more than {JAVA_TIMEOUT_SECONDS} s"
+        except OSError as error:
+            return f"Java could not be run ({error})"
+        if run.returncode != 0 or not written.is_file():
+            lines = [line for line in (run.stderr or run.stdout or "").splitlines() if line.strip()]
+            # Java older than 17 says so in an UnsupportedClassVersionError
+            return "Violet could not write it: " + (lines[-1].strip() if lines else f"exit code {run.returncode}")
+        shutil.copyfile(written, output)
+    return None
+
+
+# Shown in place of the pictures when Violet couldn't draw them here
+PLACEHOLDER = (
+    "data:image/svg+xml;charset=utf-8,"
+    + "%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='150' viewBox='0 0 560 150'%3E"
+    + "%3Crect x='1' y='1' width='558' height='148' rx='12' fill='%23ffffff' stroke='%236C4EBE' stroke-dasharray='6 4'/%3E"
+    + "%3Ctext x='280' y='62' font-family='sans-serif' font-size='17' text-anchor='middle' fill='%23333333'%3E"
+    + "This diagram has no picture yet%3C/text%3E"
+    + "%3Ctext x='280' y='92' font-family='sans-serif' font-size='13' text-anchor='middle' fill='%23666666'%3E"
+    + "Open it in Violet (button Edit online, or the desktop app): it is drawn there,%3C/text%3E"
+    + "%3Ctext x='280' y='112' font-family='sans-serif' font-size='13' text-anchor='middle' fill='%23666666'%3E"
+    + "and saving it adds this preview.%3C/text%3E%3C/svg%3E"
+)
+
+
 def wrap(xml, version):
-    if "]]>" in xml:
-        raise SystemExit("The diagram contains ']]>', which would end the CDATA section: change that text")
+    """The page Violet writes around the XML, with the placeholder in place of the pictures"""
     page = TEMPLATE.read_text(encoding="utf-8")
-    # No picture: Violet draws it, not this script. The page then shows a Refresh button in its place, which has it drawn
-    # by the rendering page of the online editor (render.html); Violet also adds it when it saves the file.
-    for key, value in (("${version}", version), ("${image}", ""), ("${imageDark}", ""),
-                       ("${imageWidth}", ""), ("${imageHeight}", "")):
+    for key, value in (("${version}", version), ("${image}", PLACEHOLDER), ("${imageDark}", PLACEHOLDER),
+                       ("${imageWidth}", "560"), ("${imageHeight}", "150")):
         page = page.replace(key, value)
     return page.replace("${content}", xml)
 
@@ -594,6 +653,7 @@ def main():
     b.add_argument("-o", "--output", required=True)
     b.add_argument("--version", default=violet_version())
     b.add_argument("--force", action="store_true", help="write the file even with errors")
+    b.add_argument("--no-picture", action="store_true", help="don't run Violet: placeholder instead of the pictures")
     c = sub.add_parser("check")
     c.add_argument("input")
     e = sub.add_parser("extract")
@@ -647,8 +707,18 @@ def main():
     output = Path(args.output)
     if not output.name.endswith(".violet.html"):
         output = output.with_name(output.name + ".violet.html") if not output.suffix else output.with_suffix(".violet.html")
-    output.write_text(wrap(to_xml(root), args.version), encoding="utf-8", newline="\n")
+    xml = to_xml(root)
+    if "]]>" in xml:
+        raise SystemExit("The diagram contains ']]>', which would end the CDATA section: change that text")
+    reason = "--no-picture given" if args.no_picture else write_with_violet(xml, output)
+    if reason is None:
+        print(f"Written by Violet {violet_version()}, pictures included: {output}")
+        return
+    output.write_text(wrap(xml, args.version), encoding="utf-8", newline="\n")
     print(f"Written: {output}")
+    print(f"WARNING: the file has no picture of the diagram ({reason}). It shows a 'no picture yet' placeholder: tell the "
+          "user to open it in Violet (desktop: File > Open; online: File > Import from > This device > Diagram file; or the "
+          "file's Edit online button), which draws it and adds the picture when it saves the file.")
 
 
 if __name__ == "__main__":

@@ -25,6 +25,7 @@ import java.awt.geom.Line2D;
 import java.awt.geom.RoundRectangle2D;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.file.Path;
 import java.text.MessageFormat;
 import java.util.ResourceBundle;
 
@@ -369,11 +370,14 @@ public class ArtificialIntelligenceDialog extends JDialog
                 relayout();
                 return;
             }
+            // Violet's jar goes with the skill: where Java is, its script has Violet write the files with their pictures
+            Path violetJar = new RunningJar().find();
             try (OutputStream out = writer.getOutputStream())
             {
-                getSkillResources().writeArchive(out);
+                getSkillResources().writeArchive(out, violetJar);
             }
-            showMessage(this.skillMessage, this.bundle.getString("skill.downloaded"), false);
+            showMessage(this.skillMessage,
+                    this.bundle.getString(violetJar != null ? "skill.downloaded" : "skill.downloaded.without_jar"), false);
         }
         catch (IOException | RuntimeException e)
         {
