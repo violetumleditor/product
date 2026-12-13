@@ -31,6 +31,9 @@
     render.html?version=<v> runs the jar of that version, else the latest one, like the editor (a file asks with the version that
     saved it).
 
+    A file shown where frames are forbidden (Content Security Policy "frame-src 'none'" of an assistant's preview) opens this
+    page as a small window instead: it then says what it does and closes itself once it has answered.
+
     Opened alone (no window to answer to), it shows a small form to render a file by hand.
   -->
   <style>
@@ -104,10 +107,46 @@
     #images figure { margin: 0; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
     #images figcaption { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
     #images img { display: block; max-width: 100%; height: auto; }
+    /* Shown in the small window a file opens when it may hold no frame: it closes itself once the images are sent */
+    #working {
+      display: none;
+      position: fixed;
+      inset: 0;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 16px;
+      text-align: center;
+    }
+    #working.shown { display: flex; }
+    #working .title { font-size: 17px; font-weight: 600; }
+    #working .hint { color: var(--muted); font-size: 13px; }
+    #working .bar { position: relative; width: 180px; height: 4px; border-radius: 2px; overflow: hidden; background: var(--line); }
+    #working .bar::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 40%;
+      border-radius: 2px;
+      background: var(--violet);
+      animation: working-progress 1.3s ease-in-out infinite;
+    }
+    @keyframes working-progress {
+      from { left: -40%; }
+      to { left: 100%; }
+    }
   </style>
 </head>
 <body>
   <div id="cheerpj-display"></div>
+
+  <div id="working" role="status" aria-live="polite">
+    <div class="title">Drawing your Violet diagram…</div>
+    <div class="bar"></div>
+    <div class="hint">This window closes by itself once the diagram is drawn.</div>
+  </div>
 
   <main id="manual">
     <h1>Violet diagram rendering</h1>
@@ -154,6 +193,8 @@
 
     // The window that asks for the images: the page holding the iframe, or the one that opened this page
     const requester = window.parent !== window ? window.parent : window.opener;
+    // Opened as a small window (the preview of an assistant forbids frames), not in a hidden frame
+    const isOwnWindow = window.parent === window && !!window.opener;
 
     // The renderer once Java has started; the requests wait for it, then are drawn one at a time
     let rendererPromise = null;
@@ -204,6 +245,10 @@
       const answer = Object.assign({ type: RESULT_TYPE, id: message.id }, result);
       // A file opened from file:// has the origin "null", which postMessage can't target
       event.source.postMessage(answer, event.origin && event.origin !== "null" ? event.origin : "*");
+      // Opened as a window by a file that may hold no frame: its work is done
+      if (isOwnWindow) {
+        window.setTimeout(() => window.close(), 300);
+      }
     });
 
     // Opened alone: a small form, to render a file by hand
@@ -255,6 +300,9 @@
     }
 
     if (requester) {
+      if (isOwnWindow) {
+        document.getElementById("working").classList.add("shown");
+      }
       // Java starts at once: the request is on its way
       startRenderer().catch((e) => console.error("[VioletRender] Java could not start", e));
       requester.postMessage({ type: READY_TYPE }, "*");
