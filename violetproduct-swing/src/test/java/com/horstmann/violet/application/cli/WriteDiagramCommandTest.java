@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * {@code -writeDiagram}, run by the skill violet-diagram: the file written as Violet saves it, pictures included
+ * {@code -writeDiagram}, run by the skill violet: the file written as Violet saves it, pictures included
  */
 class WriteDiagramCommandTest
 {

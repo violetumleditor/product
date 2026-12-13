@@ -35,8 +35,8 @@ class SkillArchiveTest
 
         Map<String, byte[]> entries = read(jar);
         assertArrayEquals(content, entries.get(SkillResources.JAR_ENTRY));
-        assertTrue(entries.containsKey("violet-diagram/SKILL.md"));
-        assertTrue(entries.containsKey("violet-diagram/scripts/violet.py"));
+        assertTrue(entries.containsKey("violet/SKILL.md"));
+        assertTrue(entries.containsKey("violet/scripts/violet.py"));
     }
 
     @Test
@@ -44,7 +44,7 @@ class SkillArchiveTest
     {
         Map<String, byte[]> entries = read(null);
         assertFalse(entries.containsKey(SkillResources.JAR_ENTRY));
-        assertTrue(entries.containsKey("violet-diagram/SKILL.md"));
+        assertTrue(entries.containsKey("violet/SKILL.md"));
     }
 
     private Map<String, byte[]> read(Path jar) throws IOException

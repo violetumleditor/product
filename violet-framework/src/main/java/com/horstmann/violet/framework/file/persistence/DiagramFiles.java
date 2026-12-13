@@ -16,7 +16,7 @@ import com.horstmann.violet.product.diagram.abstracts.IGraph;
 /**
  * Reads a diagram given as a file (the XML content of a Violet file, or a whole {@code .violet.html} file) and writes it as
  * Violet saves it, the self-contained {@code .violet.html} page with its light and dark pictures, without any window. Used by the
- * command line ({@code -writeDiagram}), which the skill violet-diagram runs.
+ * command line ({@code -writeDiagram}), which the skill violet runs.
  */
 public class DiagramFiles
 {

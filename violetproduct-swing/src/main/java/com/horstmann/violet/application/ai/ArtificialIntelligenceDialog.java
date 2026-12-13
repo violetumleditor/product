@@ -48,10 +48,12 @@ import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBea
 import com.horstmann.violet.framework.swingextension.ToolShapes;
 
 /**
- * File &gt; Artificial intelligence: what an AI assistant can do with Violet, then the skill {@code violet-diagram} as a card,
+ * File &gt; Artificial intelligence: what an AI assistant can do with Violet, then the skill {@code violet} as a card,
  * to download (a download in the web version too): it teaches an assistant to write Violet files without any access to Violet,
- * and carries Violet's jar, which draws their pictures where Java is. The website hands it out too (get-skill.html). No
- * instruction specific to one assistant. Always a floating dialog, never a whole page, at most as large as its owner.
+ * and carries Violet's jar, which draws their pictures where Java is, so the assistant shows the diagram right in its
+ * conversation, where the user asks for corrections. Wide and low on a desktop ({@link SkillBody}: two columns), one column on
+ * a phone. No instruction specific to one assistant. Always a floating dialog, never a whole page, at most as large as its
+ * owner.
  */
 public class ArtificialIntelligenceDialog extends JDialog
 {
@@ -153,27 +155,30 @@ public class ArtificialIntelligenceDialog extends JDialog
 
     private SkillCard createSkillCard()
     {
-        SkillCard card = new SkillCard(this.bundle.getString("skill.title"), this.bundle.getString("skill.badge"));
-        card.addWithGap(new SkillPicture(this.bundle), 14);
-        card.addWithGap(new WrappedText(this.bundle.getString("skill.text"), Font.PLAIN, 13f, WrappedText.Tone.TEXT), 14);
-        addPoints(card, "skill.point.", WrappedText.Mark.COMMON);
-        card.pushDownFrom(card.getComponentCount());
-        card.addWithGap(this.skillState, 18);
+        SkillCard card = new SkillCard();
+
+        ColumnPanel explanation = new ColumnPanel(0, new Insets(0, 0, 0, 0), 0);
+        explanation.add(new WrappedText(this.bundle.getString("skill.text"), Font.PLAIN, 13f, WrappedText.Tone.TEXT));
+        addPoints(explanation, "skill.point.", WrappedText.Mark.COMMON);
+
+        ColumnPanel action = new ColumnPanel(0, new Insets(0, 0, 0, 0), 0);
+        action.add(this.skillState);
         PillButton downloadButton = new PillButton(this.bundle.getString("skill.download"), PillButton.Kind.PRIMARY_COMMON);
         downloadButton.addActionListener(e -> downloadSkill());
-        card.add(row(downloadButton));
-        card.addWithGap(new WrappedText(this.bundle.getString("skill.hint"), Font.PLAIN, 12f, WrappedText.Tone.MUTED), 8);
-        card.addWithGap(new WrappedText(this.bundle.getString("skill.web"), Font.PLAIN, 12f, WrappedText.Tone.MUTED), 4);
+        action.addWithGap(row(downloadButton), 12);
+        action.addWithGap(new WrappedText(this.bundle.getString("skill.hint"), Font.PLAIN, 12f, WrappedText.Tone.MUTED), 8);
         this.skillMessage.setVisible(false);
-        card.addWithGap(this.skillMessage, 8);
+        action.addWithGap(this.skillMessage, 8);
+
+        card.add(new SkillBody(new SkillPicture(this.bundle), explanation, action));
         return card;
     }
 
-    private void addPoints(SkillCard card, String prefix, WrappedText.Mark mark)
+    private void addPoints(ColumnPanel column, String prefix, WrappedText.Mark mark)
     {
         for (int i = 1; this.bundle.containsKey(prefix + i); i++)
         {
-            card.addWithGap(new WrappedText(this.bundle.getString(prefix + i), Font.PLAIN, 13f, WrappedText.Tone.TEXT, mark),
+            column.addWithGap(new WrappedText(this.bundle.getString(prefix + i), Font.PLAIN, 13f, WrappedText.Tone.TEXT, mark),
                     i == 1 ? 12 : 6);
         }
     }

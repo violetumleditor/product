@@ -10,7 +10,7 @@ import com.horstmann.violet.application.ai.RunningJar;
 import com.horstmann.violet.application.ai.SkillResources;
 
 /**
- * {@code java -jar violetumleditor.jar -writeSkill <file.zip>}: writes the skill violet-diagram as the zip archive assistants
+ * {@code java -jar violetumleditor.jar -writeSkill <file.zip>}: writes the skill violet as the zip archive assistants
  * install, Violet's jar inside, without any window. The page get-skill.html of the website runs it in the browser to hand the
  * skill out without opening the editor.
  */

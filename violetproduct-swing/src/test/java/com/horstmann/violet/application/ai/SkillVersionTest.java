@@ -24,9 +24,9 @@ class SkillVersionTest
         {
             assertFalse(aFile.getValue().contains(SkillResources.VERSION_TOKEN), "Version mark left in " + aFile.getKey());
         }
-        String catalog = resources.getFiles().get("violet-diagram/scripts/catalog.json");
+        String catalog = resources.getFiles().get("violet/scripts/catalog.json");
         assertTrue(catalog.contains("\"version\": \"" + version + "\""), "catalog.json must name " + version);
-        String skill = resources.getFiles().get("violet-diagram/SKILL.md");
+        String skill = resources.getFiles().get("violet/SKILL.md");
         assertTrue(skill.contains("`${version}` by `" + version + "`"), "SKILL.md must name " + version);
     }
 }

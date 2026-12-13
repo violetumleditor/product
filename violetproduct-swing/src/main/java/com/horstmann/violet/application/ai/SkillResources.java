@@ -26,7 +26,7 @@ import java.util.zip.ZipOutputStream;
 import com.horstmann.violet.framework.injection.resources.ResourceBundleConstant;
 
 /**
- * The skill {@value #SKILL_NAME} packaged with Violet (resources folder {@code ai/}: {@code ai/violet-diagram/SKILL.md}, its
+ * The skill {@value #SKILL_NAME} packaged with Violet (resources folder {@code ai/}: {@code ai/violet/SKILL.md}, its
  * references, scripts and assets), handed out as a zip archive by File &gt; Artificial intelligence, by the command line
  * ({@code -writeSkill}) and by the page get-skill.html of the website. Read once from the jar (or the classes folder) and kept: a
  * few hundred kilobytes of text. Read with {@link ZipFile}, not a zip file system, which the browser's Java may not have.
@@ -34,7 +34,7 @@ import com.horstmann.violet.framework.injection.resources.ResourceBundleConstant
 public class SkillResources
 {
     /** Name of the skill and of its folder */
-    public static final String SKILL_NAME = "violet-diagram";
+    public static final String SKILL_NAME = "violet";
 
     /** Folder of the resources holding the skill's folder */
     private static final String FOLDER = "ai";
@@ -53,7 +53,7 @@ public class SkillResources
     /** Version of a development build, whose number isn't known (the page then says "development build") */
     private static final String UNKNOWN_VERSION = "0.0.0";
 
-    /** The files of the skill: path under {@value #FOLDER} (e.g. {@code violet-diagram/SKILL.md}) to text, SKILL.md first */
+    /** The files of the skill: path under {@value #FOLDER} (e.g. {@code violet/SKILL.md}) to text, SKILL.md first */
     private Map<String, String> files;
 
     /**
@@ -91,7 +91,7 @@ public class SkillResources
     }
 
     /**
-     * @return the files of the skill, path (e.g. {@code violet-diagram/SKILL.md}) to text, the version of Violet written in; SKILL.md
+     * @return the files of the skill, path (e.g. {@code violet/SKILL.md}) to text, the version of Violet written in; SKILL.md
      *         first, then by path
      */
     public Map<String, String> getFiles()
@@ -115,7 +115,7 @@ public class SkillResources
             Map<String, byte[]> found;
             if ("jar".equals(main.getProtocol()))
             {
-                // jar:file:/.../violetumleditor.jar!/ai/violet-diagram/SKILL.md
+                // jar:file:/.../violetumleditor.jar!/ai/violet/SKILL.md
                 String path = main.toString();
                 URI jar = new URI(path.substring("jar:".length(), path.indexOf("!/")));
                 found = readFromJar(new File(jar));

@@ -26,7 +26,7 @@ import com.horstmann.violet.product.diagram.abstracts.ToolCategory;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 
-/** Temporary: dumps the catalog of every diagram type for the violet-diagram skill. */
+/** Temporary: dumps the catalog of every diagram type for the violet skill. */
 class SkillCatalogDumpTest
 {
     @Test

@@ -1,6 +1,6 @@
-# Maintenance of the `violet-diagram` skill
+# Maintenance of the `violet` skill
 
-The skill `violetproduct-swing/src/main/resources/ai/violet-diagram` lets an AI write `.violet.html` files without the application. Most of what it
+The skill `violetproduct-swing/src/main/resources/ai/violet` lets an AI write `.violet.html` files without the application. Most of what it
 knows about the diagrams (tags, default sizes and text styles, links, connection rules, containment, shapes with their
 drawings and pins) is **extracted from Violet itself**, so it must be regenerated when the diagrams change: a new
 element, link, property, rule, shape or library, a renamed tag, another default.
@@ -10,7 +10,7 @@ element, link, property, rule, shape or library, a renamed tag, another default.
 The skill follows the open Agent Skills layout (a folder named after the skill, `SKILL.md` with a `name` and a
 `description` in its front matter, then `scripts/`, `references/`, `assets/`), and its script needs only Python 3 and
 its standard library, so assistants other than Claude can use it, and the folder can be read as plain documentation
-by those that know nothing of skills. Keep it so: no instruction meant for one assistant in it. Only the folder `violet-diagram` is handed out
+by those that know nothing of skills. Keep it so: no instruction meant for one assistant in it. Only the folder `violet` is handed out
 (File > Artificial intelligence, `-writeSkill`, the website's `get-skill.html`): nothing meant for one assistant goes there.
 
 ## What is generated, what is written by hand
@@ -32,7 +32,7 @@ From the root of the repository, with `S` a scratch directory:
 mvn -B -q install -DskipTests
 mvn -B -q test -pl violetproduct-swing -Dtest=SkillCatalogDumpTest -Dskill.out="$S" -Dskill.lang=en -Dsurefire.failIfNoSpecifiedTests=false
 mvn -B -q test -pl violetproduct-swing -Dtest=SkillCatalogDumpTest -Dskill.out="$S" -Dskill.lang=fr -Dsurefire.failIfNoSpecifiedTests=false
-python violetproduct-swing/src/test/skill/generate_skill_references.py "$S" violetproduct-swing/src/main/resources/ai/violet-diagram
+python violetproduct-swing/src/test/skill/generate_skill_references.py "$S" violetproduct-swing/src/main/resources/ai/violet
 ```
 
 The version of Violet is not written in the skill: `catalog.json` (and SKILL.md) hold the mark `@VIOLET_VERSION@`, which
@@ -54,6 +54,6 @@ mvn -B -q test -pl violetproduct-swing -Dtest=SkillRenderCheckTest -Dskill.check
 ```
 
 After a regeneration, extract the example of each reference (the `xml` block under "Example (checked in Violet)"),
-build it with `python violetproduct-swing/src/main/resources/ai/violet-diagram/scripts/violet.py build <file>.xml`, run this check on them and look
+build it with `python violetproduct-swing/src/main/resources/ai/violet/scripts/violet.py build <file>.xml`, run this check on them and look
 at the pictures. In a sequence diagram, "edge not allowed now" for calls is expected: a call already made can't be made
 again.

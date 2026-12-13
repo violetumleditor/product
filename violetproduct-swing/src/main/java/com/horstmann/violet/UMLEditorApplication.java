@@ -75,7 +75,7 @@ public class UMLEditorApplication
     {
         if (args.length > 0 && WriteDiagramCommand.OPTION.equals(args[0]))
         {
-            // A command, not the application: no window, nothing else started (the skill violet-diagram runs it)
+            // A command, not the application: no window, nothing else started (the skill violet runs it)
             System.setProperty("java.awt.headless", "true");
             System.exit(new WriteDiagramCommand().run(Arrays.copyOfRange(args, 1, args.length), System.err));
         }
@@ -142,7 +142,7 @@ public class UMLEditorApplication
                 System.out.println("-cheeprjMode to enable special configuration for CheerpJ when app is exposed in a web browser.");
                 System.out.println(WriteDiagramCommand.OPTION + " <diagram> <file.violet.html>, alone, to write a diagram (its XML or a"
                         + " .violet.html file) as Violet saves it, pictures included, without window,");
-                System.out.println(WriteSkillCommand.OPTION + " <file.zip>, alone, to write the skill violet-diagram for AI assistants,"
+                System.out.println(WriteSkillCommand.OPTION + " <file.zip>, alone, to write the skill violet for AI assistants,"
                         + " Violet's jar included, without window.");
                 System.exit(0);
         }

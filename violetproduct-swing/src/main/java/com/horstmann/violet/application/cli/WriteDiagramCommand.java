@@ -11,7 +11,7 @@ import com.horstmann.violet.product.diagram.abstracts.IGraph;
 
 /**
  * {@code java -jar violetumleditor.jar -writeDiagram <diagram> <file.violet.html>}: writes a diagram as Violet saves it, its light
- * and dark pictures included, without any window. The skill violet-diagram, which embeds Violet's jar, runs it so that the files
+ * and dark pictures included, without any window. The skill violet, which embeds Violet's jar, runs it so that the files
  * it writes show their diagram wherever they are opened (the preview of an assistant included), with the version of that jar.
  */
 public class WriteDiagramCommand

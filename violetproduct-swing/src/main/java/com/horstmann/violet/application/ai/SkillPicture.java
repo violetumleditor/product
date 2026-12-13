@@ -9,6 +9,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
@@ -21,8 +22,9 @@ import javax.swing.JComponent;
 import com.horstmann.violet.framework.swingextension.ToolShapes;
 
 /**
- * The little picture of the skill, drawn on a stage of {@value #STAGE_WIDTH} x {@value #STAGE_HEIGHT} scaled to the card: the
- * assistant writes, alone, a file that is then opened in Violet. Colors of the current theme, read when painting.
+ * The little picture of the skill, drawn on a stage of {@value #STAGE_WIDTH} x {@value #STAGE_HEIGHT} scaled to its place: the
+ * assistant's conversation shows the diagram the skill wrote (its .violet.html file, drawn by Violet), the user asks for
+ * corrections there (loop), then the file is opened in Violet. Colors of the current theme, read when painting.
  */
 class SkillPicture extends JComponent implements HeightForWidth
 {
@@ -78,72 +80,74 @@ class SkillPicture extends JComponent implements HeightForWidth
 
     private void paintSkill(Graphics2D g2, AiPalette p)
     {
-        // The assistant writes...
-        RoundRectangle2D bubble = new RoundRectangle2D.Double(6, 14, 92, 72, 16, 16);
-        Path2D tail = new Path2D.Double();
-        tail.moveTo(18, 84);
-        tail.lineTo(12, 96);
-        tail.lineTo(32, 85);
-        tail.closePath();
+        // The conversation of the assistant...
+        RoundRectangle2D window = new RoundRectangle2D.Double(4, 4, 192, 96, 12, 12);
         g2.setColor(p.isDark ? p.elementFill : new Color(0xF4F1FB));
-        g2.fill(bubble);
-        g2.fill(tail);
+        g2.fill(window);
         g2.setColor(p.line);
         g2.setStroke(new BasicStroke(1f));
-        g2.draw(bubble);
-        paintSparkles(g2, p, 22, 31, 10);
-        paintBars(g2, AiPalette.alpha(p.common, 0.75), 38, 27, new double[] { 48, 34 });
-        paintBars(g2, AiPalette.alpha(p.textMuted, 0.45), 16, 50, new double[] { 70, 56, 64 });
-
-        paintArrow(g2, p.common, 104, 50, 124, 50);
-
-        // ...a file...
-        double fx = 131;
-        double fy = 8;
-        double fw = 56;
-        double fh = 78;
-        double fold = 14;
-        Path2D page = new Path2D.Double();
-        page.moveTo(fx, fy + 4);
-        page.quadTo(fx, fy, fx + 4, fy);
-        page.lineTo(fx + fw - fold, fy);
-        page.lineTo(fx + fw, fy + fold);
-        page.lineTo(fx + fw, fy + fh - 4);
-        page.quadTo(fx + fw, fy + fh, fx + fw - 4, fy + fh);
-        page.lineTo(fx + 4, fy + fh);
-        page.quadTo(fx, fy + fh, fx, fy + fh - 4);
-        page.closePath();
-        g2.setColor(p.elementFill);
-        g2.fill(page);
+        g2.draw(window);
+        paintSparkles(g2, p, 15, 15, 7);
+        paintBars(g2, AiPalette.alpha(p.textMuted, 0.45), 27, 12, new double[] { 48 });
         g2.setColor(p.line);
-        g2.draw(page);
-        Path2D corner = new Path2D.Double();
-        corner.moveTo(fx + fw - fold, fy);
-        corner.lineTo(fx + fw - fold, fy + fold);
-        corner.lineTo(fx + fw, fy + fold);
-        g2.draw(corner);
-        g2.setFont(AiPalette.font(Font.BOLD, 9f));
-        g2.setColor(p.common);
-        g2.drawString("</>", (float) fx + 8, (float) fy + 21);
-        paintBars(g2, AiPalette.alpha(p.textMuted, 0.4), fx + 8, fy + 32, new double[] { 38, 30, 40, 24 });
+        g2.draw(new Line2D.Double(4, 26, 196, 26));
+
+        // ...shows the diagram the skill wrote, as Violet draws it...
+        RoundRectangle2D preview = new RoundRectangle2D.Double(10, 32, 122, 62, 10, 10);
+        g2.setColor(p.canvas);
+        g2.fill(preview);
+        g2.setColor(AiPalette.alpha(p.common, 0.65));
+        g2.setStroke(new BasicStroke(1.2f));
+        g2.draw(preview);
+        paintMiniDiagram(g2, p, new Rectangle2D.Double(16, 35, 110, 42));
         String extension = ".violet.html";
-        Font extensionFont = AiPalette.font(Font.BOLD, 8.5f);
+        Font extensionFont = AiPalette.font(Font.BOLD, 7.5f);
         FontMetrics metrics = g2.getFontMetrics(extensionFont);
-        double pillWidth = metrics.stringWidth(extension) + 14;
-        RoundRectangle2D pill = new RoundRectangle2D.Double(fx + fw / 2 - pillWidth / 2, fy + fh - 10, pillWidth, 17, 17, 17);
+        double pillWidth = metrics.stringWidth(extension) + 12;
+        RoundRectangle2D pill = new RoundRectangle2D.Double(preview.getCenterX() - pillWidth / 2, 80, pillWidth, 13, 13, 13);
         g2.setColor(p.isDark ? new Color(0x1F9E91) : p.common);
         g2.fill(pill);
-        drawCentered(g2, extension, pill.getCenterX(), pill.getCenterY() + 3.2, extensionFont, Color.WHITE, pillWidth);
+        drawCentered(g2, extension, pill.getCenterX(), pill.getCenterY() + 2.7, extensionFont, Color.WHITE, pillWidth);
 
-        paintArrow(g2, p.common, 194, 50, 214, 50);
+        // ...and the user asks for corrections there, as many times as needed
+        RoundRectangle2D request = new RoundRectangle2D.Double(140, 36, 50, 26, 10, 10);
+        g2.setColor(AiPalette.alpha(p.accent, p.isDark ? 0.35 : 0.18));
+        g2.fill(request);
+        paintBars(g2, AiPalette.alpha(p.accent, 0.7), 147, 43, new double[] { 34, 24 });
+        paintLoop(g2, p.common, 165, 79, 7);
 
-        // ...opened in Violet
+        paintArrow(g2, p.common, 202, 50, 215, 50);
+
+        // Then opened in Violet
         paintVioletWindow(g2, p, new Rectangle2D.Double(221, 14, 90, 72));
 
         Font label = AiPalette.font(Font.PLAIN, 10.5f);
-        drawCentered(g2, this.bundle.getString("picture.skill.assistant"), 52, 116, label, p.textMuted, 100);
-        drawCentered(g2, this.bundle.getString("picture.skill.file"), 159, 116, label, p.textMuted, 90);
+        drawCentered(g2, this.bundle.getString("picture.skill.assistant"), 100, 116, label, p.textMuted, 194);
         drawCentered(g2, this.bundle.getString("picture.skill.violet"), 266, 116, label, p.textMuted, 100);
+    }
+
+    /**
+     * A circular arrow: corrections asked again and again
+     */
+    private void paintLoop(Graphics2D g2, Color color, double cx, double cy, double radius)
+    {
+        double start = 40;
+        double extent = 280;
+        g2.setColor(color);
+        g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g2.draw(new Arc2D.Double(cx - radius, cy - radius, 2 * radius, 2 * radius, start, extent, Arc2D.OPEN));
+        double end = Math.toRadians(start + extent);
+        double x = cx + radius * Math.cos(end);
+        double y = cy - radius * Math.sin(end);
+        // Direction of the arc at its end (counterclockwise on the screen)
+        double dx = -Math.sin(end);
+        double dy = -Math.cos(end);
+        Path2D head = new Path2D.Double();
+        head.moveTo(x + dx * 3.5, y + dy * 3.5);
+        head.lineTo(x - dy * 3, y + dx * 3);
+        head.lineTo(x + dy * 3, y - dx * 3);
+        head.closePath();
+        g2.fill(head);
     }
 
     /**

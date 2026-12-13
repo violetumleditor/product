@@ -1,5 +1,5 @@
 ---
-name: violet-diagram
+name: violet
 description: Writes Violet UML Editor diagram files (*.violet.html) from scratch, without the application, for any of its 16 diagram types - UML class, sequence, state, use case, activity, object; BPMN business process; database ERD; flowchart; org chart; IT & network architecture; interface mockup (wireframe); building plan; electrical and electronic schematics; blank diagram - with elements, links, texts, fonts, colors, line styles and thicknesses that Violet opens exactly as drawn. Use it whenever someone wants a diagram "for Violet", a .violet.html file, or asks to model/draw one of these diagrams and Violet is their tool, and also to read, fix or extend an existing .violet.html.
 ---
 
