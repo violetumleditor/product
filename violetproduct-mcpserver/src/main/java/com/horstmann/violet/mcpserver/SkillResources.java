@@ -15,10 +15,15 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.MissingResourceException;
+import java.util.ResourceBundle;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+
+import com.horstmann.violet.framework.injection.resources.ResourceBundleConstant;
 
 /**
  * The skills packaged with the server (resources folder {@code skill/}: {@code skill/violet-diagram/SKILL.md}, its references,
@@ -36,6 +41,15 @@ public class SkillResources
     private static final String SCHEME = "skill://";
 
     private static final String MAIN_FILE = SKILL_NAME + "/SKILL.md";
+
+    /**
+     * Written in the skill's files (catalog.json, SKILL.md) where the version of Violet goes, replaced when they are read by the
+     * version of the running Violet: the files the skill writes then name the true version (2.8.0-SNAPSHOT included)
+     */
+    public static final String VERSION_TOKEN = "@VIOLET_VERSION@";
+
+    /** Version of a development build, whose number isn't known (the page then says "development build") */
+    private static final String UNKNOWN_VERSION = "0.0.0";
 
     /**
      * A file of the skills
@@ -232,10 +246,11 @@ public class SkillResources
             paths = walk.filter(Files::isRegularFile).sorted((a, b) -> pathOf(folder, a).compareTo(pathOf(folder, b))).toList();
         }
         Map<String, SkillFile> found = new LinkedHashMap<String, SkillFile>();
+        String version = getVioletVersion();
         for (Path aPath : paths)
         {
             String path = pathOf(folder, aPath);
-            String text = new String(Files.readAllBytes(aPath), StandardCharsets.UTF_8);
+            String text = new String(Files.readAllBytes(aPath), StandardCharsets.UTF_8).replace(VERSION_TOKEN, version);
             SkillFile file = new SkillFile(SCHEME + path, getMimeType(path), getTitle(path, text), text);
             if (path.equals(MAIN_FILE))
             {
@@ -250,6 +265,22 @@ public class SkillResources
             }
         }
         return found;
+    }
+
+    /**
+     * @return the version of the running Violet, as its saved files write it (written in by the Maven build)
+     */
+    private String getVioletVersion()
+    {
+        try
+        {
+            String version = ResourceBundle.getBundle(ResourceBundleConstant.OTHER_STRINGS, Locale.ROOT).getString("app.version.number");
+            return version == null || version.isBlank() || version.startsWith("$") ? UNKNOWN_VERSION : version.strip();
+        }
+        catch (MissingResourceException e)
+        {
+            return UNKNOWN_VERSION;
+        }
     }
 
     private String pathOf(Path folder, Path file)

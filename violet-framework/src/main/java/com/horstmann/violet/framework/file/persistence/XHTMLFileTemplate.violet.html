@@ -369,6 +369,13 @@
 	.no-image p { margin: 0; line-height: 1.45; }
 	.no-image .no-image-error { color: #c0392b; font-size: 13px; }
 	:root[data-theme="dark"] .no-image .no-image-error { color: #f2b8b5; }
+	/* Always with its text, whatever the width of the window (the buttons of the bar keep only their icon below 900 px) */
+	.no-image .btn {
+		width: auto;
+		max-width: 100%;
+		padding: 0 16px;
+	}
+
 	.no-image .btn[disabled] { opacity: 0.7; cursor: progress; }
 	.no-image .btn.busy svg { animation: no-image-spin 1s linear infinite; }
 
@@ -903,21 +910,56 @@
 			frame.setAttribute("aria-hidden", "true");
 			frame.style.cssText = "position:fixed;left:-10000px;top:0;width:1px;height:1px;border:0;visibility:hidden";
 			var timer = null;
+			// The rendering page in its own window, when this page may hold no frame (the preview of an assistant forbids them)
+			var popup = null;
+			var answered = false;
 
 			function finish() {
 				window.clearTimeout(timer);
 				window.removeEventListener("message", onMessage);
+				document.removeEventListener("securitypolicyviolation", onPolicyViolation);
 				frame.remove();
 			}
 
+			// The frame refused by the page's Content Security Policy (frame-src): the rendering page opens in a small window
+			// instead, still within the click (browsers allow a window opened a few seconds after it), and closes itself
+			function onPolicyViolation(event) {
+				var directive = event.effectiveDirective || event.violatedDirective || "";
+				if (popup || directive.indexOf("frame-src") !== 0 && directive.indexOf("child-src") !== 0) {
+					return;
+				}
+				frame.remove();
+				popup = window.open(RENDER_PAGE_URL, "violetRender", "popup,width=460,height=320");
+				if (!popup) {
+					finish();
+					showError("This viewer can't reach the online Violet. Download the file and open it in your web browser, then click Refresh.");
+					return;
+				}
+				// Closed by the user before it answered
+				var watcher = window.setInterval(function() {
+					if (!popup.closed) {
+						return;
+					}
+					window.clearInterval(watcher);
+					if (!answered) {
+						finish();
+						showError("The drawing window was closed before the diagram was drawn.");
+					}
+				}, 500);
+			}
+
 			function onMessage(event) {
-				if (event.source !== frame.contentWindow || event.origin !== ONLINE_EDITOR_ORIGIN || !event.data) {
+				var source = popup || frame.contentWindow;
+				// A window opened from a sandboxed preview is sandboxed too: its origin is then "null"
+				var isTrusted = event.origin === ONLINE_EDITOR_ORIGIN || popup && event.origin === "null";
+				if (!source || event.source !== source || !isTrusted || !event.data) {
 					return;
 				}
 				if (event.data.type === "violet-render-ready") {
-					frame.contentWindow.postMessage({ type: "violet-render-v1", id: requestId, content: getXmlContent() },
-						ONLINE_EDITOR_ORIGIN);
+					source.postMessage({ type: "violet-render-v1", id: requestId, content: getXmlContent() },
+						event.origin === "null" ? "*" : ONLINE_EDITOR_ORIGIN);
 				} else if (event.data.type === "violet-render-result" && event.data.id === requestId) {
+					answered = true;
 					finish();
 					if (event.data.error || !event.data.image) {
 						showError("The diagram could not be drawn: " + (event.data.error || "no picture received") + ".");
@@ -928,8 +970,12 @@
 			}
 
 			window.addEventListener("message", onMessage);
+			document.addEventListener("securitypolicyviolation", onPolicyViolation);
 			timer = window.setTimeout(function() {
 				finish();
+				if (popup && !popup.closed) {
+					popup.close();
+				}
 				showError("No answer from violetumleditor.github.io. Check your internet connection, or open the file in Violet.");
 			}, RENDER_TIMEOUT_MS);
 			frame.src = RENDER_PAGE_URL;

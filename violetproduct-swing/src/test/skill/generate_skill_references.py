@@ -3,7 +3,7 @@
 Regenerates the generated parts of the violet-diagram skill (violetproduct-mcpserver/src/main/resources/skill/violet-diagram) from the catalogs that
 SkillCatalogDumpTest writes. See README.md next to this file.
 
-    python generate_skill_references.py <dump dir holding catalog-en.json and catalog-fr.json> <skill dir> <version>
+    python generate_skill_references.py <dump dir holding catalog-en.json and catalog-fr.json> <skill dir>
 """
 import html
 import json
@@ -147,13 +147,14 @@ def write_generated(path, generated, title_if_new):
     path.write_text(head + BEGIN + "\n\n" + generated.strip() + "\n\n" + END + "\n", encoding="utf-8", newline="\n")
 
 
-def main(dump_dir, skill_dir, version):
+def main(dump_dir, skill_dir):
     en = {p["rootTag"]: p for p in json.loads((Path(dump_dir) / "catalog-en.json").read_text(encoding="utf-8"))}
     fr = {p["rootTag"]: p for p in json.loads((Path(dump_dir) / "catalog-fr.json").read_text(encoding="utf-8"))}
     skill = Path(skill_dir)
     refs = skill / "references"
     refs.mkdir(parents=True, exist_ok=True)
-    catalog = {"version": version, "diagrams": {}}
+    # Violet writes its own version there when it hands the skill out (SkillResources.VERSION_TOKEN)
+    catalog = {"version": "@VIOLET_VERSION@", "diagrams": {}}
 
     for root in ORDER:
         p, pf = en[root], fr[root]
@@ -394,4 +395,4 @@ def main(dump_dir, skill_dir, version):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2], sys.argv[3])
+    main(sys.argv[1], sys.argv[2])

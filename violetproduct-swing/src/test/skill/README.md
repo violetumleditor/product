@@ -33,8 +33,12 @@ From the root of the repository, with `S` a scratch directory:
 mvn -B -q install -DskipTests
 mvn -B -q test -pl violetproduct-swing -Dtest=SkillCatalogDumpTest -Dskill.out="$S" -Dskill.lang=en -Dsurefire.failIfNoSpecifiedTests=false
 mvn -B -q test -pl violetproduct-swing -Dtest=SkillCatalogDumpTest -Dskill.out="$S" -Dskill.lang=fr -Dsurefire.failIfNoSpecifiedTests=false
-python violetproduct-swing/src/test/skill/generate_skill_references.py "$S" violetproduct-mcpserver/src/main/resources/skill/violet-diagram <applicationVersion without -SNAPSHOT>
+python violetproduct-swing/src/test/skill/generate_skill_references.py "$S" violetproduct-mcpserver/src/main/resources/skill/violet-diagram
 ```
+
+The version of Violet is not written in the skill: `catalog.json` (and SKILL.md) hold the mark `@VIOLET_VERSION@`, which
+`SkillResources` replaces by the version of the running Violet when it hands the skill out (zip, MCP resources), so the
+files the skill writes name the true version, `-SNAPSHOT` included.
 
 `SkillCatalogDumpTest` does nothing without `-Dskill.out`, so `mvn test` doesn't run it. It builds every prototype of
 every plugin and asks the graphs (`isEdgeAllowed`, `canAddChild`) rather than reading the code, and writes

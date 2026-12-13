@@ -567,6 +567,13 @@ def to_xml(root):
     return ET.tostring(root, encoding="unicode")
 
 
+def violet_version():
+    """The version of the Violet that gave this skill (written in catalog.json when Violet hands the skill out); a skill taken
+    from Violet's sources, where it is still a mark, writes the version of a development build."""
+    version = str(CATALOG.get("version", "")).strip()
+    return "0.0.0" if not version or version.startswith("@") else version
+
+
 def wrap(xml, version):
     if "]]>" in xml:
         raise SystemExit("The diagram contains ']]>', which would end the CDATA section: change that text")
@@ -585,7 +592,7 @@ def main():
     b = sub.add_parser("build")
     b.add_argument("input")
     b.add_argument("-o", "--output", required=True)
-    b.add_argument("--version", default=CATALOG.get("version", "2.8.0"))
+    b.add_argument("--version", default=violet_version())
     b.add_argument("--force", action="store_true", help="write the file even with errors")
     c = sub.add_parser("check")
     c.add_argument("input")

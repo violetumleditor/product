@@ -31,7 +31,7 @@ Look at your tools first. If they include Violet's (`render_diagram`, `check_dia
 
 To change an existing file: `python scripts/violet.py extract file.violet.html > diagram.xml`, edit, build again. Keep the existing ids.
 
-If you can't run Python, write the complete form yourself (HTML texts with their block style, a `<definition>` copied from the reference for each shape, an `<id>` on every element and link) and paste the XML in place of `${content}` in `assets/template.violet.html`, replacing `${version}` by `2.8.0` and `${image}`, `${imageDark}`, `${imageWidth}`, `${imageHeight}` by an empty string (an empty `src` is what shows the Refresh button).
+If you can't run Python, write the complete form yourself (HTML texts with their block style, a `<definition>` copied from the reference for each shape, an `<id>` on every element and link) and paste the XML in place of `${content}` in `assets/template.violet.html`, replacing `${version}` by `@VIOLET_VERSION@` (the version of Violet that gave this skill) and `${image}`, `${imageDark}`, `${imageWidth}`, `${imageHeight}` by an empty string (an empty `src` is what shows the Refresh button).
 
 ## Diagram types
 
