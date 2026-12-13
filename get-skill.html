@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Violet - Skill for AI assistants</title>
+  <meta name="description" content="Download the violet skill: it teaches an AI assistant to write Violet UML Editor diagrams.">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <!--
+    Hands out the skill violet (the zip an assistant installs) straight from the website: the page runs Violet's jar in
+    the browser with CheerpJ, without window, as "java -jar violetumleditor.jar -writeSkill <file.zip>" (WriteSkillCommand),
+    then offers the archive it wrote. So the skill is always the one of the jar published, Violet's jar included, exactly as
+    File > Artificial intelligence > Download the skill gives it. ?version=<v> takes that version's jar, as index.html does.
+  -->
+  <script src="https://cjrtnc.leaningtech.com/4.2/loader.js"></script>
+  <style>
+    :root {
+      --background: #F6F4FB;
+      --card: #FFFFFF;
+      --card-border: #E4DEF2;
+      --text: #2B2540;
+      --muted: #6E6787;
+      --brand: #6C4EBE;
+      --common: #138A7E;
+      --track: #E8E0F8;
+      --error: #C0392B;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #16141E;
+        --card: #211E2C;
+        --card-border: #36304A;
+        --text: #ECE8F6;
+        --muted: #A39CB8;
+        --brand: #8B6FE0;
+        --common: #2BB3A4;
+        --track: #3A3352;
+        --error: #E57368;
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: var(--background);
+      color: var(--text);
+      font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+    main {
+      width: 100%;
+      max-width: 560px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      box-shadow: 0 8px 28px rgba(40, 20, 90, 0.10);
+      padding: 28px 28px 24px;
+    }
+    header { display: flex; gap: 16px; align-items: center; margin-bottom: 14px; }
+    .icon {
+      flex: none;
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background: #6C4EBE;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .icon svg { width: 36px; height: 36px; }
+    .icon path { fill: #FFFFFF; }
+    h1 { font-size: 22px; line-height: 1.25; margin: 0; }
+    .badge {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 1px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--common);
+      background: color-mix(in srgb, var(--common) 14%, transparent);
+    }
+    p { margin: 0 0 12px; }
+    ul { margin: 0 0 18px; padding: 0; list-style: none; }
+    li { padding-left: 26px; position: relative; margin: 6px 0; }
+    li::before {
+      content: "\2713";
+      position: absolute;
+      left: 2px;
+      color: var(--common);
+      font-weight: 700;
+    }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 6px; }
+    button {
+      font: inherit;
+      font-weight: 600;
+      border: none;
+      border-radius: 999px;
+      padding: 10px 24px;
+      color: #FFFFFF;
+      background: var(--common);
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.55; cursor: default; }
+    .status { font-size: 13px; color: var(--muted); min-height: 1.5em; }
+    .status.error { color: var(--error); }
+    .bar {
+      position: relative;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--track);
+      overflow: hidden;
+      margin: 14px 0 4px;
+    }
+    .bar::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 35%;
+      border-radius: 2px;
+      background: var(--brand);
+      animation: slide 1.4s ease-in-out infinite;
+    }
+    .bar.hidden { display: none; }
+    @keyframes slide { from { left: -35%; } to { left: 100%; } }
+    @media (prefers-reduced-motion: reduce) {
+      .bar::before { animation: none; left: 0; width: 100%; opacity: 0.6; }
+    }
+    .hint { font-size: 13px; color: var(--muted); margin-top: 18px; }
+    footer { font-size: 12px; color: var(--muted); margin-top: 18px; }
+    a { color: var(--brand); }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><g transform="translate(12 12.5) scale(0.8)"><path transform="rotate(-84)" d="M2.2 0C5.050 -3.410 9.690 -4.185 11.4 0C9.690 4.185 5.050 3.410 2.2 0Z"/><path transform="rotate(-8)" d="M2.2 0C5.000 -3.080 9.520 -3.780 11.2 0C9.520 3.780 5.000 3.080 2.2 0Z"/><path transform="rotate(58)" d="M2.2 0C4.450 -2.970 7.650 -3.645 9.0 0C7.650 3.645 4.450 2.970 2.2 0Z"/><path transform="rotate(124)" d="M2.2 0C4.450 -2.970 7.650 -3.645 9.0 0C7.650 3.645 4.450 2.970 2.2 0Z"/><path transform="rotate(188)" d="M2.2 0C5.000 -3.080 9.520 -3.780 11.2 0C9.520 3.780 5.000 3.080 2.2 0Z"/></g></svg>
+      </div>
+      <div>
+        <h1 data-text="title"></h1>
+        <span class="badge" data-text="badge"></span>
+      </div>
+    </header>
+    <p data-text="intro"></p>
+    <ul>
+      <li data-text="point1"></li>
+      <li data-text="point2"></li>
+      <li data-text="point3"></li>
+      <li data-text="point4"></li>
+    </ul>
+    <div class="actions">
+      <button id="download" type="button" disabled data-text="preparing"></button>
+    </div>
+    <div class="bar" id="bar"></div>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+    <p class="hint" data-text="hint"></p>
+    <footer>
+      <span data-text="editor"></span> <a href="./" data-text="editorLink"></a>
+      · Built with <a href="https://cheerpj.com/" target="_blank" rel="noopener">CheerpJ</a>
+    </footer>
+  </main>
+  <script type="module">
+    const TEXTS = {
+      en: {
+        title: "Violet's skill for AI assistants",
+        badge: "violet",
+        intro: "Describe the diagram you want to your AI assistant: with this skill, it writes it as a Violet file, ready to open and finish in Violet. It needs no access to Violet.",
+        point1: "Works with any assistant that reads skills",
+        point2: "Every kind of diagram, with its rules, styles, colors and fonts",
+        point3: "A .violet.html file, ready to open",
+        point4: "The diagram shows right in your AI: ask for corrections without leaving the conversation",
+        preparing: "Preparing the skill…",
+        download: "Download the skill",
+        starting: "Starting Violet in your browser…",
+        writing: "Violet is writing the skill…",
+        ready: "Ready: violet.zip ({0} MB). If the download didn't start, click the button.",
+        failed: "The skill couldn't be prepared ({0}). Try again later, or download it from Violet: File > Artificial intelligence.",
+        hint: "Then add the .zip file to the skills of your assistant. Violet itself gives the same skill: File > Artificial intelligence.",
+        editor: "Violet UML Editor, free, in your browser:",
+        editorLink: "open the editor"
+      },
+      fr: {
+        title: "La skill de Violet pour les assistants IA",
+        badge: "violet",
+        intro: "Décrivez le diagramme voulu à votre assistant IA : avec cette skill, il l'écrit sous forme de fichier Violet, prêt à ouvrir et à retoucher dans Violet. Il n'a besoin d'aucun accès à Violet.",
+        point1: "Fonctionne avec tout assistant qui lit les skills",
+        point2: "Tous les types de diagrammes, avec leurs règles, styles, couleurs et polices",
+        point3: "Un fichier .violet.html, prêt à ouvrir",
+        point4: "Le diagramme s'affiche directement dans votre IA : demandez les corrections sans quitter la conversation",
+        preparing: "Préparation de la skill…",
+        download: "Télécharger la skill",
+        starting: "Démarrage de Violet dans votre navigateur…",
+        writing: "Violet écrit la skill…",
+        ready: "Prête : violet.zip ({0} Mo). Si le téléchargement n'a pas démarré, cliquez sur le bouton.",
+        failed: "La skill n'a pas pu être préparée ({0}). Réessayez plus tard, ou téléchargez-la depuis Violet : Fichier > Intelligence artificielle.",
+        hint: "Ajoutez ensuite le fichier .zip aux skills de votre assistant. Violet donne la même skill : Fichier > Intelligence artificielle.",
+        editor: "Violet UML Editor, gratuit, dans votre navigateur :",
+        editorLink: "ouvrir l'éditeur"
+      },
+      de: {
+        title: "Der Skill von Violet für KI-Assistenten",
+        badge: "violet",
+        intro: "Beschreiben Sie Ihrem KI-Assistenten das gewünschte Diagramm: Mit diesem Skill schreibt er es als Violet-Datei, bereit zum Öffnen und Bearbeiten in Violet. Er braucht keinen Zugriff auf Violet.",
+        point1: "Funktioniert mit jedem Assistenten, der Skills liest",
+        point2: "Alle Diagrammarten, mit ihren Regeln, Stilen, Farben und Schriften",
+        point3: "Eine .violet.html-Datei, bereit zum Öffnen",
+        point4: "Das Diagramm erscheint direkt in Ihrer KI: Korrekturen, ohne das Gespräch zu verlassen",
+        preparing: "Skill wird vorbereitet…",
+        download: "Skill herunterladen",
+        starting: "Violet startet in Ihrem Browser…",
+        writing: "Violet schreibt den Skill…",
+        ready: "Bereit: violet.zip ({0} MB). Falls der Download nicht begonnen hat, klicken Sie auf die Schaltfläche.",
+        failed: "Der Skill konnte nicht vorbereitet werden ({0}). Versuchen Sie es später erneut oder laden Sie ihn in Violet herunter: Datei > Künstliche Intelligenz.",
+        hint: "Fügen Sie die .zip-Datei dann den Skills Ihres Assistenten hinzu. Violet selbst gibt denselben Skill: Datei > Künstliche Intelligenz.",
+        editor: "Violet UML Editor, kostenlos, in Ihrem Browser:",
+        editorLink: "Editor öffnen"
+      }
+    };
+    const language = (navigator.language || "en").slice(0, 2).toLowerCase();
+    const texts = TEXTS[language] || TEXTS.en;
+    document.documentElement.lang = TEXTS[language] ? language : "en";
+    const text = (key, value) => texts[key].replace("{0}", value === undefined ? "" : value);
+    for (const element of document.querySelectorAll("[data-text]")) {
+      element.textContent = text(element.dataset.text);
+    }
+
+    const button = document.getElementById("download");
+    const status = document.getElementById("status");
+    const bar = document.getElementById("bar");
+    const ARCHIVE_NAME = "violet.zip";
+    // In the browser storage of CheerpJ, where cjFileBlob reads it back
+    const ARCHIVE_PATH = "/files/" + ARCHIVE_NAME;
+    let archiveUrl = null;
+
+    function showStatus(message, isError) {
+      status.textContent = message;
+      status.classList.toggle("error", !!isError);
+    }
+
+    // Same jar as index.html: the one of the "version" parameter (get-skill.html?version=2.4.0-SNAPSHOT), else the latest
+    const JAR_DIRECTORY = "/product/";
+    const LATEST_JAR_NAME = "violetumleditor-latest.jar";
+    async function getJarPath() {
+      const latestPath = "/app" + JAR_DIRECTORY + LATEST_JAR_NAME;
+      const version = (new URLSearchParams(window.location.search).get("version") || "").trim();
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(version) || version === "0.0.0" || version === "latest") {
+        return latestPath;
+      }
+      const jarName = "violetumleditor-" + version + ".jar";
+      try {
+        const response = await fetch(JAR_DIRECTORY + jarName, { method: "HEAD", cache: "no-store" });
+        if (response.ok) {
+          return "/app" + JAR_DIRECTORY + jarName;
+        }
+      } catch (e) {
+        console.warn("Violet version " + version + " not reachable, taking the latest one", e);
+      }
+      return latestPath;
+    }
+
+    function save() {
+      if (!archiveUrl) {
+        return;
+      }
+      const link = document.createElement("a");
+      link.href = archiveUrl;
+      link.download = ARCHIVE_NAME;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    }
+
+    async function prepare() {
+      try {
+        showStatus(text("starting"));
+        const jarPathPromise = getJarPath();
+        await cheerpjInit({ version: 17 });
+        showStatus(text("writing"));
+        // java -jar violetumleditor.jar -writeSkill /files/violet.zip: no window, exits when written
+        const exitCode = await cheerpjRunJar(await jarPathPromise, "-writeSkill", ARCHIVE_PATH);
+        if (exitCode !== 0) {
+          throw new Error("exit code " + exitCode);
+        }
+        const blob = await cjFileBlob(ARCHIVE_PATH);
+        archiveUrl = URL.createObjectURL(new Blob([blob], { type: "application/zip" }));
+        bar.classList.add("hidden");
+        button.disabled = false;
+        button.textContent = text("download");
+        showStatus(text("ready", (blob.size / (1024 * 1024)).toFixed(1)));
+        save();
+      } catch (e) {
+        console.error("Skill not prepared", e);
+        bar.classList.add("hidden");
+        button.textContent = text("download");
+        showStatus(text("failed", e && e.message ? e.message : String(e)), true);
+      }
+    }
+
+    button.addEventListener("click", save);
+    prepare();
+  </script>
+</body>
+</html>
