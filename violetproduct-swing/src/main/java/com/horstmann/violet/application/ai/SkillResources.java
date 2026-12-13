@@ -36,6 +36,12 @@ public class SkillResources
     /** Name of the skill and of its folder */
     public static final String SKILL_NAME = "violet";
 
+    /**
+     * Name offered for the archive of the skill: telling where it comes from among the user's downloads. Only the file's name: the
+     * folder inside it, and the name in SKILL.md, stay {@value #SKILL_NAME}, which is what the assistants call it (/violet)
+     */
+    public static final String ARCHIVE_NAME = "violet-uml-editor-skill.zip";
+
     /** Folder of the resources holding the skill's folder */
     private static final String FOLDER = "ai";
 
