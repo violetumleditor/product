@@ -562,19 +562,6 @@ def check_overlaps(top_level, diagram, report):
 
 # ---------------------------------------------------------------- output
 
-PLACEHOLDER = (
-    "data:image/svg+xml;charset=utf-8,"
-    + "%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='150' viewBox='0 0 560 150'%3E"
-    + "%3Crect x='1' y='1' width='558' height='148' rx='12' fill='%23ffffff' stroke='%236C4EBE' stroke-dasharray='6 4'/%3E"
-    + "%3Ctext x='280' y='62' font-family='sans-serif' font-size='17' text-anchor='middle' fill='%23333333'%3E"
-    + "This diagram has no picture yet%3C/text%3E"
-    + "%3Ctext x='280' y='92' font-family='sans-serif' font-size='13' text-anchor='middle' fill='%23666666'%3E"
-    + "Open it in Violet (button Edit online, or the desktop app): it is drawn there,%3C/text%3E"
-    + "%3Ctext x='280' y='112' font-family='sans-serif' font-size='13' text-anchor='middle' fill='%23666666'%3E"
-    + "and saving it adds this preview.%3C/text%3E%3C/svg%3E"
-)
-
-
 def to_xml(root):
     ET.indent(root, "  ")
     return ET.tostring(root, encoding="unicode")
@@ -584,8 +571,10 @@ def wrap(xml, version):
     if "]]>" in xml:
         raise SystemExit("The diagram contains ']]>', which would end the CDATA section: change that text")
     page = TEMPLATE.read_text(encoding="utf-8")
-    for key, value in (("${version}", version), ("${image}", PLACEHOLDER), ("${imageDark}", PLACEHOLDER),
-                       ("${imageWidth}", "560"), ("${imageHeight}", "150")):
+    # No picture: Violet draws it, not this script. The page then shows a Refresh button in its place, which has it drawn
+    # by the rendering page of the online editor (render.html); Violet also adds it when it saves the file.
+    for key, value in (("${version}", version), ("${image}", ""), ("${imageDark}", ""),
+                       ("${imageWidth}", ""), ("${imageHeight}", "")):
         page = page.replace(key, value)
     return page.replace("${content}", xml)
 

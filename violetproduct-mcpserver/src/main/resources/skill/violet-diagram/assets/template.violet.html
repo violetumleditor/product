@@ -348,6 +348,38 @@
 		outline-offset: 2px;
 	}
 
+	/* File saved without its images (browser storage): a card in place of the image asks the rendering page for them */
+	.sheet.without-image img { display: none !important; }
+
+	.no-image {
+		width: 380px;
+		max-width: calc(100vw - 64px);
+		padding: 28px 24px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 12px;
+		text-align: center;
+		color: var(--muted);
+	}
+
+	.no-image[hidden] { display: none; }
+
+	.no-image .no-image-icon { width: 44px; height: 44px; color: var(--violet-text); opacity: 0.7; }
+	.no-image p { margin: 0; line-height: 1.45; }
+	.no-image .no-image-error { color: #c0392b; font-size: 13px; }
+	:root[data-theme="dark"] .no-image .no-image-error { color: #f2b8b5; }
+	.no-image .btn[disabled] { opacity: 0.7; cursor: progress; }
+	.no-image .btn.busy svg { animation: no-image-spin 1s linear infinite; }
+
+	@keyframes no-image-spin {
+		to { transform: rotate(360deg); }
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.no-image .btn.busy svg { animation: none; }
+	}
+
 	#content { display: none; }
 
 	@media (max-width: 900px) {
@@ -381,6 +413,11 @@
 	var ONLINE_EDITOR_ORIGIN = "https://violetumleditor.github.io";
 	var ONLINE_TRANSFER_PREFIX = "violet-import-v1:";
 	var THEME_KEY = "violet.diagramFile.theme";
+	// Draws the images of a file saved without them (the browser storage of the online editor keeps none), with the version that
+	// saved it; see render.html beside the online editor for the messages
+	var RENDER_PAGE_URL = DOWNLOAD_BASE_URL + "render.html?version=" + encodeURIComponent(APP_VERSION);
+	// The first rendering starts Java in the browser: a long wait is normal
+	var RENDER_TIMEOUT_MS = 180000;
 
 	// Notation and type of each diagram, by the root element of its content, which names its graph class: every diagram
 	// file ends with ".violet.html", whatever its type
@@ -708,6 +745,10 @@
 		}
 
 		canvas.addEventListener("pointerdown", function(event) {
+			// A button upon the diagram keeps its click (captured by the canvas, the click would never reach it)
+			if (event.target.closest && event.target.closest("button")) {
+				return;
+			}
 			canvas.setPointerCapture(event.pointerId);
 			pointers[event.pointerId] = { x: event.clientX, y: event.clientY };
 			canvas.classList.add("dragging");
@@ -803,22 +844,122 @@
 		} else {
 			image.addEventListener("load", fitAndTell);
 		}
+		return {
+			// The whole diagram again, once its images are there
+			refit: function() {
+				touchedByUser = false;
+				fitAndTell();
+			}
+		};
+	}
+
+	// A file saved without its images (src left empty) shows a card in their place, whose button asks the rendering page beside
+	// the online editor for them: loaded in a hidden frame, it is sent the XML of the diagram and answers with both images
+	function setUpImageRefresh(viewer) {
+		var light = document.getElementById("diagramPreview");
+		var dark = document.getElementById("diagramPreviewDark");
+		if (light.getAttribute("src")) {
+			return;
+		}
+		var sheet = document.getElementById("sheet");
+		var card = document.getElementById("noImage");
+		var button = document.getElementById("refreshImage");
+		var label = document.getElementById("refreshImageLabel");
+		var error = document.getElementById("noImageError");
+		sheet.classList.add("without-image");
+		card.hidden = false;
+
+		function setBusy(isBusy) {
+			button.disabled = isBusy;
+			button.classList.toggle("busy", isBusy);
+			label.textContent = isBusy ? "Drawing the diagram..." : "Refresh";
+		}
+
+		function showError(text) {
+			setBusy(false);
+			label.textContent = "Try again";
+			error.textContent = text;
+			error.hidden = false;
+		}
+
+		function showImages(result) {
+			[light, dark].forEach(function(image) {
+				image.setAttribute("width", result.width);
+				image.setAttribute("height", result.height);
+			});
+			light.src = result.image;
+			dark.src = result.imageDark;
+			card.hidden = true;
+			sheet.classList.remove("without-image");
+			viewer.refit();
+		}
+
+		button.addEventListener("click", function() {
+			setBusy(true);
+			error.hidden = true;
+			var requestId = "render-" + Date.now();
+			var frame = document.createElement("iframe");
+			frame.title = "Diagram rendering";
+			frame.setAttribute("aria-hidden", "true");
+			frame.style.cssText = "position:fixed;left:-10000px;top:0;width:1px;height:1px;border:0;visibility:hidden";
+			var timer = null;
+
+			function finish() {
+				window.clearTimeout(timer);
+				window.removeEventListener("message", onMessage);
+				frame.remove();
+			}
+
+			function onMessage(event) {
+				if (event.source !== frame.contentWindow || event.origin !== ONLINE_EDITOR_ORIGIN || !event.data) {
+					return;
+				}
+				if (event.data.type === "violet-render-ready") {
+					frame.contentWindow.postMessage({ type: "violet-render-v1", id: requestId, content: getXmlContent() },
+						ONLINE_EDITOR_ORIGIN);
+				} else if (event.data.type === "violet-render-result" && event.data.id === requestId) {
+					finish();
+					if (event.data.error || !event.data.image) {
+						showError("The diagram could not be drawn: " + (event.data.error || "no picture received") + ".");
+					} else {
+						showImages(event.data);
+					}
+				}
+			}
+
+			window.addEventListener("message", onMessage);
+			timer = window.setTimeout(function() {
+				finish();
+				showError("No answer from violetumleditor.github.io. Check your internet connection, or open the file in Violet.");
+			}, RENDER_TIMEOUT_MS);
+			frame.src = RENDER_PAGE_URL;
+			document.body.appendChild(frame);
+		});
 	}
 
 	document.addEventListener("DOMContentLoaded", function() {
 		showFileIdentity();
 		setUpThemeSwitch();
 		setUpFullScreen();
-		setUpViewer();
+		setUpImageRefresh(setUpViewer());
 	});
 </script>
 </head>
 <body>
 	<main class="canvas" id="canvas" aria-label="Diagram, drag to move, scroll or pinch to zoom">
 		<div class="stage" id="stage">
-			<div class="sheet">
+			<div class="sheet" id="sheet">
 				<img id="diagramPreview" class="diagram-light" alt="Diagram" src="${image}" width="${imageWidth}" height="${imageHeight}" />
 				<img id="diagramPreviewDark" class="diagram-dark" alt="Diagram" src="${imageDark}" width="${imageWidth}" height="${imageHeight}" />
+				<div class="no-image" id="noImage" hidden>
+					<svg class="no-image-icon" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="8.5" r="1.5"/></g></svg>
+					<p id="noImageText">This file was saved without the picture of its diagram.</p>
+					<button type="button" class="btn" id="refreshImage">
+						<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></g></svg>
+						<span id="refreshImageLabel">Refresh</span>
+					</button>
+					<p class="no-image-error" id="noImageError" hidden></p>
+				</div>
 			</div>
 		</div>
 	</main>

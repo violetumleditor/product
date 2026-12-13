@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- A service for the diagram files, not content: keep it out of search engines -->
+  <meta name="robots" content="noindex">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Violet - Diagram rendering</title>
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <script src="https://cjrtnc.leaningtech.com/4.2/loader.js"></script>
+  <!--
+    Draws the images of a Violet diagram, nothing else: no editor, no window. A diagram file saved without its images (the
+    browser storage of the online editor keeps none) loads this page in a hidden iframe (or opens it) and sends it its content;
+    the page runs Violet's jar as a library under CheerpJ (DiagramImageRenderer) and sends the images back.
+
+    The page is static (GitHub Pages refuses an HTTP POST and a page can't read the body of one), so the request and the answer
+    are window messages (window.postMessage), as for "Edit online":
+
+      page -> sender   { type: "violet-render-ready" }                       once the page listens (requests sent before are lost)
+      sender -> page   { type: "violet-render-v1", id, content }             content = the XML of the diagram or a whole .violet.html file
+      page -> sender   { type: "violet-render-result", id, width, height, image, imageDark }
+                       { type: "violet-render-result", id, error }
+
+    width and height = size of the diagram on the page in graph units (the images have more pixels: 2 per unit, as in a saved
+    file); image and imageDark = PNG data URIs for the img src of the light and dark themes. Requests are answered one at a time,
+    in their order, each with its id. Any origin may ask (a file opened from file:// has the origin "null"): the page only draws
+    what it is sent, and answers only to the window that sent it.
+
+    render.html?version=<v> runs the jar of that version, else the latest one, like the editor (a file asks with the version that
+    saved it).
+
+    Opened alone (no window to answer to), it shows a small form to render a file by hand.
+  -->
+  <style>
+    :root {
+      --bg: #f6f6f8;
+      --panel: #ffffff;
+      --text: #1c1b22;
+      --muted: #6c6a75;
+      --line: #e3e2e8;
+      --violet: #6c4ebe;
+      --error: #b3261e;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #17161c;
+        --panel: #22212a;
+        --text: #ecebf1;
+        --muted: #a29fae;
+        --line: #36343f;
+        --error: #f2b8b5;
+      }
+    }
+    html, body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    /* CheerpJ needs a display for AWT, even though nothing is shown: kept out of sight */
+    #cheerpj-display {
+      position: fixed;
+      left: -10000px;
+      top: 0;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      visibility: hidden;
+    }
+    /* The form shown when the page is opened alone */
+    #manual { display: none; max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+    #manual.shown { display: block; }
+    #manual h1 { font-size: 20px; margin: 0 0 4px; }
+    #manual p { margin: 0 0 16px; color: var(--muted); }
+    #manual .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+    #manual textarea {
+      box-sizing: border-box;
+      width: 100%;
+      height: 160px;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      color: var(--text);
+      font: 12px/1.4 ui-monospace, Consolas, monospace;
+    }
+    #manual button {
+      font: inherit;
+      font-weight: 600;
+      height: 34px;
+      padding: 0 14px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--violet);
+      color: #ffffff;
+      cursor: pointer;
+    }
+    #manual button:disabled { opacity: 0.5; cursor: default; }
+    #status { color: var(--muted); }
+    #status.error { color: var(--error); }
+    #images { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 16px; }
+    #images figure { margin: 0; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+    #images figcaption { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+    #images img { display: block; max-width: 100%; height: auto; }
+  </style>
+</head>
+<body>
+  <div id="cheerpj-display"></div>
+
+  <main id="manual">
+    <h1>Violet diagram rendering</h1>
+    <p>Draws the images of a Violet diagram. Diagram files saved without their images ask this page for them; you can also try it here with a <code>.violet.html</code> file or the XML of a diagram.</p>
+    <div class="row">
+      <input type="file" id="manualFile" accept=".html,.xml,text/html,text/xml">
+      <button type="button" id="manualRender" disabled>Render</button>
+      <span id="status">Starting Java…</span>
+    </div>
+    <textarea id="manualContent" spellcheck="false" placeholder="Or paste the content of a diagram here"></textarea>
+    <div id="images"></div>
+  </main>
+
+  <script type="module">
+    const REQUEST_TYPE = "violet-render-v1";
+    const RESULT_TYPE = "violet-render-result";
+    const READY_TYPE = "violet-render-ready";
+    const MAX_CONTENT_CHARS = 16 * 1024 * 1024;
+    const RENDERER_CLASS = "com.horstmann.violet.application.web.DiagramImageRenderer";
+
+    // Jars published next to this page: the latest build, and one per version (see maven-publish.yml)
+    const JAR_DIRECTORY = "/product/";
+    const LATEST_JAR_NAME = "violetumleditor-latest.jar";
+
+    // The jar to run: the one named by the "version" parameter of the page, else the latest one (same rule as index.html)
+    async function getJarPath() {
+      const latestPath = "/app" + JAR_DIRECTORY + LATEST_JAR_NAME;
+      const version = (new URLSearchParams(window.location.search).get("version") || "").trim();
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(version) || version === "0.0.0" || version === "latest") {
+        return latestPath;
+      }
+      const jarName = "violetumleditor-" + version + ".jar";
+      try {
+        const response = await fetch(JAR_DIRECTORY + jarName, { method: "HEAD", cache: "no-store" });
+        if (response.ok) {
+          return "/app" + JAR_DIRECTORY + jarName;
+        }
+        console.warn("[VioletRender] Violet version " + version + " not found, running the latest one");
+      } catch (e) {
+        console.warn("[VioletRender] Violet version " + version + " not reachable, running the latest one", e);
+      }
+      return latestPath;
+    }
+
+    // The window that asks for the images: the page holding the iframe, or the one that opened this page
+    const requester = window.parent !== window ? window.parent : window.opener;
+
+    // The renderer once Java has started; the requests wait for it, then are drawn one at a time
+    let rendererPromise = null;
+    let queue = Promise.resolve();
+
+    function startRenderer() {
+      if (!rendererPromise) {
+        rendererPromise = (async () => {
+          const jarPathPromise = getJarPath();
+          await cheerpjInit({ version: 17 });
+          cheerpjCreateDisplay(1, 1, document.getElementById("cheerpj-display"));
+          const jarPath = await jarPathPromise;
+          console.info("[VioletRender] Loading " + jarPath);
+          const library = await cheerpjRunLibrary(jarPath);
+          return await RENDERER_CLASS.split(".").reduce((node, name) => node[name], library);
+        })();
+      }
+      return rendererPromise;
+    }
+
+    // Draws the diagram: { width, height, image, imageDark } or { error }
+    function render(content) {
+      const result = queue.then(async () => {
+        if (typeof content !== "string" || content.trim().length === 0) {
+          return { error: "The diagram is empty" };
+        }
+        if (content.length > MAX_CONTENT_CHARS) {
+          return { error: "The diagram is too large to be rendered here" };
+        }
+        try {
+          const renderer = await startRenderer();
+          return JSON.parse(await renderer.render(content));
+        } catch (e) {
+          console.error("[VioletRender] Rendering failed", e);
+          return { error: "Violet could not draw this diagram (" + (e && e.message ? e.message : e) + ")" };
+        }
+      });
+      queue = result.catch(() => {});
+      return result;
+    }
+
+    window.addEventListener("message", async (event) => {
+      const message = event.data;
+      if (!message || message.type !== REQUEST_TYPE || !event.source) {
+        return;
+      }
+      const result = await render(message.content);
+      const answer = Object.assign({ type: RESULT_TYPE, id: message.id }, result);
+      // A file opened from file:// has the origin "null", which postMessage can't target
+      event.source.postMessage(answer, event.origin && event.origin !== "null" ? event.origin : "*");
+    });
+
+    // Opened alone: a small form, to render a file by hand
+    function setUpManualForm() {
+      document.getElementById("manual").classList.add("shown");
+      const status = document.getElementById("status");
+      const button = document.getElementById("manualRender");
+      const content = document.getElementById("manualContent");
+      const images = document.getElementById("images");
+      const showStatus = (text, isError) => {
+        status.textContent = text;
+        status.classList.toggle("error", !!isError);
+      };
+      startRenderer().then(() => {
+        button.disabled = false;
+        showStatus("Ready");
+      }, (e) => showStatus("Java could not start: " + (e && e.message ? e.message : e), true));
+      document.getElementById("manualFile").addEventListener("change", async (event) => {
+        const file = event.target.files[0];
+        if (file) {
+          content.value = await file.text();
+        }
+      });
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        showStatus("Rendering…");
+        images.replaceChildren();
+        const started = performance.now();
+        const result = await render(content.value);
+        button.disabled = false;
+        if (result.error) {
+          showStatus(result.error, true);
+          return;
+        }
+        showStatus(`${result.width} × ${result.height} units, drawn in ${Math.round(performance.now() - started)} ms`);
+        for (const [caption, source] of [["Light", result.image], ["Dark", result.imageDark]]) {
+          const figure = document.createElement("figure");
+          const legend = document.createElement("figcaption");
+          legend.textContent = caption;
+          const image = document.createElement("img");
+          image.src = source;
+          image.width = result.width;
+          image.height = result.height;
+          image.alt = caption + " image of the diagram";
+          figure.append(legend, image);
+          images.appendChild(figure);
+        }
+      });
+    }
+
+    if (requester) {
+      // Java starts at once: the request is on its way
+      startRenderer().catch((e) => console.error("[VioletRender] Java could not start", e));
+      requester.postMessage({ type: READY_TYPE }, "*");
+    } else {
+      setUpManualForm();
+    }
+  </script>
+</body>
+</html>

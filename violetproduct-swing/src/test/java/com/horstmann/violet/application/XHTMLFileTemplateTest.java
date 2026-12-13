@@ -112,6 +112,9 @@ class XHTMLFileTemplateTest
         assertTrue(storedHtml.contains("class=\"diagram-light\" alt=\"Diagram\" src=\"\""), "Light image key left in the page");
         assertTrue(storedHtml.contains("class=\"diagram-dark\" alt=\"Diagram\" src=\"\""), "Dark image key left in the page");
         assertTrue(storedHtml.length() < this.html.length());
+        // The page shows a button in place of the image, asking the rendering page beside the online editor for it
+        assertTrue(storedHtml.contains("id=\"refreshImage\""), "Refresh button missing");
+        assertTrue(storedHtml.contains("render.html?version="), "Rendering page missing");
         IGraph graph = storagePersistenceService.read(new ByteArrayInputStream(storedHtml.getBytes(StandardCharsets.UTF_8)));
         assertEquals(2, graph.getAllNodes().size());
     }

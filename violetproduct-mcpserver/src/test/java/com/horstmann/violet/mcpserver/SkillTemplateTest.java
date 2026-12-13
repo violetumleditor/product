@@ -1,0 +1,35 @@
+package com.horstmann.violet.mcpserver;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+
+import org.junit.jupiter.api.Test;
+
+/**
+ * The skill writes its files with a copy of the page Violet writes around a diagram: both must stay the same (the Refresh button
+ * shown in place of a missing picture included)
+ */
+class SkillTemplateTest
+{
+    @Test
+    void shouldKeepTheSkillTemplateTheSameAsViolets() throws IOException
+    {
+        String violet = read("/com/horstmann/violet/framework/file/persistence/XHTMLFileTemplate.violet.html");
+        String skill = read("/skill/violet-diagram/assets/template.violet.html");
+        assertEquals(violet, skill, "Copy XHTMLFileTemplate.violet.html to the skill's assets/template.violet.html");
+    }
+
+    private String read(String path) throws IOException
+    {
+        try (InputStream in = getClass().getResourceAsStream(path))
+        {
+            assertNotNull(in, path);
+            // Line ends may differ with the checkout
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).replace("\r\n", "\n");
+        }
+    }
+}
