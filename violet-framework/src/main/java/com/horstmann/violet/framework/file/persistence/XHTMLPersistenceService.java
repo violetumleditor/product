@@ -344,13 +344,14 @@ public class XHTMLPersistenceService implements IFilePersistenceService
 
     /**
      * @param image
-     * @return the image as a PNG data URI, to put in an img src attribute
+     * @return the image as a PNG data URI, to put in an img src attribute, in base64 without line breaks: browsers
+     *         skip them, but stricter readers (an assistant's preview of the file) refuse the image
      * @throws IOException
      */
     private String getInlineImage(BufferedImage image) throws IOException
     {
         ByteArrayOutputStream imageOutputStream = new ByteArrayOutputStream();
-        try (OutputStream base64ImageOutputStream = Base64.getMimeEncoder().wrap(imageOutputStream))
+        try (OutputStream base64ImageOutputStream = Base64.getEncoder().wrap(imageOutputStream))
         {
             ImageIO.write(image, IMAGE_TYPE, base64ImageOutputStream);
         }
