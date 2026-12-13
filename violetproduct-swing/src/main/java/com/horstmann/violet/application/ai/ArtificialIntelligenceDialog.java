@@ -247,7 +247,7 @@ public class ArtificialIntelligenceDialog extends JDialog
         try
         {
             ExtensionFilter filter = new ExtensionFilter(this.bundle.getString("skill.filter"), ".zip");
-            IFileWriter writer = this.fileChooserService.chooseAndGetFileWriter(SkillResources.ARCHIVE_NAME, filter);
+            IFileWriter writer = this.fileChooserService.chooseAndGetFileWriter(getSkillResources().getArchiveName(), filter);
             if (writer == null)
             {
                 // Cancelled

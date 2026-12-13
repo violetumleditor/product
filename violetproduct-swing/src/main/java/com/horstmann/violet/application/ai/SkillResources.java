@@ -37,10 +37,11 @@ public class SkillResources
     public static final String SKILL_NAME = "violet";
 
     /**
-     * Name offered for the archive of the skill: telling where it comes from among the user's downloads. Only the file's name: the
-     * folder inside it, and the name in SKILL.md, stay {@value #SKILL_NAME}, which is what the assistants call it (/violet)
+     * Start of the name offered for the archive of the skill, followed by the version of Violet and {@code .zip}
+     * ({@link #getArchiveName()}): telling where it comes from among the user's downloads. Only the file's name: the folder inside
+     * it, and the name in SKILL.md, stay {@value #SKILL_NAME}, which is what the assistants call it (/violet)
      */
-    public static final String ARCHIVE_NAME = "violet-uml-editor-skill.zip";
+    private static final String ARCHIVE_PREFIX = "violet-uml-editor-skill-";
 
     /** Folder of the resources holding the skill's folder */
     private static final String FOLDER = "ai";
@@ -71,8 +72,18 @@ public class SkillResources
     }
 
     /**
+     * @return the name offered for the archive of the skill, suffixed with the version of the running Violet:
+     *         {@code violet-uml-editor-skill-2.4.0-SNAPSHOT.zip}
+     */
+    public String getArchiveName()
+    {
+        return ARCHIVE_PREFIX + getVioletVersion() + ".zip";
+    }
+
+    /**
      * Writes the skill as a zip archive holding its folder, the form assistants install a skill from, with Violet's jar: its
-     * script runs it, where Java is, to write the files with their pictures and the version of that jar
+     * script runs it, where Java is, to write the files with their pictures and the version of that jar. The archive's comment is
+     * its {@link #getArchiveName() name}, which get-skill.html reads to offer it under that name.
      *
      * @param out where to write it, left open
      * @param violetJar Violet's jar, put in the skill as {@link #JAR_ENTRY}, or null for a skill without it (files written without
@@ -81,6 +92,7 @@ public class SkillResources
     public void writeArchive(OutputStream out, Path violetJar) throws IOException
     {
         ZipOutputStream zip = new ZipOutputStream(out);
+        zip.setComment(getArchiveName());
         if (violetJar != null)
         {
             zip.putNextEntry(new ZipEntry(JAR_ENTRY));

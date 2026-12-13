@@ -1,6 +1,7 @@
 package com.horstmann.violet.application.ai;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -45,6 +46,25 @@ class SkillArchiveTest
         Map<String, byte[]> entries = read(null);
         assertFalse(entries.containsKey(SkillResources.JAR_ENTRY));
         assertTrue(entries.containsKey("violet/SKILL.md"));
+    }
+
+    @Test
+    void shouldNameTheArchiveAfterTheVersionOfVioletAndWriteThatNameAsItsComment() throws IOException
+    {
+        SkillResources resources = new SkillResources();
+        String name = resources.getArchiveName();
+        assertTrue(name.matches("violet-uml-editor-skill-[A-Za-z0-9._-]+\\.zip"), name);
+        assertFalse(name.contains("$"), name);
+
+        Path archive = this.folder.resolve("skill.zip");
+        try (java.io.OutputStream out = Files.newOutputStream(archive))
+        {
+            resources.writeArchive(out, null);
+        }
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(archive.toFile()))
+        {
+            assertEquals(name, zip.getComment());
+        }
     }
 
     private Map<String, byte[]> read(Path jar) throws IOException

@@ -180,7 +180,7 @@
         download: "Download the skill",
         starting: "Starting Violet in your browser…",
         writing: "Violet is writing the skill…",
-        ready: "Ready: violet-uml-editor-skill.zip ({0} MB). If the download didn't start, click the button.",
+        ready: "Ready: {1} ({0} MB). If the download didn't start, click the button.",
         failed: "The skill couldn't be prepared ({0}). Try again later, or download it from Violet: File > Artificial intelligence.",
         hint: "Then add the .zip file to the skills of your assistant. Violet itself gives the same skill: File > Artificial intelligence.",
         editor: "Violet UML Editor, free, in your browser:",
@@ -198,7 +198,7 @@
         download: "Télécharger la skill",
         starting: "Démarrage de Violet dans votre navigateur…",
         writing: "Violet écrit la skill…",
-        ready: "Prête : violet-uml-editor-skill.zip ({0} Mo). Si le téléchargement n'a pas démarré, cliquez sur le bouton.",
+        ready: "Prête : {1} ({0} Mo). Si le téléchargement n'a pas démarré, cliquez sur le bouton.",
         failed: "La skill n'a pas pu être préparée ({0}). Réessayez plus tard, ou téléchargez-la depuis Violet : Fichier > Intelligence artificielle.",
         hint: "Ajoutez ensuite le fichier .zip aux skills de votre assistant. Violet donne la même skill : Fichier > Intelligence artificielle.",
         editor: "Violet UML Editor, gratuit, dans votre navigateur :",
@@ -216,7 +216,7 @@
         download: "Skill herunterladen",
         starting: "Violet startet in Ihrem Browser…",
         writing: "Violet schreibt den Skill…",
-        ready: "Bereit: violet-uml-editor-skill.zip ({0} MB). Falls der Download nicht begonnen hat, klicken Sie auf die Schaltfläche.",
+        ready: "Bereit: {1} ({0} MB). Falls der Download nicht begonnen hat, klicken Sie auf die Schaltfläche.",
         failed: "Der Skill konnte nicht vorbereitet werden ({0}). Versuchen Sie es später erneut oder laden Sie ihn in Violet herunter: Datei > Künstliche Intelligenz.",
         hint: "Fügen Sie die .zip-Datei dann den Skills Ihres Assistenten hinzu. Violet selbst gibt denselben Skill: Datei > Künstliche Intelligenz.",
         editor: "Violet UML Editor, kostenlos, in Ihrem Browser:",
@@ -226,7 +226,9 @@
     const language = (navigator.language || "en").slice(0, 2).toLowerCase();
     const texts = TEXTS[language] || TEXTS.en;
     document.documentElement.lang = TEXTS[language] ? language : "en";
-    const text = (key, value) => texts[key].replace("{0}", value === undefined ? "" : value);
+    const text = (key, value, value1) => texts[key]
+      .replace("{0}", value === undefined ? "" : value)
+      .replace("{1}", value1 === undefined ? "" : value1);
     for (const element of document.querySelectorAll("[data-text]")) {
       element.textContent = text(element.dataset.text);
     }
@@ -234,10 +236,25 @@
     const button = document.getElementById("download");
     const status = document.getElementById("status");
     const bar = document.getElementById("bar");
-    const ARCHIVE_NAME = "violet-uml-editor-skill.zip";
+    // Name offered when the archive's comment gives none (Violet writes its name there, suffixed with its version)
+    const DEFAULT_ARCHIVE_NAME = "violet-uml-editor-skill.zip";
     // In the browser storage of CheerpJ, where cjFileBlob reads it back
-    const ARCHIVE_PATH = "/files/" + ARCHIVE_NAME;
+    const ARCHIVE_PATH = "/files/violet-uml-editor-skill.zip";
     let archiveUrl = null;
+    let archiveName = DEFAULT_ARCHIVE_NAME;
+
+    // The comment of a zip archive ends its "end of central directory" record (signature PK\5\6, comment length at +20)
+    async function readArchiveName(blob) {
+      const tail = new Uint8Array(await blob.slice(Math.max(0, blob.size - 1024)).arrayBuffer());
+      for (let i = tail.length - 22; i >= 0; i--) {
+        if (tail[i] === 0x50 && tail[i + 1] === 0x4b && tail[i + 2] === 0x05 && tail[i + 3] === 0x06) {
+          const length = tail[i + 20] | (tail[i + 21] << 8);
+          const name = new TextDecoder().decode(tail.subarray(i + 22, i + 22 + length));
+          return /^violet-uml-editor-skill-[A-Za-z0-9._-]+\.zip$/.test(name) ? name : DEFAULT_ARCHIVE_NAME;
+        }
+      }
+      return DEFAULT_ARCHIVE_NAME;
+    }
 
     function showStatus(message, isError) {
       status.textContent = message;
@@ -271,7 +288,7 @@
       }
       const link = document.createElement("a");
       link.href = archiveUrl;
-      link.download = ARCHIVE_NAME;
+      link.download = archiveName;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -289,11 +306,12 @@
           throw new Error("exit code " + exitCode);
         }
         const blob = await cjFileBlob(ARCHIVE_PATH);
+        archiveName = await readArchiveName(blob);
         archiveUrl = URL.createObjectURL(new Blob([blob], { type: "application/zip" }));
         bar.classList.add("hidden");
         button.disabled = false;
         button.textContent = text("download");
-        showStatus(text("ready", (blob.size / (1024 * 1024)).toFixed(1)));
+        showStatus(text("ready", (blob.size / (1024 * 1024)).toFixed(1), archiveName));
         save();
       } catch (e) {
         console.error("Skill not prepared", e);
