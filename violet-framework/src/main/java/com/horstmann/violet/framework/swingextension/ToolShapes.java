@@ -45,6 +45,7 @@ public final class ToolShapes
     public static final Shape CHEVRON_LEFT = chevronShape(false);
     public static final Shape CHEVRON_RIGHT = chevronShape(true);
     public static final Shape CLOSE = closeShape();
+    public static final Shape SPARKLES = sparklesShape();
 
     private static final Map<String, Shape> SHAPES_BY_NAME = new HashMap<String, Shape>();
 
@@ -69,6 +70,7 @@ public final class ToolShapes
         SHAPES_BY_NAME.put("zoomreset", ZOOM_RESET);
         SHAPES_BY_NAME.put("fullscreen", FULL_SCREEN);
         SHAPES_BY_NAME.put("close", CLOSE);
+        SHAPES_BY_NAME.put("sparkles", SPARKLES);
     }
 
     private ToolShapes()
@@ -88,6 +90,33 @@ public final class ToolShapes
             throw new IllegalArgumentException("Unknown tool shape: " + name);
         }
         return shape;
+    }
+
+    /**
+     * @return a large four-pointed star and a small one, the usual sign of artificial intelligence
+     */
+    private static Shape sparklesShape()
+    {
+        Path2D path = new Path2D.Double();
+        path.append(starShape(10, 13, 8), false);
+        path.append(starShape(18.5, 5.5, 3.5), false);
+        return path;
+    }
+
+    /**
+     * @return a four-pointed star of this center and radius, its sides curved inward
+     */
+    private static Shape starShape(double x, double y, double radius)
+    {
+        double inner = radius * 0.18;
+        Path2D star = new Path2D.Double();
+        star.moveTo(x, y - radius);
+        star.quadTo(x + inner, y - inner, x + radius, y);
+        star.quadTo(x + inner, y + inner, x, y + radius);
+        star.quadTo(x - inner, y + inner, x - radius, y);
+        star.quadTo(x - inner, y - inner, x, y - radius);
+        star.closePath();
+        return star;
     }
 
     /**

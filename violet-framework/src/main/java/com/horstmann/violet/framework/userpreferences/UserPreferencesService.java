@@ -269,6 +269,22 @@ public class UserPreferencesService
     }
 
     /**
+     * @return true if the MCP server of the Violet window starts with it (File &gt; MCP server &gt; Start with Violet)
+     */
+    public boolean isMcpServerStartedAtLaunch()
+    {
+        return "true".equals(this.dao.get(PreferencesConstant.MCP_SERVER_AUTO_START, "false"));
+    }
+
+    /**
+     * @param isStarted true to start the MCP server with the Violet window
+     */
+    public void setMcpServerStartedAtLaunch(boolean isStarted)
+    {
+        this.dao.put(PreferencesConstant.MCP_SERVER_AUTO_START, Boolean.toString(isStarted));
+    }
+
+    /**
      * Clear user preferences
      */
     public void reset()

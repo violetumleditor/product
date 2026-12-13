@@ -77,8 +77,39 @@ public class LaunchingPreferences
                 this.fileToOpen = arg.substring("-file=".length());
                 optionArgList.add(arg);
             }
+            if ("-mcpServer".equals(arg))
+            {
+                this.isMcpServerMode = true;
+                optionArgList.add(arg);
+            }
+            if (arg.startsWith("-mcpPort="))
+            {
+                this.mcpPort = parsePort(arg.substring("-mcpPort=".length()));
+                optionArgList.add(arg);
+            }
+            if (arg.startsWith("-mcpFolder="))
+            {
+                this.mcpFolder = arg.substring("-mcpFolder=".length());
+                optionArgList.add(arg);
+            }
         }
         
+    }
+
+    /**
+     * @return the port, 0 if it isn't one (then the default port is used)
+     */
+    private static int parsePort(String port)
+    {
+        try
+        {
+            int value = Integer.parseInt(port.trim());
+            return value > 0 && value < 65536 ? value : 0;
+        }
+        catch (NumberFormatException e)
+        {
+            return 0;
+        }
     }
 
     private static String parseTheme(String theme)
@@ -146,7 +177,34 @@ public class LaunchingPreferences
         return systemTheme;
     }
 
+    /**
+     * @return true to run the MCP server alone, on the standard input and output, without window ({@code -mcpServer})
+     */
+    public boolean isMcpServerMode()
+    {
+        return this.isMcpServerMode;
+    }
+
+    /**
+     * @return the local port of the MCP server of the Violet window ({@code -mcpPort=}), 0 for the default one
+     */
+    public int getMcpPort()
+    {
+        return this.mcpPort;
+    }
+
+    /**
+     * @return the folder of the relative paths given to the MCP server ({@code -mcpFolder=}), null for the home folder
+     */
+    public String getMcpFolder()
+    {
+        return this.mcpFolder;
+    }
+
     private boolean isResetUserPreferences;
+    private boolean isMcpServerMode;
+    private int mcpPort;
+    private String mcpFolder;
     private boolean isKioskMode;
     private String adminPassword = "admin";
     private boolean isEnglishLanguageForced;

@@ -104,6 +104,11 @@
 			<version>${applicationVersion}</version>
 		</dependency>
 		<dependency>
+			<groupId>com.horstmann.violet</groupId>
+			<artifactId>violetproduct-mcpserver</artifactId>
+			<version>${applicationVersion}</version>
+		</dependency>
+		<dependency>
 			<groupId>org.junit.jupiter</groupId>
 			<artifactId>junit-jupiter</artifactId>
 			<version>5.11.3</version>

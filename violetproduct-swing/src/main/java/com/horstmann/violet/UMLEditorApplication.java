@@ -22,8 +22,15 @@ package com.horstmann.violet;
 
 import java.awt.Toolkit;
 import java.io.File;
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -34,6 +41,12 @@ import com.horstmann.violet.application.cheerpj.CheerpJFileChooserService;
 import com.horstmann.violet.application.cheerpj.CheerpJInterfaceService;
 import com.horstmann.violet.framework.shape.library.common.UserLibraries;
 import com.horstmann.violet.application.gui.MainFrame;
+import com.horstmann.violet.application.mcp.DesktopMcpServerControl;
+import com.horstmann.violet.application.mcp.IMcpServerControl;
+import com.horstmann.violet.application.mcp.UnavailableMcpServerControl;
+import com.horstmann.violet.mcpserver.McpHttpServer;
+import com.horstmann.violet.mcpserver.McpStdioServer;
+import com.horstmann.violet.mcpserver.VioletMcpServer;
 import com.horstmann.violet.application.help.GettingStartedDialog;
 import com.horstmann.violet.application.gui.SplashScreen;
 import com.horstmann.violet.framework.file.GraphFile;
@@ -70,8 +83,16 @@ public class UMLEditorApplication
      */
     public static void main(String[] args)
     {
+        if (Arrays.asList(args).contains(MCP_SERVER_OPTION))
+        {
+            // Before anything touches AWT: no window, no icon in the dock, the server only draws into images
+            System.setProperty("java.awt.headless", "true");
+        }
         new UMLEditorApplication(args);
     }
+
+    /** Runs the MCP server alone, on the standard input and output */
+    private static final String MCP_SERVER_OPTION = "-mcpServer";
 
     /**
      * Default constructor
@@ -84,6 +105,12 @@ public class UMLEditorApplication
         // middle of a gesture (frozen until the web page is reloaded)
         ErrorRecovery.installDefaultHandler();
         BeanFactory.getFactory().register(LaunchingPreferences.class, new LaunchingPreferences(args));
+        LaunchingPreferences launching = BeanFactory.getFactory().getBean(LaunchingPreferences.class);
+        if (launching.isMcpServerMode())
+        {
+            runMcpServer(launching);
+            return;
+        }
         // In the browser, the files saved go to its storage, read back by Violet only: no images there, the download
         // ("Export to > Diagram file") adds them
         boolean isCheerpjMode = BeanFactory.getFactory().getBean(LaunchingPreferences.class).isCheerpjMode();
@@ -93,6 +120,9 @@ public class UMLEditorApplication
                 ? new CheerpJFileChooserService()
                 : new JFileChooserService());
         BeanFactory.getFactory().register(CheerpJInterfaceService.class, new CheerpJInterfaceService());
+        // A web page can't listen to a port of the computer
+        BeanFactory.getFactory().register(IMcpServerControl.class, isCheerpjMode ? new UnavailableMcpServerControl()
+                : new DesktopMcpServerControl(launching.getMcpPort(), getMcpFolder(launching)));
         // The libraries imported by the user (Library > Import from > This device > Visio library): in the browser storage, beside the diagrams
         // (which only list their own files), else in a folder of the user
         UserLibraries.getInstance().setStorageDirectory(isCheerpjMode ? new File("/files")
@@ -125,9 +155,69 @@ public class UMLEditorApplication
                 System.out.println("-kioskMode to start violet in kiosk mode (no menu, no toolbar, no status bar).");
                 System.out.println("-autoSave to save modified diagrams after 10 seconds of inactivity.");
                 System.out.println("-cheeprjMode to enable special configuration for CheerpJ when app is exposed in a web browser.");
+                System.out.println("-mcpServer to run only the MCP server, on the standard input and output, for an AI assistant");
+                System.out.println("   (it relays to the Violet window whose MCP server is on, which then shows the diagrams),");
+                System.out.println("-mcpPort=<port> for the local port of the MCP server of the Violet window (default "
+                        + McpHttpServer.DEFAULT_PORT + "),");
+                System.out.println("-mcpFolder=<folder> for the folder of the relative paths given to the MCP server (default: home).");
                 System.exit(0);
         }
         createDefaultWorkspace();
+        startMcpServerIfWanted();
+    }
+
+    /**
+     * Runs the MCP server alone until its client closes the standard input: an MCP client (Claude Desktop, Claude Code...)
+     * starts Violet this way. Each request goes to the Violet window if one has its MCP server on, else is answered here,
+     * without window.
+     */
+    private void runMcpServer(LaunchingPreferences launching)
+    {
+        // The standard output carries the protocol: whatever Violet prints goes to the error output, which clients log
+        PrintStream protocolOutput = new PrintStream(new FileOutputStream(FileDescriptor.out), true, StandardCharsets.UTF_8);
+        System.setOut(System.err);
+        int port = launching.getMcpPort() > 0 ? launching.getMcpPort() : McpHttpServer.DEFAULT_PORT;
+        VioletMcpServer localServer = new VioletMcpServer(getMcpFolder(launching), null, true);
+        McpStdioServer server = new McpStdioServer(localServer, URI.create(new McpHttpServer(localServer, port).getAddress()));
+        try
+        {
+            server.serve(System.in, protocolOutput);
+        }
+        catch (IOException e)
+        {
+            e.printStackTrace();
+        }
+        System.exit(0);
+    }
+
+    /**
+     * @return the folder of the relative paths given to the MCP server
+     */
+    private Path getMcpFolder(LaunchingPreferences launching)
+    {
+        String folder = launching.getMcpFolder();
+        return Path.of(folder != null && !folder.isBlank() ? folder : System.getProperty("user.home")).toAbsolutePath();
+    }
+
+    /**
+     * File &gt; MCP server &gt; Start with Violet
+     */
+    private void startMcpServerIfWanted()
+    {
+        IMcpServerControl control = BeanFactory.getFactory().getBean(IMcpServerControl.class);
+        if (!control.isAvailable() || !this.userPreferencesService.isMcpServerStartedAtLaunch())
+        {
+            return;
+        }
+        try
+        {
+            control.start();
+        }
+        catch (IOException e)
+        {
+            // Another Violet window has it, or another program: the menu shows it off
+            System.err.println("MCP server not started at " + control.getAddress() + ": " + e.getMessage());
+        }
     }
     
     

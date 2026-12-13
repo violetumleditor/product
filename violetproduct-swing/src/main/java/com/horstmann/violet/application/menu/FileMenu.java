@@ -46,6 +46,7 @@ import javax.swing.event.MenuListener;
 
 import com.horstmann.violet.application.ApplicationStopper;
 import com.horstmann.violet.application.gui.MainFrame;
+import com.horstmann.violet.application.ai.ArtificialIntelligenceDialog;
 import com.horstmann.violet.framework.dialog.DialogFactory;
 import com.horstmann.violet.framework.file.GraphFile;
 import com.horstmann.violet.framework.file.IFile;
@@ -180,6 +181,8 @@ public class FileMenu extends JMenu
         this.add(this.fileSaveAsItem);
         this.add(this.fileExportMenu);
         this.add(this.filePrintItem);
+        initFileArtificialIntelligenceItem();
+        this.add(this.fileArtificialIntelligenceItem);
         
         if (!this.launchingPreferences.isKioskMode()) {
             initFileExitItem();
@@ -551,6 +554,14 @@ public class FileMenu extends JMenu
     /**
      * Init print menu entry
      */
+    /**
+     * File &gt; Artificial intelligence: what an AI assistant does with Violet, its server and its skill
+     */
+    private void initFileArtificialIntelligenceItem()
+    {
+        this.fileArtificialIntelligenceItem.addActionListener(e -> new ArtificialIntelligenceDialog(this.mainFrame).setVisible(true));
+    }
+
     private void initFilePrintItem()
     {
         this.filePrintItem.addActionListener(new ActionListener()
@@ -920,6 +931,7 @@ public class FileMenu extends JMenu
     @InjectedBean
     private LaunchingPreferences launchingPreferences;
 
+
     /**
      * Application main frame
      */
@@ -973,6 +985,9 @@ public class FileMenu extends JMenu
 
     @ResourceBundleBean(key = "file.print")
     private JMenuItem filePrintItem;
+
+    @ResourceBundleBean(key = "file.ai")
+    private JMenuItem fileArtificialIntelligenceItem;
 
     @ResourceBundleBean(key = "file.exit")
     private JMenuItem fileExitItem;
