@@ -1,6 +1,10 @@
 package com.horstmann.violet.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
@@ -9,13 +13,16 @@ import java.awt.Rectangle;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
+import java.util.List;
 import java.util.function.IntPredicate;
+import java.util.function.Predicate;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import com.horstmann.violet.framework.file.GraphFile;
+import com.horstmann.violet.product.diagram.abstracts.ChangingElements;
 import com.horstmann.violet.product.diagram.abstracts.IColorable;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
@@ -137,6 +144,43 @@ class FilledColorTest
         Rectangle inside = shrink(getBoundsOnGraph(node), 3);
         assertTrue(count(image, inside, this::isDark) > 20, "dark letters upon the white class");
         assertTrue(getBoundsOnGraph(rectangle).contains(getBoundsOnGraph(node)));
+    }
+
+    @Test
+    void shouldDrawInLayersAFilledNodeMovedFarFromTheTextsUntilItComesUponOne()
+    {
+        // A pixel art: filled rectangles without text; a class with its name elsewhere
+        BasicRectangleNode pixel = new BasicRectangleNode();
+        assertTrue(this.graph.addNode(pixel, new Point2D.Double(100, 300)));
+        fill(pixel, ColorChoice.PASTEL_BLUE);
+        BasicRectangleNode neighbor = new BasicRectangleNode();
+        assertTrue(this.graph.addNode(neighbor, new Point2D.Double(400, 300)));
+        fill(neighbor, ColorChoice.PASTEL_RED);
+        ClassNode node = addClass("Commande", 100, 600);
+
+        Predicate<Object> changing = this.graph.getChangingElements(List.of(pixel), List.of());
+
+        assertNotNull(changing, "no text near the filled node: drawn in layers");
+        assertTrue(changing.test(pixel));
+        assertFalse(changing.test(node));
+        ChangingElements watched = assertInstanceOf(ChangingElements.class, changing);
+        assertTrue(watched.isValid());
+        // Moved upon the name of the class, which it would draw white: asked again
+        pixel.setLocation(new Point2D.Double(getBoundsOnGraph(node).x, getBoundsOnGraph(node).y));
+        assertFalse(watched.isValid());
+        assertNull(this.graph.getChangingElements(List.of(pixel), List.of()), "upon a text that doesn't move: everything drawn");
+    }
+
+    @Test
+    void shouldNotDrawWhiteNorInvertABlankText()
+    {
+        BasicRectangleNode rectangle = new BasicRectangleNode();
+        assertTrue(this.graph.addNode(rectangle, new Point2D.Double(100, 300)));
+        fill(rectangle, ColorChoice.PASTEL_BLUE);
+
+        BufferedImage image = draw();
+
+        assertEquals(0, count(image, shrink(getBoundsOnGraph(rectangle), 3), this::isWhite), "a blank text draws nothing");
     }
 
     private ClassNode addClass(String name, double x, double y)

@@ -307,7 +307,7 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
         GeometryCache.begin();
         try
         {
-            InvertedTextZone.begin(this, g2, getCullingArea(g2));
+            InvertedTextZone.begin(this, g2);
             try
             {
                 drawInPass(g2, isDrawn);
@@ -368,11 +368,17 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
         {
             return null;
         }
+        // The texts upon a filled node are drawn white (InvertedTextZone): moving it, or what lies upon it, changes the drawing
+        // of the texts of the elements that don't move, where it comes upon them. Their places are watched (a pixel art made
+        // of rectangles has none), and everything is drawn when a moved node lies upon one of them.
+        List<Rectangle2D> stillTexts = List.of();
         if (isTouchingAFilledNode(movingNodes))
         {
-            // The texts upon a filled node are drawn white (InvertedTextZone): moving it, or what lies upon it, changes the
-            // drawing of the texts of elements that don't move
-            return null;
+            stillTexts = getTextsOfStillElements(movingNodes, movingEdges);
+            if (isAnyUpon(movingNodes, stillTexts))
+            {
+                return null;
+            }
         }
         Set<Object> changing = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
         for (INode aNode : movingNodes)
@@ -389,9 +395,9 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
         {
             if (layeredDrawing == LayeredDrawing.ALL_EDGES)
             {
-                return getChangingElementsAmongRoutedEdges(movingNodes, movingEdges, changing);
+                return getChangingElementsAmongRoutedEdges(movingNodes, movingEdges, changing, stillTexts);
             }
-            return getChangingElementsAmongNeighbors(movingEdges, changing);
+            return getChangingElementsAmongNeighbors(movingEdges, changing, stillTexts);
         }
         finally
         {
@@ -404,7 +410,8 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
      *
      * @param changing the moved nodes with their descendants and ancestors; completed here
      */
-    private Predicate<Object> getChangingElementsAmongNeighbors(Collection<IEdge> movingEdges, Set<Object> changing)
+    private Predicate<Object> getChangingElementsAmongNeighbors(Collection<IEdge> movingEdges, Set<Object> changing,
+            List<Rectangle2D> stillTexts)
     {
         List<INode> moved = new ArrayList<INode>();
         for (Object anElement : changing)
@@ -412,6 +419,7 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
             moved.add((INode) anElement);
         }
         List<Rectangle2D> nodesDrawnUpon = addElementsDrawnUponChangingNodes(changing);
+        nodesDrawnUpon.addAll(stillTexts);
         // Drawn upon the edges: they must stay upon the changing ones
         for (INode aNode : getAllNodes())
         {
@@ -592,7 +600,7 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
      * @param changing the moved nodes with their descendants and ancestors, and the nodes drawn upon the edges; completed here
      */
     private Predicate<Object> getChangingElementsAmongRoutedEdges(Collection<INode> movingNodes, Collection<IEdge> movingEdges,
-            Set<Object> changing)
+            Set<Object> changing, List<Rectangle2D> stillTexts)
     {
         Set<INode> moved = Collections.newSetFromMap(new IdentityHashMap<INode, Boolean>());
         for (INode aNode : movingNodes)
@@ -635,6 +643,7 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
         }
         changing.addAll(moved);
         List<Rectangle2D> nodesDrawnUpon = addElementsDrawnUponChangingNodes(changing);
+        nodesDrawnUpon.addAll(stillTexts);
         // Where the moved nodes may go before the answer has to be asked again
         Rectangle2D reach = null;
         for (INode aNode : moved)
@@ -804,6 +813,59 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
             for (Rectangle2D aFilled : filledBounds)
             {
                 if (aFilled.intersects(bounds))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @return where the elements that don't change while these move (neither one of them, a descendant nor an ancestor) draw
+     *         a visible text, on the graph
+     */
+    private List<Rectangle2D> getTextsOfStillElements(Collection<INode> movingNodes, Collection<IEdge> movingEdges)
+    {
+        Set<Object> changing = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+        for (INode aNode : movingNodes)
+        {
+            addWithDescendants(aNode, changing);
+            for (INode aParent = aNode.getParent(); aParent != null; aParent = aParent.getParent())
+            {
+                changing.add(aParent);
+            }
+        }
+        changing.addAll(movingEdges);
+        return InvertedTextZone.getVisibleTextAreas(this, anElement -> !changing.contains(anElement));
+    }
+
+    /**
+     * @return true if one of the nodes, or of their descendants, lies upon one of the areas
+     */
+    private boolean isAnyUpon(Collection<INode> movingNodes, List<Rectangle2D> areas)
+    {
+        if (areas.isEmpty())
+        {
+            return false;
+        }
+        Set<Object> moving = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+        for (INode aNode : movingNodes)
+        {
+            addWithDescendants(aNode, moving);
+        }
+        for (Object anElement : moving)
+        {
+            INode aNode = (INode) anElement;
+            Rectangle2D drawn = getBoundsOnGraph(aNode);
+            Rectangle2D outside = aNode.getOutsideLabelBounds();
+            if (outside != null && !outside.isEmpty())
+            {
+                drawn = drawn.createUnion(outside);
+            }
+            for (Rectangle2D anArea : areas)
+            {
+                if (anArea.intersects(drawn))
                 {
                     return true;
                 }

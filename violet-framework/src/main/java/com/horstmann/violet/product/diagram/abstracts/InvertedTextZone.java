@@ -12,7 +12,9 @@ import java.awt.image.BufferedImage;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Deque;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.common.IStrokeNode;
@@ -28,12 +30,16 @@ import com.horstmann.violet.product.diagram.common.IStrokeNode;
  * <p>
  * Opened by AbstractGraph for each drawing (nested drawings open their own), read by MultiLineString. The off-screen drawings
  * of the graph that make the zones draw no text and make no zone.
+ * <p>
+ * Computed only where a visible text asks for it, from the filled nodes its box touches: a drawing of many filled nodes and
+ * few texts (a pixel art made of rectangles) computes no zone at all.
  */
 public final class InvertedTextZone
 {
 
-    private InvertedTextZone(AffineTransform graphToDevice)
+    private InvertedTextZone(IGraph graph, AffineTransform graphToDevice)
     {
+        this.graph = graph;
         this.graphToDevice = graphToDevice;
     }
 
@@ -42,19 +48,81 @@ public final class InvertedTextZone
      *
      * @param graph the graph about to be drawn
      * @param g2 its graphics, in graph coordinates
-     * @param area the part of the graph drawn, null for all of it
      */
-    static void begin(IGraph graph, Graphics2D g2, Rectangle2D area)
+    static void begin(IGraph graph, Graphics2D g2)
     {
         Deque<InvertedTextZone> stack = STACK.get();
-        if (isMasking())
+        InvertedTextZone current = stack.peek();
+        if (current != null && (current == MASKING || current.isProbe))
         {
-            stack.push(MASKING);
+            // The drawings made inside an off-screen drawing or a probe are part of it
+            stack.push(current);
             return;
         }
-        InvertedTextZone zone = new InvertedTextZone(g2.getTransform());
-        zone.zone = zone.computeZone(graph, area);
-        stack.push(zone);
+        stack.push(new InvertedTextZone(graph, g2.getTransform()));
+    }
+
+    /**
+     * Draws the elements off screen to know where they draw a visible text (a text that isn't blank). Nothing is computed nor
+     * remembered meanwhile.
+     *
+     * @param graph the graph
+     * @param isDrawn the elements to look at
+     * @return the boxes of their texts that aren't blank, on the graph, with the gap a white part keeps around them
+     */
+    static List<Rectangle2D> getVisibleTextAreas(IGraph graph, Predicate<Object> isDrawn)
+    {
+        InvertedTextZone probe = new InvertedTextZone(graph, new AffineTransform());
+        probe.isProbe = true;
+        BufferedImage image = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2 = image.createGraphics();
+        Deque<InvertedTextZone> stack = STACK.get();
+        stack.push(probe);
+        try
+        {
+            graph.draw(g2, isDrawn);
+        }
+        finally
+        {
+            stack.pop();
+            g2.dispose();
+        }
+        return probe.textAreas;
+    }
+
+    /**
+     * @return true while the graph is drawn to know where it draws texts ({@link #getVisibleTextAreas(IGraph, Predicate)}): a
+     *         visible text then only tells it with {@link #reportVisibleText(Graphics2D, Rectangle2D)} and draws nothing
+     */
+    public static boolean isProbing()
+    {
+        InvertedTextZone current = STACK.get().peek();
+        return current != null && current.isProbe;
+    }
+
+    /**
+     * Tells the probe in progress where a visible text is drawn, see {@link #isProbing()}
+     *
+     * @param g2 the graphics the text is drawn with
+     * @param bounds its box, in the user space of the graphics
+     */
+    public static void reportVisibleText(Graphics2D g2, Rectangle2D bounds)
+    {
+        InvertedTextZone current = STACK.get().peek();
+        if (current == null || !current.isProbe)
+        {
+            return;
+        }
+        try
+        {
+            AffineTransform userToGraph = current.graphToDevice.createInverse();
+            userToGraph.concatenate(g2.getTransform());
+            current.textAreas.add(userToGraph.createTransformedShape(bounds).getBounds2D());
+        }
+        catch (NoninvertibleTransformException e)
+        {
+            // Not drawn
+        }
     }
 
     /**
@@ -82,7 +150,7 @@ public final class InvertedTextZone
     public static Shape getZone(Graphics2D g2, Rectangle2D bounds)
     {
         InvertedTextZone current = STACK.get().peek();
-        if (current == null || current == MASKING || current.zone == null)
+        if (current == null || current == MASKING || current.isProbe)
         {
             return null;
         }
@@ -90,11 +158,12 @@ public final class InvertedTextZone
         {
             AffineTransform userToGraph = current.graphToDevice.createInverse();
             userToGraph.concatenate(g2.getTransform());
-            if (!current.zone.intersects(userToGraph.createTransformedShape(bounds).getBounds2D()))
+            Shape zone = current.getZoneAround(userToGraph.createTransformedShape(bounds).getBounds2D());
+            if (zone == null)
             {
                 return null;
             }
-            return userToGraph.createInverse().createTransformedShape(current.zone);
+            return userToGraph.createInverse().createTransformedShape(zone);
         }
         catch (NoninvertibleTransformException e)
         {
@@ -103,30 +172,44 @@ public final class InvertedTextZone
     }
 
     /**
-     * @return the zone of the filled nodes touching the area, in graph coordinates; null if none
+     * @param area a part of the graph, in graph coordinates
+     * @return the zone of the filled nodes there, in graph coordinates; null if none touches it
      */
-    private Shape computeZone(IGraph graph, Rectangle2D area)
+    private Shape getZoneAround(Rectangle2D area)
     {
-        Path2D zone = null;
-        for (INode aNode : graph.getAllNodes())
+        if (this.filledNodes == null)
         {
-            Color fill = getFill(aNode);
-            if (fill == null)
+            this.filledNodes = new ArrayList<INode>();
+            this.filledBounds = new ArrayList<Rectangle2D>();
+            for (INode aNode : this.graph.getAllNodes())
+            {
+                if (getFill(aNode) != null)
+                {
+                    this.filledNodes.add(aNode);
+                    this.filledBounds.add(getBoundsOnGraph(aNode));
+                }
+            }
+        }
+        Path2D zone = null;
+        for (int i = 0; i < this.filledNodes.size(); i++)
+        {
+            Rectangle2D bounds = this.filledBounds.get(i);
+            if (!area.intersects(bounds))
             {
                 continue;
             }
-            Rectangle2D bounds = getBoundsOnGraph(aNode);
-            if (area != null && !area.intersects(bounds))
-            {
-                continue;
-            }
+            INode aNode = this.filledNodes.get(i);
             double scale = getMaskScale(bounds);
             List<Object> key = List.of(ZONE_KEY, scale);
             Path2D nodeZone = (Path2D) GeometryCache.get(aNode, key);
             if (nodeZone == null)
             {
-                nodeZone = computeNodeZone(graph, bounds, fill, scale);
+                nodeZone = computeNodeZone(this.graph, bounds, getFill(aNode), scale);
                 GeometryCache.put(aNode, key, nodeZone);
+            }
+            if (!nodeZone.intersects(area))
+            {
+                continue;
             }
             if (zone == null)
             {
@@ -273,13 +356,20 @@ public final class InvertedTextZone
         }
     }
 
-    /** The zone of the drawing in graph coordinates, null if none */
-    private Shape zone;
+    /** The graph drawn */
+    private final IGraph graph;
     /** The transform of the graphics when the graph started to be drawn */
     private final AffineTransform graphToDevice;
+    /** The nodes filled with their border color, and their bounds on the graph; found at the first text asking for a zone */
+    private List<INode> filledNodes;
+    private List<Rectangle2D> filledBounds;
+    /** True for a drawing that only looks for visible texts, see {@link #getVisibleTextAreas(IGraph, Predicate)} */
+    private boolean isProbe;
+    /** Filled by a probe's texts */
+    private final List<Rectangle2D> textAreas = new ArrayList<Rectangle2D>();
 
     /** Marks the off-screen drawings that find the zones */
-    private static final InvertedTextZone MASKING = new InvertedTextZone(new AffineTransform());
+    private static final InvertedTextZone MASKING = new InvertedTextZone(null, new AffineTransform());
     /** The zones of the drawings in progress on this thread, the innermost first */
     private static final ThreadLocal<Deque<InvertedTextZone>> STACK = ThreadLocal.withInitial(ArrayDeque::new);
     private static final Object ZONE_KEY = new Object();

@@ -1,6 +1,7 @@
 package com.horstmann.violet.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -466,12 +467,26 @@ class LayeredDrawingTest
         List<INode> nodes = new ArrayList<INode>(graph.getAllNodes());
         INode filled = nodes.get(0);
         ((IColorable) filled).setBackgroundColor(((IColorable) filled).getBorderColor());
+        // A text that doesn't move, upon the filled node: drawn white there
+        com.horstmann.violet.product.diagram.common.FreeTextNode label = new com.horstmann.violet.product.diagram.common.FreeTextNode();
+        label.getText().setText("Label");
+        assertTrue(graph.addNode(label, filled.getLocationOnGraph()));
         assertEquals(null, graph.getChangingElements(Collections.singletonList(filled), Collections.<IEdge> emptyList()));
         INode upon = nodes.get(1);
         upon.setLocation(filled.getLocation());
         assertEquals(null, graph.getChangingElements(Collections.singletonList(upon), Collections.<IEdge> emptyList()));
         INode far = nodes.get(nodes.size() - 1);
         assertNotNull(graph.getChangingElements(Collections.singletonList(far), Collections.<IEdge> emptyList()));
+        // Far from any text that doesn't move (a pixel art of rectangles without text): drawn in layers, asked again once it
+        // comes upon one
+        label.setLocation(new Point2D.Double(40, 1200));
+        upon.setLocation(new Point2D.Double(40, 1600));
+        Object changing = graph.getChangingElements(Collections.singletonList(filled), Collections.<IEdge> emptyList());
+        com.horstmann.violet.product.diagram.abstracts.ChangingElements watched = org.junit.jupiter.api.Assertions
+                .assertInstanceOf(com.horstmann.violet.product.diagram.abstracts.ChangingElements.class, changing);
+        assertTrue(watched.isValid());
+        filled.setLocation(label.getLocation());
+        assertFalse(watched.isValid());
     }
 
     /**

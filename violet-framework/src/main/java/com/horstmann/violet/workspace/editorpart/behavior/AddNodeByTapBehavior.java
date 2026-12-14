@@ -436,12 +436,34 @@ public class AddNodeByTapBehavior extends AbstractEditorPartBehavior
             return null;
         }
         INode node = (INode) selectedElements.get(0);
+        if (!(node instanceof ContainerNode) && !isTakingAToolNode(node))
+        {
+            // Asked at each paint: the search of the insertion point looks for the node under many spots
+            return null;
+        }
         Point2D point = getInsertionPoint(node);
         if (point == null || getNodeTools(point).isEmpty())
         {
             return null;
         }
         return node;
+    }
+
+    /**
+     * @return true if the node takes one of the kinds of nodes of the tool bar as a child: else no node tool is offered inside
+     *         it (see {@link #getNodeTools(Point2D)})
+     */
+    private boolean isTakingAToolNode(INode node)
+    {
+        for (GraphTool aTool : this.graphToolsBar.getNodeTools())
+        {
+            if (aTool.getNodeOrEdge() instanceof INode && !DrawMarkerBehavior.isMarkerTool(aTool) && !DrawLineBehavior.isLineTool(aTool)
+                    && node.canAddChild((INode) aTool.getNodeOrEdge()))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

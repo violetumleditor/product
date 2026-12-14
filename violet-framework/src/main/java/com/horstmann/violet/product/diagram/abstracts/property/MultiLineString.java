@@ -416,6 +416,16 @@ public class MultiLineString implements Serializable, Cloneable {
 	 */
 	public void draw(Graphics2D g2, Rectangle2D r) {
 		readHtmlStyle();
+		if (InvertedTextZone.isProbing()) {
+			// The graph is drawn only to know where visible texts are drawn
+			if (!isBlank()) {
+				Rectangle2D textArea = getTextArea(r);
+				InvertedTextZone.reportVisibleText(g2, new Rectangle2D.Double(textArea.getX() - INVERTED_TEXT_GAP,
+						textArea.getY() - INVERTED_TEXT_GAP, textArea.getWidth() + 2 * INVERTED_TEXT_GAP,
+						textArea.getHeight() + 2 * INVERTED_TEXT_GAP));
+			}
+			return;
+		}
 		if (InvertedTextZone.isMasking()) {
 			// The graph is drawn without its texts to find where they are drawn white
 			return;
@@ -434,7 +444,8 @@ public class MultiLineString implements Serializable, Cloneable {
 		Rectangle2D textArea = getTextArea(r);
 		Rectangle2D around = new Rectangle2D.Double(textArea.getX() - INVERTED_TEXT_GAP, textArea.getY() - INVERTED_TEXT_GAP,
 				textArea.getWidth() + 2 * INVERTED_TEXT_GAP, textArea.getHeight() + 2 * INVERTED_TEXT_GAP);
-		Shape zone = InvertedTextZone.getZone(g2, around);
+		// A blank text draws no letter: no part of it to draw white (a diagram of many filled shapes without text)
+		Shape zone = isBlank() ? null : InvertedTextZone.getZone(g2, around);
 		if (zone == null) {
 			getLayout().draw(g2, textArea, defaultJustification);
 			return;
