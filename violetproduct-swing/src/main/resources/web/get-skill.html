@@ -12,7 +12,7 @@
   <!--
     Hands out the skill violet (the zip an assistant installs) straight from the website: the page runs Violet's jar in
     the browser with CheerpJ, without window, as "java -jar violetumleditor.jar -writeSkill <file.zip>" (WriteSkillCommand),
-    then offers the archive it wrote. So the skill is always the one of the jar published, Violet's jar included, exactly as
+    then offers the archive it wrote, downloaded when the button is pressed. So the skill is always the one of the jar published, Violet's jar included, exactly as
     File > Artificial intelligence > Download the skill gives it. ?version=<v> takes that version's jar, as index.html does.
   -->
   <script src="https://cjrtnc.leaningtech.com/4.2/loader.js"></script>
@@ -181,7 +181,7 @@
         download: "Download the skill",
         starting: "Starting Violet in your browser…",
         writing: "Violet is writing the skill…",
-        ready: "Ready: {1} ({0} MB). If the download didn't start, click the button.",
+        ready: "Ready: {1} ({0} MB).",
         failed: "The skill couldn't be prepared ({0}). Try again later, or download it from Violet: File > Artificial intelligence.",
         hint: "Then add the .zip file to the skills of your assistant. Violet itself gives the same skill: File > Artificial intelligence.",
         editor: "Violet UML Editor, free, in your browser:",
@@ -199,7 +199,7 @@
         download: "Télécharger la skill",
         starting: "Démarrage de Violet dans votre navigateur…",
         writing: "Violet écrit la skill…",
-        ready: "Prête : {1} ({0} Mo). Si le téléchargement n'a pas démarré, cliquez sur le bouton.",
+        ready: "Prête : {1} ({0} Mo).",
         failed: "La skill n'a pas pu être préparée ({0}). Réessayez plus tard, ou téléchargez-la depuis Violet : Fichier > Intelligence artificielle.",
         hint: "Ajoutez ensuite le fichier .zip aux skills de votre assistant. Violet donne la même skill : Fichier > Intelligence artificielle.",
         editor: "Violet UML Editor, gratuit, dans votre navigateur :",
@@ -217,7 +217,7 @@
         download: "Skill herunterladen",
         starting: "Violet startet in Ihrem Browser…",
         writing: "Violet schreibt den Skill…",
-        ready: "Bereit: {1} ({0} MB). Falls der Download nicht begonnen hat, klicken Sie auf die Schaltfläche.",
+        ready: "Bereit: {1} ({0} MB).",
         failed: "Der Skill konnte nicht vorbereitet werden ({0}). Versuchen Sie es später erneut oder laden Sie ihn in Violet herunter: Datei > Künstliche Intelligenz.",
         hint: "Fügen Sie die .zip-Datei dann den Skills Ihres Assistenten hinzu. Violet selbst gibt denselben Skill: Datei > Künstliche Intelligenz.",
         editor: "Violet UML Editor, kostenlos, in Ihrem Browser:",
@@ -313,7 +313,7 @@
         button.disabled = false;
         button.textContent = text("download");
         showStatus(text("ready", (blob.size / (1024 * 1024)).toFixed(1), archiveName));
-        save();
+        // No download until the button is pressed: started by itself, a press then downloaded it a second time
       } catch (e) {
         console.error("Skill not prepared", e);
         bar.classList.add("hidden");
