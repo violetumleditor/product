@@ -1,6 +1,17 @@
+/*
+ Violet UML Editor
+ Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
+ SPDX-License-Identifier: GPL-2.0-or-later
+
+ As an additional permission, Alexandre de Pellegrin allows the parts he
+ holds the rights to, to be combined with Violet Home Editor and with the
+ web version of Violet, whatever their license. See LICENSE-EXCEPTION.md.
+ */
+
 package com.horstmann.violet.application.product;
 
 import java.awt.Shape;
+import java.net.URL;
 import java.util.List;
 
 import javax.swing.Icon;
@@ -8,6 +19,7 @@ import javax.swing.JMenu;
 
 import com.horstmann.violet.application.ai.AiSkill;
 import com.horstmann.violet.application.gui.MainFrame;
+import com.horstmann.violet.application.help.AboutDialog;
 import com.horstmann.violet.application.help.GettingStartedScenes;
 import com.horstmann.violet.application.menu.FileMenu;
 import com.horstmann.violet.application.menu.HelpMenu;
@@ -87,6 +99,14 @@ public interface IVioletProduct
      * @return the banner above the authors in the about box, as wide as the picture
      */
     Icon getBanner();
+
+    /**
+     * @return the text of the license, in the about box
+     */
+    default URL getLicense()
+    {
+        return AboutDialog.class.getResource("license.txt");
+    }
 
     /**
      * @return a new course for the getting started guide

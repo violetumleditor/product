@@ -32,7 +32,7 @@ Violet is a UML editor written in Java (Swing) and designed to be **simple and f
 + **Touch friendly**: the same interface works with a mouse, a tablet or a phone.
 + Light and dark themes, English, French and German user interface, export to PNG and PDF, printing, undo/redo, auto-save.
 
-Violet was originally created by Cay S. Horstmann and is distributed under the GNU General Public License, version 2 or later.
+Violet was originally created by Cay S. Horstmann, and has been rewritten and maintained by Alexandre de Pellegrin since 2007 (see [AUTHORS.md](AUTHORS.md)). The desktop application and everything in this repository are distributed under the [GNU General Public License, version 2 or later](LICENSE), with an [additional permission](LICENSE-EXCEPTION.md). The online version is free for everyone; the part that brings Violet to the browser is not open source.
 
 
 The workspace
