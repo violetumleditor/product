@@ -95,13 +95,13 @@ public class HomeProduct implements IVioletProduct
     @Override
     public Icon getSplashPicture()
     {
-        return new HomePicture(400, 265);
+        return new HomePicture(HomePicture.SPLASH);
     }
 
     @Override
     public Icon getBanner()
     {
-        return new HomePicture(400, 80);
+        return new HomePicture(HomePicture.BANNER);
     }
 
     @Override
