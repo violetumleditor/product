@@ -93,9 +93,7 @@ public abstract class ProcessEventNode extends EllipticalNode implements IMovabl
     protected abstract void drawMarker(Graphics2D g2, Rectangle2D area, float lineWidth);
 
     /**
-     * Sets the name property value.
-     *
-     * @param newValue the name of the event
+     * @param newValue the text drawn below the event
      */
     public void setName(MultiLineString newValue)
     {
@@ -103,9 +101,7 @@ public abstract class ProcessEventNode extends EllipticalNode implements IMovabl
     }
 
     /**
-     * Gets the name property value.
-     *
-     * @return the name of the event, drawn below it
+     * @return the text drawn below the event
      */
     public MultiLineString getName()
     {

@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -23,142 +22,177 @@ import com.horstmann.violet.product.diagram.abstracts.node.RectangularNode;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 
 /**
- * A field node in an object diagram.
+ * A field of an object: its name, an equals sign and its value, on one line; the value may also be shown by a reference to another
+ * object
  */
 public class FieldNode extends RectangularNode
 {
-    /**
-     * Default constructor
-     */
+    private MultiLineString name;
+    private MultiLineString value;
+    private MultiLineString equalSeparator;
+
+    private static final int MIN_WIDTH = 60;
+    private static final int MIN_HEIGHT = 20;
+
+    /** Its place in its object, computed when drawn: under the previous field, centered under the widest one */
+    private transient double verticalLocation = 0;
+    private transient double horizontalLocation = 0;
+
     public FieldNode()
     {
-        name = new MultiLineString();
-        name.setJustification(MultiLineString.Justification.RIGHT);
-        value = new MultiLineString();
-        equalSeparator = new MultiLineString();
-        equalSeparator.setText(" = ");
+        this.name = new MultiLineString();
+        this.name.setJustification(MultiLineString.Justification.RIGHT);
+        this.equalSeparator = new MultiLineString();
+        this.equalSeparator.setText(" = ");
+        this.value = new MultiLineString();
         setZ(1);
+    }
+
+    public MultiLineString getName()
+    {
+        return this.name;
+    }
+
+    public void setName(MultiLineString text)
+    {
+        this.name = text;
+    }
+
+    public MultiLineString getValue()
+    {
+        return this.value;
+    }
+
+    public void setValue(MultiLineString text)
+    {
+        this.value = text;
     }
 
     @Override
     public Point2D getLocation()
     {
-        Point2D location = new Point2D.Double(this.horizontalLocation, this.verticalLocation);
-        Point2D snappedLocation = getGraph().getGridSticker().snap(location);
-        return snappedLocation;
+        return getGraph().getGridSticker().snap(new Point2D.Double(this.horizontalLocation, this.verticalLocation));
     }
 
-    private void adjustVerticalLocation()
+    private double computeVerticalLocation()
     {
-        this.verticalLocation = 0;
-        INode parent = getParent();
-        if (parent == null)
+        INode object = getParent();
+        int rank = object == null ? -1 : object.getChildren().indexOf(this);
+        if (rank < 0)
         {
-            return;
+            return 0;
         }
-        List<INode> children = parent.getChildren();
-        INode lastNode = null;
-        for (INode node : children)
+        if (rank == 0)
         {
-            if (node == this)
-            {
-                if (lastNode == null) {
-                	ObjectNode parentNode = (ObjectNode) parent;
-                	Rectangle2D topRectangle = parentNode.getTopRectangle();
-                	this.verticalLocation = topRectangle.getHeight();
-                }
-                if (lastNode != null) {
-                	this.verticalLocation = lastNode.getLocation().getY() + lastNode.getBounds().getHeight(); 
-                }
-            	return;
-            }
-            lastNode = node;
+            return ((ObjectNode) object).getTopRectangle().getHeight();
         }
+        INode previous = object.getChildren().get(rank - 1);
+        return previous.getLocation().getY() + previous.getBounds().getHeight();
     }
 
-    private void adjustHorizontalLocation()
+    private double computeHorizontalLocation()
     {
-        this.horizontalLocation = 0;
-        double maxWidth = 0;
-        INode parent = getParent();
-        if (parent == null)
+        if (getParent() == null)
         {
-            return;
+            return 0;
         }
-        for (INode node : parent.getChildren())
+        double width = getBounds().getWidth();
+        double widest = width;
+        for (INode field : getParent().getChildren())
         {
-            if (node == this)
-            {
-                continue;
-            }
-            if (!node.getClass().isAssignableFrom(FieldNode.class))
-            {
-                continue;
-            }
-            Rectangle2D bounds = node.getBounds();
-            double nodeWidth = bounds.getWidth();
-            maxWidth = Math.max(maxWidth, nodeWidth);
+            widest = field == this ? widest : Math.max(widest, field.getBounds().getWidth());
         }
-        Rectangle2D currentBounds = getBounds();
-        double currentWidth = currentBounds.getWidth();
-        if (currentWidth < maxWidth)
-        {
-            this.horizontalLocation = (maxWidth - currentWidth) / 2;
-        }
-    }
-
-    /*
-     * (non-Javadoc)
-     * 
-     * @see com.horstmann.violet.framework.INode#draw(java.awt.Graphics2D)
-     */
-    public void draw(Graphics2D g2)
-    {
-        // Backup current color;
-        Color oldColor = g2.getColor();
-        adjustHorizontalLocation();
-        adjustVerticalLocation();
-        // Translate g2 if node has parent
-        Point2D nodeLocationOnGraph = getLocationOnGraph();
-        Point2D nodeLocation = getLocation();
-        Point2D g2Location = new Point2D.Double(nodeLocationOnGraph.getX() - nodeLocation.getX(), nodeLocationOnGraph.getY()
-                - nodeLocation.getY());
-        g2.translate(g2Location.getX(), g2Location.getY());
-        // Perform drawing
-        g2.setColor(getTextColor());
-        name.draw(g2, getNameBounds());
-        equalSeparator.draw(g2, getEqualSeparatorBounds());
-        value.draw(g2, getValueBounds());
-        // Restore first color
-        g2.setColor(oldColor);
-        // Restore g2 original location
-        g2.translate(-g2Location.getX(), -g2Location.getY());
+        return (widest - width) / 2;
     }
 
     @Override
+    public void draw(Graphics2D g2)
+    {
+        // Its bounds are measured from the left of the object
+        this.horizontalLocation = 0;
+        this.horizontalLocation = computeHorizontalLocation();
+        this.verticalLocation = computeVerticalLocation();
+        Point2D onGraph = getLocationOnGraph();
+        Point2D inObject = getLocation();
+        double objectX = onGraph.getX() - inObject.getX();
+        double objectY = onGraph.getY() - inObject.getY();
+        g2.translate(objectX, objectY);
+        Color formerColor = g2.getColor();
+        g2.setColor(getTextColor());
+        this.name.draw(g2, getNameArea());
+        this.equalSeparator.draw(g2, getSeparatorArea());
+        this.value.draw(g2, getValueArea());
+        g2.setColor(formerColor);
+        g2.translate(-objectX, -objectY);
+    }
+
+    private Rectangle2D getNameArea()
+    {
+        Point2D corner = getLocation();
+        return createArea(corner.getX(), corner.getY(), this.name.getBoundsWithMargins());
+    }
+
+    private Rectangle2D getSeparatorArea()
+    {
+        Rectangle2D nameArea = getNameArea();
+        return createArea(nameArea.getMaxX(), nameArea.getY(), this.equalSeparator.getBounds());
+    }
+
+    private Rectangle2D getValueArea()
+    {
+        Rectangle2D separatorArea = getSeparatorArea();
+        return createArea(separatorArea.getMaxX(), separatorArea.getY(), this.value.getBoundsWithMargins());
+    }
+
+    /**
+     * @return a place on the grid for a text of this size
+     */
+    private Rectangle2D createArea(double x, double y, Rectangle2D size)
+    {
+        return getGraph().getGridSticker().snap(new Rectangle2D.Double(x, y, size.getWidth(), size.getHeight()));
+    }
+
+    @Override
+    public Rectangle2D getBounds()
+    {
+        Rectangle2D texts = getNameArea().createUnion(getSeparatorArea()).createUnion(getValueArea());
+        texts.setRect(texts.getX(), texts.getY(), Math.max(MIN_WIDTH, texts.getWidth()), Math.max(MIN_HEIGHT, texts.getHeight()));
+        return getGraph().getGridSticker().snap(texts);
+    }
+
+    /**
+     * @return how far from the left of the field the middle of its equals sign is
+     */
+    public double getAxisX()
+    {
+        return getNameArea().getWidth() + getSeparatorArea().getWidth() / 2;
+    }
+
+    /**
+     * A reference leaves from the middle of the value
+     */
+    @Override
+    public Point2D getConnectionPoint(IEdge edge)
+    {
+        Rectangle2D bounds = getBounds();
+        return new Point2D.Double((bounds.getMaxX() + bounds.getX() + getAxisX()) / 2, bounds.getCenterY());
+    }
+
+    /**
+     * A reference to an object takes the place of the value; a link between objects, drawn over this field, goes to its object
+     */
+    @Override
     public boolean addConnection(IEdge e)
     {
-        INode endingINode = e.getEndNode();
-        if (e.getClass().isAssignableFrom(ObjectReferenceEdge.class) && endingINode.getClass().isAssignableFrom(ObjectNode.class))
+        if (e instanceof ObjectReferenceEdge && e.getEndNode() instanceof ObjectNode)
         {
-            value.setText("");
+            this.value.setText("");
             return true;
         }
-        // Hack to allow drawing relationship edge over fields
-        if (e.getClass().isAssignableFrom(ObjectRelationshipEdge.class))
+        if (e instanceof ObjectRelationshipEdge)
         {
-            INode startingNode = e.getStartNode();
-            INode endingNode = e.getEndNode();
-            if (startingNode.getClass().isAssignableFrom(FieldNode.class))
-            {
-                startingNode = startingNode.getParent();
-            }
-            if (endingNode.getClass().isAssignableFrom(FieldNode.class))
-            {
-                endingNode = endingNode.getParent();
-            }
-            e.setStartNode(startingNode);
-            e.setEndNode(endingNode);
+            e.setStartNode(ObjectNode.getObjectOf(e.getStartNode()));
+            e.setEndNode(ObjectNode.getObjectOf(e.getEndNode()));
             return getParent().addConnection(e);
         }
         return false;
@@ -194,139 +228,11 @@ public class FieldNode extends RectangularNode
     }
 
     @Override
-    public Point2D getConnectionPoint(IEdge edge)
-    {
-        Rectangle2D b = getBounds();
-        return new Point2D.Double((b.getMaxX() + b.getX() + getAxisX()) / 2, b.getCenterY());
-    }
-
-    private Rectangle2D getNameBounds()
-    {
-        Rectangle2D nameBounds = name.getBoundsWithMargins();
-        Point2D currentLocation = getLocation();
-        double x = currentLocation.getX();
-        double y = currentLocation.getY();
-        double w = nameBounds.getWidth();
-        double h = nameBounds.getHeight();
-        nameBounds = new Rectangle2D.Double(x, y, w, h);
-        Rectangle2D snappedBounds = getGraph().getGridSticker().snap(nameBounds);
-        return snappedBounds;
-    }
-
-    private Rectangle2D getEqualSeparatorBounds()
-    {
-        Rectangle2D equalsSeparatorBounds = equalSeparator.getBounds();
-        Rectangle2D nameBounds = getNameBounds();
-        double x = nameBounds.getMaxX();
-        double y = nameBounds.getY();
-        double w = equalsSeparatorBounds.getWidth();
-        double h = equalsSeparatorBounds.getHeight();
-        equalsSeparatorBounds = new Rectangle2D.Double(x, y, w, h);
-        Rectangle2D snappedBounds = getGraph().getGridSticker().snap(equalsSeparatorBounds);
-        return snappedBounds;
-    }
-
-    private Rectangle2D getValueBounds()
-    {
-        Rectangle2D valueBounds = value.getBoundsWithMargins();
-        Rectangle2D equalSeparatorBounds = getEqualSeparatorBounds();
-        double x = equalSeparatorBounds.getMaxX();
-        double y = equalSeparatorBounds.getY();
-        double w = valueBounds.getWidth();
-        double h = valueBounds.getHeight();
-        valueBounds = new Rectangle2D.Double(x, y, w, h);
-        Rectangle2D snappedBounds = getGraph().getGridSticker().snap(valueBounds);
-        return snappedBounds;
-    }
-
-    @Override
-    public Rectangle2D getBounds()
-    {
-        Rectangle2D nameBounds = getNameBounds();
-        Rectangle2D valueBounds = getValueBounds();
-        Rectangle2D equalSeparatorBounds = getEqualSeparatorBounds();
-        nameBounds.add(equalSeparatorBounds);
-        nameBounds.add(valueBounds);
-        double x = nameBounds.getX();
-        double y = nameBounds.getY();
-        double w = Math.max(nameBounds.getWidth(), DEFAULT_WIDTH);
-        double h = Math.max(nameBounds.getHeight(), DEFAULT_HEIGHT);
-        Rectangle2D globalBounds = new Rectangle2D.Double(x, y, w, h);
-        Rectangle2D snappedBounds = getGraph().getGridSticker().snap(globalBounds);
-        return snappedBounds;
-    }
-
-    /**
-     * Sets the name property value.
-     * 
-     * @param newValue the field name
-     */
-    public void setName(MultiLineString newValue)
-    {
-        name = newValue;
-    }
-
-    /**
-     * Gets the name property value.
-     * 
-     * @return the field name
-     */
-    public MultiLineString getName()
-    {
-        return name;
-    }
-
-    /**
-     * Sets the value property value.
-     * 
-     * @param newValue the field value
-     */
-    public void setValue(MultiLineString newValue)
-    {
-        value = newValue;
-    }
-
-    /**
-     * Gets the value property value.
-     * 
-     * @return the field value
-     */
-    public MultiLineString getValue()
-    {
-        return value;
-    }
-
-    /**
-     * Gets the x-offset of the axis (the location of the = sign) from the left corner of the bounding rectangle.
-     * 
-     * @return the x-offset of the axis
-     */
-    public double getAxisX()
-    {
-        Rectangle2D nameBounds = getNameBounds();
-        Rectangle2D equalSeparatorBounds = getEqualSeparatorBounds();
-        double leftWidth = nameBounds.getWidth();
-        double middleWidth = equalSeparatorBounds.getWidth();
-        return leftWidth + middleWidth / 2;
-    }
-
-    @Override
     public FieldNode clone()
     {
-        FieldNode cloned = (FieldNode) super.clone();
-        cloned.name = (MultiLineString) name.clone();
-        cloned.value = (MultiLineString) value.clone();
-        return cloned;
+        FieldNode copy = (FieldNode) super.clone();
+        copy.setName(this.name.clone());
+        copy.setValue(this.value.clone());
+        return copy;
     }
-
-    private MultiLineString name;
-    private MultiLineString value;
-    private MultiLineString equalSeparator;
-
-    private static int DEFAULT_WIDTH = 60;
-    private static int DEFAULT_HEIGHT = 20;
-
-    private transient double verticalLocation = 0;
-    private transient double horizontalLocation = 0;
-
 }

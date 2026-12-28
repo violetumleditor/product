@@ -145,7 +145,7 @@ The skill `violet` teaches an AI assistant to write Violet files **without any a
 
 ## Conventions & gotchas
 
-- Every Java file starts with the header of its project (user's decision, 2026-12-28): here GPL-2.0-or-later with the additional permission of `LICENSE-EXCEPTION.md`. The line of Cay S. Horstmann stays in the files which still hold code of his (compared with Violet 0.16c), and is never copied to a new file: only in the UML plugins since the framework and `violetproduct-common` were rewritten from their behavior (2026-12-28). The about boxes show no list of contributors (`AUTHORS.md` holds it) nor the Java environment.
+- Every Java file starts with the header of its project (user's decision, 2026-12-28): here GPL-2.0-or-later with the additional permission of `LICENSE-EXCEPTION.md`. No Java file holds code of Violet 0.16c any more (what was left was rewritten from its behavior, 2026-12-29), so none has the line of Cay S. Horstmann: never copy code from it; `AUTHORS.md` and the README name him as the creator. The about boxes show no list of contributors (`AUTHORS.md` holds it) nor the Java environment.
 
 - Code style: Allman braces, 4-space indent in most framework code (Eclipse formatter `horstmann.eclipse.code.formatter.xml`); the classes of `application.browser` use K&R — match the file you're editing.
 - Resources (`gif/png/properties/xml/html`) sit next to Java sources in `src/main/java` and are packaged from there.

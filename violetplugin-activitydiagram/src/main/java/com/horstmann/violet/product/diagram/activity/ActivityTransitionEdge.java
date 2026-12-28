@@ -18,7 +18,7 @@ import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.abstracts.property.ArrowHead;
 
 /**
- * An edge that is shaped like a line with up to three segments with an arrowhead
+ * What follows an action: an arrow from it to the next one
  */
 public class ActivityTransitionEdge extends SegmentedLineEdge
 {

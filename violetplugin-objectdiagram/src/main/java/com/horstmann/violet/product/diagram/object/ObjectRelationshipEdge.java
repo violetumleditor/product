@@ -15,7 +15,7 @@ import com.horstmann.violet.product.diagram.abstracts.property.BentStyle;
 
 
 /**
- * An edge that is shaped like a line with up to three segments with an arrowhead
+ * A link between two objects
  */
 public class ObjectRelationshipEdge extends SegmentedLineEdge
 {

@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -26,39 +25,30 @@ import com.horstmann.violet.product.diagram.abstracts.node.RectangularNode;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 
 /**
- * An object node in a scenario diagram.
+ * Someone or something that takes part in the scenario: its name, and the line of its life below
  */
 public class LifelineNode extends RectangularNode
 {
-    /**
-     * Construct an object node with a default size
-     */
     public LifelineNode()
     {
-        name = new MultiLineString();
-        name.setUnderlined(true);
+        this.name = new MultiLineString();
+        this.name.setUnderlined(true);
     }
 
-    /**
-     * Sets the name property value.
-     * 
-     * @param newValue the name of this object
-     */
-    public void setName(MultiLineString n)
-    {
-        name = n;
-    }
-
-    /**
-     * Gets the name property value.
-     * 
-     * @return the name of this object
-     */
     public MultiLineString getName()
     {
-        return name;
+        return this.name;
     }
 
+    public void setName(MultiLineString text)
+    {
+        this.name = text;
+    }
+
+    /**
+     * The calls go from an activation bar to another one
+     */
+    @Override
     public boolean addConnection(IEdge e)
     {
         return false;
@@ -86,7 +76,6 @@ public class LifelineNode extends RectangularNode
     {
         return n.getClass().isAssignableFrom(ActivationBarNode.class);
     }
-
 
 
     @Override
@@ -130,9 +119,7 @@ public class LifelineNode extends RectangularNode
     }
 
     /**
-     * Returns the rectangle at the top of the object node.
-     * 
-     * @return the top rectangle
+     * @return the size of the head of the lifeline, which holds its name
      */
     public Rectangle2D getTopRectangle()
     {
@@ -183,46 +170,36 @@ public class LifelineNode extends RectangularNode
      */
     private Rectangle2D getScaledBounds(Rectangle2D bounds)
     {
-        double height = Math.max(bounds.getHeight(), this.maxYOverAllLifeLineNodes - bounds.getY());
-        return new Rectangle2D.Double(bounds.getX(), bounds.getY(), bounds.getWidth(), height);
+        double bottom = Math.max(bounds.getMaxY(), this.maxYOverAllLifeLineNodes);
+        bounds.setRect(bounds.getX(), bounds.getY(), bounds.getWidth(), bottom - bounds.getY());
+        return bounds;
     }
 
     @Override
     public Rectangle2D getShape()
     {
-        Point2D location = getLocation();
-        Rectangle2D top = getTopRectangle();
-        return new Rectangle2D.Double(location.getX(), location.getY(), top.getWidth(), top.getHeight());
+        Rectangle2D head = getTopRectangle();
+        Point2D corner = getLocation();
+        head.setRect(corner.getX(), corner.getY(), head.getWidth(), head.getHeight());
+        return head;
     }
 
+    @Override
     public void draw(Graphics2D g2)
     {
-        super.draw(g2);
-
-        // Backup current color;
-        Color oldColor = g2.getColor();
-
-        // Perform drawing
-        Rectangle2D top = getShape();
-        drawTop(g2, top);
-        double xmid = top.getCenterX();
-        Line2D line = new Line2D.Double(xmid, top.getMaxY(), xmid, getMaxYOverAllLifeLineNodes());
-        Stroke oldStroke = g2.getStroke();
-        g2.setStroke(new BasicStroke(1.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 0.0f, new float[]
-        {
-                5.0f,
-                5.0f
-        }, 0.0f));
+        Color formerColor = g2.getColor();
+        Rectangle2D head = getShape();
+        drawTop(g2, head);
+        double bottom = getMaxYOverAllLifeLineNodes();
+        Stroke formerStroke = g2.getStroke();
+        g2.setStroke(LIFE_STROKE);
         g2.setColor(getBorderColor());
-        g2.draw(line);
-        g2.setStroke(oldStroke);
-
-        // Restore first color
-        g2.setColor(oldColor);
-        // Draw its children
-        for (INode node : getChildren())
+        g2.draw(new Line2D.Double(head.getCenterX(), head.getMaxY(), head.getCenterX(), bottom));
+        g2.setStroke(formerStroke);
+        g2.setColor(formerColor);
+        for (INode bar : getChildren())
         {
-            node.draw(g2);
+            bar.draw(g2);
         }
     }
 
@@ -265,21 +242,28 @@ public class LifelineNode extends RectangularNode
         return maxY;
     }
 
+    /**
+     * A click above or below it is for it too: only its sides count
+     */
+    @Override
     public boolean contains(Point2D p)
     {
-        Rectangle2D bounds = getBounds();
-        return bounds.getX() <= p.getX() && p.getX() <= bounds.getX() + bounds.getWidth();
+        double fromLeft = p.getX() - getBounds().getX();
+        return fromLeft >= 0 && fromLeft <= getBounds().getWidth();
     }
 
+    @Override
     public LifelineNode clone()
     {
-        LifelineNode cloned = (LifelineNode) super.clone();
-        cloned.name = name.clone();
-        return cloned;
+        LifelineNode copy = (LifelineNode) super.clone();
+        copy.setName(this.name.clone());
+        return copy;
     }
 
     private MultiLineString name;
     private transient double maxYOverAllLifeLineNodes = 0;
-    private static int DEFAULT_TOP_HEIGHT = 60;
-    private static int DEFAULT_WIDTH = 80;
+    private static final int DEFAULT_TOP_HEIGHT = 60;
+    private static final int DEFAULT_WIDTH = 80;
+    /** Dashes */
+    private static final Stroke LIFE_STROKE = new BasicStroke(1, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1, new float[] { 5, 5 }, 0);
 }

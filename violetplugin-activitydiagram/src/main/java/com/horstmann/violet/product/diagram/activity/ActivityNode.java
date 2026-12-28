@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -11,10 +10,8 @@
 
 package com.horstmann.violet.product.diagram.activity;
 
-import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Shape;
-import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 
@@ -22,87 +19,53 @@ import com.horstmann.violet.product.diagram.abstracts.node.RectangularNode;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 
 /**
- * An activity node in an activity diagram.
+ * An action: its name in a frame with round corners
  */
 public class ActivityNode extends RectangularNode
 {
-    /**
-     * Construct an action node with a default size
-     */
-    public ActivityNode()
+    private MultiLineString name = new MultiLineString();
+
+    private static final int MIN_WIDTH = 80;
+    private static final int MIN_HEIGHT = 60;
+    /** Diameter of the round corners */
+    private static final int CORNER = 20;
+
+    public MultiLineString getName()
     {
-        name = new MultiLineString();
+        return this.name;
     }
 
-    public void draw(Graphics2D g2)
+    public void setName(MultiLineString text)
     {
-        super.draw(g2);
-        // Backup current color;
-        Color oldColor = g2.getColor();
-        // Draw shape and content
-        Shape shape = getShape();
-        g2.setColor(getBackgroundColor());
-        g2.fill(shape);
-        g2.setColor(getBorderColor());
-        g2.draw(shape);
-        g2.setColor(getTextColor());
-        name.draw(g2, getBounds());
-        // Restore first color
-        g2.setColor(oldColor);
-    }
-
-    @Override
-    public Shape getShape()
-    {
-        Rectangle2D bounds = getBounds();
-        return new RoundRectangle2D.Double(bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight(), ARC_SIZE, ARC_SIZE);
+        this.name = text;
     }
 
     @Override
     public Rectangle2D getBounds()
     {
-        Rectangle2D nameBounds = name.getBoundsWithMargins();
-        Point2D currentLocation = getLocation();
-        double x = currentLocation.getX();
-        double y = currentLocation.getY();
-        double w = Math.max(nameBounds.getWidth(), DEFAULT_WIDTH);
-        double h = Math.max(nameBounds.getHeight(), DEFAULT_HEIGHT);
-        Rectangle2D.Double globalBounds = new Rectangle2D.Double(x, y, w, h);
-        Rectangle2D snappedBounds = getGraph().getGridSticker().snapSize(globalBounds);
-        return snappedBounds;
+        Rectangle2D text = this.name.getBoundsWithMargins();
+        return createBounds(Math.max(MIN_WIDTH, text.getWidth()), Math.max(MIN_HEIGHT, text.getHeight()));
     }
 
-    /**
-     * Sets the name property value.
-     * 
-     * @param newValue the new action name
-     */
-    public void setName(MultiLineString newValue)
+    @Override
+    public Shape getShape()
     {
-        name = newValue;
+        RoundRectangle2D frame = new RoundRectangle2D.Double(0, 0, 0, 0, CORNER, CORNER);
+        frame.setFrame(getBounds());
+        return frame;
     }
 
-    /**
-     * Gets the name property value.
-     * 
-     * @param the action name
-     */
-    public MultiLineString getName()
+    @Override
+    public void draw(Graphics2D g2)
     {
-        return name;
+        paint(g2, getShape(), this.name, getBounds());
     }
 
     @Override
     public ActivityNode clone()
     {
-        ActivityNode cloned = (ActivityNode) super.clone();
-        cloned.name = name.clone();
-        return cloned;
+        ActivityNode copy = (ActivityNode) super.clone();
+        copy.setName(this.name.clone());
+        return copy;
     }
-
-    private MultiLineString name;
-
-    private static int ARC_SIZE = 20;
-    private static int DEFAULT_WIDTH = 80;
-    private static int DEFAULT_HEIGHT = 60;
 }

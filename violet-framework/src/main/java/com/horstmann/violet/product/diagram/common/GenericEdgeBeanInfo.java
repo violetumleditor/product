@@ -10,41 +10,13 @@
 
 package com.horstmann.violet.product.diagram.common;
 
-import java.beans.IntrospectionException;
-import java.beans.PropertyDescriptor;
-import java.beans.SimpleBeanInfo;
+import com.horstmann.violet.product.diagram.abstracts.PropertyListBeanInfo;
 
-/**
- * The bean info for the GenericEdge type: every property of a segmented line is editable.
- */
-public class GenericEdgeBeanInfo extends SimpleBeanInfo
+public class GenericEdgeBeanInfo extends PropertyListBeanInfo
 {
-    @Override
-    public PropertyDescriptor[] getPropertyDescriptors()
+    public GenericEdgeBeanInfo()
     {
-        try
-        {
-            PropertyDescriptor[] descriptors = new PropertyDescriptor[]
-            {
-                    new PropertyDescriptor("startArrowHead", GenericEdge.class),
-                    new PropertyDescriptor("startLabel", GenericEdge.class),
-                    new PropertyDescriptor("middleLabel", GenericEdge.class),
-                    new PropertyDescriptor("endLabel", GenericEdge.class),
-                    new PropertyDescriptor("endArrowHead", GenericEdge.class),
-                    new PropertyDescriptor("lineStyle", GenericEdge.class),
-                    new PropertyDescriptor("bentStyle", GenericEdge.class),
-                    new PropertyDescriptor("angleStyle", GenericEdge.class),
-            };
-            for (int i = 0; i < descriptors.length; i++)
-            {
-                descriptors[i].setValue("priority", i);
-            }
-            return descriptors;
-        }
-        catch (IntrospectionException exception)
-        {
-            exception.printStackTrace();
-            return null;
-        }
+        super(GenericEdge.class, "startArrowHead", "startLabel", "middleLabel", "endLabel",
+                "endArrowHead", "lineStyle", "bentStyle", "angleStyle");
     }
 }

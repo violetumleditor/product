@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -11,27 +10,12 @@
 
 package com.horstmann.violet.product.diagram.state;
 
-import java.beans.IntrospectionException;
-import java.beans.PropertyDescriptor;
-import java.beans.SimpleBeanInfo;
+import com.horstmann.violet.product.diagram.abstracts.PropertyListBeanInfo;
 
-/**
- * The bean info for the StateTransitionEdge type. Colors are set from the color palette, not from the property sheet.
- */
-public class StateTransitionEdgeBeanInfo extends SimpleBeanInfo
+public class StateTransitionEdgeBeanInfo extends PropertyListBeanInfo
 {
-    public PropertyDescriptor[] getPropertyDescriptors()
+    public StateTransitionEdgeBeanInfo()
     {
-        try
-        {
-            return new PropertyDescriptor[]
-            {
-                    new PropertyDescriptor("label", StateTransitionEdge.class)
-            };
-        }
-        catch (IntrospectionException exception)
-        {
-            return null;
-        }
+        super(StateTransitionEdge.class, "label");
     }
 }

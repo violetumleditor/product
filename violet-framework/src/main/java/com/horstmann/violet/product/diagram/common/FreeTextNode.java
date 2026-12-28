@@ -46,9 +46,9 @@ public class FreeTextNode extends RectangularNode implements IRotatableNode
     public FreeTextNode()
     {
         this.text = new MultiLineString();
+        this.text.setJustification(MultiLineString.Justification.LEFT);
         this.text.setText(ResourceBundle.getBundle(ResourceBundleConstant.NODE_AND_EDGE_STRINGS, Locale.getDefault())
                 .getString("freetextnode.text"));
-        this.text.setJustification(MultiLineString.Justification.LEFT);
     }
 
     /**

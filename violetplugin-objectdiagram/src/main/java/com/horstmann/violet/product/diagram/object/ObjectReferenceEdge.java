@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -16,117 +15,116 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Shape;
 import java.awt.Stroke;
-import java.awt.geom.GeneralPath;
 import java.awt.geom.Line2D;
+import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
-import java.awt.geom.Rectangle2D;
 
+import com.horstmann.violet.framework.util.LineThickness;
 import com.horstmann.violet.product.diagram.abstracts.Direction;
 import com.horstmann.violet.product.diagram.abstracts.edge.ShapeEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.abstracts.property.ArrowHead;
 import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
-import com.horstmann.violet.framework.util.LineThickness;
 
 /**
- * An S- or C-shaped edge with an arrowhead.
+ * The reference held by a field: a curve from its value to the left side of an object further on the right, else to its right side,
+ * by turning back
  */
 public class ObjectReferenceEdge extends ShapeEdge
 {
-    public void draw(Graphics2D g2)
-    {
-        Line2D line = getConnectionPoints();
-        double x1;
-        double x2 = line.getX2();
-        double y = line.getY2();
-        if (isSShaped()) x1 = x2 - HEAD_AXIS;
-        else x1 = x2 + HEAD_AXIS;
-        Point2D axis = new Point2D.Double(x1, y);
-        Point2D tip = new Point2D.Double(x2, y);
-        Stroke oldStroke = g2.getStroke();
-        Color oldColor = g2.getColor();
-        // In the color of the other edges
-        g2.setColor(ColorChoice.DEFAULT_EDGE_COLOR);
-        if (LineThickness.getDrawnWidth(getBorderWidth()) > 1)
-        {
-            g2.setStroke(new BasicStroke(LineThickness.getDrawnWidth(getBorderWidth()), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
-        }
-        // The straight end of the curve is under the head
-        double cut = Math.min(ENDSIZE, ArrowHead.BLACK_TRIANGLE.getLineCut(axis, tip, LineThickness.getDrawnWidth(getBorderWidth())));
-        g2.draw(getPath(isSShaped() ? x2 - cut : x2 + cut));
-        g2.setStroke(oldStroke);
-        ArrowHead.BLACK_TRIANGLE.draw(g2, axis, tip, LineThickness.getDrawnWidth(getBorderWidth()));
-        g2.setColor(oldColor);
-    }
-
-    public Shape getShape()
-    {
-        return getPath(getConnectionPoints().getX2());
-    }
-
-    private Shape getPath(double endX)
-    {
-        Line2D line = getConnectionPoints();
-
-        double y1 = line.getY1();
-        double y2 = line.getY2();
-        double xmid = (line.getX1() + line.getX2()) / 2;
-        double ymid = (line.getY1() + line.getY2()) / 2;
-        GeneralPath p = new GeneralPath();
-        if (isSShaped())
-        {
-            double x1 = line.getX1() + ENDSIZE;
-            double x2 = line.getX2() - ENDSIZE;
-
-            p.moveTo((float) line.getX1(), (float) y1);
-            p.lineTo((float) x1, (float) y1);
-            p.quadTo((float) ((x1 + xmid) / 2), (float) y1, (float) xmid, (float) ymid);
-            p.quadTo((float) ((x2 + xmid) / 2), (float) y2, (float) x2, (float) y2);
-            p.lineTo((float) endX, (float) y2);
-        }
-        else
-        // reverse C shaped
-        {
-            double x1 = Math.max(line.getX1(), line.getX2()) + ENDSIZE;
-            double x2 = x1 + ENDSIZE;
-            p.moveTo((float) line.getX1(), (float) y1);
-            p.lineTo((float) x1, (float) y1);
-            p.quadTo((float) x2, (float) y1, (float) x2, (float) ymid);
-            p.quadTo((float) x2, (float) y2, (float) x1, (float) y2);
-            p.lineTo((float) endX, (float) y2);
-        }
-        return p;
-    }
-
-    
-    @Override
-    public Direction getDirection(INode node) {
-        // Case 1 : start node
-        if (node.equals(getStartNode())) {
-            return Direction.WEST;
-        }
-        // Case 2 : end node
-        if (isSShaped()) {
-            return Direction.EAST;
-        }
-        return Direction.WEST;
-    }
-
-    /**
-     * Tests whether the node should be S- or C-shaped.
-     * 
-     * @return true if the node should be S-shaped
-     */
-    private boolean isSShaped()
-    {
-        Rectangle2D b = getEndNode().getBounds();
-        Point2D startLocationOnGraph = getStartNode().getLocationOnGraph();
-        Point2D startRelativeConnectionPoint = getStartNode().getConnectionPoint(this);
-        return b.getX() >= startLocationOnGraph.getX() + startRelativeConnectionPoint.getX() + 2 * ENDSIZE;
-    }
-
-    private static final int ENDSIZE = 10;
+    /** Straight part at each end, before the curve */
+    private static final int STRAIGHT_LENGTH = 10;
 
     /** Length of the axis given to the arrow head: long enough not to shorten it */
     private static final int HEAD_AXIS = 100;
+
+    private static final ArrowHead HEAD = ArrowHead.BLACK_TRIANGLE;
+
+    @Override
+    public void draw(Graphics2D g2)
+    {
+        float width = LineThickness.getDrawnWidth(getBorderWidth());
+        Point2D tip = getConnectionPoints().getP2();
+        // The curve comes from the left, or from the right after turning back
+        int side = isTurningBack() ? 1 : -1;
+        Point2D before = new Point2D.Double(tip.getX() + side * HEAD_AXIS, tip.getY());
+
+        Color formerColor = g2.getColor();
+        Stroke formerStroke = g2.getStroke();
+        // In the color of the other edges
+        g2.setColor(ColorChoice.DEFAULT_EDGE_COLOR);
+        if (width > 1)
+        {
+            g2.setStroke(new BasicStroke(width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
+        }
+        // The straight end of the curve is under the head
+        double cut = Math.min(STRAIGHT_LENGTH, HEAD.getLineCut(before, tip, width));
+        g2.draw(createCurve(tip.getX() + side * cut));
+        g2.setStroke(formerStroke);
+        HEAD.draw(g2, before, tip, width);
+        g2.setColor(formerColor);
+    }
+
+    @Override
+    public Shape getShape()
+    {
+        return createCurve(getConnectionPoints().getX2());
+    }
+
+    /**
+     * Two halves, which meet halfway down
+     *
+     * @param lastX where the curve ends, at the height of the end of the edge
+     */
+    private Shape createCurve(double lastX)
+    {
+        Line2D ends = getConnectionPoints();
+        double top = ends.getY1();
+        double bottom = ends.getY2();
+        double halfway = (top + bottom) / 2;
+        double leaving;
+        double arriving;
+        double meeting;
+        double firstBend;
+        double secondBend;
+        if (isTurningBack())
+        {
+            leaving = Math.max(ends.getX1(), ends.getX2()) + STRAIGHT_LENGTH;
+            arriving = leaving;
+            meeting = leaving + STRAIGHT_LENGTH;
+            firstBend = meeting;
+            secondBend = meeting;
+        }
+        else
+        {
+            leaving = ends.getX1() + STRAIGHT_LENGTH;
+            arriving = ends.getX2() - STRAIGHT_LENGTH;
+            meeting = (ends.getX1() + ends.getX2()) / 2;
+            firstBend = (leaving + meeting) / 2;
+            secondBend = (arriving + meeting) / 2;
+        }
+        Path2D curve = new Path2D.Double();
+        curve.moveTo(ends.getX1(), top);
+        curve.lineTo(leaving, top);
+        curve.quadTo(firstBend, top, meeting, halfway);
+        curve.quadTo(secondBend, bottom, arriving, bottom);
+        curve.lineTo(lastX, bottom);
+        return curve;
+    }
+
+    /**
+     * @return true when the object isn't far enough on the right of the value for a curve to reach its left side
+     */
+    private boolean isTurningBack()
+    {
+        INode field = getStartNode();
+        double startX = field.getLocationOnGraph().getX() + field.getConnectionPoint(this).getX();
+        return getEndNode().getBounds().getX() < startX + 2 * STRAIGHT_LENGTH;
+    }
+
+    @Override
+    public Direction getDirection(INode node)
+    {
+        return node.equals(getStartNode()) || isTurningBack() ? Direction.WEST : Direction.EAST;
+    }
 }

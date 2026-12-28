@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -13,180 +12,135 @@ package com.horstmann.violet.product.diagram.object;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.List;
 
-import com.horstmann.violet.product.diagram.abstracts.Direction;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.abstracts.node.RectangularNode;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 
 /**
- * An object node in an object diagram.
+ * An object: its underlined name, and its fields under it
  */
 public class ObjectNode extends RectangularNode
 {
-    /**
-     * Construct an object node with a default size
-     */
+    private MultiLineString name;
+
+    private static final int MIN_WIDTH = 80;
+    private static final int MIN_NAME_HEIGHT = 30;
+
     public ObjectNode()
     {
-        name = new MultiLineString();
-        name.setUnderlined(true);
-        name.setSize(MultiLineString.FontSize.LARGE);
+        this.name = new MultiLineString();
+        this.name.setSize(MultiLineString.FontSize.LARGE);
+        this.name.setUnderlined(true);
     }
 
-    public void draw(Graphics2D g2)
+    public MultiLineString getName()
     {
-        super.draw(g2);
+        return this.name;
+    }
 
-        // Backup current color;
-        Color oldColor = g2.getColor();
-
-        // Perform drawing
-        Rectangle2D globalBounds = getBounds();
-        Rectangle2D topBounds = getTopRectangle();
-        if (topBounds.getWidth() < globalBounds.getWidth())
-        {
-        	// We need to re-center the topBounds - only do so if really required to avoid race conditions
-        	topBounds.setRect(topBounds.getX(), topBounds.getY(), globalBounds.getWidth(), topBounds.getHeight());
-        }
-
-        g2.setColor(getBackgroundColor());
-        g2.fill(globalBounds);
-        g2.setColor(getBorderColor());
-        g2.draw(globalBounds);
-        g2.setColor(getTextColor());
-        name.draw(g2, topBounds);
-        g2.setColor(getBorderColor());
-        g2.drawLine((int) globalBounds.getX(), (int) topBounds.getMaxY(), (int) globalBounds.getMaxX(), (int) topBounds.getMaxY());
-
-        // Restore first color
-        g2.setColor(oldColor);
-
-        // Draw children
-        for (INode n : getChildren())
-        {
-            n.draw(g2); // make sure they get drawn on top
-        }
+    public void setName(MultiLineString text)
+    {
+        this.name = text;
     }
 
     /**
-     * Returns the rectangle at the top of the object node.
-     * 
-     * @return the top rectangle
+     * @return the area of the name, which may be less wide than the fields
      */
     public Rectangle2D getTopRectangle()
     {
-        Rectangle2D b = name.getBoundsWithMargins();
-        double defaultHeight = DEFAULT_HEIGHT;
-        boolean hasChildren = (getChildren().size() > 0);
-        if (hasChildren)
-        {
-            defaultHeight = defaultHeight - YGAP;
-        }
-        Point2D currentLocation = getLocation();
-        double x = currentLocation.getX();
-        double y = currentLocation.getY();
-        double w = Math.max(b.getWidth(), DEFAULT_WIDTH);
-        double h = Math.max(b.getHeight(), DEFAULT_HEIGHT);
-        Rectangle2D topBounds = new Rectangle2D.Double(x, y, w, h);
-        topBounds = getGraph().getGridSticker().snapSize(topBounds);
-        return topBounds;
+        Rectangle2D text = this.name.getBoundsWithMargins();
+        return createBounds(Math.max(MIN_WIDTH, text.getWidth()), Math.max(MIN_NAME_HEIGHT, text.getHeight()));
     }
 
-    private Rectangle2D getBottomRectangle()
-    {
-        Rectangle2D topBounds = getTopRectangle();
-        double globalHeight = 0;
-        double globalWidth = 0;
-        for (INode node : getChildren())
-        {
-            Rectangle2D nodeBounds = node.getBounds();
-            globalHeight = globalHeight + nodeBounds.getHeight();
-            globalWidth = Math.max(globalWidth, nodeBounds.getWidth());
-        }
-        Rectangle2D bottomBounds = new Rectangle2D.Double(topBounds.getX(), topBounds.getMaxY(), globalWidth, globalHeight);
-        bottomBounds = getGraph().getGridSticker().snapSize(bottomBounds);
-        return bottomBounds;
-    }
-
+    /**
+     * The fields are one under the other, below the name
+     */
     @Override
     public Rectangle2D getBounds()
     {
-        Rectangle2D topBounds = getTopRectangle();
-        Rectangle2D bottomBounds = getBottomRectangle();
-        topBounds.add(bottomBounds);
-        topBounds = getGraph().getGridSticker().snapSize(topBounds);
-        return topBounds;
-    }
-
-    public boolean addConnection(IEdge e)
-    {
-        if (!e.getClass().isAssignableFrom(ObjectRelationshipEdge.class))
+        double fieldsWidth = 0;
+        double fieldsHeight = 0;
+        for (INode field : getChildren())
         {
-            return false;
+            Rectangle2D size = field.getBounds();
+            fieldsWidth = Math.max(fieldsWidth, size.getWidth());
+            fieldsHeight += size.getHeight();
         }
-        INode startingNode = e.getStartNode();
-        INode endingNode = e.getEndNode();
-        if (startingNode.getClass().isAssignableFrom(FieldNode.class))
-        {
-            startingNode = startingNode.getParent();
-        }
-        if (endingNode.getClass().isAssignableFrom(FieldNode.class))
-        {
-            endingNode = endingNode.getParent();
-        }
-        e.setStartNode(startingNode);
-        e.setEndNode(endingNode);
-        return true;
-    }
-
-    public Point2D getConnectionPoint(Direction d)
-    {
-        Rectangle2D topBounds = getTopRectangle();
-        double topHeight = topBounds.getHeight();
-        if (d.getX() > 0)
-        {
-            return new Point2D.Double(getBounds().getMaxX(), getBounds().getMinY() + topHeight / 2);
-        }
-        return new Point2D.Double(getBounds().getX(), getBounds().getMinY() + topHeight / 2);
-    }
-
-    /**
-     * Sets the name property value.
-     * 
-     * @param newValue the new object name
-     */
-    public void setName(MultiLineString n)
-    {
-        name = n;
-    }
-
-    /**
-     * Gets the name property value.
-     * 
-     * @param the object name
-     */
-    public MultiLineString getName()
-    {
-        return name;
+        Rectangle2D fields = createBounds(fieldsWidth, fieldsHeight);
+        Rectangle2D top = getTopRectangle();
+        return createBounds(Math.max(top.getWidth(), fields.getWidth()), top.getHeight() + fields.getHeight());
     }
 
     @Override
+    public void draw(Graphics2D g2)
+    {
+        Rectangle2D frame = getBounds();
+        double nameHeight = getTopRectangle().getHeight();
+        paint(g2, frame, this.name, new Rectangle2D.Double(frame.getX(), frame.getY(), frame.getWidth(), nameHeight));
+        int separatorY = (int) (frame.getY() + nameHeight);
+        Color formerColor = g2.getColor();
+        g2.setColor(getBorderColor());
+        g2.draw(new Line2D.Double((int) frame.getX(), separatorY, (int) frame.getMaxX(), separatorY));
+        g2.setColor(formerColor);
+        for (INode field : getChildren())
+        {
+            field.draw(g2);
+        }
+    }
+
+    /**
+     * Takes the links between objects only, even drawn from or to one of their fields; the references start from a field
+     */
+    @Override
+    public boolean addConnection(IEdge e)
+    {
+        if (!(e instanceof ObjectRelationshipEdge))
+        {
+            return false;
+        }
+        e.setStartNode(getObjectOf(e.getStartNode()));
+        e.setEndNode(getObjectOf(e.getEndNode()));
+        return true;
+    }
+
+    /**
+     * @return the object of a field, or the node itself if it isn't a field
+     */
+    static INode getObjectOf(INode node)
+    {
+        return node instanceof FieldNode ? node.getParent() : node;
+    }
+
+    /**
+     * Puts a field among the others according to where it was dropped
+     */
+    @Override
     public boolean addChild(INode n, Point2D p)
     {
+        if (!canAddChild(n))
+        {
+            return false;
+        }
         List<INode> fields = getChildren();
-        if (!canAddChild(n)) return false;
-        if (fields.contains(n)) return true;
-        int i = 0;
-        while (i < fields.size() && fields.get(i).getLocation().getY() < p.getY())
-            i++;
-        addChild(n, i);
-        n.setGraph(getGraph());
-        n.setParent(this);
+        if (!fields.contains(n))
+        {
+            int rank = 0;
+            for (INode field : fields)
+            {
+                if (field.getLocation().getY() >= p.getY())
+                {
+                    break;
+                }
+                rank++;
+            }
+            addChild(n, rank);
+        }
         return true;
     }
 
@@ -199,16 +153,11 @@ public class ObjectNode extends RectangularNode
         return n instanceof FieldNode;
     }
 
+    @Override
     public ObjectNode clone()
     {
-        ObjectNode cloned = (ObjectNode) super.clone();
-        cloned.name = name.clone();
-        return cloned;
+        ObjectNode copy = (ObjectNode) super.clone();
+        copy.setName(this.name.clone());
+        return copy;
     }
-
-    private MultiLineString name;
-
-    private static int DEFAULT_WIDTH = 80;
-    private static int DEFAULT_HEIGHT = 30;
-    private static int YGAP = 5;
 }
