@@ -5,12 +5,11 @@
 <h1 align="center">Violet UML Editor</h1>
 
 <p align="center">
-  <b>Free, open-source and lightweight UML editor. Draw a diagram in seconds, on the desktop or in your browser.</b>
+  <b>Free, open-source and lightweight UML editor. Draw a diagram in seconds.</b>
 </p>
 
 <p align="center">
-  <a href="https://violetumleditor.github.io/product"><b>Open online</b></a> ·
-  <a href="https://sourceforge.net/projects/violet/">Download desktop version</a> ·
+  <a href="https://sourceforge.net/projects/violet/"><b>Download</b></a> ·
   <a href="https://violetumleditor.github.io/">Website</a> ·
   <a href="https://violetumleditor.github.io/docs/">User guide</a> ·
   <a href="https://github.com/violetumleditor/product/issues">Report an issue</a>
@@ -27,12 +26,12 @@ What is Violet?
 Violet is a UML editor written in Java (Swing) and designed to be **simple and fast**: pick an element in the side bar, drop it on the diagram, link it to another one. No project to configure, no model repository, no learning curve. It is the editor you open to sketch a design in a meeting, illustrate a course or document a piece of code.
 
 + **Six UML diagrams**: class, sequence, activity, state, object and use case, plus a simple **BPMN process diagram**.
-+ **One JAR, two ways to run it**: as a desktop application (Windows, macOS, Linux), or **directly in a web browser** with nothing to install, compiled to JavaScript with [TeaVM](https://teavm.org).
++ **One JAR** for Windows, macOS and Linux, nothing else to install than Java; also packaged for Windows and Debian.
 + **Diagrams are HTML files** (`*.violet.html`): anyone can open them in a browser to see the picture, and reopen them in Violet to edit them (see [below](#diagrams-are-html-files)).
 + **Touch friendly**: the same interface works with a mouse, a tablet or a phone.
 + Light and dark themes, English, French and German user interface, export to PNG and PDF, printing, undo/redo, auto-save.
 
-Violet was originally created by Cay S. Horstmann, and has been rewritten and maintained by Alexandre de Pellegrin since 2007 (see [AUTHORS.md](AUTHORS.md)). The desktop application and everything in this repository are distributed under the [GNU General Public License, version 2 or later](LICENSE), with an [additional permission](LICENSE-EXCEPTION.md). The online version is free for everyone; the part that brings Violet to the browser is not open source.
+Violet was originally created by Cay S. Horstmann, and has been rewritten and maintained by Alexandre de Pellegrin since 2007 (see [AUTHORS.md](AUTHORS.md)). Everything in this repository is distributed under the [GNU General Public License, version 2 or later](LICENSE), with an [additional permission](LICENSE-EXCEPTION.md).
 
 
 The workspace
@@ -63,7 +62,7 @@ Violet saves every diagram as a single, self-contained **`.violet.html`** file, 
 
 + the diagram fills the window, on a dotted grid: drag to move it, zoom with the wheel, a pinch or the `+` / `-` keys, double-click (or press `0`) to fit it to the window;
 + a floating bar shows the file name and the kind of diagram, the zoom, a light/dark theme switch (the page follows the system theme and remembers your choice) and a full screen button;
-+ **Edit online** opens the diagram in the online version of Violet (see below), and **Get Violet. It's free!** leads to the website. The bottom of the page tells which version of Violet made the file.
++ the bottom of the page tells which version of Violet made the file.
 
 Behind the viewer, the file contains:
 
@@ -72,14 +71,9 @@ Behind the viewer, the file contains:
 
 You can send a diagram by e-mail, attach it to a ticket or commit it next to your code: the recipient sees it immediately, and it diffs reasonably well in Git. Files written by older versions of Violet are still read (backward compatibility is a hard requirement of the project).
 
-Edit a diagram you received, in one click
------------------------------------------
+The page is made from [`XHTMLFileTemplate.violet.html`](violet-framework/src/main/java/com/horstmann/violet/framework/file/persistence/XHTMLFileTemplate.violet.html), the template of every saved file.
 
-When you receive a `.violet.html` file, just open it in your browser and click **Edit online**. The page opens the online version of Violet (`https://violetumleditor.github.io/product`, with the version of Violet that saved the file) in a new tab and **sends it the diagram** (file name, XML content and the whole HTML page) with the browser's `window.postMessage()` API, until the editor acknowledges it. The editor checks the origin of the message, stores the diagram in its own browser storage and opens it, ready to edit. Nothing is uploaded to a server: the transfer happens between the two tabs of your browser. (If messages are filtered, the diagram is passed through `window.name` instead.)
-
-The implementation lives in [`XHTMLFileTemplate.violet.html`](violet-framework/src/main/java/com/horstmann/violet/framework/file/persistence/XHTMLFileTemplate.violet.html) (the viewer and the sender, template of every saved file) and the page of the online version (the receiver).
-
-> Try it: [`framework.class.violet.html`](docs/images/framework.class.violet.html), the class diagram below, is such a file. Download it, open it in your browser, and click **Edit online**.
+> Try it: [`framework.class.violet.html`](docs/images/framework.class.violet.html), the class diagram below, is such a file. Download it, then open it in your browser, or in Violet to edit it.
 
 
 The framework
@@ -91,7 +85,7 @@ Violet is split into a generic **framework** (`violet-framework`) and **one plug
 
 + **Model** (blue, package `com.horstmann.violet.product.diagram.abstracts`): an `IGraph` holds `INode`s and `IEdge`s and draws itself. `AbstractGraph`, `AbstractNode` / `RectangularNode` / `EllipticalNode` and `AbstractEdge` / `SegmentedLineEdge` do most of the work, so a diagram type only describes its own shapes and rules. Elements shared by all diagrams (note, free text, image, grouping area, marker, generic link) are in `product.diagram.common`.
 + **Workspace** (green, package `com.horstmann.violet.workspace`): an `IWorkspace` is one open diagram. It combines the `IEditorPart` (the canvas), the `ISideBar` (tools built from the node and edge prototypes of the graph) and the `IGraphFile`. Every interaction on the canvas (select, drag, add a node, draw a link, undo, auto-save…) is a separate `IEditorPartBehavior` plugged into the editor part (see [Editor behaviors](#editor-behaviors)).
-+ **Files** (orange, package `com.horstmann.violet.framework.file`): an `IGraphFile` reads and writes its graph through an `IFilePersistenceService`. The default one, `XHTMLPersistenceService`, writes the `.violet.html` format described above. File dialogs go through `IFileChooserService`, with one implementation for the desktop and one for the browser.
++ **Files** (orange, package `com.horstmann.violet.framework.file`): an `IGraphFile` reads and writes its graph through an `IFilePersistenceService`. The default one, `XHTMLPersistenceService`, writes the `.violet.html` format described above. File dialogs go through `IFileChooserService`.
 + **Plugins** (violet): see next section.
 
 The framework also brings its own small dependency injection engine ("Manioc": `@ManagedBean`, `@InjectedBean`, `BeanInjector`), themes (FlatLaf light and dark), property editors and internationalization (`.properties` files next to the Java sources).
@@ -184,7 +178,7 @@ Three rules keep the display right and fast (see the next section for the reason
 How the diagram is drawn
 ========================
 
-Diagrams are drawn with Java2D, and in the browser this Java code is compiled to JavaScript, slower than on the desktop. The framework therefore avoids computing or drawing twice what didn't change. Plugins get all of this for free, provided they declare one setting (see [Plugin architecture](#plugin-architecture)).
+Diagrams are drawn with Java2D. To stay fluid with large ones, the framework avoids computing or drawing twice what didn't change. Plugins get all of this for free, provided they declare one setting (see [Plugin architecture](#plugin-architecture)).
 
 **One geometry per state of the graph.** Laying out an edge (its route, where it meets its nodes, its texts) depends on the other edges of its nodes and, for routed diagrams, on every node. `GeometryCache` (package `product.diagram.abstracts`) remembers these results during a *pass* over the graph: drawing it, measuring it, or looking for the element under the mouse. The editor keeps the same cache from one pass to the next as long as the graph hasn't changed: it counts every `repaint()` asked outside a mouse move, and every press, drag, release and click, as a possible change. So all the behaviors that look under the mouse share one computation, and a mouse move costs almost nothing. Code that changes the graph *during* a pass (the sequence diagram spaces its activation bars just before drawing them) must call `GeometryCache.suspend()` / `resume()` around the change, then `forget()`.
 
@@ -215,7 +209,7 @@ violetplugin-statediagram           │
 violetplugin-objectdiagram          │
 violetplugin-usecasediagram         │
 violetplugin-bpmndiagram            ┘
-violetproduct-common                what the applications share: main window, menus, help, startup, browser bridge
+violetproduct-common                what the applications share: main window, menus, help, startup
 violetproduct-swing                 the application itself, fat JAR
 violetproduct-exe / -deb            installers (Windows / Debian)
 ```
@@ -414,24 +408,6 @@ java -jar violetproduct-swing/target/violetumleditor-<version>.jar
 
 Useful launch options: `-english` (force English), `-theme=light|dark`, `-file=<path>` (open a diagram), `-reset` (clear the preferences), `-help`.
 
-The browser version
--------------------
-
-The online version is the very same Swing application, compiled to JavaScript by [TeaVM](https://teavm.org). It is built apart, from the artifacts this repository publishes: nothing here needs it.
-
-> [!IMPORTANT]
-> **Maintainers: merging into `master` does not update the websites.** Once the [build](https://github.com/violetumleditor/product/actions) is green, open [Actions > Publish](https://github.com/violethomeeditor/product/actions/workflows/publish.yml) (private repository) and click **Run workflow**.
-
-How files are handled in the browser version
---------------------------------------------
-
-In the browser, diagrams are kept in the browser's own storage (a `/files` directory, stored in IndexedDB). They survive a page reload, but they are tied to this browser and this site.
-
-+ New diagrams are auto-saved 2 seconds after the last change, then show up in File > Recent files.
-+ File > Open lists the diagrams kept in the browser, most recent first; the trash icon (or the Delete key) removes one.
-+ File > Import from > This device > Diagram file loads a diagram from your computer; File > Export to > This device > Diagram file downloads the current one. The diagrams kept in the browser storage hold no pictures (Violet alone reads them back); the downloaded file is a complete viewer, pictures included.
-+ File > Export to > This device > Archive file downloads all the diagrams kept in the browser as one `.zip` (a backup, or to move them to another browser); File > Import from > This device > Archive file puts them back, asking for each diagram of the same name whether to replace it or skip it.
-
 
 How to contribute
 =================
@@ -440,7 +416,7 @@ How to contribute
 
 Contributions are very welcome as **[issues](https://github.com/violetumleditor/product/issues)**:
 
-+ **Bug report**: what you did, what you expected, what happened, your version of Violet, and whether you use the desktop or the online version (with your browser). Attach the `.violet.html` file when a diagram is involved, it is the quickest way to reproduce the problem.
++ **Bug report**: what you did, what you expected, what happened, your version of Violet and your operating system. Attach the `.violet.html` file when a diagram is involved, it is the quickest way to reproduce the problem.
 + **Feature request**: describe your need and, if possible, the use case behind it. A mockup or a screenshot helps a lot.
 
 Every issue is read, and the good ideas end up in the next version.
