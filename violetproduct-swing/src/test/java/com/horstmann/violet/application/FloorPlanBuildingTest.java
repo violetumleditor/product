@@ -110,6 +110,7 @@ import com.horstmann.violet.product.diagram.floorplan.building.PlacedNode;
 import com.horstmann.violet.product.diagram.floorplan.building.Hand;
 import com.horstmann.violet.product.diagram.floorplan.building.EditPlacedBehavior;
 import com.horstmann.violet.product.diagram.floorplan.building.VoidNode;
+import com.horstmann.violet.product.diagram.floorplan.building.WallCladding;
 import com.horstmann.violet.product.diagram.floorplan.building.WallKind;
 import com.horstmann.violet.product.diagram.floorplan.building.WallNode;
 import com.horstmann.violet.workspace.Workspace;
@@ -2162,6 +2163,25 @@ class FloorPlanBuildingTest
         writePlan(graph.getLevels().get(0), "dimensions-outside");
     }
 
+    @Test
+    void shouldTellNoDistanceWhereTheSideOfTheStairsLiesExactlyBesideAWall() throws Exception
+    {
+        FloorPlanDiagramGraph graph = createHouse();
+        graph.addLevel(true);
+        graph.activate(graph.getLevels().get(0));
+        addWall(graph, WallKind.PARTITION, 400, 0, 400, 800);
+        StairsNode stairs = new StairsNode();
+        assertTrue(graph.addNode(stairs, new Point2D.Double(500, 200)));
+        // 1.5 cm from the face of the partition (403.5), what still counts as against it: this place is on the side of the room itself
+        double toMove = 405 - stairs.getShape().getBounds2D().getMinX();
+        stairs.setLocation(new Point2D.Double(stairs.getLocation().getX() + toMove, stairs.getLocation().getY()));
+        assertEquals(405, stairs.getShape().getBounds2D().getMinX(), 1e-9);
+        List<Double> lengths = getStairsDimensions(stairs);
+        assertTrue(lengths.stream().allMatch(aLength -> aLength > 2), lengths.toString());
+        assertTrue(lengths.stream().anyMatch(aLength -> Math.abs(aLength - (968 - stairs.getShape().getBounds2D().getMaxX())) < 0.1),
+                lengths.toString());
+    }
+
     private List<Double> getStairsDimensions(StairsNode stairs) throws Exception
     {
         Class<?> type = Class.forName("com.horstmann.violet.product.diagram.floorplan.building.StairsDimensions");
@@ -2976,6 +2996,39 @@ class FloorPlanBuildingTest
             layRoof(graph, RoofKind.TWO_SLOPES, 500, 400);
             graph.getVolume().resetDirection();
             writeVolume(graph, folder, "roof");
+        }
+    }
+
+    @Test
+    void shouldShowTheOpeningsOfABasementCoveredOtherwiseThanTheGroundFloor()
+    {
+        for (boolean isBasementCovered : new boolean[] { true, false })
+        {
+            FloorPlanDiagramGraph graph = createHouse();
+            PlanLevel groundFloor = graph.getLevels().get(0);
+            PlanLevel basement = graph.addLevel(false);
+            basement.copyOutsideWalls(groundFloor);
+            // The whole basement above the ground, so that nothing of it is seen through the earth
+            graph.getSection().getDrawing().setGround(-270);
+            for (INode aNode : (isBasementCovered ? basement : groundFloor).getAllNodes())
+            {
+                if (aNode instanceof WallNode)
+                {
+                    ((WallNode) aNode).setCladding(WallCladding.STONE);
+                }
+            }
+            graph.activate(basement);
+            graph.getVolume().lookFrom(0, 15);
+            int[] before = getVolumePixels(graph);
+            assertTrue(graph.addNode(new OpeningNode(OpeningKind.GARAGE_DOOR, 240, 200, 1), new Point2D.Double(500, 790)));
+            int[] after = getVolumePixels(graph);
+            int changed = 0;
+            for (int i = 0; i < before.length; i++)
+            {
+                changed += before[i] == after[i] ? 0 : 1;
+            }
+            writeVolume(graph, System.getProperty("violet.bench.images"), "basement-" + isBasementCovered);
+            assertTrue(changed > 2000, changed + " pixels, basement covered: " + isBasementCovered);
         }
     }
 

@@ -173,9 +173,14 @@ final class StairsDimensions
             {
                 if (aRoom.contains(beside))
                 {
-                    double[] free = PlanGeometry.getInsideIntervals(beside, end, aRoom).get(0);
-                    this.lines.add(new Line(name, p, new Point2D.Double(beside.getX() + (end.getX() - beside.getX()) * free[1],
-                            beside.getY() + (end.getY() - beside.getY()) * free[1]), 0));
+                    List<double[]> free = PlanGeometry.getInsideIntervals(beside, end, aRoom);
+                    if (free.isEmpty() || free.get(0)[0] > 1e-6)
+                    {
+                        continue; // exactly on the side of the room, which lies behind
+                    }
+                    double reached = free.get(0)[1];
+                    this.lines.add(new Line(name, p, new Point2D.Double(beside.getX() + (end.getX() - beside.getX()) * reached,
+                            beside.getY() + (end.getY() - beside.getY()) * reached), 0));
                     return;
                 }
             }

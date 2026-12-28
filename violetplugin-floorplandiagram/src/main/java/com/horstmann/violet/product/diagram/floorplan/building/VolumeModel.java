@@ -1042,12 +1042,26 @@ final class VolumeModel
 
     /**
      * @return the altitudes an outside wall of a level starts at: its floor, but the roof of the level below where it stands within the
-     *         walls of that one (the rest would be hidden in its attic)
+     *         walls of that one (the rest would be hidden in its attic); the ground floor stands on the walls of the basement, but goes
+     *         down to the ground beyond it: upon them, it would hide their windows and doors where it is covered with something else
      */
     private List<double[]> getFoot(PlanLevel level, PlanLevel below, Point2D p, Point2D q, double bottom)
     {
         double length = p.distance(q);
         List<double[]> foot = new ArrayList<double[]>();
+        List<double[]> onBasement = new ArrayList<double[]>();
+        double floor = level.getElevation() - level.getFloorThickness();
+        if (below != null && below.getElevation() < 0)
+        {
+            // Just inside, the walls of both levels being usually in line
+            double nx = (q.getY() - p.getY()) / length * INSIDE;
+            double ny = -(q.getX() - p.getX()) / length * INSIDE;
+            for (double[] aPart : PlanGeometry.getInsideIntervals(new Point2D.Double(p.getX() - nx, p.getY() - ny),
+                    new Point2D.Double(q.getX() - nx, q.getY() - ny), below.getFootprint()))
+            {
+                onBasement.add(new double[] { aPart[0] * length, aPart[1] * length });
+            }
+        }
         if (below != null)
         {
             List<RoofBody> lower = new ArrayList<RoofBody>(this.roofModel.getCeiling(below));
@@ -1079,16 +1093,45 @@ final class VolumeModel
         {
             if (aPart[0] - reached > 1e-3)
             {
-                profile.add(new double[] { reached, aPart[0], bottom, bottom });
+                addFoot(profile, reached, aPart[0], onBasement, bottom, floor);
             }
             profile.add(aPart);
             reached = aPart[1];
         }
         if (length - reached > 1e-3)
         {
-            profile.add(new double[] { reached, length, bottom, bottom });
+            addFoot(profile, reached, length, onBasement, bottom, floor);
         }
         return profile;
+    }
+
+    /**
+     * Adds the foot of a part of a wall, higher where it stands on a basement
+     *
+     * @param onBasement the parts standing on it, from the start of the wall, in order
+     */
+    private void addFoot(List<double[]> profile, double from, double to, List<double[]> onBasement, double bottom, double floor)
+    {
+        double reached = from;
+        for (double[] aPart : onBasement)
+        {
+            double start = Math.max(reached, aPart[0]);
+            double end = Math.min(to, aPart[1]);
+            if (end - start <= 1e-3)
+            {
+                continue;
+            }
+            if (start - reached > 1e-3)
+            {
+                profile.add(new double[] { reached, start, bottom, bottom });
+            }
+            profile.add(new double[] { start, end, floor, floor });
+            reached = end;
+        }
+        if (to - reached > 1e-3)
+        {
+            profile.add(new double[] { reached, to, bottom, bottom });
+        }
     }
 
     private void addOutsideWall(PlanLevel level, Point2D p, Point2D q, List<double[]> foot, double top, List<RoofBody> roofs)
