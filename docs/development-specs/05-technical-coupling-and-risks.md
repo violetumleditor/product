@@ -75,7 +75,6 @@ Text is wrapped as follows:
 
 - The size is measured by `JLabel.getPreferredSize()`: **the geometry of the boxes depends on Swing's rendering engine** (fonts, line spacing, line breaks).
 - Text is interpreted as HTML only if it starts with `<html>`; otherwise it is escaped.
-- The project requires not using `MultiLineLabel.java` (present in the repository, 1 file) [V].
 
 > **Consequence:** it is **impossible** to reproduce pixel by pixel the existing boxes in another technology without reproducing Swing's HTML rendering engine. The choice to make early is therefore:
 > - **(a)** accept layout differences, and document them;
@@ -90,7 +89,6 @@ Text is wrapped as follows:
 |---|---:|---|---|
 | `NanoHTTPD` (`framework.util`) | 699 l., 6 classes | **No reference** outside the file | Delete |
 | `JSONPersistenceService` | 598 l. | No production reference; used **only** by its test | Delete the service and its test |
-| `StandardJavaFilePersistenceService` | 327 l. | Not instantiated; `java.beans` format unused | Delete |
 | Inner classes `XHTMLPersistenceServiceParserGetter` and `…ParserCallback` | ~30 l. | Declared, never instantiated in the file | Delete |
 | `FileCompatiliblyServiceToDelete` | — | **No reference**; the name indicates planned deletion | Delete |
 | `NETWORK_GUESTCONFIG_*` constants (peer-to-peer) | — | **No use** outside their declaration | Delete, together with the `file.open_remote` entry (04, 2.2) |
@@ -100,7 +98,6 @@ Text is wrapped as follows:
 | `antlr 2.7.5` dependency | — | **0 imports** | Delete [D] |
 | `javaws 1.6.0` dependency | — | **0 imports** of `javax.jnlp` | Delete [D] |
 | `spring-boot-maven-plugin` (Swing module) | — | **0 Spring imports**; the project's guideline forbids Spring | Delete |
-| `AppletUserPreferencesDao` DAO | — | Returned by `PreferencesServiceFactory`; activation not traced | Confirm, then delete if unused [?] |
 | `VersionChecker`: Java minimum `1.6` | — | Obsolete: the POM requires 17 | Replace the constraint with Java 17 (or the target's) |
 
 **Volume of code not to carry over:** roughly **1,700 lines** of dead classes in the core (`NanoHTTPD`, JSON, `java.beans`, inner classes) [V], excluding Eclipse. In addition, 2,590 lines of unmaintained Eclipse code.

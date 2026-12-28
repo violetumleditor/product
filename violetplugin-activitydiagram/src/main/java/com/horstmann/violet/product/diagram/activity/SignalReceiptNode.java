@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -11,11 +10,9 @@
 
 package com.horstmann.violet.product.diagram.activity;
 
-import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Shape;
-import java.awt.geom.GeneralPath;
-import java.awt.geom.Point2D;
+import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
@@ -23,127 +20,67 @@ import com.horstmann.violet.product.diagram.abstracts.node.RectangularNode;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 
 /**
- * An receive event node in an activity diagram.
+ * A signal waited for: its text in a frame with a notch in its left side
  */
 public class SignalReceiptNode extends RectangularNode
 {
-    /**
-     * Construct an receive event node with a default size
-     */
-    public SignalReceiptNode()
+    private MultiLineString signal = new MultiLineString();
+
+    private static final int MIN_WIDTH = 80;
+    private static final int MIN_HEIGHT = 40;
+    /** Width of the notch */
+    private static final int POINT_WIDTH = 20;
+
+    public MultiLineString getSignal()
     {
-        signal = new MultiLineString();
+        return this.signal;
+    }
+
+    public void setSignal(MultiLineString text)
+    {
+        this.signal = text;
     }
 
     @Override
     public boolean addConnection(IEdge e)
     {
-        if (e.getEndNode() != null && this != e.getEndNode())
-        {
-            return true;
-        }
-        return false;
-    }
-
-    @Override
-    public void draw(Graphics2D g2)
-    {
-        super.draw(g2);
-
-        // Backup current color;
-        Color oldColor = g2.getColor();
-
-        // Perform drawing
-        Shape shape = getShape();
-        g2.setColor(getBackgroundColor());
-        g2.fill(shape);
-        g2.setColor(getBorderColor());
-        g2.draw(shape);
-        g2.setColor(getTextColor());
-        signal.draw(g2, getTextBounds());
-
-        // Restore first color
-        g2.setColor(oldColor);
-    }
-
-    @Override
-    public Shape getShape()
-    {
-        Rectangle2D b = getBounds();
-        float x1 = (float) b.getX();
-        float y1 = (float) b.getY();
-        float x2 = x1 + (float) b.getWidth();
-        float y2 = y1;
-        float x3 = x2;
-        float y3 = y2 + (float) b.getHeight();
-        float x4 = x3 - (float) b.getWidth();
-        float y4 = y3;
-        float x5 = x4 + EDGE_WIDTH;
-        float y5 = y4 - (float) b.getHeight() / 2;
-        GeneralPath path = new GeneralPath();
-        path.moveTo(x1, y1);
-        path.lineTo(x2, y2);
-        path.lineTo(x3, y3);
-        path.lineTo(x4, y4);
-        path.lineTo(x5, y5);
-        path.lineTo(x1, y1);
-        return path;
-    }
-
-    private Rectangle2D getTextBounds()
-    {
-        Rectangle2D b = getBounds();
-        return new Rectangle2D.Double(b.getX() + EDGE_WIDTH, b.getY(), b.getWidth() - EDGE_WIDTH, b.getHeight());
+        return e.getEndNode() != null && e.getEndNode() != this;
     }
 
     @Override
     public Rectangle2D getBounds()
     {
-        Rectangle2D textBounds = signal.getBoundsWithMargins();
-        Point2D currentLocation = getLocation();
-        double x = currentLocation.getX();
-        double y = currentLocation.getY();
-        double w = Math.max(textBounds.getWidth() + EDGE_WIDTH, DEFAULT_WIDTH);
-        double h = Math.max(textBounds.getHeight(), DEFAULT_HEIGHT);
-        Rectangle2D currentBounds = new Rectangle2D.Double(x, y, w, h);
-        Rectangle2D snappedBounds = getGraph().getGridSticker().snapSize(currentBounds);
-        return snappedBounds;
+        Rectangle2D text = this.signal.getBoundsWithMargins();
+        return createBounds(Math.max(MIN_WIDTH, POINT_WIDTH + text.getWidth()), Math.max(MIN_HEIGHT, text.getHeight()));
     }
 
-    /**
-     * Sets the signal property value.
-     * 
-     * @param newValue the new signal description
-     */
-    public void setSignal(MultiLineString newValue)
+    @Override
+    public Shape getShape()
     {
-        signal = newValue;
+        Rectangle2D frame = getBounds();
+        Path2D outline = new Path2D.Double();
+        outline.moveTo(frame.getX(), frame.getY());
+        outline.lineTo(frame.getMaxX(), frame.getY());
+        outline.lineTo(frame.getMaxX(), frame.getMaxY());
+        outline.lineTo(frame.getX(), frame.getMaxY());
+        outline.lineTo(frame.getX() + POINT_WIDTH, frame.getCenterY());
+        outline.closePath();
+        return outline;
     }
 
-    /**
-     * Gets the signal property value.
-     * 
-     * @param the signal description
-     */
-    public MultiLineString getSignal()
+    @Override
+    public void draw(Graphics2D g2)
     {
-        return signal;
+        Rectangle2D textArea = getBounds();
+        textArea.setRect(textArea.getX() + POINT_WIDTH, textArea.getY(), textArea.getWidth() - POINT_WIDTH, textArea.getHeight());
+        paint(g2, getShape(), this.signal, textArea);
     }
 
-    /**
-     * @see java.lang.Object#clone()
-     */
     @Override
     public SignalReceiptNode clone()
     {
-        SignalReceiptNode cloned = (SignalReceiptNode) super.clone();
-        cloned.signal = (MultiLineString) signal.clone();
-        return cloned;
+        SignalReceiptNode copy = (SignalReceiptNode) super.clone();
+        copy.setSignal(this.signal.clone());
+        return copy;
     }
-
-    private MultiLineString signal;
-
-    private static int DEFAULT_WIDTH = 80;
-    private static int DEFAULT_HEIGHT = 40;
-    private static int EDGE_WIDTH = 20;
 }

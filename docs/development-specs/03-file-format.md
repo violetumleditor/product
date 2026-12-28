@@ -184,7 +184,6 @@ Older files use other forms, recognised by the reader:
 
 - The code **no longer imports XStream** [V], although the documentation cites it as the main persistence layer.
 - Test names (`shouldReadLegacyXhtmlSamplesWithoutXStream`, `shouldReadProvidedLegacyXstreamFile`, `LegacyXmlWriteCompatibilityTest`) indicate that the current format is a **"legacy" format reproduced by hand** to stay compatible with files written by XStream [D].
-- A service `StandardJavaFilePersistenceService` uses `java.beans.XMLEncoder` / `XMLDecoder`, but is **instantiated nowhere** [V]: it is a potentially abandoned format.
 - The service `JSONPersistenceService` has a misleading name: it wraps the XML inside JSON (`{"xml": …}`) and is only used by its test [V].
 
 ### 4.4 Expected compatibility (matrix)

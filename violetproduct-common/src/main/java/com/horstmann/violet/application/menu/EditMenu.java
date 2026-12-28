@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -11,9 +10,8 @@
 
 package com.horstmann.violet.application.menu;
 
-import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
 import java.util.List;
+import java.util.function.Consumer;
 
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
@@ -22,9 +20,9 @@ import com.horstmann.violet.application.gui.MainFrame;
 import com.horstmann.violet.framework.injection.resources.ResourceBundleInjector;
 import com.horstmann.violet.framework.injection.resources.annotation.ResourceBundleBean;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
-import com.horstmann.violet.workspace.editorpart.IEditorPartBehaviorManager;
 import com.horstmann.violet.workspace.editorpart.behavior.CutCopyPasteBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.EditSelectedBehavior;
+import com.horstmann.violet.workspace.editorpart.behavior.IEditorPartBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.SelectAllBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.SelectByDistanceBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.UndoRedoCompoundBehavior;
@@ -53,208 +51,46 @@ public class EditMenu extends JMenu
         this.createMenu();
     }
 
-    /**
-     * Initializes menu
-     */
     private void createMenu()
     {
-        undo.addActionListener(new ActionListener()
-        {
-            public void actionPerformed(ActionEvent event)
-            {
-                if (isThereAnyWorkspaceDisplayed()) {
-                    IEditorPart activeEditorPart = getActiveEditorPart();
-                    IEditorPartBehaviorManager behaviorManager = activeEditorPart.getBehaviorManager();
-                    List<UndoRedoCompoundBehavior> found = behaviorManager.getBehaviors(UndoRedoCompoundBehavior.class);
-                    if (found.size() != 1) {
-                        return;
-                    }
-                    found.get(0).undo();
-                }
-            }
-        });
-        this.add(undo);
-
-        redo.addActionListener(new ActionListener()
-        {
-            public void actionPerformed(ActionEvent event)
-            {
-                if (isThereAnyWorkspaceDisplayed()) {
-                    IEditorPart activeEditorPart = getActiveEditorPart();
-                    IEditorPartBehaviorManager behaviorManager = activeEditorPart.getBehaviorManager();
-                    List<UndoRedoCompoundBehavior> found = behaviorManager.getBehaviors(UndoRedoCompoundBehavior.class);
-                    if (found.size() != 1) {
-                        return;
-                    }
-                    found.get(0).redo();
-                }
-            }
-        });
-        this.add(redo);
-
-        properties.addActionListener(new ActionListener()
-        {
-            public void actionPerformed(ActionEvent event)
-            {
-                if (isThereAnyWorkspaceDisplayed()) {
-                    IEditorPart activeEditorPart = getActiveEditorPart();
-                    IEditorPartBehaviorManager behaviorManager = activeEditorPart.getBehaviorManager();
-                    List<EditSelectedBehavior> found = behaviorManager.getBehaviors(EditSelectedBehavior.class);
-                    if (found.size() != 1) {
-                        return;
-                    }
-                    found.get(0).editSelected();
-                }
-            }
-        });
-        this.add(properties);
-
-        cut.addActionListener(new ActionListener()
-        {
-            public void actionPerformed(ActionEvent event)
-            {
-                if (isThereAnyWorkspaceDisplayed()) {
-                    IEditorPart activeEditorPart = getActiveEditorPart();
-                    IEditorPartBehaviorManager behaviorManager = activeEditorPart.getBehaviorManager();
-                    List<CutCopyPasteBehavior> found = behaviorManager.getBehaviors(CutCopyPasteBehavior.class);
-                    if (found.size() != 1) {
-                        return;
-                    }
-                    found.get(0).cut();
-                }
-            }
-        });
-        this.add(cut);
-
-        copy.addActionListener(new ActionListener()
-        {
-            public void actionPerformed(ActionEvent event)
-            {
-                if (isThereAnyWorkspaceDisplayed()) {
-                    IEditorPart activeEditorPart = getActiveEditorPart();
-                    IEditorPartBehaviorManager behaviorManager = activeEditorPart.getBehaviorManager();
-                    List<CutCopyPasteBehavior> found = behaviorManager.getBehaviors(CutCopyPasteBehavior.class);
-                    if (found.size() != 1) {
-                        return;
-                    }
-                    found.get(0).copy();
-                }
-            }
-        });
-        this.add(copy);
-
-        paste.addActionListener(new ActionListener()
-        {
-            public void actionPerformed(ActionEvent event)
-            {
-                if (isThereAnyWorkspaceDisplayed()) {
-                    IEditorPart activeEditorPart = getActiveEditorPart();
-                    IEditorPartBehaviorManager behaviorManager = activeEditorPart.getBehaviorManager();
-                    List<CutCopyPasteBehavior> found = behaviorManager.getBehaviors(CutCopyPasteBehavior.class);
-                    if (found.size() != 1) {
-                        return;
-                    }
-                    found.get(0).paste();
-                }
-            }
-        });
-        this.add(paste);
-
-        duplicate.addActionListener(new ActionListener()
-        {
-            public void actionPerformed(ActionEvent event)
-            {
-                if (isThereAnyWorkspaceDisplayed()) {
-                    IEditorPart activeEditorPart = getActiveEditorPart();
-                    IEditorPartBehaviorManager behaviorManager = activeEditorPart.getBehaviorManager();
-                    List<CutCopyPasteBehavior> found = behaviorManager.getBehaviors(CutCopyPasteBehavior.class);
-                    if (found.size() != 1) {
-                        return;
-                    }
-                    found.get(0).duplicate();
-                }
-            }
-        });
-        this.add(duplicate);
-
-        delete.addActionListener(new ActionListener()
-        {
-            public void actionPerformed(ActionEvent event)
-            {
-                if (isThereAnyWorkspaceDisplayed()) getActiveEditorPart().removeSelected();
-            }
-        });
-        this.add(delete);
-        
-        selectAll.addActionListener(new ActionListener()
-        {
-            public void actionPerformed(ActionEvent event)
-            {
-                if (isThereAnyWorkspaceDisplayed()) {
-                    IEditorPart activeEditorPart = getActiveEditorPart();
-                    IEditorPartBehaviorManager behaviorManager = activeEditorPart.getBehaviorManager();
-                    List<SelectAllBehavior> found = behaviorManager.getBehaviors(SelectAllBehavior.class);
-                    if (found.size() != 1) {
-                        return;
-                    }
-                    found.get(0).selectAllGraphElements();
-                }
-            }
-        });
-        this.add(selectAll);
-
-        selectNext.addActionListener(new ActionListener()
-        {
-            public void actionPerformed(ActionEvent event)
-            {
-                if (isThereAnyWorkspaceDisplayed()) {
-                    IEditorPart activeEditorPart = getActiveEditorPart();
-                    IEditorPartBehaviorManager behaviorManager = activeEditorPart.getBehaviorManager();
-                    List<SelectByDistanceBehavior> found = behaviorManager.getBehaviors(SelectByDistanceBehavior.class);
-                    if (found.size() != 1) {
-                        return;
-                    }
-                    found.get(0).selectAnotherGraphElement(1);
-                }
-            }
-        });
-        this.add(selectNext);
-
-        selectPrevious.addActionListener(new ActionListener()
-        {
-            public void actionPerformed(ActionEvent event)
-            {
-                if (isThereAnyWorkspaceDisplayed()) {
-                    IEditorPart activeEditorPart = getActiveEditorPart();
-                    IEditorPartBehaviorManager behaviorManager = activeEditorPart.getBehaviorManager();
-                    List<SelectByDistanceBehavior> found = behaviorManager.getBehaviors(SelectByDistanceBehavior.class);
-                    if (found.size() != 1) {
-                        return;
-                    }
-                    found.get(0).selectAnotherGraphElement(-1);
-                }
-            }
-        });
-        this.add(selectPrevious);
-
+        addItem(this.undo, UndoRedoCompoundBehavior.class, UndoRedoCompoundBehavior::undo);
+        addItem(this.redo, UndoRedoCompoundBehavior.class, UndoRedoCompoundBehavior::redo);
+        addItem(this.properties, EditSelectedBehavior.class, EditSelectedBehavior::editSelected);
+        addItem(this.cut, CutCopyPasteBehavior.class, CutCopyPasteBehavior::cut);
+        addItem(this.copy, CutCopyPasteBehavior.class, CutCopyPasteBehavior::copy);
+        addItem(this.paste, CutCopyPasteBehavior.class, CutCopyPasteBehavior::paste);
+        addItem(this.duplicate, CutCopyPasteBehavior.class, CutCopyPasteBehavior::duplicate);
+        addItem(this.delete, IEditorPart::removeSelected);
+        addItem(this.selectAll, SelectAllBehavior.class, SelectAllBehavior::selectAllGraphElements);
+        addItem(this.selectNext, SelectByDistanceBehavior.class, behavior -> behavior.selectAnotherGraphElement(1));
+        addItem(this.selectPrevious, SelectByDistanceBehavior.class, behavior -> behavior.selectAnotherGraphElement(-1));
     }
 
     /**
-     * @return current editor
+     * Runs an action of the displayed diagram when the item is chosen, and adds the item to this menu
      */
-    private IEditorPart getActiveEditorPart()
+    private <T extends IEditorPartBehavior> void addItem(JMenuItem item, Class<T> behaviorType, Consumer<T> action)
     {
-        return this.mainFrame.getActiveWorkspace().getEditorPart();
+        addItem(item, editorPart -> {
+            List<T> behaviors = editorPart.getBehaviorManager().getBehaviors(behaviorType);
+            if (behaviors.size() == 1)
+            {
+                action.accept(behaviors.get(0));
+            }
+        });
     }
 
-    /**
-     * @return true id at least one workspace is reachable
-     */
-    private boolean isThereAnyWorkspaceDisplayed()
+    private void addItem(JMenuItem item, Consumer<IEditorPart> action)
     {
-        return mainFrame.getWorkspaceList().size() > 0;
+        item.addActionListener(e -> {
+            if (!this.mainFrame.getWorkspaceList().isEmpty())
+            {
+                action.accept(this.mainFrame.getActiveWorkspace().getEditorPart());
+            }
+        });
+        add(item);
     }
-    
+
     /** Application frame */
     private MainFrame mainFrame;
 

@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -49,177 +48,179 @@ public class GraphTool
 {
 
     /**
-     * Constructs an edge type tool
-     * 
-     * @param e
-     * @param label
+     * A tool that adds edges
+     *
+     * @param e the prototype, copied for each new edge
+     * @param label its name
      */
-    public GraphTool(final IEdge e, String label)
+    public GraphTool(IEdge e, String label)
     {
         this.nodeOrEdge = e;
         this.label = label;
-        this.icon = new CachedIcon(new Icon()
-        {
-            public int getIconHeight()
-            {
-                return ICON_SIZE;
-            }
-
-            public int getIconWidth()
-            {
-                return ICON_SIZE;
-            }
-
-            public void paintIcon(Component c, Graphics g, int x, int y)
-            {
-                Graphics2D g2 = ThemeManager.getInstance().getTheme().getDiagramGraphics((Graphics2D) g);
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                // Horizontal edge, from left to right (or right to left if the edge asks for it)
-                PointNode p = new PointNode();
-                PointNode q = new PointNode();
-                double drop = EDGE_ICON_LENGTH * e.getToolIconSlope();
-                if (e.isToolIconReversed())
-                {
-                    p.translate(EDGE_ICON_LENGTH, 0);
-                    q.translate(0, drop);
-                }
-                else
-                {
-                    q.translate(EDGE_ICON_LENGTH, drop);
-                }
-                e.setStartNode(p);
-                e.setStartLocation(new Point2D.Double(0, 0));
-                e.setEndNode(q);
-                e.setEndLocation(new Point2D.Double(0, 0));
-
-                Rectangle2D bounds = e.getBounds().getBounds2D();
-                bounds.add(p.getBounds());
-                bounds.add(q.getBounds());
-
-                double width = bounds.getWidth();
-                double height = bounds.getHeight();
-                double scaleX = ICON_SIZE / width;
-                double scaleY = (ICON_SIZE - OFFSET) / height;
-                double scale = Math.min(scaleX, scaleY);
-
-                // Centered in the icon
-                AffineTransform oldTransform = g2.getTransform();
-                g2.translate(x + (ICON_SIZE - width * scale) / 2, y + (ICON_SIZE - height * scale) / 2);
-                g2.scale(scale, scale);
-                g2.translate(-bounds.getX(), -bounds.getY());
-
-                g2.setColor(Color.black);
-                e.draw(g2);
-                g2.setTransform(oldTransform);
-            }
-        }, () -> getState(e));
-
+        this.icon = new CachedIcon(new EdgeIcon(e), () -> getState(e));
     }
 
     /**
-     * Constructs a node_old type tool
-     * 
-     * @param n
-     * @param label
+     * A tool that adds nodes, named and with a small icon
      */
-    public GraphTool(final INode n, String label)
+    public GraphTool(INode n, String label)
     {
         this(n, label, null, false);
     }
 
     /**
-     * Constructs a node type tool
+     * A tool that adds nodes
      *
-     * @param n
+     * @param n the prototype, copied for each new node
      * @param label its name
      * @param description what it is for, shown as its tool tip; null for its name
      * @param isLarge true for a larger icon
      */
-    public GraphTool(final INode n, String label, String description, boolean isLarge)
+    public GraphTool(INode n, String label, String description, boolean isLarge)
     {
-        final int iconSize = isLarge ? LARGE_ICON_SIZE : ICON_SIZE;
-        this.description = description;
         this.nodeOrEdge = n;
         this.label = label;
-        this.icon = new CachedIcon(new Icon()
-        {
-            public int getIconHeight()
-            {
-                return iconSize;
-            }
-
-            public int getIconWidth()
-            {
-                return iconSize;
-            }
-
-            public void paintIcon(Component c, Graphics g, int x, int y)
-            {
-                // Use a buffer image to be more precise in rendering, especially for join/fork node_old
-                double width = n.getBounds().getWidth();
-                double height = n.getBounds().getHeight();
-                // BufferedImage image = new BufferedImage(ICON_SIZE, ICON_SIZE, BufferedImage.TYPE_INT_ARGB);
-                Graphics2D g2 = ThemeManager.getInstance().getTheme().getDiagramGraphics((Graphics2D) g);
-                // Graphics2D g2 = (Graphics2D) image.getGraphics();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                
-                double scaleX = (iconSize - OFFSET) / width;
-                double scaleY = (iconSize - OFFSET) / height;
-                double scale = Math.min(scaleX, scaleY);
-
-                AffineTransform oldTransform = g2.getTransform();
-                g2.translate(x + OFFSET / 2, y + OFFSET / 2);
-                g2.scale(scale, scale);
-                g2.translate(Math.max((height - width) / 2, 0), Math.max((width - height) / 2, 0));
-                g2.setColor(Color.black);
-                // Compensates the scale, or the outlines vanish on a white side bar
-                Stroke oldStroke = g2.getStroke();
-                g2.setStroke(new BasicStroke((float) (1 / scale)));
-                n.draw(g2);
-                g2.setStroke(oldStroke);
-                g2.setTransform(oldTransform);
-
-                // g2b.drawImage(image, x, y, null);
-            }
-        }, () -> getState(n));
+        this.description = description;
+        this.icon = new CachedIcon(new NodeIcon(n, isLarge ? LARGE_ICON_SIZE : ICON_SIZE), () -> getState(n));
     }
 
     /**
-     * Special constructor for the tools without element (selection, navigation)
+     * A tool without element (selection, navigation)
      *
      * @param iconShape filled in the accent color of the theme, centered, a little smaller than the other icons
-     * @param labelKey
      */
-    private GraphTool(final Shape iconShape, String labelKey)
+    private GraphTool(Shape iconShape, String labelKey)
     {
-        this.icon = new Icon()
-        {
-            public int getIconHeight()
-            {
-                return ICON_SIZE;
-            }
-
-            public int getIconWidth()
-            {
-                return ICON_SIZE;
-            }
-
-            public void paintIcon(Component c, Graphics g, int x, int y)
-            {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                Rectangle2D shapeBounds = iconShape.getBounds2D();
-                g2.translate(x + ICON_SIZE / 2.0, y + ICON_SIZE / 2.0);
-                g2.scale(SELECTION_ICON_SCALE, SELECTION_ICON_SCALE);
-                g2.translate(-shapeBounds.getCenterX(), -shapeBounds.getCenterY());
-                g2.setColor(ThemeManager.getInstance().getTheme().getToggleButtonSelectedBorderColor());
-                g2.fill(iconShape);
-                g2.dispose();
-            }
-        };
-        ResourceBundle rs = ResourceBundle.getBundle(ResourceBundleConstant.OTHER_STRINGS, Locale.getDefault());
-        this.label = rs.getString(labelKey);
         this.nodeOrEdge = null;
+        this.label = ResourceBundle.getBundle(ResourceBundleConstant.OTHER_STRINGS, Locale.getDefault()).getString(labelKey);
+        this.icon = new ShapeIcon(iconShape);
+    }
+
+    /** A square drawing, from its top left corner */
+    private abstract static class SquareIcon implements Icon
+    {
+        private final int side;
+
+        SquareIcon(int side)
+        {
+            this.side = side;
+        }
+
+        @Override
+        public final int getIconWidth()
+        {
+            return this.side;
+        }
+
+        @Override
+        public final int getIconHeight()
+        {
+            return this.side;
+        }
+
+        @Override
+        public final void paintIcon(Component owner, Graphics g, int left, int top)
+        {
+            Graphics2D canvas = (Graphics2D) g.create();
+            canvas.translate(left, top);
+            canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            draw(canvas, this.side);
+            canvas.dispose();
+        }
+
+        abstract void draw(Graphics2D canvas, int side);
+    }
+
+    private static final class ShapeIcon extends SquareIcon
+    {
+        private final Shape shape;
+
+        ShapeIcon(Shape shape)
+        {
+            super(ICON_SIZE);
+            this.shape = shape;
+        }
+
+        @Override
+        void draw(Graphics2D canvas, int side)
+        {
+            Rectangle2D bounds = this.shape.getBounds2D();
+            canvas.translate(side / 2.0, side / 2.0);
+            canvas.scale(SELECTION_ICON_SCALE, SELECTION_ICON_SCALE);
+            canvas.translate(-bounds.getCenterX(), -bounds.getCenterY());
+            canvas.setColor(ThemeManager.getInstance().getTheme().getToggleButtonSelectedBorderColor());
+            canvas.fill(this.shape);
+        }
+    }
+
+    /** The node itself, as large as the icon allows, with a margin */
+    private static final class NodeIcon extends SquareIcon
+    {
+        private final INode node;
+
+        NodeIcon(INode node, int side)
+        {
+            super(side);
+            this.node = node;
+        }
+
+        @Override
+        void draw(Graphics2D canvas, int side)
+        {
+            Rectangle2D bounds = this.node.getBounds();
+            double longest = Math.max(bounds.getWidth(), bounds.getHeight());
+            double scale = (side - MARGINS) / longest;
+            Graphics2D g2 = ThemeManager.getInstance().getTheme().getDiagramGraphics(canvas);
+            g2.translate(MARGINS / 2, MARGINS / 2);
+            g2.scale(scale, scale);
+            g2.translate((longest - bounds.getWidth()) / 2, (longest - bounds.getHeight()) / 2);
+            // Compensates the scale, or the outlines vanish on a white side bar
+            g2.setStroke(new BasicStroke((float) (1 / scale)));
+            g2.setColor(Color.BLACK);
+            this.node.draw(g2);
+        }
+    }
+
+    /** The edge between two points: horizontal, from left to right (or right to left if the edge asks for it), or sloping */
+    private static final class EdgeIcon extends SquareIcon
+    {
+        private final IEdge edge;
+
+        EdgeIcon(IEdge edge)
+        {
+            super(ICON_SIZE);
+            this.edge = edge;
+        }
+
+        @Override
+        void draw(Graphics2D canvas, int side)
+        {
+            Rectangle2D bounds = layOut();
+            double scale = Math.min(side / bounds.getWidth(), (side - MARGINS) / bounds.getHeight());
+            Graphics2D g2 = ThemeManager.getInstance().getTheme().getDiagramGraphics(canvas);
+            g2.translate(side / 2.0, side / 2.0);
+            g2.scale(scale, scale);
+            g2.translate(-bounds.getCenterX(), -bounds.getCenterY());
+            g2.setColor(Color.BLACK);
+            this.edge.draw(g2);
+        }
+
+        /**
+         * @return the bounds of the edge and of its ends
+         */
+        private Rectangle2D layOut()
+        {
+            boolean isReversed = this.edge.isToolIconReversed();
+            PointNode start = new PointNode();
+            PointNode end = new PointNode();
+            (isReversed ? start : end).translate(EDGE_ICON_LENGTH, 0);
+            end.translate(0, EDGE_ICON_LENGTH * this.edge.getToolIconSlope());
+            this.edge.setStartNode(start);
+            this.edge.setStartLocation(new Point2D.Double());
+            this.edge.setEndNode(end);
+            this.edge.setEndLocation(new Point2D.Double());
+            return this.edge.getBounds().getBounds2D().createUnion(start.getBounds()).createUnion(end.getBounds());
+        }
     }
 
     /**
@@ -333,9 +334,9 @@ public class GraphTool
         }
 
         @Override
-        public void paintIcon(Component c, Graphics g, int x, int y)
+        public void paintIcon(Component c, Graphics screen, int x, int y)
         {
-            Graphics2D g2 = (Graphics2D) g.create();
+            Graphics2D g2 = (Graphics2D) screen.create();
             try
             {
                 AffineTransform transform = g2.getTransform();
@@ -415,7 +416,8 @@ public class GraphTool
     private String description;
     private static final int ICON_SIZE = 20;
     private static final int LARGE_ICON_SIZE = 32;
-    private static final int OFFSET = 4;
+    /** Left around a node in its icon, both sides together */
+    private static final int MARGINS = 4;
     private static final double SELECTION_ICON_SCALE = 0.75;
     /** Length of the edge drawn in a tool icon, before scaling: arrow heads stay readable */
     private static final int EDGE_ICON_LENGTH = 34;

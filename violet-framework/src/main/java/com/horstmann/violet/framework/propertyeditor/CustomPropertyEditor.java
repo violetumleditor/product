@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -19,13 +18,13 @@ import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.Image;
 import java.awt.Insets;
 import java.awt.KeyboardFocusManager;
 import java.awt.Window;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.ItemEvent;
-import java.awt.event.ItemListener;
 import java.beans.BeanInfo;
 import java.beans.IntrospectionException;
 import java.beans.Introspector;
@@ -38,8 +37,8 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -65,12 +64,10 @@ import javax.swing.text.JTextComponent;
 import com.horstmann.violet.framework.theme.laf.VioletStyle;
 import com.horstmann.violet.framework.dialog.FullPageDialogSupport;
 import com.horstmann.violet.framework.injection.resources.ResourceBundleConstant;
-import com.horstmann.violet.framework.propertyeditor.customeditor.AbstractDiagramLinkEditor;
 import com.horstmann.violet.framework.propertyeditor.customeditor.AngleStyleEditor;
 import com.horstmann.violet.framework.propertyeditor.customeditor.ArrowHeadEditor;
 import com.horstmann.violet.framework.propertyeditor.customeditor.BentStyleEditor;
 import com.horstmann.violet.framework.propertyeditor.customeditor.ChoiceListEditor;
-import com.horstmann.violet.framework.propertyeditor.customeditor.ColorEditor;
 import com.horstmann.violet.framework.propertyeditor.customeditor.ImageEditor;
 import com.horstmann.violet.framework.propertyeditor.customeditor.ImageIconEditor;
 import com.horstmann.violet.framework.propertyeditor.customeditor.LineStyleEditor;
@@ -84,17 +81,14 @@ import com.horstmann.violet.product.diagram.abstracts.property.BentStyle;
 import com.horstmann.violet.product.diagram.abstracts.property.ChoiceList;
 import com.horstmann.violet.product.diagram.abstracts.property.LineStyle;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
-import com.horstmann.violet.product.diagram.common.DiagramLink;
 
 /**
- * A component filled with editors for all editable properties of an object.
+ * The properties of an element, each one with what changes it: the content of the properties dialog
  */
 public class CustomPropertyEditor implements ICustomPropertyEditor
 {
     /**
-     * Constructs a property sheet that shows the editable properties of a given object.
-     * 
-     * @param object the object whose properties are being edited
+     * Shows the properties of an element in a window of any width
      */
     public CustomPropertyEditor(Object bean)
     {
@@ -102,59 +96,55 @@ public class CustomPropertyEditor implements ICustomPropertyEditor
     }
 
     /**
-     * Constructs a property sheet that shows the editable properties of a given object.
-     * 
-     * @param bean the object whose properties are being edited
+     * Shows the properties of an element
+     *
+     * @param bean the element, changed at once
      * @param windowWidth width of the window the sheet is shown over: in a narrow one, the rich texts take the whole width
      */
     public CustomPropertyEditor(Object bean, int windowWidth)
     {
         this.windowWidth = windowWidth;
-        panel = new JPanel();
+        this.panel = new JPanel();
+        IDynamicPropertyBean dynamicBean = bean instanceof IDynamicPropertyBean ? (IDynamicPropertyBean) bean : null;
+        List<Property> properties = new ArrayList<Property>();
+        for (PropertyDescriptor descriptor : getOrderedDescriptors(bean.getClass()))
+        {
+            String name = descriptor.getName();
+            PropertyEditor editor = dynamicBean == null || dynamicBean.isPropertyShown(name) ? getEditor(bean, descriptor) : null;
+            if (editor == null)
+            {
+                continue;
+            }
+            if (editor instanceof MultiLineStringEditor && bean instanceof IColorable)
+            {
+                // Shown in the color the diagram gives the characters that have none of their own
+                ((MultiLineStringEditor) editor).setDefaultTextColor(((IColorable) bean).getTextColor());
+            }
+            String title = dynamicBean == null ? null : dynamicBean.getPropertyTitle(name);
+            properties.add(new Property(name, title == null ? getTitle(name) : title, editor, getEditorComponent(editor)));
+        }
+        this.isEditable = !properties.isEmpty();
+        layoutProperties(properties);
+    }
+
+    /**
+     * @return the properties of a class by increasing "priority", an attribute given by its BeanInfo; those without it come last
+     */
+    private static List<PropertyDescriptor> getOrderedDescriptors(Class<?> beanClass)
+    {
+        Introspector.flushFromCaches(beanClass);
         try
         {
-            Introspector.flushFromCaches(bean.getClass());
-            BeanInfo info = Introspector.getBeanInfo(bean.getClass());
-            PropertyDescriptor[] descriptors = (PropertyDescriptor[]) info.getPropertyDescriptors().clone();
-            Arrays.sort(descriptors, new Comparator<PropertyDescriptor>()
-            {
-                public int compare(PropertyDescriptor d1, PropertyDescriptor d2)
-                {
-                    Integer p1 = (Integer) d1.getValue("priority");
-                    Integer p2 = (Integer) d2.getValue("priority");
-                    if (p1 == null && p2 == null) return 0;
-                    if (p1 == null) return 1;
-                    if (p2 == null) return -1;
-                    return p1.intValue() - p2.intValue();
-                }
-            });
-
-            List<Property> properties = new ArrayList<Property>();
-            for (int i = 0; i < descriptors.length; i++)
-            {
-                PropertyEditor editor = getEditor(bean, descriptors[i]);
-                if (editor instanceof MultiLineStringEditor && bean instanceof IColorable)
-                {
-                    // Shown in the color the diagram gives the characters that have none of their own
-                    ((MultiLineStringEditor) editor).setDefaultTextColor(((IColorable) bean).getTextColor());
-                }
-                String name = descriptors[i].getName();
-                if (bean instanceof IDynamicPropertyBean && !((IDynamicPropertyBean) bean).isPropertyShown(name))
-                {
-                    continue;
-                }
-                if (editor != null)
-                {
-                    String title = bean instanceof IDynamicPropertyBean ? ((IDynamicPropertyBean) bean).getPropertyTitle(name) : null;
-                    properties.add(new Property(name, title != null ? title : getTitle(name), editor, getEditorComponent(editor)));
-                    this.isEditable = true;
-                }
-            }
-            layoutProperties(properties);
+            List<PropertyDescriptor> ordered = new ArrayList<PropertyDescriptor>(
+                    Arrays.asList(Introspector.getBeanInfo(beanClass).getPropertyDescriptors()));
+            ordered.sort(Comparator.comparing(descriptor -> (Integer) descriptor.getValue("priority"),
+                    Comparator.nullsLast(Comparator.naturalOrder())));
+            return ordered;
         }
-        catch (IntrospectionException exception)
+        catch (IntrospectionException e)
         {
-            exception.printStackTrace();
+            e.printStackTrace();
+            return Collections.emptyList();
         }
     }
 
@@ -511,174 +501,167 @@ public class CustomPropertyEditor implements ICustomPropertyEditor
     }
 
     /**
-     * Gets the property editor for a given property, and wires it so that it updates the given object.
+     * Makes what edits a property of an object: each change made with it goes to the object at once, and is told to the listeners
      * 
-     * @param bean the object whose properties are being edited
-     * @param descriptor the descriptor of the property to be edited
-     * @return a property editor that edits the property with the given descriptor and updates the given object
+     * @return the editor, null if the property can't be read, or changed, or if nothing edits its type
      */
-    private PropertyEditor getEditor(final Object bean, final PropertyDescriptor descriptor)
+    private PropertyEditor getEditor(Object bean, PropertyDescriptor property)
+    {
+        Method getter = property.getReadMethod();
+        Method setter = property.getWriteMethod();
+        if (getter == null || setter == null)
+        {
+            return null;
+        }
+        try
+        {
+            PropertyEditor editor = createEditor(property);
+            if (editor == null)
+            {
+                return null;
+            }
+            if (editor instanceof CustomPropertyEditorSupport)
+            {
+                ((CustomPropertyEditorSupport) editor).setPropertyName(property.getName());
+            }
+            Object current = getter.invoke(bean);
+            editor.setValue(current);
+            // A copy, as some editors change the value itself
+            Object formerValue = isKnownImmutable(property.getPropertyType()) ? current : copyIfPossible(current);
+            editor.addPropertyChangeListener(e -> applyChange(bean, property.getName(), setter, formerValue, editor.getValue()));
+            return editor;
+        }
+        catch (ReflectiveOperationException e)
+        {
+            e.printStackTrace();
+            return null;
+        }
+    }
+
+    /**
+     * @return the editor named by the BeanInfo, else the one of the type, else the one Java has for it; null if there is none
+     */
+    private static PropertyEditor createEditor(PropertyDescriptor property) throws ReflectiveOperationException
+    {
+        Class<?> type = property.getPropertyType();
+        Class<?> own = property.getPropertyEditorClass();
+        Class<?> chosen = own == null ? EDITORS.get(type) : own;
+        return chosen == null ? PropertyEditorManager.findEditor(type) : (PropertyEditor) chosen.getDeclaredConstructor().newInstance();
+    }
+
+    private void applyChange(Object bean, String propertyName, Method setter, Object formerValue, Object newValue)
     {
         try
         {
-            Method getter = descriptor.getReadMethod();
-            if (getter == null) return null;
-            final Method setter = descriptor.getWriteMethod();
-            if (setter == null) return null;
-            Class<?> type = descriptor.getPropertyType();
-            final PropertyEditor editor;
-            Class<?> editorClass = descriptor.getPropertyEditorClass();
-            if (editorClass == null && editors.containsKey(type)) editorClass = (Class<?>) editors.get(type);
-            if (editorClass != null) editor = (PropertyEditor) editorClass.getDeclaredConstructor().newInstance();
-            else editor = PropertyEditorManager.findEditor(type);
-            if (editor == null) return null;
-            if (editor instanceof CustomPropertyEditorSupport)
-            {
-                ((CustomPropertyEditorSupport) editor).setPropertyName(descriptor.getName());
-            }
-
-            Object value = getter.invoke(bean);
-            editor.setValue(value);
-
-            if (!isKnownImmutable(type))
-            {
-                try
-                {
-                    value = value.getClass().getMethod("clone").invoke(value);
-                }
-                catch (Throwable t)
-                {
-                    // we tried
-                }
-            }
-            final Object oldValue = value;
-            editor.addPropertyChangeListener(new PropertyChangeListener()
-            {
-                public void propertyChange(PropertyChangeEvent event)
-                {
-                    try
-                    {
-                        Object newValue = editor.getValue();
-                        setter.invoke(bean, newValue);
-                        firePropertyStateChanged(new PropertyChangeEvent(bean, descriptor.getName(), oldValue, newValue));
-                    }
-                    catch (IllegalAccessException exception)
-                    {
-                        exception.printStackTrace();
-                    }
-                    catch (InvocationTargetException exception)
-                    {
-                        exception.printStackTrace();
-                    }
-                }
-            });
-            return editor;
+            setter.invoke(bean, newValue);
         }
-        catch (InstantiationException | IllegalAccessException | InvocationTargetException | NoSuchMethodException exception)
+        catch (IllegalAccessException | InvocationTargetException e)
         {
-            exception.printStackTrace();
-            return null;
+            e.printStackTrace();
+            return;
+        }
+        firePropertyStateChanged(new PropertyChangeEvent(bean, propertyName, formerValue, newValue));
+    }
+
+    /**
+     * @return a clone of the value, or the value itself if it has no public method for that
+     */
+    private static Object copyIfPossible(Object value)
+    {
+        try
+        {
+            return value == null ? null : value.getClass().getMethod("clone").invoke(value);
+        }
+        catch (ReflectiveOperationException | RuntimeException e)
+        {
+            return value;
         }
     }
 
     private static boolean isKnownImmutable(Class<?> type)
     {
-        if (type.isPrimitive()) return true;
-        if (knownImmutables.contains(type)) return true;
-        if (SerializableEnumeration.class.isAssignableFrom(type)) return true;
-        return false;
+        return type.isPrimitive() || IMMUTABLE_TYPES.contains(type) || SerializableEnumeration.class.isAssignableFrom(type);
     }
 
     /**
-     * Wraps a property editor into a component.
-     * 
-     * @param editor the editor to wrap
-     * @return a button (if there is a custom editor), combo box (if the editor has tags), or text field (otherwise)
+     * @return what the sheet shows for an editor: its own component if it has one, a row of icons, a list of names, or a text field
      */
-    private Component getEditorComponent(final PropertyEditor editor)
+    private Component getEditorComponent(PropertyEditor editor)
     {
-        String[] tags = editor.getTags();
-        String text = editor.getAsText();
         if (editor.supportsCustomEditor())
         {
             return editor.getCustomEditor();
-            /*
-             * // Make a button that pops up the custom editor final JButton button = new JButton(); // if the editor is paintable,
-             * have it paint an icon if (editor.isPaintable()) { button.setIcon(new Icon() { public int getIconWidth() { return
-             * WIDTH - 8; } public int getIconHeight() { return HEIGHT - 8; }
-             * 
-             * public void paintIcon(Component c, Graphics g, int x, int y) { g.translate(x, y); Rectangle r = new Rectangle(0, 0,
-             * getIconWidth(), getIconHeight()); Color oldColor = g.getColor(); g.setColor(Color.BLACK); editor.paintValue(g, r);
-             * g.setColor(oldColor); g.translate(-x, -y); } }); } else button.setText(buttonText(text)); // pop up custom editor
-             * when button is clicked button.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent event)
-             * { final Component customEditor = editor.getCustomEditor();
-             * 
-             * JOptionPane.showMessageDialog(parent, customEditor); // This should really be showInternalMessageDialog, // but then
-             * you get awful focus behavior with JDK 5.0 // (i.e. the property sheet retains focus). In // particular, the color
-             * dialog never works.
-             * 
-             * if (editor.isPaintable()) button.repaint(); else button.setText(buttonText(editor.getAsText())); } }); return button;
-             */
         }
-        else if (editor instanceof CustomPropertyEditorSupport && ((CustomPropertyEditorSupport) editor).getChoiceCount() > 0
-                && ((CustomPropertyEditorSupport) editor).getIcon(0) != null)
+        if (editor instanceof CustomPropertyEditorSupport)
         {
-            if (((CustomPropertyEditorSupport) editor).isShownAsChips())
+            CustomPropertyEditorSupport choice = (CustomPropertyEditorSupport) editor;
+            if (choice.getChoiceCount() > 0 && choice.getIcon(0) != null)
             {
-                return new ChoiceChipGroup((CustomPropertyEditorSupport) editor);
+                return choice.isShownAsChips() ? new ChoiceChipGroup(choice) : new ChoiceButtonGroup(choice);
             }
-            return new ChoiceButtonGroup((CustomPropertyEditorSupport) editor);
         }
-        else if (tags != null)
+        if (editor.getTags() != null)
         {
-            // make a combo box that shows all tags
-            final JComboBox<String> comboBox = new JComboBox<String>(tags);
-            comboBox.setSelectedItem(text);
-            comboBox.addItemListener(new ItemListener()
-            {
-                public void itemStateChanged(ItemEvent event)
+            JComboBox<String> list = new JComboBox<String>(editor.getTags());
+            list.setSelectedItem(editor.getAsText());
+            list.addItemListener(e -> {
+                if (e.getStateChange() == ItemEvent.SELECTED)
                 {
-                    if (event.getStateChange() == ItemEvent.SELECTED) editor.setAsText((String) comboBox.getSelectedItem());
+                    editor.setAsText((String) e.getItem());
                 }
             });
-            return comboBox;
+            return list;
         }
-        else if (editor instanceof StringEditor)
+        if (editor instanceof StringEditor)
         {
-            return createMultiLineField(editor, text);
+            return createMultiLineField(editor, editor.getAsText());
         }
-        else
+        JTextField field = new JTextField(editor.getAsText(), 10);
+        field.getDocument().addDocumentListener(new TypingListener(() -> setTextIfValid(editor, field.getText())));
+        return field;
+    }
+
+    /**
+     * What is being typed may not be a value yet (a lone minus sign): it is then left out
+     */
+    private static void setTextIfValid(PropertyEditor editor, String typed)
+    {
+        try
         {
-            final JTextField textField = new JTextField(text, 10);
-            textField.getDocument().addDocumentListener(new DocumentListener()
-            {
-                public void insertUpdate(DocumentEvent e)
-                {
-                    try
-                    {
-                        editor.setAsText(textField.getText());
-                    }
-                    catch (IllegalArgumentException exception)
-                    {
-                    }
-                }
+            editor.setAsText(typed);
+        }
+        catch (IllegalArgumentException e)
+        {
+            // Waits for the rest
+        }
+    }
 
-                public void removeUpdate(DocumentEvent e)
-                {
-                    try
-                    {
-                        editor.setAsText(textField.getText());
-                    }
-                    catch (IllegalArgumentException exception)
-                    {
-                    }
-                }
+    /** Tells each change of a text field */
+    private static final class TypingListener implements DocumentListener
+    {
+        private final Runnable action;
 
-                public void changedUpdate(DocumentEvent e)
-                {
-                }
-            });
-            return textField;
+        TypingListener(Runnable action)
+        {
+            this.action = action;
+        }
+
+        @Override
+        public void insertUpdate(DocumentEvent e)
+        {
+            this.action.run();
+        }
+
+        @Override
+        public void removeUpdate(DocumentEvent e)
+        {
+            this.action.run();
+        }
+
+        @Override
+        public void changedUpdate(DocumentEvent e)
+        {
+            // Only the look of the text
         }
     }
 
@@ -701,28 +684,10 @@ public class CustomPropertyEditor implements ICustomPropertyEditor
         }
         area.setFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS, null);
         area.setFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS, null);
-        area.getDocument().addDocumentListener(new DocumentListener()
-        {
-            public void insertUpdate(DocumentEvent e)
-            {
-                update();
-            }
-
-            public void removeUpdate(DocumentEvent e)
-            {
-                update();
-            }
-
-            public void changedUpdate(DocumentEvent e)
-            {
-            }
-
-            private void update()
-            {
-                editor.setAsText(area.getText());
-                growWindow(area);
-            }
-        });
+        area.getDocument().addDocumentListener(new TypingListener(() -> {
+            editor.setAsText(area.getText());
+            growWindow(area);
+        }));
         return area;
     }
 
@@ -768,14 +733,6 @@ public class CustomPropertyEditor implements ICustomPropertyEditor
     }
 
     /*
-     * Formats text for the button that pops up a custom editor.
-     * 
-     * @param text the property value as text @return the text to put on the button private static String buttonText(String text) {
-     * if (text == null || text.equals("")) return " "; if (text.length() > MAX_TEXT_LENGTH) return text.substring(0,
-     * MAX_TEXT_LENGTH) + "..."; return text; }
-     */
-
-    /*
      * (non-Javadoc)
      * 
      * @see
@@ -805,9 +762,7 @@ public class CustomPropertyEditor implements ICustomPropertyEditor
     }
 
     /**
-     * Notifies all listeners of a state change.
-     * 
-     * @param event the event to propagate
+     * Tells everyone listening that a property was just changed
      */
     private void firePropertyStateChanged(PropertyChangeEvent event)
     {
@@ -847,23 +802,11 @@ public class CustomPropertyEditor implements ICustomPropertyEditor
 
     private static final int MIN_TEXT_WIDTH = 120;
 
-    private static Map<Class<?>, Class<? extends PropertyEditor>> editors;
-
-    static
-    {
-        editors = new HashMap<Class<?>, Class<? extends PropertyEditor>>();
-        editors.put(AngleStyle.class, AngleStyleEditor.class);
-        editors.put(ArrowHead.class, ArrowHeadEditor.class);
-        editors.put(BentStyle.class, BentStyleEditor.class);
-        editors.put(ChoiceList.class, ChoiceListEditor.class);
-        editors.put(java.awt.Color.class, ColorEditor.class);
-        editors.put(DiagramLink.class, AbstractDiagramLinkEditor.class);
-        editors.put(LineStyle.class, LineStyleEditor.class);
-        editors.put(MultiLineString.class, MultiLineStringEditor.class);
-        editors.put(String.class, StringEditor.class);
-        editors.put(ImageIcon.class, ImageIconEditor.class);
-        editors.put(java.awt.Image.class, ImageEditor.class);
-    }
+    /** What edits each type of property, unless its BeanInfo tells otherwise */
+    private static final Map<Class<?>, Class<? extends PropertyEditor>> EDITORS = Map.of(MultiLineString.class, MultiLineStringEditor.class,
+            String.class, StringEditor.class, LineStyle.class, LineStyleEditor.class, ArrowHead.class, ArrowHeadEditor.class,
+            BentStyle.class, BentStyleEditor.class, AngleStyle.class, AngleStyleEditor.class, ChoiceList.class, ChoiceListEditor.class,
+            Image.class, ImageEditor.class, ImageIcon.class, ImageIconEditor.class);
 
     private static final String GROUP_LABELS = "labels";
 
@@ -892,13 +835,5 @@ public class CustomPropertyEditor implements ICustomPropertyEditor
 
     private static final int INNER_GAP = 4;
 
-    private static Set<Class<?>> knownImmutables = new HashSet<Class<?>>();
-
-    static
-    {
-        knownImmutables.add(String.class);
-        knownImmutables.add(Integer.class);
-        knownImmutables.add(Boolean.class);
-        knownImmutables.add(Double.class);
-    }
+    private static final Set<Class<?>> IMMUTABLE_TYPES = Set.of(Boolean.class, Integer.class, Double.class, String.class);
 }

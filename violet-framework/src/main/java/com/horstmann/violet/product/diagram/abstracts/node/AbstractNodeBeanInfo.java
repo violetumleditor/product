@@ -14,20 +14,13 @@ import java.beans.PropertyDescriptor;
 import java.beans.SimpleBeanInfo;
 
 /**
- * The bean info for the AbstractNode type. This hides all.
- * 
- * @author Cay Horstmann
+ * A node shows no property in the properties dialog, unless the BeanInfo of its class lists some
  */
 public class AbstractNodeBeanInfo extends SimpleBeanInfo
 {
-    /*
-     * (non-Javadoc)
-     * 
-     * @see java.beans.BeanInfo#getPropertyDescriptors()
-     */
+    @Override
     public PropertyDescriptor[] getPropertyDescriptors()
     {
-        return new PropertyDescriptor[] {};
+        return new PropertyDescriptor[0];
     }
-
 }

@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -14,24 +13,25 @@ package com.horstmann.violet.product.diagram.abstracts.property;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
-import java.awt.Stroke;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.GeneralPath;
 import java.awt.geom.Point2D;
 
 import com.horstmann.violet.framework.util.SerializableEnumeration;
 
 /**
- * This class defines arrow heads of various shapes.
+ * What an end of a line looks like: nothing, an arrow, a triangle, a diamond
  */
 public class ArrowHead extends SerializableEnumeration
 {
+    private ArrowHead(Shape shape, boolean isBlack)
+    {
+        this.shape = shape;
+        this.isBlack = isBlack;
+    }
 
     /**
-     * Draws the arrowhead of a line of the default width.
-     *
-     * @param g2 the graphics context
-     * @param p a point on the axis of the arrow head
-     * @param q the end point of the arrow head
+     * Paints the head of a line one pixel wide, see {@link #draw(Graphics2D, Point2D, Point2D, float)}
      */
     public void draw(Graphics2D g2, Point2D p, Point2D q)
     {
@@ -39,45 +39,37 @@ public class ArrowHead extends SerializableEnumeration
     }
 
     /**
-     * Draws the arrowhead of a line of the given width. Its visible tip is the end point, outline included.
+     * Paints the head in the current color, white inside if it is hollow. Its visible tip is the end of the line, outline
+     * included.
      *
-     * @param g2 the graphics context
-     * @param p a point on the axis of the arrow head, usually the other end of the last segment
-     * @param q the end point of the arrow head
-     * @param lineWidth the width of the line
+     * @param p where the last segment comes from
+     * @param q where the line ends
+     * @param lineWidth how thick the line is
      */
     public void draw(Graphics2D g2, Point2D p, Point2D q, float lineWidth)
     {
-        GeneralPath path = getPath(p, q, lineWidth);
-        Color oldColor = g2.getColor();
-        Stroke oldStroke = g2.getStroke();
+        Graphics2D canvas = (Graphics2D) g2.create();
         float strokeWidth = (float) getOutlineWidth(lineWidth);
-        if (lineWidth <= 1 && oldStroke instanceof BasicStroke)
+        if (lineWidth <= 1 && canvas.getStroke() instanceof BasicStroke)
         {
             // The tool bar sets a stroke of one pixel whatever the scale of its icon
-            strokeWidth = ((BasicStroke) oldStroke).getLineWidth();
+            strokeWidth = ((BasicStroke) canvas.getStroke()).getLineWidth();
         }
-        g2.setStroke(new BasicStroke(strokeWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        if (this == BLACK_DIAMOND || this == BLACK_TRIANGLE)
+        canvas.setStroke(new BasicStroke(strokeWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        Color lineColor = canvas.getColor();
+        GeneralPath outline = getPath(p, q, lineWidth);
+        if (this.shape != Shape.NOTHING && this.shape != Shape.OPEN)
         {
-            g2.fill(path);
+            canvas.setColor(this.isBlack ? lineColor : Color.WHITE);
+            canvas.fill(outline);
+            canvas.setColor(lineColor);
         }
-        else if (this == DIAMOND || this == TRIANGLE)
-        {
-            g2.setColor(Color.WHITE);
-            g2.fill(path);
-        }
-        g2.setColor(oldColor);
-        g2.draw(path);
-        g2.setStroke(oldStroke);
+        canvas.draw(outline);
+        canvas.dispose();
     }
 
     /**
-     * Gets the path of the arrowhead of a line of the default width.
-     *
-     * @param p a point on the axis of the arrow head
-     * @param q the end point of the arrow head
-     * @return the path
+     * The head of a line one pixel wide, see {@link #getPath(Point2D, Point2D, float)}
      */
     public GeneralPath getPath(Point2D p, Point2D q)
     {
@@ -85,59 +77,39 @@ public class ArrowHead extends SerializableEnumeration
     }
 
     /**
-     * Gets the path of the arrowhead of a line of the given width: the middle of its outline.
+     * The middle of the outline of the head
      *
-     * @param p a point on the axis of the arrow head
-     * @param q the end point of the arrow head
-     * @param lineWidth the width of the line
-     * @return the path
+     * @param p where the last segment comes from
+     * @param q where the line ends
+     * @param lineWidth how thick the line is
+     * @return an empty path when there is no head
      */
     public GeneralPath getPath(Point2D p, Point2D q, float lineWidth)
     {
         GeneralPath path = new GeneralPath();
-        if (this == NONE || this == HALF_V) return path;
         double outline = getOutlineWidth(lineWidth);
-        double tip = outline / 2;
+        // Lies on the axis of the segment, its tip at the origin, then goes to the end point
+        AffineTransform place = AffineTransform.getTranslateInstance(q.getX(), q.getY());
+        place.rotate(Math.atan2(q.getY() - p.getY(), q.getX() - p.getX()));
+        place.translate(-outline / 2, 0);
         double length = getTotalLength(lineWidth) - outline;
-        double base = tip + length;
-        double angle = Math.atan2(q.getY() - p.getY(), q.getX() - p.getX());
-        if (this == V)
+        for (double[] corner : this.shape.corners)
         {
-            double halfHeight = length * HALF_HEIGHT;
-            moveTo(path, q, angle, base, -halfHeight);
-            lineTo(path, q, angle, tip, 0);
-            lineTo(path, q, angle, base, halfHeight);
+            Point2D point = place.transform(new Point2D.Double(-corner[0] * length, corner[1] * length), null);
+            if (path.getCurrentPoint() == null)
+            {
+                path.moveTo(point.getX(), point.getY());
+            }
+            else
+            {
+                path.lineTo(point.getX(), point.getY());
+            }
         }
-        else if (this == TRIANGLE || this == BLACK_TRIANGLE)
+        if (this.shape != Shape.NOTHING && this.shape != Shape.OPEN)
         {
-            double halfHeight = length * HALF_HEIGHT;
-            moveTo(path, q, angle, tip, 0);
-            lineTo(path, q, angle, base, -halfHeight);
-            lineTo(path, q, angle, base, halfHeight);
-            path.closePath();
-        }
-        else
-        {
-            double middle = tip + length / 2;
-            moveTo(path, q, angle, tip, 0);
-            lineTo(path, q, angle, middle, -length / 2);
-            lineTo(path, q, angle, base, 0);
-            lineTo(path, q, angle, middle, length / 2);
             path.closePath();
         }
         return path;
-    }
-
-    private void moveTo(GeneralPath path, Point2D q, double angle, double back, double side)
-    {
-        path.moveTo(q.getX() - back * Math.cos(angle) - side * Math.sin(angle),
-                q.getY() - back * Math.sin(angle) + side * Math.cos(angle));
-    }
-
-    private void lineTo(GeneralPath path, Point2D q, double angle, double back, double side)
-    {
-        path.lineTo(q.getX() - back * Math.cos(angle) - side * Math.sin(angle),
-                q.getY() - back * Math.sin(angle) + side * Math.cos(angle));
     }
 
     /**
@@ -149,7 +121,7 @@ public class ArrowHead extends SerializableEnumeration
      */
     public double getTotalLength(float lineWidth)
     {
-        if (this == NONE || this == HALF_V) return 0;
+        if (this.shape == Shape.NOTHING) return 0;
         double headWidth = getHeadWidth(lineWidth);
         if (this == V || this == BLACK_TRIANGLE)
         {
@@ -186,25 +158,22 @@ public class ArrowHead extends SerializableEnumeration
     }
 
     /**
-     * Returns how far from the end point the line has to stop, so that it doesn't show beyond the head nor inside a hollow one. The
-     * line of an open head goes up to its tip.
+     * How much shorter the line has to be, so that it doesn't show beyond the head nor inside a hollow one. The line of an open
+     * head goes up to its tip.
      *
-     * @param p a point on the axis of the arrow head
-     * @param q the end point of the arrow head
-     * @param lineWidth the width of the line
+     * @param p where the last segment comes from
+     * @param q where the line ends
+     * @param lineWidth how thick the line is
      * @return the distance, 0 without head, at most the length of the segment
      */
     public double getLineCut(Point2D p, Point2D q, float lineWidth)
     {
-        if (this == NONE || this == HALF_V) return 0;
+        if (this.shape == Shape.NOTHING) return 0;
         double outline = getOutlineWidth(lineWidth);
         // The end of the line is square: it extends by half of its width, which may be more than the outline's
         double cut = this == V ? lineWidth : getTotalLength(lineWidth) - outline + lineWidth / 2;
         return Math.min(p.distance(q), cut);
     }
-
-    /** Same opening for the open, white and black arrows, in proportion to their length */
-    private static final double HALF_HEIGHT = 0.5;
 
     /** Length of a head, outline included, before it grows with the width (7 px for a line of 1, as office tools draw it) */
     private static final double BASE_LENGTH = 5;
@@ -215,26 +184,46 @@ public class ArrowHead extends SerializableEnumeration
     /** The head of a thick line is drawn for 60 % of its width at least */
     private static final double MIN_HEAD_WIDTH_RATIO = 0.6;
 
-    /** Array head type : this head has no shape */
-    public static final ArrowHead NONE = new ArrowHead();
+    /** The corners of a head, from its tip: how far back, then aside, for a length of 1. Same opening for all the arrows. */
+    private enum Shape
+    {
+        NOTHING(new double[0][]),
+        OPEN(new double[][] { { 1, -0.5 }, { 0, 0 }, { 1, 0.5 } }),
+        TRIANGLE(new double[][] { { 0, 0 }, { 1, -0.5 }, { 1, 0.5 } }),
+        DIAMOND(new double[][] { { 0, 0 }, { 0.5, -0.5 }, { 1, 0 }, { 0.5, 0.5 } });
 
-    /** Array head type : this head is a triangle */
-    public static final ArrowHead TRIANGLE = new ArrowHead();
+        private final double[][] corners;
 
-    /** Array head type : this head is a black filled triangle */
-    public static final ArrowHead BLACK_TRIANGLE = new ArrowHead();
+        Shape(double[][] corners)
+        {
+            this.corners = corners;
+        }
+    }
 
-    /** Array head type : this head is a V */
-    public static final ArrowHead V = new ArrowHead();
+    private final transient Shape shape;
 
-    /** Array head type : this head is a half V */
-    public static final ArrowHead HALF_V = new ArrowHead();
+    /** True for a head filled in the color of the line, false for a white one */
+    private final transient boolean isBlack;
 
-    /** Array head type : this head is a diamond */
-    public static final ArrowHead DIAMOND = new ArrowHead();
+    /** No head */
+    public static final ArrowHead NONE = new ArrowHead(Shape.NOTHING, false);
 
-    /** Array head type : this head is black filled diamond */
-    public static final ArrowHead BLACK_DIAMOND = new ArrowHead();
+    /** Generalization */
+    public static final ArrowHead TRIANGLE = new ArrowHead(Shape.TRIANGLE, false);
+
+    public static final ArrowHead BLACK_TRIANGLE = new ArrowHead(Shape.TRIANGLE, true);
+
+    /** Two strokes */
+    public static final ArrowHead V = new ArrowHead(Shape.OPEN, false);
+
+    /** Not drawn any more, but may be found in files */
+    public static final ArrowHead HALF_V = new ArrowHead(Shape.NOTHING, false);
+
+    /** Aggregation */
+    public static final ArrowHead DIAMOND = new ArrowHead(Shape.DIAMOND, false);
+
+    /** Composition */
+    public static final ArrowHead BLACK_DIAMOND = new ArrowHead(Shape.DIAMOND, true);
 
     /** Internal Java UID */
     private static final long serialVersionUID = -3824887997763775890L;

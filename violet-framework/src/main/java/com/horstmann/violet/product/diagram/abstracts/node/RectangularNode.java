@@ -10,6 +10,7 @@
 
 package com.horstmann.violet.product.diagram.abstracts.node;
 
+import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Shape;
 import java.awt.geom.Point2D;
@@ -26,6 +27,7 @@ import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.edge.SegmentRoute;
 import com.horstmann.violet.product.diagram.abstracts.edge.SegmentedLineEdge;
 import com.horstmann.violet.framework.util.LineThickness;
+import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 
 /**
  * A node that has a rectangular shape.
@@ -41,6 +43,32 @@ public abstract class RectangularNode extends AbstractNode
     public boolean contains(Point2D p)
     {
         return getBounds().contains(p);
+    }
+
+    /**
+     * @return the bounds of this node, at its location, for a content of this size: made larger to end on the grid
+     */
+    protected Rectangle2D createBounds(double width, double height)
+    {
+        Point2D corner = getLocation();
+        return getGraph().getGridSticker().snapSize(new Rectangle2D.Double(corner.getX(), corner.getY(), width, height));
+    }
+
+    /**
+     * Paints an outline and a text in the colors of this node
+     *
+     * @param textArea the text is in the middle of it
+     */
+    protected void paint(Graphics2D g2, Shape outline, MultiLineString text, Rectangle2D textArea)
+    {
+        Color formerColor = g2.getColor();
+        g2.setColor(getBackgroundColor());
+        g2.fill(outline);
+        g2.setColor(getBorderColor());
+        g2.draw(outline);
+        g2.setColor(getTextColor());
+        text.draw(g2, textArea);
+        g2.setColor(formerColor);
     }
     
     @Override

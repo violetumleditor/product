@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -11,28 +10,12 @@
 
 package com.horstmann.violet.product.diagram.sequence;
 
-import java.beans.IntrospectionException;
-import java.beans.PropertyDescriptor;
-import java.beans.SimpleBeanInfo;
+import com.horstmann.violet.product.diagram.abstracts.PropertyListBeanInfo;
 
-/**
- * The bean info for the CallEdge type.
- */
-public class CallEdgeBeanInfo extends SimpleBeanInfo
+public class CallEdgeBeanInfo extends PropertyListBeanInfo
 {
-    public PropertyDescriptor[] getPropertyDescriptors()
+    public CallEdgeBeanInfo()
     {
-        try
-        {
-            return new PropertyDescriptor[]
-            {
-                    new PropertyDescriptor("middleLabel", CallEdge.class),
-                    new PropertyDescriptor("signal", CallEdge.class)
-            };
-        }
-        catch (IntrospectionException exception)
-        {
-            return null;
-        }
+        super(CallEdge.class, "middleLabel", "signal");
     }
 }

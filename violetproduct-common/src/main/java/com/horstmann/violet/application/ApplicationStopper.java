@@ -39,7 +39,7 @@ public class ApplicationStopper
     }
 
     /**
-     * Exits the program if no graphs have been modified or if the user agrees to abandon modified graphs or save its.
+     * Leaves the application, unless the user wants to go back to a diagram that isn't saved
      */
     public void exitProgram(MainFrame mainFrame)
     {
@@ -106,7 +106,7 @@ public class ApplicationStopper
         int unsavedCount = realDirtyList.size();
         if (unsavedCount > 0)
         {
-            // ask user if it is ok to close
+            
             String message = MessageFormat.format(this.dialogExitMessage, new Object[]
             {
                 unsavedCount

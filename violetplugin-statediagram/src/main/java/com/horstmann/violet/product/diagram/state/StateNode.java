@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -11,10 +10,8 @@
 
 package com.horstmann.violet.product.diagram.state;
 
-import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Shape;
-import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 
@@ -23,101 +20,62 @@ import com.horstmann.violet.product.diagram.abstracts.node.RectangularNode;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 
 /**
- * A node in a state diagram.
+ * What something is in at a given time: its name in a frame with round corners
  */
 public class StateNode extends RectangularNode
 {
-    /**
-     * Construct a state node with a default size
-     */
-    public StateNode()
+    private MultiLineString name = new MultiLineString();
+
+    private static final int MIN_WIDTH = 80;
+    private static final int MIN_HEIGHT = 60;
+    /** Diameter of the round corners */
+    private static final int CORNER = 20;
+
+    public MultiLineString getName()
     {
-        name = new MultiLineString();
+        return this.name;
     }
-    
+
+    public void setName(MultiLineString text)
+    {
+        this.name = text;
+    }
+
+    /**
+     * No transition from a state to itself
+     */
     @Override
-    public boolean addConnection(IEdge e) {
-    	if (e.getEndNode() == null) {
-    		return false;
-    	}
-    	if (this.equals(e.getEndNode())) {
-    		return false;
-    	}
-    	return super.addConnection(e);
+    public boolean addConnection(IEdge e)
+    {
+        return e.getEndNode() != null && !equals(e.getEndNode()) && super.addConnection(e);
     }
 
     @Override
     public Rectangle2D getBounds()
     {
-        Rectangle2D b = name.getBoundsWithMargins();
-        Point2D currentLocation = getLocation();
-        double x = currentLocation.getX();
-        double y = currentLocation.getY();
-        double w = Math.max(b.getWidth(), DEFAULT_WIDTH);
-        double h = Math.max(b.getHeight(), DEFAULT_HEIGHT);
-        Rectangle2D currentBounds = new Rectangle2D.Double(x, y, w, h);
-        Rectangle2D snappedBounds = getGraph().getGridSticker().snapSize(currentBounds);
-        return snappedBounds;
-    }
-
-    @Override
-    public void draw(Graphics2D g2)
-    {
-        super.draw(g2);
-
-        // Backup current color;
-        Color oldColor = g2.getColor();
-
-        // Perform drawing
-        Shape shape = getShape();
-        g2.setColor(getBackgroundColor());
-        g2.fill(shape);
-        g2.setColor(getBorderColor());
-        g2.draw(shape);
-        g2.setColor(getTextColor());
-        name.draw(g2, getBounds());
-
-        // Restore first color
-        g2.setColor(oldColor);
+        Rectangle2D text = this.name.getBoundsWithMargins();
+        return createBounds(Math.max(MIN_WIDTH, text.getWidth()), Math.max(MIN_HEIGHT, text.getHeight()));
     }
 
     @Override
     public Shape getShape()
     {
-        return new RoundRectangle2D.Double(getBounds().getX(), getBounds().getY(), getBounds().getWidth(), getBounds().getHeight(),
-                ARC_SIZE, ARC_SIZE);
+        RoundRectangle2D frame = new RoundRectangle2D.Double(0, 0, 0, 0, CORNER, CORNER);
+        frame.setFrame(getBounds());
+        return frame;
     }
 
-    /**
-     * Sets the name property value.
-     * 
-     * @param newValue the new state name
-     */
-    public void setName(MultiLineString newValue)
+    @Override
+    public void draw(Graphics2D g2)
     {
-        name = newValue;
+        paint(g2, getShape(), this.name, getBounds());
     }
 
-    /**
-     * Gets the name property value.
-     * 
-     * @param the state name
-     */
-    public MultiLineString getName()
-    {
-        return name;
-    }
-
+    @Override
     public StateNode clone()
     {
-        StateNode cloned = (StateNode) super.clone();
-        cloned.name = name.clone();
-        return cloned;
+        StateNode copy = (StateNode) super.clone();
+        copy.setName(this.name.clone());
+        return copy;
     }
-
-    private MultiLineString name;
-
-    private static int ARC_SIZE = 20;
-    private static int DEFAULT_WIDTH = 80;
-    private static int DEFAULT_HEIGHT = 60;
 }

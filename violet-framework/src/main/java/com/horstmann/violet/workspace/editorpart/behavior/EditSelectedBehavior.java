@@ -33,7 +33,6 @@ import com.horstmann.violet.framework.propertyeditor.ICustomPropertyEditor;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
-import com.horstmann.violet.product.diagram.common.DiagramLinkNode;
 import com.horstmann.violet.product.diagram.common.MarkerNode;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
 import com.horstmann.violet.workspace.editorpart.IEditorPartBehaviorManager;
@@ -112,18 +111,6 @@ public class EditSelectedBehavior extends AbstractEditorPartBehavior
         {
             public void propertyChange(final PropertyChangeEvent event)
             {
-                // TODO : fix open file event
-                if (event.getSource() instanceof DiagramLinkNode)
-                {
-                    // DiagramLinkNode ln = (DiagramLinkNode) event.getSource();
-                    // DiagramLink dl = ln.getDiagramLink();
-                    // if (dl != null && dl.getOpenFlag().booleanValue())
-                    // {
-                    // diagramPanel.fireMustOpenFile(dl.getFile());
-                    // dl.setOpenFlag(new Boolean(false));
-                    // }
-                }
-
                 if (edited instanceof INode)
                 {
                     behaviorManager.fireWhileEditingNode((INode) edited, event);

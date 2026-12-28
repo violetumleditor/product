@@ -10,9 +10,13 @@
 
 package com.horstmann.violet.product.diagram.common;
 
+import com.horstmann.violet.framework.propertyeditor.customeditor.LineStyleEditor;
+import com.horstmann.violet.framework.propertyeditor.customeditor.ShapeRoleEditor;
 import java.beans.IntrospectionException;
 import java.beans.PropertyDescriptor;
 import java.beans.SimpleBeanInfo;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Properties of a shape in its dialog: its text zones (those its shape has, titled with their names: see
@@ -26,21 +30,22 @@ public class ShapeNodeBeanInfo extends SimpleBeanInfo
     {
         try
         {
-            return new PropertyDescriptor[]
+            List<PropertyDescriptor> shown = new ArrayList<PropertyDescriptor>();
+            for (String text : TEXTS)
             {
-                    getDescriptor("text", 0),
-                    getDescriptor("text2", 1),
-                    getDescriptor("text3", 2),
-                    getDescriptor("text4", 3),
-                    getDescriptor("container", 4, com.horstmann.violet.framework.propertyeditor.customeditor.ShapeRoleEditor.class),
-                    getDescriptor("lineStyle", 5, com.horstmann.violet.framework.propertyeditor.customeditor.LineStyleEditor.class)
-            };
+                shown.add(getDescriptor(text, shown.size()));
+            }
+            shown.add(getDescriptor("container", shown.size(), ShapeRoleEditor.class));
+            shown.add(getDescriptor("lineStyle", shown.size(), LineStyleEditor.class));
+            return shown.toArray(new PropertyDescriptor[0]);
         }
-        catch (IntrospectionException exception)
+        catch (IntrospectionException e)
         {
-            return null;
+            throw new IllegalStateException(e);
         }
     }
+
+    private static final String[] TEXTS = { "text", "text2", "text3", "text4" };
 
     private PropertyDescriptor getDescriptor(String name, int priority) throws IntrospectionException
     {

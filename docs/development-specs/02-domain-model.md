@@ -158,7 +158,6 @@ html = "<html><div style=\"" + blockStyle + "\">" + content + "</div></html>";
 
 - The text is escaped or interpreted as HTML depending on whether it starts with `<html>` (case-insensitive detection).
 - The size is obtained with `getLabel().getPreferredSize()`.
-- The project requires **not** using `MultiLineLabel.java` (rendering without HTML) for multi-line text [V, `copilot-instructions`].
 
 > **Major consequence [D]:** a diagram's text is a **subset of HTML 3.2** interpreted by the Swing engine. The dimensions of the boxes depend on that engine. Reproducing the layout faithfully in another technology requires either re-implementing this HTML subset or accepting differences (see 05).
 
@@ -175,7 +174,7 @@ Each plugin provides a graph, nodes and edges. The **prototypes** are template i
 | Objects | `ObjectDiagramGraph` | `.object.violet.html` | `ObjectNode`, `FieldNode` | `ObjectRelationshipEdge`, `ObjectReferenceEdge` |
 | Use case | `UseCaseDiagramGraph` | `.ucase.violet.html` | `UseCaseNode`, `ActorNode` | `UseCaseRelationshipEdge` |
 
-Cross-cutting types (`NoteNode`, `NoteEdge`, `ImageNode`, `PointNode`, `DiagramLinkNode`) live in the core (`product.diagram.common`) and are reused by several diagrams.
+Cross-cutting types (`NoteNode`, `NoteEdge`, `ImageNode`, `PointNode`) live in the core (`product.diagram.common`) and are reused by several diagrams.
 
 ### 5.1 Attributes specific to each node type [V]
 
@@ -195,7 +194,6 @@ Cross-cutting types (`NoteNode`, `NoteEdge`, `ImageNode`, `PointNode`, `DiagramL
 | `ActorNode` / `UseCaseNode` | `name` | |
 | `NoteNode` | `text` | Free note |
 | `ImageNode` | `image` (AWT), `text` (`MultiLineString`); `imageIcon` (transient) | Imported image |
-| `DiagramLinkNode` | `label`, `diagramLink` | Link to another diagram |
 | `PointNode` | — | Point without content |
 
 ### 5.2 Attributes specific to each edge type [V]

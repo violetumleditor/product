@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -32,7 +31,7 @@ import com.horstmann.violet.product.diagram.common.GenericEdge;
 import com.horstmann.violet.product.diagram.common.NoteNode;
 
 /**
- * An UML-style object diagram that shows object references.
+ * Objects at a given time, their fields and what they refer to
  */
 public class ObjectDiagramGraph extends AbstractGraph
 {
@@ -111,12 +110,8 @@ public class ObjectDiagramGraph extends AbstractGraph
 
         FieldNode node1 = new FieldNode();
         node1.setToolTip(rs.getString("node1.tooltip"));
-        MultiLineString fn = new MultiLineString();
-        fn.setText("name");
-        node1.setName(fn);
-        MultiLineString fv = new MultiLineString();
-        fv.setText("value");
-        node1.setValue(fv);
+        node1.setName(createText("name"));
+        node1.setValue(createText("value"));
         NODE_PROTOTYPES.add(node1);
 
         NoteNode node2 = new NoteNode();
@@ -152,4 +147,10 @@ public class ObjectDiagramGraph extends AbstractGraph
         EDGE_PROTOTYPES.addAll(GenericEdge.createToolPrototypes());
     }
 
+    private static MultiLineString createText(String text)
+    {
+        MultiLineString centeredText = new MultiLineString();
+        centeredText.setText(text);
+        return centeredText;
+    }
 }

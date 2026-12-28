@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -16,42 +15,37 @@ import java.io.File;
 import javax.swing.filechooser.FileFilter;
 
 /**
- * A file filter that accepts all files with a given set of extensions.
+ * Shows the files of one type in a file chooser, told by the end of their name, and the folders to go through
  */
 public class ExtensionFilter extends FileFilter
 {
-
+    private final String label;
+    private final String suffix;
 
     /**
-     * Constructs an extension file filter.
-     * 
-     * @param description the description (e.g. "Woozle files")
-     * @param extensions the accepted extension(e.g.".woozle")
+     * @param description the type of files, for the user ("PNG images")
+     * @param extension the end of their name, dot included (".png"), in any case
      */
     public ExtensionFilter(String description, String extension)
     {
-        this.description = description;
-        this.extension = extension;
+        this.label = description;
+        this.suffix = extension;
     }
 
-    public boolean accept(File f)
-    {
-        if (f.isDirectory()) return true;
-        String fname = f.getName().toLowerCase();
-        if (fname.endsWith(extension.toLowerCase())) return true;
-        return false;
-    }
-
+    @Override
     public String getDescription()
     {
-        return description;
+        return this.label;
     }
 
     public String getExtension()
     {
-        return extension;
+        return this.suffix;
     }
 
-    private String description;
-    private String extension;
+    @Override
+    public boolean accept(File candidate)
+    {
+        return candidate.isDirectory() || FileNamingService.hasEnding(candidate.getName(), this.suffix);
+    }
 }

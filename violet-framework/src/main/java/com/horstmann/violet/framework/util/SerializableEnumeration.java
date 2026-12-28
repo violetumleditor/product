@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -11,75 +10,101 @@
 
 package com.horstmann.violet.framework.util;
 
+import java.io.InvalidObjectException;
 import java.io.ObjectStreamException;
 import java.io.Serializable;
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 
 /**
- * This class is a superclass for enumerated types that can be serialized. Subclass like this:
- * 
- * <pre>
- *   public class MyEnumeration extends SerializableEnumeration
- *   {
- *   private MyEnumeration() {}
- *   public static final MyEnumeration FOO = new MyEnumeration();
- *   public static final MyEnumeration BAR = new MyEnumeration();
- *   . . .
- *   }
- * </pre>
- * 
- * This defines instances <code>MyEnumeration.FOO</code> and <code>MyEnumeration.BAR</code> that are guaranteed to be preserved
- * through serialization and deserialization. Conveniently, the toString method yields the name (such as
- * <code>&quot;FOO&quot;<code>).
+ * A closed list of values, each one a public constant of its class, known by the name of that constant. A value read back from a
+ * stream is the constant itself, so values are always compared with ==.
  */
 public class SerializableEnumeration implements Serializable
 {
-    protected Object writeReplace() throws ObjectStreamException
-    {
-        if (name == null) toString();
-        if (name == null) throw new ObjectStreamException("No matching field")
-        {
-        };
-        return this;
-    }
+    private static final long serialVersionUID = 2L;
 
+    /**
+     * @return the class and the name of the constant ("com.example.Side.LEFT"), as the files name it
+     */
+    @Override
     public String toString()
     {
-        if (name != null) return getClass().getName() + "." + name;
-        try
+        String constant = findConstantName();
+        return constant == null ? super.toString() : getClass().getName() + '.' + constant;
+    }
+
+    /**
+     * @return the name of the public constant holding this value, null if there is none
+     */
+    private String findConstantName()
+    {
+        if (this.constantName == null)
         {
-            Field[] fields = getClass().getFields();
-            for (int i = 0; i < fields.length; i++)
+            for (Field candidate : getClass().getFields())
             {
-                if (fields[i].get(this) == this)
+                if (Modifier.isStatic(candidate.getModifiers()) && readConstant(candidate) == this)
                 {
-                    name = fields[i].getName();
-                    return toString();
+                    this.constantName = candidate.getName();
+                    break;
                 }
             }
         }
-        catch (IllegalAccessException ex)
-        {
-        }
-        return super.toString();
+        return this.constantName;
     }
 
-    protected Object readResolve() throws ObjectStreamException
+    private static Object readConstant(Field constant)
     {
         try
         {
-            return getClass().getField(name).get(null);
+            return constant.get(null);
         }
-        catch (IllegalAccessException ex)
+        catch (IllegalAccessException e)
         {
+            return null;
         }
-        catch (NoSuchFieldException ex)
-        {
-        }
-        throw new ObjectStreamException("No matching field")
-        {
-        };
     }
 
-    private String name;
+    /**
+     * Only the name of the constant goes to the stream
+     */
+    protected Object writeReplace() throws ObjectStreamException
+    {
+        String constant = findConstantName();
+        if (constant == null)
+        {
+            throw new InvalidObjectException(getClass().getName() + ": not one of its public constants");
+        }
+        return new Reference(getClass(), constant);
+    }
+
+    /** What a stream holds in place of a value */
+    private static final class Reference implements Serializable
+    {
+        private static final long serialVersionUID = 1L;
+
+        private final Class<?> owner;
+        private final String constant;
+
+        Reference(Class<?> owner, String constant)
+        {
+            this.owner = owner;
+            this.constant = constant;
+        }
+
+        private Object readResolve() throws ObjectStreamException
+        {
+            try
+            {
+                return readConstant(this.owner.getField(this.constant));
+            }
+            catch (NoSuchFieldException e)
+            {
+                throw new InvalidObjectException(this.owner.getName() + " has no constant " + this.constant);
+            }
+        }
+    }
+
+    /** Found when first asked: the constants aren't set yet while the values are made */
+    private transient String constantName;
 }

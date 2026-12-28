@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -24,9 +23,7 @@ import java.awt.event.ComponentEvent;
 import java.awt.event.HierarchyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.awt.event.MouseMotionAdapter;
 import java.awt.event.MouseWheelEvent;
-import java.awt.event.MouseWheelListener;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.beans.PropertyChangeEvent;
@@ -36,6 +33,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 import javax.swing.JComponent;
 import javax.swing.JPanel;
@@ -78,9 +76,9 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
         this.zoom = 1;
         this.grid = new PlainGrid(this);
         this.graph.setGridSticker(grid.getGridSticker());
-        addMouseListener(new MouseAdapter()
+        MouseAdapter gestures = new MouseAdapter()
         {
-
+            @Override
             public void mousePressed(MouseEvent event)
             {
                 isMousePressed = true;
@@ -109,11 +107,13 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
                 }
             }
 
+            @Override
             public void mouseReleased(MouseEvent event)
             {
                 dispatchRelease(event);
             }
 
+            @Override
             public void mouseClicked(MouseEvent event)
             {
                 revision++;
@@ -126,10 +126,7 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
                     revision++;
                 }
             }
-        });
 
-        addMouseWheelListener(new MouseWheelListener()
-        {
             @Override
             public void mouseWheelMoved(MouseWheelEvent e)
             {
@@ -144,10 +141,8 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
                     }
                 }
             }
-        });
 
-        addMouseMotionListener(new MouseMotionAdapter()
-        {
+            @Override
             public void mouseDragged(MouseEvent event)
             {
                 lastPressedPoint = event.getPoint();
@@ -203,7 +198,10 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
                     updateDrawingArea();
                 }
             }
-        });
+        };
+        addMouseListener(gestures);
+        addMouseWheelListener(gestures);
+        addMouseMotionListener(gestures);
         addComponentListener(new ComponentAdapter() {
         	@Override
         	public void componentResized(ComponentEvent e) {
@@ -769,15 +767,13 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
     @Override
     public void changeZoom(int steps, Point2D center)
     {
-        final double FACTOR = Math.sqrt(Math.sqrt(2));
-        double newZoom = zoom;
-        for (int i = 1; i <= steps; i++)
-            newZoom *= FACTOR;
-        for (int i = 1; i <= -steps; i++)
-            newZoom /= FACTOR;
+        double ratio = Math.pow(ZOOM_STEP, Math.abs(steps));
         // The center of the zoom stays at the same place in the view
-        setZoomFactor(newZoom, toGraphPoint(center), center);
+        setZoomFactor(steps < 0 ? this.zoom / ratio : this.zoom * ratio, toGraphPoint(center), center);
     }
+
+    /** Twice as large every four steps */
+    private static final double ZOOM_STEP = Math.sqrt(Math.sqrt(2));
 
     @Override
     public void resetZoom()
@@ -1556,19 +1552,9 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
         {
             return;
         }
-        List<INode> nodes = new ArrayList<INode>();
-        List<IEdge> edges = new ArrayList<IEdge>();
-        for (ISelectable anElement : this.selectionHandler.getSelectedElements())
-        {
-            if (anElement instanceof INode)
-            {
-                nodes.add((INode) anElement);
-            }
-            else if (anElement instanceof IEdge)
-            {
-                edges.add((IEdge) anElement);
-            }
-        }
+        List<ISelectable> selected = this.selectionHandler.getSelectedElements();
+        List<INode> nodes = getAll(INode.class, selected);
+        List<IEdge> edges = getAll(IEdge.class, selected);
         if (nodes.isEmpty() && edges.isEmpty() || !isOnElements(toGraphPoint(this.pressPoint), nodes, edges))
         {
             return;
@@ -1579,6 +1565,11 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
         {
             this.elementsBeforeGesture = new ElementsBeforeGesture(this.revision, nodes, edges, region);
         }
+    }
+
+    private static <T> List<T> getAll(Class<T> type, List<?> elements)
+    {
+        return elements.stream().filter(type::isInstance).map(type::cast).collect(Collectors.toList());
     }
 
     /**

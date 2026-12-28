@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -11,53 +10,58 @@
 
 package com.horstmann.violet.framework.util;
 
-import java.beans.BeanInfo;
 import java.beans.IntrospectionException;
 import java.beans.Introspector;
 import java.beans.PropertyDescriptor;
-import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
-public class PropertyUtils
+/**
+ * Changes a property of an object known by its name only, as undoing does
+ */
+public final class PropertyUtils
 {
+    private PropertyUtils()
+    {
+        // Only functions
+    }
 
-    public static void copyProperties(Object fromBean, Object toBean) {
+    /**
+     * Gives a property a value. Nothing happens if the object has no such property, or if it can't be changed.
+     */
+    public static void setProperty(Object bean, String propertyName, Object propertyValue)
+    {
         try
         {
-            BeanInfo info = Introspector.getBeanInfo(fromBean.getClass());
-            PropertyDescriptor[] descriptors = (PropertyDescriptor[]) info.getPropertyDescriptors().clone();
-            for (int i = 0; i < descriptors.length; i++) {
-                PropertyDescriptor prop = descriptors[i];
-                Method getter = prop.getReadMethod();
-                Method setter = prop.getWriteMethod();
-                if (getter != null && setter != null) {
-                    Object value = getter.invoke(fromBean, new Object[] {});
-                    setter.invoke(toBean, new Object[] {value});
-                }
+            Method setter = findSetter(bean.getClass(), propertyName, propertyValue);
+            if (setter != null)
+            {
+                setter.invoke(bean, propertyValue);
             }
         }
-        catch (IntrospectionException e)
-        {
-            e.printStackTrace();
-        }
-        catch (IllegalArgumentException e)
-        {
-            e.printStackTrace();
-        }
-        catch (IllegalAccessException e)
-        {
-            e.printStackTrace();
-        }
-        catch (InvocationTargetException e)
+        catch (ReflectiveOperationException | IntrospectionException | IllegalArgumentException e)
         {
             e.printStackTrace();
         }
     }
 
+    private static Method findSetter(Class<?> beanClass, String propertyName, Object propertyValue) throws IntrospectionException
+    {
+        for (PropertyDescriptor property : Introspector.getBeanInfo(beanClass).getPropertyDescriptors())
+        {
+            if (property.getName().equals(propertyName))
+            {
+                return property.getWriteMethod();
+            }
+        }
+        // A BeanInfo lists the properties shown in the dialog only (GenericEdgeBeanInfo): a hidden one, like the offset of a text
+        // dragged on an edge, is still undoable through its public setter
+        return findHiddenSetter(beanClass, propertyName, propertyValue);
+    }
+
     /**
      * @return the public method set + PropertyName taking one parameter that accepts the value (any object type for null), or null
      */
-    private static Method findSetter(Class<?> beanClass, String propertyName, Object propertyValue)
+    private static Method findHiddenSetter(Class<?> beanClass, String propertyName, Object propertyValue)
     {
         if (propertyName == null || propertyName.isEmpty())
         {
@@ -66,58 +70,15 @@ public class PropertyUtils
         String name = "set" + Character.toUpperCase(propertyName.charAt(0)) + propertyName.substring(1);
         for (Method method : beanClass.getMethods())
         {
-            if (!method.getName().equals(name) || method.getParameterCount() != 1)
+            if (method.getName().equals(name) && method.getParameterCount() == 1)
             {
-                continue;
-            }
-            Class<?> type = method.getParameterTypes()[0];
-            boolean isAccepted = propertyValue == null ? !type.isPrimitive() : type.isInstance(propertyValue);
-            if (isAccepted)
-            {
-                return method;
+                Class<?> type = method.getParameterTypes()[0];
+                if (propertyValue == null ? !type.isPrimitive() : type.isInstance(propertyValue))
+                {
+                    return method;
+                }
             }
         }
         return null;
     }
-
-    public static void setProperty(Object bean, String propertyName, Object propertyValue)
-    {
-        try
-        {
-            BeanInfo info = Introspector.getBeanInfo(bean.getClass());
-            for (PropertyDescriptor prop : info.getPropertyDescriptors()) 
-            {
-                if (prop.getName().equals(propertyName))
-                {
-                    Method setter = prop.getWriteMethod();
-                    if (setter != null)
-                        setter.invoke(bean, propertyValue);
-                    return;
-                }
-            }
-            // A BeanInfo lists the properties shown in the dialog only (GenericEdgeBeanInfo): a hidden one, like the offset of a
-            // text dragged on an edge, is still undoable through its public setter
-            Method setter = findSetter(bean.getClass(), propertyName, propertyValue);
-            if (setter != null)
-            {
-                setter.invoke(bean, propertyValue);
-            }
-        }
-        catch (IntrospectionException e)
-        {
-            e.printStackTrace();
-        }
-        catch (IllegalArgumentException e)
-        {
-            e.printStackTrace();
-        }
-        catch (IllegalAccessException e)
-        {
-            e.printStackTrace();
-        }
-        catch (InvocationTargetException e)
-        {
-            e.printStackTrace();
-        }
-    }    
 }

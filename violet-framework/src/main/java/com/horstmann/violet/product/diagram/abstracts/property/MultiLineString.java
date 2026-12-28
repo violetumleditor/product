@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -32,12 +31,11 @@ import com.horstmann.violet.product.diagram.abstracts.property.text.TextRun;
 
 
 /**
- * A string that can extend over multiple lines.
+ * A text of a diagram, on as many lines as needed: plain, or HTML when parts of it have a style of their own
  */
 public class MultiLineString implements Serializable, Cloneable {
 	/**
-	 * Constructs an empty, centered, normal size multiline string that is not
-	 * underlined.
+	 * An empty text, centered, of the usual size
 	 */
 	public MultiLineString() {
 		text = "";
@@ -48,10 +46,7 @@ public class MultiLineString implements Serializable, Cloneable {
 	}
 
 	/**
-	 * Sets the value of the text property.
-	 * 
-	 * @param newValue
-	 *            the text of the multiline string
+	 * @param newValue plain, or HTML starting with its html tag
 	 */
 	public void setText(String newValue) {
 		String value = newValue == null ? "" : newValue;
@@ -100,20 +95,16 @@ public class MultiLineString implements Serializable, Cloneable {
 	}
 
 	/**
-	 * Gets the value of the text property.
-	 * 
-	 * @return the text of the multiline string
+	 * @return as it was given: plain or HTML
 	 */
 	public String getText() {
 		return text;
 	}
 
 	/**
-	 * Sets the value of the justification property: the alignment of every
-	 * line, even one that had its own.
-	 * 
-	 * @param newValue
-	 *            the justification, one of LEFT, CENTER, RIGHT
+	 * Aligns every line, even one that had its own alignment
+	 *
+	 * @param newValue one of {@link Justification}
 	 */
 	public void setJustification(int newValue) {
 		readHtmlStyle();
@@ -232,9 +223,7 @@ public class MultiLineString implements Serializable, Cloneable {
 	}
 
 	/**
-	 * Gets the value of the justification property.
-	 * 
-	 * @return the justification, one of LEFT, CENTER, RIGHT
+	 * @return the alignment of the lines that have none of their own, one of {@link Justification}
 	 */
 	public int getJustification() {
 		readHtmlStyle();
@@ -242,9 +231,7 @@ public class MultiLineString implements Serializable, Cloneable {
 	}
 
 	/**
-	 * Gets the value of the underlined property.
-	 * 
-	 * @return true if the text is underlined
+	 * @return true if the whole text is underlined
 	 */
 	public boolean isUnderlined() {
 		readHtmlStyle();
@@ -252,10 +239,7 @@ public class MultiLineString implements Serializable, Cloneable {
 	}
 
 	/**
-	 * Sets the value of the underlined property.
-	 * 
-	 * @param newValue
-	 *            true to underline the text
+	 * @param newValue true to underline the whole text
 	 */
 	public void setUnderlined(boolean newValue) {
 		readHtmlStyle();
@@ -290,10 +274,7 @@ public class MultiLineString implements Serializable, Cloneable {
 	}
 
 	/**
-	 * Sets the value of the size property.
-	 * 
-	 * @param newValue
-	 *            the size, one of SMALL, NORMAL, LARGE
+	 * @param newValue the height of the letters that have no size of their own, in points ({@link FontSize} has the usual ones)
 	 */
 	public void setSize(int newValue) {
 		readHtmlStyle();
@@ -303,9 +284,7 @@ public class MultiLineString implements Serializable, Cloneable {
 	}
 
 	/**
-	 * Gets the value of the size property.
-	 * 
-	 * @return the size, one of SMALL, NORMAL, LARGE
+	 * @return the height of the letters that have no size of their own, in points
 	 */
 	public int getSize() {
 		readHtmlStyle();
@@ -368,9 +347,7 @@ public class MultiLineString implements Serializable, Cloneable {
 	}
 
 	/**
-	 * Gets the bounding rectangle for this multiline string.
-	 * 
-	 * @return the bounding rectangle (with top left corner (0,0))
+	 * @return the room the text takes, from the origin
 	 */
 	public Rectangle2D getBounds() {
 		readHtmlStyle();
@@ -397,12 +374,7 @@ public class MultiLineString implements Serializable, Cloneable {
 	}
 
 	/**
-	 * Draws this multiline string inside a given rectangle
-	 * 
-	 * @param g2
-	 *            the graphics context
-	 * @param r
-	 *            the rectangle into which to place this multiline string
+	 * Paints the text in the middle of an area, its lines aligned on the sides of this area
 	 */
 	public void draw(Graphics2D g2, Rectangle2D r) {
 		readHtmlStyle();
@@ -601,16 +573,16 @@ public class MultiLineString implements Serializable, Cloneable {
 	}
 
 	public interface Justification {
-		public static final int LEFT = 0;
-		public static final int CENTER = 1;
-		public static final int RIGHT = 2;
+		int LEFT = 0;
+		int CENTER = 1;
+		int RIGHT = 2;
 	}
 
 	public interface FontSize {
 
-		public static final int SMALL = 10;
-		public static final int NORMAL = 12;
-		public static final int LARGE = 16;
+		int SMALL = 10;
+		int NORMAL = 12;
+		int LARGE = 16;
 	}
 
 	/** A tag that may hold a style of the text as a whole: name, attributes */

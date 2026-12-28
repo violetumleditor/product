@@ -134,9 +134,7 @@ public abstract class DiamondNode extends RectangularNode implements IMovableLab
     }
 
     /**
-     * Sets the name property value.
-     *
-     * @param newValue the name of the node
+     * @param newValue the text of the node
      */
     public void setName(MultiLineString newValue)
     {
@@ -144,9 +142,7 @@ public abstract class DiamondNode extends RectangularNode implements IMovableLab
     }
 
     /**
-     * Gets the name property value.
-     *
-     * @return the name of the node, usually the question it answers, drawn above its right side
+     * @return the text of the node, usually the question it answers, drawn above its right side
      */
     public MultiLineString getName()
     {

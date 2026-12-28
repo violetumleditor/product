@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -15,6 +14,7 @@ import java.awt.geom.RoundRectangle2D;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Shape;
 import java.awt.Stroke;
 import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
@@ -35,58 +35,68 @@ public class GrabberUtils
 {
 
     /**
-     * Draws a single "grabber", colored in purple
-     * 
-     * @param g2 the graphics context
-     * @param x the x coordinate of the center of the grabber
-     * @param y the y coordinate of the center of the grabber
+     * Marks a point with a small violet square
      */
     public static void drawPurpleGrabber(Graphics2D g2, double x, double y)
     {
-        Color oldColor = g2.getColor();
-        g2.setColor(GrabberUtils.PURPLE);
-        g2.fill(new Rectangle2D.Double(x - GrabberUtils.GRABBER_WIDTH / 2.0, y - GrabberUtils.GRABBER_WIDTH / 2.0, GrabberUtils.GRABBER_WIDTH, GrabberUtils.GRABBER_WIDTH));
-        g2.setColor(oldColor);
+        paintMark(g2, x, y, PURPLE);
     }
 
     /**
-     * Draws a single "grabber", colored in purple
-     * 
-     * @param g2 the graphics context
-     * @param p the grabber point location
+     * Marks a point with a small violet square
      */
-    public static void drawPurpleGrabber(Graphics2D g2, Point2D p) {
-    	drawPurpleGrabber(g2, p.getX(), p.getY());
+    public static void drawPurpleGrabber(Graphics2D g2, Point2D p)
+    {
+        paintMark(g2, p.getX(), p.getY(), PURPLE);
     }
-    
-    
+
     /**
-     * Draws a single "grabber", colored in gray
-     * 
-     * @param g2 the graphics context
-     * @param x the x coordinate of the center of the grabber
-     * @param y the y coordinate of the center of the grabber
+     * Marks a point with a small gray square
      */
     public static void drawGrayGrabber(Graphics2D g2, double x, double y)
     {
-        Color oldColor = g2.getColor();
-        g2.setColor(GrabberUtils.GRAY);
-        g2.fill(new Rectangle2D.Double(x - GrabberUtils.GRABBER_WIDTH / 2.0, y - GrabberUtils.GRABBER_WIDTH / 2.0, GrabberUtils.GRABBER_WIDTH, GrabberUtils.GRABBER_WIDTH));
-        g2.setColor(oldColor);
+        paintMark(g2, x, y, GRAY);
     }
-    
+
     /**
-     * Draws a single "grabber", colored in gray
-     * 
-     * @param g2 the graphics context
-     * @param p the grabber point location
+     * Marks a point with a small gray square
      */
-    public static void drawGrayGrabber(Graphics2D g2, Point2D p) {
-    	drawGrayGrabber(g2, p.getX(), p.getY());
+    public static void drawGrayGrabber(Graphics2D g2, Point2D p)
+    {
+        paintMark(g2, p.getX(), p.getY(), GRAY);
     }
-    
-    
-    
+
+    private static void paintMark(Graphics2D g2, double x, double y, Color color)
+    {
+        Rectangle2D mark = new Rectangle2D.Double();
+        mark.setFrameFromCenter(x, y, x + GRABBER_WIDTH / 2.0, y + GRABBER_WIDTH / 2.0);
+        Graphics2D canvas = (Graphics2D) g2.create();
+        canvas.setColor(color);
+        canvas.fill(mark);
+        canvas.dispose();
+    }
+
+    /**
+     * Paints a handle: white with a border in its color, or the other way round
+     */
+    private static void paintHandle(Graphics2D g2, Shape handle, Color color, boolean isFilled, Stroke border)
+    {
+        Graphics2D canvas = (Graphics2D) g2.create();
+        canvas.setColor(isFilled ? color : Color.WHITE);
+        canvas.fill(handle);
+        canvas.setColor(isFilled ? Color.WHITE : color);
+        canvas.setStroke(border);
+        canvas.draw(handle);
+        canvas.dispose();
+    }
+
+    private static Ellipse2D createDisc(Point2D center, double diameter)
+    {
+        Ellipse2D disc = new Ellipse2D.Double();
+        disc.setFrameFromCenter(center.getX(), center.getY(), center.getX() + diameter / 2, center.getY() + diameter / 2);
+        return disc;
+    }
+
     /**
      * Draws a directional crop handle at the given point.
      * Uses a teal (cyan-green) colour to distinguish crop handles from resize
@@ -142,21 +152,13 @@ public class GrabberUtils
      */
     public static void drawResizeHandle(Graphics2D g2, Point2D p, double zoom, boolean hovered)
     {
-        Color oldColor = g2.getColor();
-        Stroke oldStroke = g2.getStroke();
         if (hovered)
         {
             drawHalo(g2, p, HANDLE_HALO_DIAMETER / zoom, PURPLE_HALO);
         }
         double size = (hovered ? HOVERED_HANDLE_SIZE : HANDLE_SIZE) / zoom;
         Rectangle2D square = new Rectangle2D.Double(p.getX() - size / 2, p.getY() - size / 2, size, size);
-        g2.setColor(hovered ? PURPLE : Color.WHITE);
-        g2.fill(square);
-        g2.setColor(hovered ? Color.WHITE : PURPLE);
-        g2.setStroke(new BasicStroke((float) (HANDLE_BORDER / zoom)));
-        g2.draw(square);
-        g2.setStroke(oldStroke);
-        g2.setColor(oldColor);
+        paintHandle(g2, square, PURPLE, hovered, new BasicStroke((float) (HANDLE_BORDER / zoom)));
     }
 
     /**
@@ -169,9 +171,9 @@ public class GrabberUtils
      */
     public static void drawHoveredCropHandle(Graphics2D g2, Point2D p, double zoom)
     {
-        Color oldColor = g2.getColor();
-        drawHalo(g2, p, HANDLE_HALO_DIAMETER / zoom, TEAL_HALO);
-        g2.setColor(oldColor);
+        Graphics2D canvas = (Graphics2D) g2.create();
+        drawHalo(canvas, p, HANDLE_HALO_DIAMETER / zoom, TEAL_HALO);
+        canvas.dispose();
     }
 
     /**
@@ -186,22 +188,12 @@ public class GrabberUtils
      */
     public static void drawTransitionPointHandle(Graphics2D g2, Point2D p, double zoom, boolean selected, boolean hovered)
     {
-        Color oldColor = g2.getColor();
-        Stroke oldStroke = g2.getStroke();
         if (hovered)
         {
             drawHalo(g2, p, HANDLE_HALO_DIAMETER / zoom, PURPLE_HALO);
         }
         double diameter = (hovered ? HOVERED_HANDLE_SIZE : HANDLE_SIZE) / zoom;
-        Ellipse2D circle = new Ellipse2D.Double(p.getX() - diameter / 2, p.getY() - diameter / 2, diameter, diameter);
-        boolean isFilled = selected || hovered;
-        g2.setColor(isFilled ? PURPLE : Color.WHITE);
-        g2.fill(circle);
-        g2.setColor(isFilled ? Color.WHITE : PURPLE);
-        g2.setStroke(new BasicStroke((float) (HANDLE_BORDER / zoom)));
-        g2.draw(circle);
-        g2.setStroke(oldStroke);
-        g2.setColor(oldColor);
+        paintHandle(g2, createDisc(p, diameter), PURPLE, selected || hovered, new BasicStroke((float) (HANDLE_BORDER / zoom)));
     }
 
     /**
@@ -216,8 +208,6 @@ public class GrabberUtils
      */
     public static void drawSegmentHandle(Graphics2D g2, Point2D p, double zoom, boolean isHorizontal, boolean hovered)
     {
-        Color oldColor = g2.getColor();
-        Stroke oldStroke = g2.getStroke();
         if (hovered)
         {
             drawHalo(g2, p, HANDLE_HALO_DIAMETER / zoom, PURPLE_HALO);
@@ -228,13 +218,7 @@ public class GrabberUtils
         double height = isHorizontal ? thickness : length;
         RoundRectangle2D bar = new RoundRectangle2D.Double(p.getX() - width / 2, p.getY() - height / 2, width, height, thickness,
                 thickness);
-        g2.setColor(hovered ? PURPLE : Color.WHITE);
-        g2.fill(bar);
-        g2.setColor(hovered ? Color.WHITE : PURPLE);
-        g2.setStroke(new BasicStroke((float) (HANDLE_BORDER / zoom)));
-        g2.draw(bar);
-        g2.setStroke(oldStroke);
-        g2.setColor(oldColor);
+        paintHandle(g2, bar, PURPLE, hovered, new BasicStroke((float) (HANDLE_BORDER / zoom)));
     }
 
     /**
@@ -250,8 +234,7 @@ public class GrabberUtils
      */
     public static void drawRotationHandle(Graphics2D g2, Point2D anchor, Point2D p, double zoom, boolean hovered)
     {
-        Color oldColor = g2.getColor();
-        Stroke oldStroke = g2.getStroke();
+        Graphics2D canvas = (Graphics2D) g2.create();
         double discRadius = ROTATION_DISC_RADIUS / zoom;
         // The line stops at the disc
         double distance = anchor.distance(p);
@@ -260,25 +243,25 @@ public class GrabberUtils
             double ratio = (distance - discRadius) / distance;
             Point2D end = new Point2D.Double(anchor.getX() + (p.getX() - anchor.getX()) * ratio,
                     anchor.getY() + (p.getY() - anchor.getY()) * ratio);
-            g2.setColor(PURPLE);
-            g2.setStroke(new BasicStroke((float) (1 / zoom), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10,
+            canvas.setColor(PURPLE);
+            canvas.setStroke(new BasicStroke((float) (1 / zoom), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10,
                     new float[] { (float) (4 / zoom), (float) (3 / zoom) }, 0));
-            g2.draw(new Line2D.Double(anchor, end));
+            canvas.draw(new Line2D.Double(anchor, end));
         }
         if (hovered)
         {
-            drawHalo(g2, p, HANDLE_HALO_DIAMETER / zoom, PURPLE_HALO);
+            drawHalo(canvas, p, HANDLE_HALO_DIAMETER / zoom, PURPLE_HALO);
         }
-        g2.setColor(hovered ? PURPLE : Color.WHITE);
-        g2.fill(new Ellipse2D.Double(p.getX() - discRadius, p.getY() - discRadius, 2 * discRadius, 2 * discRadius));
+        canvas.setColor(hovered ? PURPLE : Color.WHITE);
+        canvas.fill(new Ellipse2D.Double(p.getX() - discRadius, p.getY() - discRadius, 2 * discRadius, 2 * discRadius));
         // A circular arrow turning clockwise, open at the top right, its head at the top pointing right
         Color arrowColor = hovered ? Color.WHITE : PURPLE;
         double r = ROTATION_ARROW_RADIUS / zoom;
         double start = 30;
         double extent = -300;
-        g2.setColor(arrowColor);
-        g2.setStroke(new BasicStroke((float) (1.5 / zoom), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g2.draw(new Arc2D.Double(p.getX() - r, p.getY() - r, 2 * r, 2 * r, start, extent, Arc2D.OPEN));
+        canvas.setColor(arrowColor);
+        canvas.setStroke(new BasicStroke((float) (1.5 / zoom), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        canvas.draw(new Arc2D.Double(p.getX() - r, p.getY() - r, 2 * r, 2 * r, start, extent, Arc2D.OPEN));
         double end = Math.toRadians(start + extent);
         double ex = p.getX() + r * Math.cos(end);
         double ey = p.getY() - r * Math.sin(end);
@@ -293,9 +276,8 @@ public class GrabberUtils
         arrow.lineTo(ex - tx * head * 0.3 + nx * head * 0.55, ey - ty * head * 0.3 + ny * head * 0.55);
         arrow.lineTo(ex - tx * head * 0.3 - nx * head * 0.55, ey - ty * head * 0.3 - ny * head * 0.55);
         arrow.closePath();
-        g2.fill(arrow);
-        g2.setStroke(oldStroke);
-        g2.setColor(oldColor);
+        canvas.fill(arrow);
+        canvas.dispose();
     }
 
     /**
@@ -313,21 +295,13 @@ public class GrabberUtils
     public static void drawEdgeEndHandle(Graphics2D g2, Point2D p, double zoom, boolean hovered, Color color)
     {
         Color handleColor = color == null ? PURPLE : color;
-        Color oldColor = g2.getColor();
-        Stroke oldStroke = g2.getStroke();
         if (hovered)
         {
             drawHalo(g2, p, EDGE_END_HALO_DIAMETER / zoom,
                     new Color(handleColor.getRed(), handleColor.getGreen(), handleColor.getBlue(), 70));
         }
         Path2D diamond = createDiamond(p, (hovered ? HOVERED_EDGE_END_RADIUS : EDGE_END_RADIUS) / zoom);
-        g2.setColor(hovered ? handleColor : Color.WHITE);
-        g2.fill(diamond);
-        g2.setColor(hovered ? Color.WHITE : handleColor);
-        g2.setStroke(new BasicStroke((float) (EDGE_END_BORDER / zoom), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g2.draw(diamond);
-        g2.setStroke(oldStroke);
-        g2.setColor(oldColor);
+        paintHandle(g2, diamond, handleColor, hovered, new BasicStroke((float) (EDGE_END_BORDER / zoom), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
     }
 
     /**
@@ -354,17 +328,15 @@ public class GrabberUtils
      */
     public static void drawFormerEdgeEnd(Graphics2D g2, Point2D p, double zoom)
     {
-        Color oldColor = g2.getColor();
-        Stroke oldStroke = g2.getStroke();
+        Graphics2D canvas = (Graphics2D) g2.create();
         Path2D ring = createDiamond(p, EDGE_END_RADIUS / zoom);
-        g2.setColor(new Color(255, 255, 255, 180));
-        g2.fill(ring);
-        g2.setColor(GRAY);
-        g2.setStroke(new BasicStroke((float) (EDGE_END_BORDER / zoom), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10,
+        canvas.setColor(new Color(255, 255, 255, 180));
+        canvas.fill(ring);
+        canvas.setColor(GRAY);
+        canvas.setStroke(new BasicStroke((float) (EDGE_END_BORDER / zoom), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10,
                 new float[] { (float) (3 / zoom), (float) (2 / zoom) }, 0));
-        g2.draw(ring);
-        g2.setStroke(oldStroke);
-        g2.setColor(oldColor);
+        canvas.draw(ring);
+        canvas.dispose();
     }
 
     /**
@@ -378,33 +350,33 @@ public class GrabberUtils
      */
     public static void drawAddPointHandle(Graphics2D g2, Point2D p, double zoom, boolean hovered)
     {
-        Color oldColor = g2.getColor();
-        Stroke oldStroke = g2.getStroke();
+        Graphics2D canvas = (Graphics2D) g2.create();
         if (hovered)
         {
-            drawHalo(g2, p, HANDLE_HALO_DIAMETER / zoom, PURPLE_HALO);
+            drawHalo(canvas, p, HANDLE_HALO_DIAMETER / zoom, PURPLE_HALO);
         }
         double diameter = (hovered ? ADD_POINT_HANDLE_SIZE + 3 : ADD_POINT_HANDLE_SIZE) / zoom;
-        Ellipse2D circle = new Ellipse2D.Double(p.getX() - diameter / 2, p.getY() - diameter / 2, diameter, diameter);
-        g2.setColor(Color.WHITE);
-        g2.fill(circle);
-        g2.setColor(PURPLE);
+        Ellipse2D circle = createDisc(p, diameter);
+        canvas.setColor(Color.WHITE);
+        canvas.fill(circle);
+        canvas.setColor(PURPLE);
         float border = (float) (HANDLE_BORDER / zoom);
-        g2.setStroke(hovered ? new BasicStroke(border)
+        canvas.setStroke(hovered ? new BasicStroke(border)
                 : new BasicStroke(border, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10, new float[] { 2 / (float) zoom }, 0));
-        g2.draw(circle);
+        canvas.draw(circle);
         double arm = diameter / 4;
-        g2.setStroke(new BasicStroke((float) (1.6 / zoom), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g2.draw(new Line2D.Double(p.getX() - arm, p.getY(), p.getX() + arm, p.getY()));
-        g2.draw(new Line2D.Double(p.getX(), p.getY() - arm, p.getX(), p.getY() + arm));
-        g2.setStroke(oldStroke);
-        g2.setColor(oldColor);
+        canvas.setStroke(new BasicStroke((float) (1.6 / zoom), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        canvas.draw(new Line2D.Double(p.getX() - arm, p.getY(), p.getX() + arm, p.getY()));
+        canvas.draw(new Line2D.Double(p.getX(), p.getY() - arm, p.getX(), p.getY() + arm));
+        canvas.dispose();
     }
 
     private static void drawHalo(Graphics2D g2, Point2D p, double diameter, Color color)
     {
-        g2.setColor(color);
-        g2.fill(new Ellipse2D.Double(p.getX() - diameter / 2, p.getY() - diameter / 2, diameter, diameter));
+        Graphics2D canvas = (Graphics2D) g2.create();
+        canvas.setColor(color);
+        canvas.fill(createDisc(p, diameter));
+        canvas.dispose();
     }
 
     /** Size on screen of a resize or transition point handle */
@@ -449,8 +421,8 @@ public class GrabberUtils
 
     private static final Color TEAL_HALO = new Color(0, 153, 128, 70);
 
-    private static final Color TEAL   = new Color(0.0f, 0.6f, 0.5f);
-    private static final Color PURPLE = new Color(0.7f, 0.4f, 0.7f);
+    private static final Color TEAL   = new Color(0, 153, 128);
+    private static final Color PURPLE = new Color(179, 102, 179);
     private static final Color GRAY = Color.GRAY.brighter();
     public static final int GRABBER_WIDTH = 5;
 

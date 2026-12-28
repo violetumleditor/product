@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -204,17 +203,10 @@ public class SynchronizationBarNode extends RectangularNode
     @Override
     public void draw(Graphics2D g2)
     {
-        super.draw(g2);
-
-        // Backup current color;
-        Color oldColor = g2.getColor();
-
-        // Perform drawing
+        Color formerColor = g2.getColor();
         g2.setColor(getBorderColor());
         g2.fill(getShape());
-
-        // Restore first color
-        g2.setColor(oldColor);
+        g2.setColor(formerColor);
     }
 
     /**

@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -24,7 +23,7 @@ import com.horstmann.violet.product.diagram.abstracts.Id;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 
 /**
- * A class that supplies convenience implementations for a number of methods in the Edge interface
+ * What all the edges share: the nodes they link and where, their style, their copy
  */
 public abstract class AbstractEdge implements IEdge
 {
@@ -178,10 +177,10 @@ public abstract class AbstractEdge implements IEdge
     @Override
     public Rectangle2D getBounds()
     {
-        Line2D conn = getConnectionPoints();
-        Rectangle2D r = new Rectangle2D.Double();
-        r.setFrameFromDiagonal(conn.getX1(), conn.getY1(), conn.getX2(), conn.getY2());
-        return r;
+        Line2D ends = getConnectionPoints();
+        Rectangle2D between = new Rectangle2D.Double();
+        between.setFrameFromDiagonal(ends.getP1(), ends.getP2());
+        return between;
     }
     
     @Override

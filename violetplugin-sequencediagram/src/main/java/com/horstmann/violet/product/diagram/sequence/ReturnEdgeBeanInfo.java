@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -11,28 +10,12 @@
 
 package com.horstmann.violet.product.diagram.sequence;
 
-import java.beans.IntrospectionException;
-import java.beans.PropertyDescriptor;
-import java.beans.SimpleBeanInfo;
+import com.horstmann.violet.product.diagram.abstracts.PropertyListBeanInfo;
 
-/**
- * The bean info for the ReturnEdge type: only its label is editable, its line style and arrow head are fixed.
- */
-public class ReturnEdgeBeanInfo extends SimpleBeanInfo
+public class ReturnEdgeBeanInfo extends PropertyListBeanInfo
 {
-    @Override
-    public PropertyDescriptor[] getPropertyDescriptors()
+    public ReturnEdgeBeanInfo()
     {
-        try
-        {
-            return new PropertyDescriptor[]
-            {
-                    new PropertyDescriptor("middleLabel", ReturnEdge.class)
-            };
-        }
-        catch (IntrospectionException exception)
-        {
-            return null;
-        }
+        super(ReturnEdge.class, "middleLabel");
     }
 }

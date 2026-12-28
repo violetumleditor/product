@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -13,136 +12,91 @@ package com.horstmann.violet.product.diagram.usecase;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
-import java.awt.geom.GeneralPath;
-import java.awt.geom.Point2D;
+import java.awt.Shape;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 
 import com.horstmann.violet.product.diagram.abstracts.node.RectangularNode;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 
 /**
- * An actor node in a use case diagram.
+ * Someone or something that uses the system: a stick figure above its name
  */
 public class ActorNode extends RectangularNode
 {
+    private MultiLineString name;
 
-    /**
-     * Construct an actor node with a default size and name
-     */
+    private static final int FIGURE_WIDTH = 48;
+    private static final int FIGURE_HEIGHT = 64;
+    private static final Shape FIGURE = createFigure();
+
     public ActorNode()
     {
-        name = new MultiLineString();
-        name.setText("Actor");
+        this.name = new MultiLineString();
+        this.name.setText("Actor");
+    }
+
+    public MultiLineString getName()
+    {
+        return this.name;
+    }
+
+    public void setName(MultiLineString text)
+    {
+        this.name = text;
+    }
+
+    /**
+     * @return the figure, drawn around the vertical axis x = 0, from y = 0 downwards
+     */
+    private static Shape createFigure()
+    {
+        Path2D figure = new Path2D.Double(new Ellipse2D.Double(-8, 4, 16, 16));
+        addLine(figure, 0, 20, 0, 40);
+        addLine(figure, -12, 26, 12, 26);
+        addLine(figure, 0, 40, -14.5, 54.5);
+        addLine(figure, 0, 40, 14.5, 54.5);
+        return figure;
+    }
+
+    private static void addLine(Path2D figure, double fromX, double fromY, double toX, double toY)
+    {
+        figure.moveTo(fromX, fromY);
+        figure.lineTo(toX, toY);
     }
 
     @Override
     public Rectangle2D getBounds()
     {
-        Rectangle2D top = new Rectangle2D.Double(0, 0, DEFAULT_WIDTH, DEFAULT_HEIGHT);
-        Rectangle2D bot = name.getBounds();
-        Point2D currentLocation = getLocation();
-        double x = currentLocation.getX();
-        double y = currentLocation.getY();
-        double w = Math.max(top.getWidth(), bot.getWidth());
-        double h = top.getHeight() + bot.getHeight();
-        Rectangle2D currentBounds = new Rectangle2D.Double(x, y, w, h);
-        Rectangle2D snappedBounds = getGraph().getGridSticker().snapSize(currentBounds);
-        return snappedBounds;
+        Rectangle2D nameSize = this.name.getBounds();
+        return createBounds(Math.max(FIGURE_WIDTH, nameSize.getWidth()), FIGURE_HEIGHT + nameSize.getHeight());
     }
 
-    /**
-     * Draws the stick man
-     */
     @Override
     public void draw(Graphics2D g2)
     {
-        // Backup current color;
-        Color oldColor = g2.getColor();
-
         Rectangle2D bounds = getBounds();
+        Graphics2D canvas = (Graphics2D) g2.create();
+        canvas.translate(bounds.getCenterX(), bounds.getY());
+        canvas.setColor(getBorderColor());
+        canvas.draw(FIGURE);
+        canvas.dispose();
 
-        // Draw stick person
-        GeneralPath path = new GeneralPath();
-        float neckX = (float) (bounds.getX() + bounds.getWidth() / 2);
-        float neckY = (float) (bounds.getY() + HEAD_SIZE + GAP_ABOVE);
-        // head
-        path.moveTo(neckX, neckY);
-        path.quadTo(neckX + HEAD_SIZE / 2, neckY, neckX + HEAD_SIZE / 2, neckY - HEAD_SIZE / 2);
-        path.quadTo(neckX + HEAD_SIZE / 2, neckY - HEAD_SIZE, neckX, neckY - HEAD_SIZE);
-        path.quadTo(neckX - HEAD_SIZE / 2, neckY - HEAD_SIZE, neckX - HEAD_SIZE / 2, neckY - HEAD_SIZE / 2);
-        path.quadTo(neckX - HEAD_SIZE / 2, neckY, neckX, neckY);
-        // body
-        float hipX = neckX;
-        float hipY = neckY + BODY_SIZE;
-        path.lineTo(hipX, hipY);
-        // arms
-        path.moveTo(neckX - ARMS_SIZE / 2, neckY + BODY_SIZE / 3);
-        path.lineTo(neckX + ARMS_SIZE / 2, neckY + BODY_SIZE / 3);
-        // legs
-        float dx = (float) (LEG_SIZE / Math.sqrt(2));
-        float feetX1 = hipX - dx;
-        float feetX2 = hipX + dx + 1;
-        float feetY = hipY + dx + 1;
-        path.moveTo(feetX1, feetY);
-        path.lineTo(hipX, hipY);
-        path.lineTo(feetX2, feetY);
-
-        g2.setColor(getBorderColor());
-        g2.draw(path);
-
-        // Draw name
-        Rectangle2D bot = name.getBounds();
-        Rectangle2D namebox = new Rectangle2D.Double(bounds.getX() + (bounds.getWidth() - bot.getWidth()) / 2, bounds.getY()
-                + DEFAULT_HEIGHT, bot.getWidth(), bot.getHeight());
+        Rectangle2D nameArea = this.name.getBounds();
+        nameArea.setRect(bounds.getCenterX() - nameArea.getWidth() / 2, bounds.getY() + FIGURE_HEIGHT, nameArea.getWidth(),
+                nameArea.getHeight());
+        Color formerColor = g2.getColor();
         g2.setColor(getTextColor());
-        name.draw(g2, namebox);
-
-        // Restore first color
-        g2.setColor(oldColor);
+        this.name.draw(g2, nameArea);
+        g2.setColor(formerColor);
     }
 
-    /**
-     * Sets the name property value.
-     * 
-     * @param newValue the new actor name
-     */
-    public void setName(MultiLineString newValue)
-    {
-        name = newValue;
-    }
-
-    /**
-     * Gets the name property value.
-     * 
-     * @param the actor name
-     */
-    public MultiLineString getName()
-    {
-        return name;
-    }
-
+    @Override
     public ActorNode clone()
     {
-        ActorNode cloned = (ActorNode) super.clone();
-        cloned.name = (MultiLineString) name.clone();
-        return cloned;
+        ActorNode copy = (ActorNode) super.clone();
+        copy.setName(this.name.clone());
+        return copy;
     }
-
-    /** Actor name */
-    private MultiLineString name;
-    /** Bounding rectangle width */
-    private static int DEFAULT_WIDTH = 48;
-    /** Bounding rectangle height */
-    private static int DEFAULT_HEIGHT = 64;
-
-    /** Stick man : neck size */
-    private static int GAP_ABOVE = 4;
-    /** Stick man : head size */
-    private static int HEAD_SIZE = DEFAULT_WIDTH * 4 / 12;
-    /** Stick man : body size */
-    private static int BODY_SIZE = DEFAULT_WIDTH * 5 / 12;
-    /** Stick man : leg size - Note : Height = HEAD_SIZE + BODY_SIZE + LEG_SIZE/sqrt(2) */
-    private static int LEG_SIZE = DEFAULT_WIDTH * 5 / 12;
-    /** Stick man : arm size */
-    private static int ARMS_SIZE = DEFAULT_WIDTH * 6 / 12;
 }

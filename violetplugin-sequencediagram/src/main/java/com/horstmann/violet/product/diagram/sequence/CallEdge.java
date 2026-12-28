@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -24,32 +23,16 @@ import com.horstmann.violet.product.diagram.abstracts.property.ArrowHead;
 public class CallEdge extends MessageEdge
 {
     /**
-     * Default constructor
-     */
-    public CallEdge()
-    {
-        setSignal(false);
-    }
-
-    /**
-     * Gets the signal property.
-     * 
-     * @return true if this is an edge that represents an asynchronus signal
+     * @return true for an asynchronous call, which doesn't wait for an answer: its arrow is open
      */
     public boolean isSignal()
     {
-        return signal;
+        return this.signal;
     }
 
-    /**
-     * Sets the signal property.
-     * 
-     * @param newValue true if this is an edge that represents an asynchronus signal
-     */
-    public void setSignal(boolean newValue)
+    public void setSignal(boolean isAsynchronous)
     {
-        signal = newValue;
-
+        this.signal = isAsynchronous;
     }
 
     @Override

@@ -89,7 +89,6 @@ Plugins, detail: activity 9/12; class 3/24; object 4/8; sequence 5/8; state 4/7;
 | `XHTMLPersistenceService` | 203 | Active (default of the Swing application) |
 | `Violet016BackportFormatService` | 201 | Active (7 mapping entries) |
 | `JSONPersistenceService` | 598 | **Not used in production** |
-| `StandardJavaFilePersistenceService` | 327 | **Not instantiated** |
 | `XHTMLFileTemplate.violet.html` | 282 | Active (template) |
 | File reading and writing (`JFileReader`, `JFileWriter`, etc.) | 38 to 48 each | Active |
 
@@ -99,7 +98,6 @@ Plugins, detail: activity 9/12; class 3/24; object 4/8; sequence 5/8; state 4/7;
 |---|---:|---|
 | `NanoHTTPD` | 699 | No reference |
 | `JSONPersistenceService` (+ test) | 598 | Used by its test only |
-| `StandardJavaFilePersistenceService` | 327 | Not instantiated |
 | Unused inner classes of `XHTMLPersistenceService` | ~30 | Not instantiated |
 | `FileCompatiliblyServiceToDelete` | — | No reference |
 | `NETWORK_GUESTCONFIG_*` constants | — | No use |

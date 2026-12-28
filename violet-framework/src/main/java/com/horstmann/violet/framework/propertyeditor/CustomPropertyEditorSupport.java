@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -12,6 +11,7 @@
 package com.horstmann.violet.framework.propertyeditor;
 
 import java.beans.PropertyEditorSupport;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
@@ -21,38 +21,44 @@ import javax.swing.Icon;
 import com.horstmann.violet.framework.injection.resources.ResourceBundleConstant;
 
 /**
- * A helper class for showing names of objects in a property sheet that allows the user to pick one of a finite set of named values.
+ * Edits a property that takes one of a few values, each one with a name: the base of the editors of the styles and of the types
  */
 public class CustomPropertyEditorSupport extends PropertyEditorSupport
 {
     /**
-     * Constructs a selector that correlates names and objects.
-     * 
-     * @param n the strings to display in a combo box
-     * @param v the corresponding object values
+     * @param choiceNames the names of the values, in the order they are offered
+     * @param choiceValues the values, in the same order
      */
-    public CustomPropertyEditorSupport(String[] n, Object[] v)
+    public CustomPropertyEditorSupport(String[] choiceNames, Object[] choiceValues)
     {
-        names = n;
-        values = v;
+        this.names = choiceNames;
+        this.values = choiceValues;
     }
 
+    @Override
     public String[] getTags()
     {
-        return names;
+        return this.names;
     }
 
+    /**
+     * @return the name of the current value, null if it isn't one of those offered
+     */
+    @Override
     public String getAsText()
     {
-        for (int i = 0; i < values.length; i++)
-            if (getValue().equals(values[i])) return names[i];
-        return null;
+        int selected = getSelectedIndex();
+        return selected < 0 ? null : this.names[selected];
     }
 
-    public void setAsText(String s)
+    @Override
+    public void setAsText(String choiceName)
     {
-        for (int i = 0; i < names.length; i++)
-            if (s.equals(names[i])) setValue(values[i]);
+        int chosen = Arrays.asList(this.names).indexOf(choiceName);
+        if (chosen >= 0)
+        {
+            select(chosen);
+        }
     }
 
     /**
@@ -68,9 +74,7 @@ public class CustomPropertyEditorSupport extends PropertyEditorSupport
      */
     public int getSelectedIndex()
     {
-        for (int i = 0; i < values.length; i++)
-            if (values[i].equals(getValue())) return i;
-        return -1;
+        return Arrays.asList(this.values).indexOf(getValue());
     }
 
     /**

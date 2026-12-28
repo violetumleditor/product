@@ -13,7 +13,7 @@ package com.horstmann.violet.product.diagram.usecase;
 import com.horstmann.violet.product.diagram.abstracts.edge.SegmentedLineEdge;
 
 /**
- * An edge that is shaped like a line with up to three segments with an arrowhead
+ * A link of a use case diagram: communication, include, extend or generalization, told apart by its look
  */
 public class UseCaseRelationshipEdge extends SegmentedLineEdge
 {

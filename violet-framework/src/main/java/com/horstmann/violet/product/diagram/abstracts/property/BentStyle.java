@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -12,325 +11,166 @@
 package com.horstmann.violet.product.diagram.abstracts.property;
 
 import java.awt.geom.Point2D;
-import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 import com.horstmann.violet.framework.util.SerializableEnumeration;
 
 /**
- * A style for a segmented line that indicates the number and sequence of bends.
+ * How the line of an edge goes from one end to the other: straight, through points of its own, or by horizontal (H) and vertical (V)
+ * segments, in the order of the letters of its name.
  */
 public class BentStyle extends SerializableEnumeration
 {
+    /** A single segment, slanting if needed */
+    public static final BentStyle STRAIGHT = new BentStyle();
+    /** Through all the points given */
+    public static final BentStyle FREE = new BentStyle();
+    public static final BentStyle HV = new BentStyle();
+    public static final BentStyle VH = new BentStyle();
+    public static final BentStyle HVH = new BentStyle();
+    public static final BentStyle VHV = new BentStyle();
+    /** Left to the edge, which chooses among the others */
+    public static final BentStyle AUTO = new BentStyle();
 
-    /**
-     * Default constructor
-     */
+    /** Shorter segments would hide under the arrow heads */
+    private static final double SHORTEST_SEGMENT = 10;
+
+    /** The loop of an edge from a point to itself, from this point: up, to the right, down, then back to the left */
+    private static final double[][] LOOP = { { 22, 0 }, { 22, -25 }, { 60, -25 }, { 60, 6 }, { 30, 6 } };
+
     private BentStyle()
     {
     }
 
     /**
-     * Gets the four connecting points at which a bent line connects to a rectangle.
+     * Joins two points in this style. When they are too close for its bends, the opposite order of segments is tried, then a single
+     * segment.
+     *
+     * @param points the start, the end, and between them the points a free line goes through
+     * @return the points of the line, ends included
      */
-    @SuppressWarnings("unused")
-    private Point2D[] connectionPoints(Rectangle2D r)
+    public ArrayList<Point2D> getPath(Point2D... points)
     {
-        Point2D[] a = new Point2D[4];
-        a[0] = new Point2D.Double(r.getX(), r.getCenterY());
-        a[1] = new Point2D.Double(r.getMaxX(), r.getCenterY());
-        a[2] = new Point2D.Double(r.getCenterX(), r.getY());
-        a[3] = new Point2D.Double(r.getCenterX(), r.getMaxY());
-        return a;
-    }
-
-    /**
-     * Gets the points at which a line joining two rectangles is bent according to a bent style.
-     * 
-     * @param connectionPoints the points to use (starting point, optional middle points and ending points merged in an array of
-     *            points)
-     * @return an array list of points at which to bend the segmented line joining the two rectangles
-     */
-    public ArrayList<Point2D> getPath(Point2D... connectionPoints)
-    {
-        if (connectionPoints.length < 2)
+        if (points.length < 2)
         {
-            throw new RuntimeException("BentStyle need at least two points to process the path of an edge");
+            throw new IllegalArgumentException("A line needs a start and an end");
         }
-
-        Point2D startingPoint = connectionPoints[0];
-        Point2D endingPoint = connectionPoints[connectionPoints.length - 1];
-
-        ArrayList<Point2D> r = null;
-
-        // Try to get current path
-        if (this == STRAIGHT) r = getStraightPath(startingPoint, endingPoint);
-        else if (this == FREE) r = getFreePath(connectionPoints);
-        else if (this == HV) r = getHVPath(startingPoint, endingPoint);
-        else if (this == VH) r = getVHPath(startingPoint, endingPoint);
-        else if (this == HVH) r = getHVHPath(startingPoint, endingPoint);
-        else if (this == VHV) r = getVHVPath(startingPoint, endingPoint);
-        if (r != null) return r;
-
-        // Try to inverse path
-        if (startingPoint.equals(endingPoint)) r = getSelfPath(startingPoint);
-        else if (this == HVH) r = getVHVPath(startingPoint, endingPoint);
-        else if (this == VHV) r = getHVHPath(startingPoint, endingPoint);
-        else if (this == HV) r = getVHPath(startingPoint, endingPoint);
-        else if (this == VH) r = getHVPath(startingPoint, endingPoint);
-        else if (this == FREE) r = getFreePath(connectionPoints);
-        if (r != null) return r;
-
-        // Ends nearly aligned: one straight horizontal or vertical segment rather than a slanting one
-        if (this == HV || this == VH) r = getNearlyAlignedPath(startingPoint, endingPoint);
-        if (r != null) return r;
-
-        // Return default path
-        return getStraightPath(startingPoint, endingPoint);
+        if (this == FREE)
+        {
+            return new ArrayList<Point2D>(Arrays.asList(points));
+        }
+        Point2D start = points[0];
+        Point2D end = points[points.length - 1];
+        List<Point2D> path = this == STRAIGHT ? null : getBentPath(start, end);
+        return new ArrayList<Point2D>(path == null ? Arrays.asList(start, end) : path);
     }
 
     /**
-     * A bend needs both ends apart by MIN_SEGMENT along both axes. When they are less apart along one of them (nodes off the grid,
-     * placed by the magnets of a drag, can be a few pixels apart), the path is a single horizontal or vertical segment: the end
+     * @return null if only a straight line can join these points
+     */
+    private List<Point2D> getBentPath(Point2D start, Point2D end)
+    {
+        if (start.equals(end))
+        {
+            return getLoop(start);
+        }
+        boolean isHorizontalFirst = this == HV || this == HVH;
+        if (this == HVH || this == VHV)
+        {
+            List<Point2D> path = getPathWithTwoBends(start, end, isHorizontalFirst);
+            return path == null ? getPathWithTwoBends(start, end, !isHorizontalFirst) : path;
+        }
+        if (this == HV || this == VH)
+        {
+            // The two orders have a bend in the same cases
+            List<Point2D> path = getPathWithOneBend(start, end, isHorizontalFirst);
+            return path == null ? getNearlyAlignedPath(start, end) : path;
+        }
+        return null;
+    }
+
+    /**
+     * An angle: along one axis, then along the other
+     *
+     * @return null if one of its sides would be too short
+     */
+    private static List<Point2D> getPathWithOneBend(Point2D start, Point2D end, boolean isHorizontalFirst)
+    {
+        if (getGap(start, end, true) < SHORTEST_SEGMENT || getGap(start, end, false) < SHORTEST_SEGMENT)
+        {
+            return null;
+        }
+        return Arrays.asList(copy(start), getCorner(start, end, isHorizontalFirst), copy(end));
+    }
+
+    /**
+     * A step: half of the way along one axis, across, then the other half. Without enough to step across, a single segment: the start
+     * slides on its side to face the end.
+     *
+     * @return null if one of the halves would be too short
+     */
+    private static List<Point2D> getPathWithTwoBends(Point2D start, Point2D end, boolean isHorizontalFirst)
+    {
+        if (getGap(start, end, isHorizontalFirst) < 2 * SHORTEST_SEGMENT)
+        {
+            return null;
+        }
+        if (getGap(start, end, !isHorizontalFirst) <= SHORTEST_SEGMENT)
+        {
+            return Arrays.asList(getCorner(start, end, !isHorizontalFirst), copy(end));
+        }
+        Point2D middle = new Point2D.Double((start.getX() + end.getX()) / 2, (start.getY() + end.getY()) / 2);
+        return Arrays.asList(copy(start), getCorner(start, middle, isHorizontalFirst), getCorner(end, middle, isHorizontalFirst), copy(end));
+    }
+
+    /**
+     * A bend needs both ends apart by SHORTEST_SEGMENT along both axes. When they are less apart along one of them (nodes off the
+     * grid, placed by the magnets of a drag, can be a few pixels apart), the path is a single horizontal or vertical segment: the end
      * whose side runs along it slides on its side (as HVH and VHV do), instead of a slanting line.
      *
      * @return the segment, null if both ends are close along both axes
      */
-    private ArrayList<Point2D> getNearlyAlignedPath(Point2D startingPoint, Point2D endingPoint)
+    private List<Point2D> getNearlyAlignedPath(Point2D start, Point2D end)
     {
-        double x1 = startingPoint.getX();
-        double y1 = startingPoint.getY();
-        double x2 = endingPoint.getX();
-        double y2 = endingPoint.getY();
-        boolean isNearlyVertical = Math.abs(x1 - x2) < MIN_SEGMENT && Math.abs(y1 - y2) >= MIN_SEGMENT;
-        boolean isNearlyHorizontal = Math.abs(y1 - y2) < MIN_SEGMENT && Math.abs(x1 - x2) >= MIN_SEGMENT;
-        if (!isNearlyVertical && !isNearlyHorizontal)
+        boolean isWide = getGap(start, end, true) >= SHORTEST_SEGMENT;
+        boolean isHigh = getGap(start, end, false) >= SHORTEST_SEGMENT;
+        if (isWide == isHigh)
         {
             return null;
         }
-        ArrayList<Point2D> r = new ArrayList<Point2D>();
-        if (isNearlyVertical)
+        // On a horizontal side: the ending one for HV, the starting one for VH; on a vertical side: the other one
+        boolean isStartMoved = isWide == (this == HV);
+        return isStartMoved ? Arrays.asList(getCorner(start, end, isHigh), copy(end))
+                : Arrays.asList(copy(start), getCorner(end, start, isHigh));
+    }
+
+    private static List<Point2D> getLoop(Point2D point)
+    {
+        List<Point2D> loop = new ArrayList<Point2D>();
+        for (double[] step : LOOP)
         {
-            // The end on a horizontal side slides: the ending one for HV, the starting one for VH
-            double x = this == HV ? x1 : x2;
-            r.add(new Point2D.Double(x, y1));
-            r.add(new Point2D.Double(x, y2));
+            loop.add(new Point2D.Double(point.getX() + step[0], point.getY() + step[1]));
         }
-        else
-        {
-            // The end on a vertical side slides: the starting one for HV, the ending one for VH
-            double y = this == HV ? y2 : y1;
-            r.add(new Point2D.Double(x1, y));
-            r.add(new Point2D.Double(x2, y));
-        }
-        return r;
+        return loop;
     }
 
     /**
-     * Gets an Vertical-Horizontal-Vertival path
-     * 
-     * @param startingRectangle
-     * @param endingRectangle
-     * @return an array list of points
+     * @return where a line from a point, horizontal or vertical, comes level with another one
      */
-    private ArrayList<Point2D> getVHVPath(Point2D startingPoint, Point2D endingPoint)
+    private static Point2D getCorner(Point2D from, Point2D level, boolean isHorizontal)
     {
-
-        ArrayList<Point2D> r = new ArrayList<Point2D>();
-        double x1 = startingPoint.getX();
-        double x2 = endingPoint.getX();
-        double y1;
-        double y2;
-        if (startingPoint.getY() + 2 * MIN_SEGMENT <= endingPoint.getY())
-        {
-            y1 = startingPoint.getY();
-            y2 = endingPoint.getY();
-        }
-        else if (endingPoint.getY() + 2 * MIN_SEGMENT <= startingPoint.getY())
-        {
-            y1 = startingPoint.getY();
-            y2 = endingPoint.getY();
-
-        }
-        else return null;
-        if (Math.abs(x1 - x2) <= MIN_SEGMENT)
-        {
-            r.add(new Point2D.Double(x2, y1));
-            r.add(new Point2D.Double(x2, y2));
-        }
-        else
-        {
-            r.add(new Point2D.Double(x1, y1));
-            r.add(new Point2D.Double(x1, (y1 + y2) / 2));
-            r.add(new Point2D.Double(x2, (y1 + y2) / 2));
-            r.add(new Point2D.Double(x2, y2));
-        }
-        return r;
+        return isHorizontal ? new Point2D.Double(level.getX(), from.getY()) : new Point2D.Double(from.getX(), level.getY());
     }
 
-    /**
-     * Gets an Horizontal-Vertical-Horizontal path
-     * 
-     * @param startingRectangle
-     * @param endingRectangle
-     * @return an array list of points
-     */
-    private ArrayList<Point2D> getHVHPath(Point2D startingPoint, Point2D endingPoint)
+    private static double getGap(Point2D one, Point2D other, boolean isHorizontal)
     {
-        ArrayList<Point2D> r = new ArrayList<Point2D>();
-        double x1;
-        double x2;
-        double y1 = startingPoint.getY();
-        double y2 = endingPoint.getY();
-        if (startingPoint.getX() + 2 * MIN_SEGMENT <= endingPoint.getX())
-        {
-            x1 = startingPoint.getX();
-            x2 = endingPoint.getX();
-        }
-        else if (endingPoint.getX() + 2 * MIN_SEGMENT <= startingPoint.getX())
-        {
-            x1 = startingPoint.getX();
-            x2 = endingPoint.getX();
-        }
-        else return null;
-        if (Math.abs(y1 - y2) <= MIN_SEGMENT)
-        {
-            r.add(new Point2D.Double(x1, y2));
-            r.add(new Point2D.Double(x2, y2));
-        }
-        else
-        {
-            r.add(new Point2D.Double(x1, y1));
-            r.add(new Point2D.Double((x1 + x2) / 2, y1));
-            r.add(new Point2D.Double((x1 + x2) / 2, y2));
-            r.add(new Point2D.Double(x2, y2));
-        }
-        return r;
+        return Math.abs(isHorizontal ? one.getX() - other.getX() : one.getY() - other.getY());
     }
 
-    /**
-     * Gets a Vertical-Horizontal path
-     * 
-     * @param startingRectangle
-     * @param endingRectangle
-     * @return an array list of points
-     */
-    private ArrayList<Point2D> getVHPath(Point2D startingPoint, Point2D endingPoint)
+    private static Point2D copy(Point2D point)
     {
-        ArrayList<Point2D> r = new ArrayList<Point2D>();
-        double x1 = startingPoint.getX();
-        double x2;
-        double y1;
-        double y2 = endingPoint.getY();
-        if (x1 + MIN_SEGMENT <= endingPoint.getX()) x2 = endingPoint.getX();
-        else if (x1 - MIN_SEGMENT >= endingPoint.getX()) x2 = endingPoint.getX();
-        else return null;
-        if (y2 + MIN_SEGMENT <= startingPoint.getY()) y1 = startingPoint.getY();
-        else if (y2 - MIN_SEGMENT >= startingPoint.getY()) y1 = startingPoint.getY();
-        else return null;
-        r.add(new Point2D.Double(x1, y1));
-        r.add(new Point2D.Double(x1, y2));
-        r.add(new Point2D.Double(x2, y2));
-        return r;
+        return new Point2D.Double(point.getX(), point.getY());
     }
-
-    /**
-     * Gets an Horizontal-Vertical path
-     * 
-     * @param startingRectangle
-     * @param endingRectangle
-     * @return an array list of points
-     */
-    private ArrayList<Point2D> getHVPath(Point2D startingPoint, Point2D endingPoint)
-    {
-        ArrayList<Point2D> r = new ArrayList<Point2D>();
-        double x1;
-        double x2 = endingPoint.getX();
-        double y1 = startingPoint.getY();
-        double y2;
-        if (x2 + MIN_SEGMENT <= startingPoint.getX()) x1 = startingPoint.getX();
-        else if (x2 - MIN_SEGMENT >= startingPoint.getX()) x1 = startingPoint.getX();
-        else return null;
-        if (y1 + MIN_SEGMENT <= endingPoint.getY()) y2 = endingPoint.getY();
-        else if (y1 - MIN_SEGMENT >= endingPoint.getY()) y2 = endingPoint.getY();
-        else return null;
-        r.add(new Point2D.Double(x1, y1));
-        r.add(new Point2D.Double(x2, y1));
-        r.add(new Point2D.Double(x2, y2));
-        return r;
-    }
-
-    /**
-     * Gets a straight path
-     * 
-     * @param startingRectangle
-     * @param endingRectangle
-     * @return an array list of points
-     */
-    private ArrayList<Point2D> getStraightPath(Point2D startingPoint, Point2D endingPoint)
-    {
-        ArrayList<Point2D> r = new ArrayList<Point2D>();
-        r.add(startingPoint);
-        r.add(endingPoint);
-        return r;
-    }
-
-    /**
-     * Gets a free path
-     * 
-     * @param connectionPoints
-     * @return
-     */
-    private ArrayList<Point2D> getFreePath(Point2D... connectionPoints)
-    {
-        ArrayList<Point2D> r = new ArrayList<Point2D>();
-        r.addAll(Arrays.asList(connectionPoints));
-        return r;
-    }
-
-    /**
-     * Gets the points at which a line joining two rectangles is bent according to a bent style.
-     * 
-     * @param s the starting and ending rectangle
-     */
-    private ArrayList<Point2D> getSelfPath(Point2D p)
-    {
-        ArrayList<Point2D> r = new ArrayList<Point2D>();
-        double x1 = p.getX() + SELF_WIDTH * 3 / 4;
-        double y1 = p.getY();
-        double y2 = p.getY() - SELF_HEIGHT;
-        double x2 = p.getX() + 2 * SELF_WIDTH;
-        double y3 = p.getY() + SELF_HEIGHT / 4;
-        double x3 = p.getX() + SELF_WIDTH;
-        r.add(new Point2D.Double(x1, y1));
-        r.add(new Point2D.Double(x1, y2));
-        r.add(new Point2D.Double(x2, y2));
-        r.add(new Point2D.Double(x2, y3));
-        r.add(new Point2D.Double(x3, y3));
-        return r;
-    }
-
-    /** minimum segment size */
-    private static final int MIN_SEGMENT = 10;
-    /** width on self path */
-    private static final int SELF_WIDTH = 30;
-    /** height on self path */
-    private static final int SELF_HEIGHT = 25;
-
-    /** straight bent style */
-    public static final BentStyle STRAIGHT = new BentStyle();
-    /** free bent style */
-    public static final BentStyle FREE = new BentStyle();
-    /** Horizontal-Vertical bent style */
-    public static final BentStyle HV = new BentStyle();
-    /** Vertical-Horizontal bent style */
-    public static final BentStyle VH = new BentStyle();
-    /** Horizontal-Vertical-Horizontal bent style */
-    public static final BentStyle HVH = new BentStyle();
-    /** Vertical-Horizontal-Vertical bent style */
-    public static final BentStyle VHV = new BentStyle();
-    /** Automatic bent style */
-    public static final BentStyle AUTO = new BentStyle();
-
 }

@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -13,7 +12,10 @@ package com.horstmann.violet.workspace.editorpart.behavior;
 
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
-import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
@@ -23,105 +25,69 @@ import com.horstmann.violet.workspace.editorpart.IEditorPartBehaviorManager;
 import com.horstmann.violet.workspace.editorpart.IEditorPartSelectionHandler;
 
 /**
- * Allows to select the next or the previous element (node_old or edge) by specifying a distance with the current one
- * 
+ * Walks through the elements of the diagram in reading order, from the selected one: to the next one, the previous one...
+ *
  * @author Alexandre de Pellegrin
- * 
  */
 public class SelectByDistanceBehavior extends AbstractEditorPartBehavior
 {
+    /** From top to bottom, then from left to right */
+    private static final Comparator<Object> READING_ORDER = Comparator.comparing(SelectByDistanceBehavior::getPlace,
+            Comparator.comparingDouble(Point2D::getY).thenComparingDouble(Point2D::getX));
+
+    private final IEditorPart editorPart;
 
     public SelectByDistanceBehavior(IEditorPart editorPart)
     {
         this.editorPart = editorPart;
-        this.graph = editorPart.getGraph();
-        this.selectionHandler = editorPart.getSelectionHandler();
-        this.behaviorManager = editorPart.getBehaviorManager();
     }
 
-    
     /**
-     * Selects another graph element.
-     * 
-     * @param distanceFormCurrentElement distance from the currently selected element. For example : -1 for the previous element and
-     *            +1 for the next one.
+     * @param step how many elements further in reading order (1 for the next one, -1 for the previous one), coming back to the first
+     *            one after the last; without selection, the first one is selected
      */
-    public void selectAnotherGraphElement(int distanceFromCurrentElement)
+    public void selectAnotherGraphElement(int step)
     {
-        ArrayList<Object> selectables = new ArrayList<Object>();
-        selectables.addAll(graph.getAllNodes());
-        selectables.addAll(graph.getAllEdges());
-        if (selectables.size() == 0) return;
-        java.util.Collections.sort(selectables, new java.util.Comparator<Object>()
+        IGraph graph = this.editorPart.getGraph();
+        List<Object> elements = Stream.concat(graph.getAllNodes().stream(), graph.getAllEdges().stream()).sorted(READING_ORDER)
+                .collect(Collectors.toList());
+        if (elements.isEmpty())
         {
-            public int compare(Object obj1, Object obj2)
-            {
-                double x1;
-                double y1;
-                if (obj1 instanceof INode)
-                {
-                    Rectangle2D bounds = ((INode) obj1).getBounds();
-                    x1 = bounds.getX();
-                    y1 = bounds.getY();
-                }
-                else
-                {
-                    Point2D start = ((IEdge) obj1).getConnectionPoints().getP1();
-                    x1 = start.getX();
-                    y1 = start.getY();
-                }
-                double x2;
-                double y2;
-                if (obj2 instanceof INode)
-                {
-                    Rectangle2D bounds = ((INode) obj2).getBounds();
-                    x2 = bounds.getX();
-                    y2 = bounds.getY();
-                }
-                else
-                {
-                    Point2D start = ((IEdge) obj2).getConnectionPoints().getP1();
-                    x2 = start.getX();
-                    y2 = start.getY();
-                }
-                if (y1 < y2) return -1;
-                if (y1 > y2) return 1;
-                if (x1 < x2) return -1;
-                if (x1 > x2) return 1;
-                return 0;
-            }
-        });
-        int index;
-        Object lastSelected = null;
-        if (selectionHandler.isElementSelectedAtLeast())
-        {
-            lastSelected = selectionHandler.getLastSelectedElement();
+            return;
         }
-        if (lastSelected == null) index = 0;
-        else index = selectables.indexOf(lastSelected) + distanceFromCurrentElement;
-        while (index < 0)
-            index += selectables.size();
-        index %= selectables.size();
-        Object toSelect = selectables.get(index);
-        if (toSelect instanceof INode)
-        {
-            selectionHandler.setSelectedElement((INode) toSelect);
-            behaviorManager.fireOnNodeSelected((INode) toSelect);
-        }
-        if (toSelect instanceof IEdge)
-        {
-            selectionHandler.setSelectedElement((IEdge) toSelect);
-            behaviorManager.fireOnEdgeSelected((IEdge) toSelect);
-        }
+        IEditorPartSelectionHandler selection = this.editorPart.getSelectionHandler();
+        Object current = selection.isElementSelectedAtLeast() ? selection.getLastSelectedElement() : null;
+        int rank = current == null ? 0 : Math.floorMod(elements.indexOf(current) + step, elements.size());
+        select(elements.get(rank), selection, this.editorPart.getBehaviorManager());
         this.editorPart.getSwingComponent().invalidate();
     }
-    
-    private IEditorPart editorPart;
 
-    private IGraph graph;
+    private static void select(Object element, IEditorPartSelectionHandler selection, IEditorPartBehaviorManager behaviors)
+    {
+        if (element instanceof INode)
+        {
+            INode node = (INode) element;
+            selection.setSelectedElement(node);
+            behaviors.fireOnNodeSelected(node);
+        }
+        else
+        {
+            IEdge edge = (IEdge) element;
+            selection.setSelectedElement(edge);
+            behaviors.fireOnEdgeSelected(edge);
+        }
+    }
 
-    private IEditorPartSelectionHandler selectionHandler;
-    
-    private IEditorPartBehaviorManager behaviorManager;
-
+    /**
+     * @return the top left corner of a node, the start of an edge
+     */
+    private static Point2D getPlace(Object element)
+    {
+        if (element instanceof IEdge)
+        {
+            return ((IEdge) element).getConnectionPoints().getP1();
+        }
+        Rectangle2D bounds = ((INode) element).getBounds();
+        return new Point2D.Double(bounds.getX(), bounds.getY());
+    }
 }

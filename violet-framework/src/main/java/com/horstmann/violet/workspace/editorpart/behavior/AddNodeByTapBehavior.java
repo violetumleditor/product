@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -19,7 +18,6 @@ import java.awt.Graphics2D;
 import java.awt.KeyEventDispatcher;
 import java.awt.KeyboardFocusManager;
 import java.awt.Point;
-import java.awt.Stroke;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Ellipse2D;
@@ -204,18 +202,16 @@ public class AddNodeByTapBehavior extends AbstractEditorPartBehavior
         {
             return;
         }
-        Color oldColor = g2.getColor();
-        Stroke oldStroke = g2.getStroke();
+        Graphics2D canvas = (Graphics2D) g2.create();
         if (spot != null)
         {
-            paintEmptySpotButton(g2, spot);
+            paintEmptySpotButton(canvas, spot);
         }
         if (nodeButton != null)
         {
-            paintNodeButton(g2, nodeButton);
+            paintNodeButton(canvas, nodeButton);
         }
-        g2.setStroke(oldStroke);
-        g2.setColor(oldColor);
+        canvas.dispose();
     }
 
     /**

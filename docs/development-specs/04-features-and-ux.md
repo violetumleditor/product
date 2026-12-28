@@ -36,7 +36,6 @@ Files concerned: 8 classes in `com.horstmann.violet.application.cheerpj`, plus `
 
 ### 1.3 Applet mode [V]
 
-`PreferencesServiceFactory` can return `AppletUserPreferencesDao` (preferences adapted to an applet). **Whether it is ever activated has not been traced** [?]. The applet code is not exposed as a product.
 
 ## 2. Main window and navigation
 
@@ -194,7 +193,7 @@ The internal clipboard (copy/paste between diagrams) is distinct from the export
 
 ## 8. Themes and appearance
 
-- Themes offered: `BasicTheme`, `FlatLightTheme`, `BlueAmbianceTheme`, `ClassicMetalTheme`, `DarkAmbianceTheme`, `DarkBlueTheme` [V].
+- Themes offered: `FlatLightTheme`, `BlueAmbianceTheme`, `ClassicMetalTheme`, `DarkAmbianceTheme`, `DarkBlueTheme` [V].
 - Theme applied at startup (`ThemeManager`).
 - The file format does **not** embed the theme: a diagram is displayed with the user's theme [D].
 

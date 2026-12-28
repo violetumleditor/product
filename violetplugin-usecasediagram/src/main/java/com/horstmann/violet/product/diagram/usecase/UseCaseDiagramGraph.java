@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -148,37 +147,23 @@ public class UseCaseDiagramGraph extends AbstractGraph
         NODE_PROTOTYPES.add(LineNode.createToolPrototype());
         NODE_PROTOTYPES.addAll(AbstractBasicShapeNode.createToolPrototypes());
 
-        UseCaseRelationshipEdge communication = COMMUNICATION;
-        communication.setBentStyle(BentStyle.STRAIGHT);
-        communication.setLineStyle(LineStyle.SOLID);
-        communication.setEndArrowHead(ArrowHead.NONE);
-        communication.setToolTip(rs.getString("edge0.tooltip"));
-        EDGE_PROTOTYPES.add(communication);
-
-        UseCaseRelationshipEdge extendRel = EXTEND;
-        extendRel.setBentStyle(BentStyle.STRAIGHT);
-        extendRel.setLineStyle(LineStyle.DOTTED);
-        extendRel.setEndArrowHead(ArrowHead.V);
-        extendRel.getMiddleLabel().setText("\u00ABextend\u00BB");
-        extendRel.setToolTip(rs.getString("edge1.tooltip"));
-        EDGE_PROTOTYPES.add(extendRel);
-
-        UseCaseRelationshipEdge includeRel = INCLUDE;
-        includeRel.setBentStyle(BentStyle.STRAIGHT);
-        includeRel.setLineStyle(LineStyle.DOTTED);
-        includeRel.setEndArrowHead(ArrowHead.V);
-        includeRel.getMiddleLabel().setText("\u00ABinclude\u00BB");
-        includeRel.setToolTip(rs.getString("edge2.tooltip"));
-        EDGE_PROTOTYPES.add(includeRel);
-
-        UseCaseRelationshipEdge generalization = GENERALIZATION;
-        generalization.setBentStyle(BentStyle.STRAIGHT);
-        generalization.setLineStyle(LineStyle.SOLID);
-        generalization.setEndArrowHead(ArrowHead.TRIANGLE);
-        generalization.setToolTip(rs.getString("edge3.tooltip"));
-        EDGE_PROTOTYPES.add(generalization);
-
+        addEdgePrototype(COMMUNICATION, LineStyle.SOLID, ArrowHead.NONE, null, rs.getString("edge0.tooltip"));
+        addEdgePrototype(EXTEND, LineStyle.DOTTED, ArrowHead.V, "\u00ABextend\u00BB", rs.getString("edge1.tooltip"));
+        addEdgePrototype(INCLUDE, LineStyle.DOTTED, ArrowHead.V, "\u00ABinclude\u00BB", rs.getString("edge2.tooltip"));
+        addEdgePrototype(GENERALIZATION, LineStyle.SOLID, ArrowHead.TRIANGLE, null, rs.getString("edge3.tooltip"));
         EDGE_PROTOTYPES.addAll(GenericEdge.createToolPrototypes());
     }
 
+    private static void addEdgePrototype(UseCaseRelationshipEdge edge, LineStyle line, ArrowHead head, String stereotype, String toolTip)
+    {
+        edge.setBentStyle(BentStyle.STRAIGHT);
+        edge.setLineStyle(line);
+        edge.setEndArrowHead(head);
+        if (stereotype != null)
+        {
+            edge.getMiddleLabel().setText(stereotype);
+        }
+        edge.setToolTip(toolTip);
+        EDGE_PROTOTYPES.add(edge);
+    }
 }

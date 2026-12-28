@@ -101,9 +101,7 @@ public class ProcessTaskNode extends RectangularNode
     }
 
     /**
-     * Sets the name property value.
-     *
-     * @param newValue the name of the task
+     * @param newValue what is done, written in the task
      */
     public void setName(MultiLineString newValue)
     {
@@ -111,9 +109,7 @@ public class ProcessTaskNode extends RectangularNode
     }
 
     /**
-     * Gets the name property value.
-     *
-     * @return the name of the task
+     * @return what is done, written in the task
      */
     public MultiLineString getName()
     {

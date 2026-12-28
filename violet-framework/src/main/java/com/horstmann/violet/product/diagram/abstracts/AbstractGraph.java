@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -58,12 +57,12 @@ import com.horstmann.violet.product.diagram.common.MarkerNode;
 import com.horstmann.violet.framework.util.LineThickness;
 
 /**
- * A graph consisting of selectable nodes and edges.
+ * What all the diagrams share: their elements, how they are added, linked, found and drawn
  */
 public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
 {
     /**
-     * Constructs a graph with no nodes or edges.
+     * An empty diagram
      */
     public AbstractGraph()
     {
@@ -985,9 +984,8 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
             }
         }
 
-        for (int i = 0; i < edges.size(); i++)
+        for (IEdge e : edges)
         {
-            IEdge e = (IEdge) edges.get(i);
             if ((isDrawn == null || isDrawn.test(e)) && isInArea(e, area))
             {
                 e.draw(g2);
@@ -1040,20 +1038,26 @@ public abstract class AbstractGraph implements Serializable, Cloneable, IGraph
 
     private Rectangle2D getClipBoundsInPass()
     {
-        Rectangle2D r = null;
-        for (INode n : nodes)
+        List<Rectangle2D> areas = new ArrayList<Rectangle2D>();
+        for (INode node : this.nodes)
         {
-            Rectangle2D b = n.getBounds();
-            if (r == null) r = b;
-            else r.add(b);
-            Rectangle2D labelBounds = n.getOutsideLabelBounds();
-            if (labelBounds != null) r.add(labelBounds);
+            areas.add(node.getBounds());
+            if (node.getOutsideLabelBounds() != null)
+            {
+                areas.add(node.getOutsideLabelBounds());
+            }
         }
-        for (IEdge e : edges)
+        for (IEdge edge : this.edges)
         {
-            r.add(e.getBounds());
+            areas.add(edge.getBounds());
         }
-        return r == null ? new Rectangle2D.Double() : new Rectangle2D.Double(r.getX(), r.getY(), r.getWidth(), r.getHeight());
+        Rectangle2D all = new Rectangle2D.Double();
+        if (!areas.isEmpty())
+        {
+            all.setRect(areas.get(0));
+            areas.forEach(all::add);
+        }
+        return all;
     }
 
     @Override

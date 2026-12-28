@@ -288,9 +288,7 @@ public class ProcessPoolNode extends ContainerNode implements ISplittableNode
     }
 
     /**
-     * Sets the name property value.
-     *
-     * @param newValue the name of the participant
+     * @param newValue the participant, written vertically on the left
      */
     public void setName(MultiLineString newValue)
     {
@@ -298,9 +296,7 @@ public class ProcessPoolNode extends ContainerNode implements ISplittableNode
     }
 
     /**
-     * Gets the name property value.
-     *
-     * @return the name of the participant, drawn vertically on the left
+     * @return the participant, written vertically on the left
      */
     public MultiLineString getName()
     {

@@ -30,54 +30,46 @@ public interface IFileChooserService
 {
 
     /**
-     * Tests whether the service is provided by WebStart
-     * 
-     * @return true if this service is provided by WebStart
+     * @return true under Java Web Start, whose file dialogs were those of the browser plug-in
      */
     public boolean isWebStart();
 
     /**
-     * Pick up a file and return a file handler
-     * 
-     * @return the Open object for the selected file
-     * @throws IOException
+     * Asks the user for a file to open
+     *
+     * @param extensions the types of files offered
+     * @return what reads it, null if the user gave up
      */
     public IFileReader chooseAndGetFileReader(ExtensionFilter... extensions) throws IOException;
     
     /**
-     * Returns a file handler to read the given file
-     * 
-     * @param file : existing file definition
-     * @return the Open object for the selected file
-     * @throws IOException
+     * Opens a file already known, without asking anything
+     *
+     * @return what reads it
      */
     public IFileReader getFileReader(IFile file) throws IOException;
 
     /**
-     * Choose a file and return a file handler to save content 
-     * 
-     * @param acceptable file filters
-     * @return the Save object for the selected file
-     * @throws IOException
+     * Asks the user where to save
+     *
+     * @param extensions the types of files offered
+     * @return what writes there, null if the user gave up
      */
     public IFileWriter chooseAndGetFileWriter(ExtensionFilter... extensions) throws IOException;
 
     /**
-     * Choose a file and return a file handler to save content, with an optional pre-filled filename.
+     * Asks the user where to save, with a name already typed
      *
-     * @param suggestedFilename filename to pre-populate in the dialog, or {@code null} for none
-     * @param extensions acceptable extension filters
-     * @return the Save object for the selected file, or {@code null} if the user cancelled
-     * @throws IOException
+     * @param suggestedFilename that name, null for none
+     * @param extensions the types of files offered
+     * @return what writes there, null if the user gave up
      */
     public IFileWriter chooseAndGetFileWriter(String suggestedFilename, ExtensionFilter... extensions) throws IOException;
     
     /**
-     * Returns a file handler to save the given file
-     * 
-     * @param extensions acceptable extension filters
-     * @return the Save object for the selected file
-     * @throws IOException
+     * Saves over a file already known, without asking anything
+     *
+     * @return what writes there
      */
     public IFileWriter getFileWriter(IFile file) throws IOException;
 

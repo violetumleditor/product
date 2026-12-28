@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -20,8 +19,6 @@ import java.awt.Frame;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
-import java.beans.PropertyChangeEvent;
-import java.beans.PropertyChangeListener;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -179,16 +176,11 @@ public class DialogFactory
         dialog.getContentPane().add(optionPane);
         dialog.pack();
         dialog.setResizable(false);
-        optionPane.addPropertyChangeListener(new PropertyChangeListener()
-        {
-            public void propertyChange(PropertyChangeEvent event)
+        optionPane.addPropertyChangeListener(JOptionPane.VALUE_PROPERTY, answer -> {
+            boolean isAnswered = answer.getNewValue() != null && answer.getNewValue() != JOptionPane.UNINITIALIZED_VALUE;
+            if (isAnswered && dialog.isVisible())
             {
-                if (dialog.isVisible() && (event.getPropertyName().equals(JOptionPane.VALUE_PROPERTY))
-                        && event.getNewValue() != null && event.getNewValue() != JOptionPane.UNINITIALIZED_VALUE)
-                {
-                    dialog.setVisible(false);
-                    dialog.dispose();
-                }
+                dialog.dispose();
             }
         });
         // On a small screen, a page over the window: a floating dialog would hide its buttons off screen or under the keyboard
@@ -294,20 +286,14 @@ public class DialogFactory
     }
 
     /**
-     * Return a temporary frame if the real frame owner is not yet set
-     * (for example, 
+     * @return a frame never shown, for a dialog to be centered on the screen before the window of the application exists
      */
     private Frame getEmergencyDialogOwner()
     {
-        JFrame emergencyFrame = new JFrame();
-        Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
-        int screenWidth = (int) screenSize.getWidth();
-        int screenHeight = (int) screenSize.getHeight();
-        emergencyFrame.setBounds(screenWidth / 16, screenHeight / 16, screenWidth * 7 / 8, screenHeight * 7 / 8);
-        return emergencyFrame;
+        Frame frame = new JFrame();
+        frame.setSize(Toolkit.getDefaultToolkit().getScreenSize());
+        return frame;
     }
-
-
 
 
     /**

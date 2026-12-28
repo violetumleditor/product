@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -14,7 +13,7 @@ package com.horstmann.violet.product.diagram.classes.nodes;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Shape;
-import java.awt.geom.GeneralPath;
+import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 
@@ -23,138 +22,129 @@ import com.horstmann.violet.product.diagram.abstracts.node.RectangularNode;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 
 /**
- * A package node in a UML diagram.
+ * A folder of classes and interfaces: its name on a tab, above a frame with a text and what it holds
  */
 public class PackageNode extends RectangularNode
 {
-    /**
-     * Construct a package node with a default size
-     */
+    private MultiLineString name;
+    private MultiLineString content;
+
+    private static final int MIN_TAB_WIDTH = 60;
+    private static final int MIN_TAB_HEIGHT = 20;
+    private static final int MIN_WIDTH = 100;
+    private static final int MIN_HEIGHT = 80;
+    /** How much wider than its tab the frame is, twice */
+    private static final int NAME_GAP = 3;
+    /** Kept between what the package holds and its sides */
+    private static final int CHILD_GAP = 20;
+
     public PackageNode()
     {
-        name = new MultiLineString();
-        name.setSize(MultiLineString.FontSize.LARGE);
-        content = new MultiLineString();
+        this.name = new MultiLineString();
+        this.name.setSize(MultiLineString.FontSize.LARGE);
+        this.content = new MultiLineString();
     }
 
-
-    
-
-
-
-    private Rectangle2D getTopRectangleBounds()
+    public MultiLineString getName()
     {
-        Rectangle2D globalBounds = new Rectangle2D.Double(0, 0, 0, 0);
-        Rectangle2D nameBounds = name.getBoundsWithMargins();
-        globalBounds.add(nameBounds);
-        globalBounds.add(new Rectangle2D.Double(0, 0, DEFAULT_TOP_WIDTH, DEFAULT_TOP_HEIGHT));
-        Point2D currentLocation = getLocation();
-        double x = currentLocation.getX();
-        double y = currentLocation.getY();
-        double w = globalBounds.getWidth();
-        double h = globalBounds.getHeight();
-        globalBounds.setFrame(x, y, w, h);
-        Rectangle2D snappedBounds = getGraph().getGridSticker().snapSize(globalBounds);
-        return snappedBounds;
+        return this.name;
     }
 
-    private Rectangle2D getBottomRectangleBounds()
+    public void setName(MultiLineString text)
     {
-        Rectangle2D globalBounds = new Rectangle2D.Double(0, 0, 0, 0);
-        Rectangle2D contentsBounds = content.getBoundsWithMargins();
-        globalBounds.add(contentsBounds);
-        globalBounds.add(new Rectangle2D.Double(0, 0, DEFAULT_WIDTH, DEFAULT_HEIGHT));
-        Rectangle2D childrenBounds = new Rectangle2D.Double(0, 0, 0, 0);
+        this.name = text;
+    }
+
+    public MultiLineString getContent()
+    {
+        return this.content;
+    }
+
+    public void setContent(MultiLineString text)
+    {
+        this.content = text;
+    }
+
+    private Rectangle2D getTab()
+    {
+        Rectangle2D text = this.name.getBoundsWithMargins();
+        return createBounds(Math.max(MIN_TAB_WIDTH, text.getWidth()), Math.max(MIN_TAB_HEIGHT, text.getHeight()));
+    }
+
+    /**
+     * @return the frame under the tab: around the text, and around the children with a gap
+     */
+    private Rectangle2D getFrame(Rectangle2D tab)
+    {
+        Rectangle2D held = new Rectangle2D.Double();
         for (INode child : getChildren())
         {
-            Rectangle2D childBounds = child.getBounds();
-            childrenBounds.add(childBounds);
+            held.add(child.getBounds());
         }
-        childrenBounds.setFrame(childrenBounds.getX(), childrenBounds.getY(), childrenBounds.getWidth() + CHILD_GAP,
-                childrenBounds.getHeight() + CHILD_GAP);
-        globalBounds.add(childrenBounds);
-        Rectangle2D topBounds = getTopRectangleBounds();
-        double x = topBounds.getX();
-        double y = topBounds.getMaxY();
-        double w = Math.max(globalBounds.getWidth(), topBounds.getWidth() + 2 * NAME_GAP);
-        double h = globalBounds.getHeight();
-        globalBounds.setFrame(x, y, w, h);
-        Rectangle2D snappedBounds = getGraph().getGridSticker().snapSize(globalBounds);
-        return snappedBounds;
+        Rectangle2D text = this.content.getBoundsWithMargins();
+        Rectangle2D frame = new Rectangle2D.Double(0, 0, Math.max(MIN_WIDTH, text.getWidth()), Math.max(MIN_HEIGHT, text.getHeight()));
+        frame.add(held.getX(), held.getY());
+        frame.add(held.getMaxX() + CHILD_GAP, held.getMaxY() + CHILD_GAP);
+        frame.setRect(tab.getX(), tab.getMaxY(), Math.max(frame.getWidth(), tab.getWidth() + 2 * NAME_GAP), frame.getHeight());
+        return getGraph().getGridSticker().snapSize(frame);
     }
 
     @Override
     public Rectangle2D getBounds()
     {
-        Rectangle2D top = getTopRectangleBounds();
-        Rectangle2D bot = getBottomRectangleBounds();
-        top.add(bot);
-        Rectangle2D snappedBounds = getGraph().getGridSticker().snapSize(top);
-        return snappedBounds;
-    }
-
-    @Override
-    public void draw(Graphics2D g2)
-    {
-        // Backup current color;
-        Color oldColor = g2.getColor();
-        // Translate g2 if node has parent
-        Point2D nodeLocationOnGraph = getLocationOnGraph();
-        Point2D nodeLocation = getLocation();
-        Point2D g2Location = new Point2D.Double(nodeLocationOnGraph.getX() - nodeLocation.getX(), nodeLocationOnGraph.getY()
-                - nodeLocation.getY());
-        g2.translate(g2Location.getX(), g2Location.getY());
-        // Perform drawing
-        super.draw(g2);
-        Rectangle2D topBounds = getTopRectangleBounds();
-        Rectangle2D bottomBounds = getBottomRectangleBounds();
-        g2.setColor(getContainerBackgroundColor());
-        g2.fill(topBounds);
-        g2.fill(bottomBounds);
-        g2.setColor(getBorderColor());
-        g2.draw(topBounds);
-        g2.draw(bottomBounds);
-        g2.setColor(getTextColor());
-        name.draw(g2, topBounds);
-        content.draw(g2, bottomBounds);
-        // Restore g2 original location
-        g2.translate(-g2Location.getX(), -g2Location.getY());
-        // Restore first color
-        g2.setColor(oldColor);
-        // Draw its children
-        for (INode node : getChildren())
-        {
-            fixChildLocation(topBounds, node);
-            node.draw(g2);
-        }
-    }
-
-    /**
-     * Ensure that child node respects the minimum gap with package borders
-     * 
-     * @param topBounds
-     * @param node
-     */
-    private void fixChildLocation(Rectangle2D topBounds, INode node)
-    {
-        Point2D childLocation = node.getLocation();
-        if (childLocation.getY() <= topBounds.getHeight() + CHILD_GAP)
-        {
-            node.translate(0, topBounds.getHeight() + CHILD_GAP - childLocation.getY());
-        }
-        if (childLocation.getX() < CHILD_GAP)
-        {
-            node.translate(CHILD_GAP - childLocation.getX(), 0);
-        }
+        Rectangle2D tab = getTab();
+        return getGraph().getGridSticker().snapSize(tab.createUnion(getFrame(tab)));
     }
 
     @Override
     public Shape getShape()
     {
-        GeneralPath path = new GeneralPath();
-        path.append(getTopRectangleBounds(), false);
-        path.append(getBottomRectangleBounds(), false);
-        return path;
+        Rectangle2D tab = getTab();
+        Path2D folder = new Path2D.Double(tab);
+        folder.append(getFrame(tab), false);
+        return folder;
+    }
+
+    @Override
+    public void draw(Graphics2D g2)
+    {
+        Point2D onGraph = getLocationOnGraph();
+        Point2D inParent = getLocation();
+        double parentX = onGraph.getX() - inParent.getX();
+        double parentY = onGraph.getY() - inParent.getY();
+        g2.translate(parentX, parentY);
+        Color formerColor = g2.getColor();
+        Rectangle2D tab = getTab();
+        Rectangle2D frame = getFrame(tab);
+        g2.setColor(getContainerBackgroundColor());
+        g2.fill(tab);
+        g2.fill(frame);
+        g2.setColor(getBorderColor());
+        g2.draw(tab);
+        g2.draw(frame);
+        g2.setColor(getTextColor());
+        this.name.draw(g2, tab);
+        this.content.draw(g2, frame);
+        g2.setColor(formerColor);
+        g2.translate(-parentX, -parentY);
+        for (INode child : getChildren())
+        {
+            keepInside(child, tab);
+            child.draw(g2);
+        }
+    }
+
+    /**
+     * Pushes a child away from the left side and from the tab when it is too close to them
+     */
+    private static void keepInside(INode child, Rectangle2D tab)
+    {
+        double missingX = CHILD_GAP - child.getLocation().getX();
+        double missingY = tab.getHeight() + CHILD_GAP - child.getLocation().getY();
+        if (missingX > 0 || missingY > 0)
+        {
+            child.translate(Math.max(0, missingX), Math.max(0, missingY));
+        }
     }
 
     @Override
@@ -180,63 +170,12 @@ public class PackageNode extends RectangularNode
         return n instanceof ClassNode || n instanceof InterfaceNode;
     }
 
+    @Override
     public PackageNode clone()
     {
-        PackageNode cloned = (PackageNode) super.clone();
-        cloned.name = name.clone();
-        cloned.content = content.clone();
-        return cloned;
+        PackageNode copy = (PackageNode) super.clone();
+        copy.setName(this.name.clone());
+        copy.setContent(this.content.clone());
+        return copy;
     }
-
-    /**
-     * Sets the name property value.
-     * 
-     * @param newValue the class name
-     */
-    public void setName(MultiLineString newValue)
-    {
-        name = newValue;
-    }
-
-    /**
-     * Gets the name property value.
-     * 
-     * @return the class name
-     */
-    public MultiLineString getName()
-    {
-        return name;
-    }
-
-    /**
-     * Sets the contents property value.
-     * 
-     * @param newValue the contents of this class
-     */
-    public void setContent(MultiLineString newValue)
-    {
-        content = newValue;
-    }
-
-    /**
-     * Gets the contents property value.
-     * 
-     * @return the contents of this class
-     */
-    public MultiLineString getContent()
-    {
-        return content;
-    }
-
-    private MultiLineString name;
-    private MultiLineString content;
-
-
-    private static int DEFAULT_TOP_WIDTH = 60;
-    private static int DEFAULT_TOP_HEIGHT = 20;
-    private static int DEFAULT_WIDTH = 100;
-    private static int DEFAULT_HEIGHT = 80;
-    private static final int NAME_GAP = 3;
-    private static final int CHILD_GAP = 20;
-
 }

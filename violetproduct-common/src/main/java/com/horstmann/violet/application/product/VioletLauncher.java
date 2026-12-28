@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -33,7 +32,6 @@ import com.horstmann.violet.application.gui.SplashScreen;
 import com.horstmann.violet.application.menu.MenuFactory;
 import com.horstmann.violet.framework.file.GraphFile;
 import com.horstmann.violet.framework.file.IFile;
-import com.horstmann.violet.framework.file.IGraphFile;
 import com.horstmann.violet.framework.file.LocalFile;
 import com.horstmann.violet.framework.file.chooser.IFileChooserService;
 import com.horstmann.violet.framework.file.chooser.JFileChooserService;
@@ -48,7 +46,6 @@ import com.horstmann.violet.framework.userpreferences.DefaultUserPreferencesDao;
 import com.horstmann.violet.framework.userpreferences.IUserPreferencesDao;
 import com.horstmann.violet.framework.userpreferences.LaunchingPreferences;
 import com.horstmann.violet.framework.userpreferences.UserPreferencesService;
-import com.horstmann.violet.framework.util.VersionChecker;
 import com.horstmann.violet.workspace.IWorkspace;
 import com.horstmann.violet.workspace.Workspace;
 
@@ -152,7 +149,6 @@ public final class VioletLauncher
 
     private void prepareMainFrame()
     {
-        this.versionChecker.checkJavaVersion();
         this.mainFrame.setSize(Toolkit.getDefaultToolkit().getScreenSize());
         this.mainFrame.setExtendedState(JFrame.MAXIMIZED_BOTH);
         if (this.launchingPreferences.isKioskMode())
@@ -258,8 +254,6 @@ public final class VioletLauncher
     @InjectedBean
     private MenuFactory menuFactory;
 
-    @InjectedBean
-    private VersionChecker versionChecker;
 
     @InjectedBean
     private UserPreferencesService userPreferencesService;

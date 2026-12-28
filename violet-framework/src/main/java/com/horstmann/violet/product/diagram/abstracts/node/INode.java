@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -24,75 +23,58 @@ import com.horstmann.violet.product.diagram.abstracts.ISelectable;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 
 /**
- * A node in a graph. To be more precise, a node is an graphical entity that represents a class, a sequence, a state or all other
- * type of entities that can or not handle edges.
- * 
- * @author Cay Horstmann
+ * An element of a diagram that has a place of its own (a class, a state, a note...), may hold other ones, and may be linked to
+ * others by edges
  */
 public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectable
 {
     
     /**
-     * Checks whether to add an edge that originates at this node.
-     * 
-     * @param e the edge to add
-     * @return true if the edge was added
+     * Asked before an edge leaves this node; the node may also complete the edge
+     *
+     * @return false to refuse it
      */
     boolean addConnection(IEdge e);
 
     /**
-     * Notifies this node that an edge is being removed.
-     * 
-     * @param g the ambient graph
-     * @param e the edge to be removed
+     * Told that an edge linked to this node goes away
      */
     void removeConnection(IEdge e);
 
     /**
-     * Adds a node as a child node to this node.
-     * 
-     * @param n the child node
-     * @param p the point at which the node is being added
-     * @return true if this node accepts the given node as a child
+     * Offers a node dropped on this one, which may take it inside
+     *
+     * @param p where it was dropped
+     * @return false if this node doesn't want it: it then stays outside
      */
     boolean addChild(INode n, Point2D p);
 
     /**
-     * Tells, without changing anything, whether {@link #addChild(INode, Point2D)} would accept this node as a child. Implemented
-     * with the same test as {@code addChild}, which calls it.
-     *
-     * @param n the would-be child node
-     * @return true if this node accepts the given node as a child
+     * Tells, without changing anything, whether {@link #addChild(INode, Point2D)} would take this node. Implemented with the
+     * same test as {@code addChild}, which calls it.
      */
     boolean canAddChild(INode n);
 
     /**
-     * Adds a child node and fires the graph modification event.
-     * @param node the child node to add
-     * @param index the position at which to add the child
-     * @return true if this node accepts the given node as a child
+     * Puts a node inside this one, taking it from its former parent
+     *
+     * @param index its rank among the children
+     * @return false if this node doesn't want it
      */
     boolean addChild(INode node, int index);
 
     /**
-     * Notifies this node that a node is being removed.
-     * 
-     * @param g the ambient graph
-     * @param n the node to be removed
+     * Lets a child go
      */
     void removeChild(INode n);
 
     /**
-     * Gets the children of this node.
-     * 
-     * @return an unmodifiable list of the children
+     * @return the nodes directly inside this one
      */
     List<INode> getChildren();
 
     /**
-     * Gets the parent of this node.
-     * 
-     * @return the parent node, or null if the node has no parent
+     * @return the node this one is inside of, null when it lies on the diagram itself
      */
     INode getParent();
 
@@ -116,18 +98,15 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
     IGraph getGraph();
 
     /**
-     * Translates the node by a given amount
-     * 
-     * @param dx the amount to translate in the x-direction
-     * @param dy the amount to translate in the y-direction
+     * Moves the node, with all it holds
+     *
+     * @param dx to the right
+     * @param dy downwards
      */
     void translate(double dx, double dy);
     
     /**
-     * Tests whether the node contains a point.
-     * 
-     * @param aPoint the point to test
-     * @return true if this node contains aPoint
+     * @return true if a click there is for this node
      */
     boolean contains(Point2D aPoint);
 
@@ -143,11 +122,8 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
     }
 
     /**
-     * Get the best connection point to connect this node with another node. This should be a point on the boundary of the shape of
-     * this node.
-     * 
-     * @param d the direction from the center of the bounding rectangle towards the boundary
-     * @return the recommended connection point
+     * @param e an edge linked to this node
+     * @return where it touches the border of the node
      */
     Point2D getConnectionPoint(IEdge e);
 
@@ -228,17 +204,12 @@ public interface INode extends Serializable, Cloneable, IIdentifiable, ISelectab
     Point2D getLocationOnGraph();
 
     /**
-     * Get the visual bounding rectangle of the shape of this node
-     * 
-     * @return the bounding rectangle
+     * @return the area the node takes, from its location
      */
     Rectangle2D getBounds();
 
     /**
-     * Draw the node.
-     * 
-     * @param g2 the graphics context
-     * @param grid the grid to snap to
+     * Paints the node and what it holds
      */
     void draw(Graphics2D g2);
 

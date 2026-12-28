@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -16,9 +15,9 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Shape;
 import java.awt.Stroke;
-import java.awt.geom.GeneralPath;
 import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
+import java.awt.geom.QuadCurve2D;
 import java.awt.geom.Rectangle2D;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -34,18 +33,13 @@ import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
 import com.horstmann.violet.framework.util.LineThickness;
 
 /**
- * A curved edge for a state transition in a state diagram.
+ * What makes a state follow another one: a slightly curved arrow, with a text
  */
 public class StateTransitionEdge extends ShapeEdge implements IColorable, IMovableLabelElement
 {
-    /**
-     * Sets the label property value.
-     * 
-     * @param newValue the new value
-     */
-    public void setLabel(MultiLineString newValue)
+    public void setLabel(MultiLineString text)
     {
-        label = newValue;
+        this.label = text;
     }
 
     /**
@@ -95,38 +89,30 @@ public class StateTransitionEdge extends ShapeEdge implements IColorable, IMovab
         return olderLabel;
     }
 
+    @Override
     public void draw(Graphics2D g2)
     {
-        Color oldColor = g2.getColor();
-        g2.setColor(getBorderColor());
-        Stroke oldStroke = g2.getStroke();
-        if (LineThickness.getDrawnWidth(getBorderWidth()) > 1)
-        {
-            g2.setStroke(new BasicStroke(LineThickness.getDrawnWidth(getBorderWidth())));
-        }
+        float width = LineThickness.getDrawnWidth(getBorderWidth());
         Point2D control = getControlPoint();
-        Point2D end = getConnectionPoints().getP2();
-        double distance = control.distance(end);
-        double ratio = distance == 0 ? 0 : ArrowHead.V.getLineCut(control, end, LineThickness.getDrawnWidth(getBorderWidth())) / distance;
-        g2.draw(getCurve(new Point2D.Double(end.getX() + (control.getX() - end.getX()) * ratio, end.getY()
-                + (control.getY() - end.getY()) * ratio)));
-        g2.setStroke(oldStroke);
-        drawLabel(g2);
-        ArrowHead.V.draw(g2, control, end, LineThickness.getDrawnWidth(getBorderWidth()));
-        g2.setColor(oldColor);
-    }
-
-    /**
-     * Draws the label, in the text color of the edge where its characters have no color of their own.
-     *
-     * @param g2 the graphics context
-     */
-    private void drawLabel(Graphics2D g2)
-    {
-        Color oldColor = g2.getColor();
+        Point2D tip = getConnectionPoints().getP2();
+        Color formerColor = g2.getColor();
+        Stroke formerStroke = g2.getStroke();
+        g2.setColor(getBorderColor());
+        if (width > 1)
+        {
+            g2.setStroke(new BasicStroke(width));
+        }
+        // The line stops in the head, not at its tip
+        double distance = control.distance(tip);
+        double ratio = distance == 0 ? 0 : ArrowHead.V.getLineCut(control, tip, width) / distance;
+        g2.draw(createCurve(new Point2D.Double(tip.getX() + (control.getX() - tip.getX()) * ratio,
+                tip.getY() + (control.getY() - tip.getY()) * ratio)));
+        g2.setStroke(formerStroke);
+        ArrowHead.V.draw(g2, control, tip, width);
+        // In the text color of the edge where its characters have no color of their own
         g2.setColor(getTextColor());
         getLabel().draw(g2, getTextBounds());
-        g2.setColor(oldColor);
+        g2.setColor(formerColor);
     }
 
     /**
@@ -148,59 +134,62 @@ public class StateTransitionEdge extends ShapeEdge implements IColorable, IMovab
      */
     private Rectangle2D getDefaultTextBounds()
     {
-        Rectangle2D d = getLabel().getBounds();
-
-        Line2D line = getConnectionPoints();
+        Rectangle2D size = getLabel().getBounds();
+        double width = size.getWidth();
+        double height = size.getHeight();
+        Line2D ends = getConnectionPoints();
+        double right = ends.getX2() - ends.getX1();
+        double down = ends.getY2() - ends.getY1();
+        // On the side the curve bends to: the right of an arrow going down, above an arrow going to the right...
+        double x = down == 0 ? -width / 2 : getSideOffset(down > 0, width);
+        double y = right == 0 ? height / 2 : getSideOffset(right < 0, height);
+        // ... and centered along it
+        if (Math.abs(right) >= Math.abs(down))
+        {
+            x -= width / 2;
+        }
+        if (Math.abs(down) >= Math.abs(right))
+        {
+            y -= height / 2;
+        }
         Point2D middle = getLabelAnchor(LABEL);
-        double x = middle.getX();
-        double y = middle.getY();
-
-        final int GAP = 3;
-        if (line.getY1() == line.getY2()) x -= d.getWidth() / 2;
-        else if (line.getY1() <= line.getY2()) x += GAP;
-        else x -= d.getWidth() + GAP;
-
-        if (line.getX1() == line.getX2()) y += d.getHeight() / 2;
-        else if (line.getX1() <= line.getX2()) y -= d.getHeight() + GAP;
-        else y += GAP;
-        if (Math.abs(line.getX1() - line.getX2()) >= Math.abs(line.getY1() - line.getY2()))
-        {
-            x = x - d.getWidth() / 2;
-        }
-        if (Math.abs(line.getX1() - line.getX2()) <= Math.abs(line.getY1() - line.getY2()))
-        {
-            y = y - d.getHeight() / 2;
-        }
-        return new Rectangle2D.Double(x, y, d.getWidth(), d.getHeight());
+        return new Rectangle2D.Double(middle.getX() + x, middle.getY() + y, width, height);
     }
 
     /**
-     * Gets the control point for the quadratic spline.
-     * 
-     * @return the control point
+     * @param isAfter true for a text on the right of a point or below it, false for one on its left or above it
+     * @return from the point to the start of the text
+     */
+    private static double getSideOffset(boolean isAfter, double length)
+    {
+        return isAfter ? LABEL_GAP : -LABEL_GAP - length;
+    }
+
+    /** Between the text and the curve */
+    private static final int LABEL_GAP = 3;
+
+    /**
+     * @return the point the curve is drawn to: off the middle of the ends, on the left of the arrow, further for a wider angle
      */
     private Point2D getControlPoint()
     {
-        Line2D line = getConnectionPoints();
-        double t = Math.tan(Math.toRadians(angle));
-        double dx = (line.getX2() - line.getX1()) / 2;
-        double dy = (line.getY2() - line.getY1()) / 2;
-        return new Point2D.Double((line.getX1() + line.getX2()) / 2 + t * dy, (line.getY1() + line.getY2()) / 2 - t * dx);
+        Line2D ends = getConnectionPoints();
+        double shift = Math.tan(Math.toRadians(this.angle)) / 2;
+        return new Point2D.Double((ends.getX1() + ends.getX2()) / 2 + shift * (ends.getY2() - ends.getY1()),
+                (ends.getY1() + ends.getY2()) / 2 - shift * (ends.getX2() - ends.getX1()));
     }
 
+    @Override
     public Shape getShape()
     {
-        return getCurve(getConnectionPoints().getP2());
+        return createCurve(getConnectionPoints().getP2());
     }
 
-    private Shape getCurve(Point2D end)
+    private Shape createCurve(Point2D last)
     {
-        Line2D line = getConnectionPoints();
+        Point2D first = getConnectionPoints().getP1();
         Point2D control = getControlPoint();
-        GeneralPath p = new GeneralPath();
-        p.moveTo((float) line.getX1(), (float) line.getY1());
-        p.quadTo((float) control.getX(), (float) control.getY(), (float) end.getX(), (float) end.getY());
-        return p;
+        return new QuadCurve2D.Double(first.getX(), first.getY(), control.getX(), control.getY(), last.getX(), last.getY());
     }
 
     @Override
@@ -240,10 +229,10 @@ public class StateTransitionEdge extends ShapeEdge implements IColorable, IMovab
     @Override
     public Point2D getLabelAnchor(String labelName)
     {
-        Line2D line = getConnectionPoints();
+        Line2D ends = getConnectionPoints();
         Point2D control = getControlPoint();
-        return new Point2D.Double(control.getX() / 2 + line.getX1() / 4 + line.getX2() / 4,
-                control.getY() / 2 + line.getY1() / 4 + line.getY2() / 4);
+        return new Point2D.Double((ends.getX1() + 2 * control.getX() + ends.getX2()) / 4,
+                (ends.getY1() + 2 * control.getY() + ends.getY2()) / 4);
     }
 
     @Override
