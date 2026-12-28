@@ -11,11 +11,14 @@ import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.beans.PropertyEditorSupport;
+import java.text.MessageFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
+import javax.swing.Box;
 import javax.swing.Icon;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -45,6 +48,118 @@ public final class PlanEditors
         {
             super(0, 100000, " cm");
         }
+    }
+
+    /**
+     * The crawl space below a floor: yes or no, then its height, chosen as a number of blocks or typed in centimeters. Its value is
+     * the height in centimeters, 0 without crawl space
+     */
+    public static class CrawlSpaceEditor extends PropertyEditorSupport
+    {
+        @Override
+        public boolean supportsCustomEditor()
+        {
+            return true;
+        }
+
+        @Override
+        public Component getCustomEditor()
+        {
+            int height = getHeight();
+            JCheckBox checkBox = new JCheckBox(PlanDrawing.getString("plan.choice.yesno.yes"), height > 0);
+            checkBox.setOpaque(false);
+            JComboBox<String> comboBox = new JComboBox<String>();
+            for (int i = 1; i <= MAX_BLOCKS; i++)
+            {
+                comboBox.addItem(getText(i * BLOCK_HEIGHT));
+            }
+            comboBox.setEditable(true);
+            comboBox.setSelectedItem(getText(height > 0 ? height : PlanLevel.DEFAULT_CRAWL_SPACE));
+            comboBox.setEnabled(height > 0);
+            int[] lastHeight = { height > 0 ? height : PlanLevel.DEFAULT_CRAWL_SPACE };
+            checkBox.addActionListener(e -> {
+                comboBox.setEnabled(checkBox.isSelected());
+                changeHeight(checkBox.isSelected() ? lastHeight[0] : 0);
+            });
+            comboBox.addActionListener(e -> {
+                if (!checkBox.isSelected())
+                {
+                    return;
+                }
+                int typed = parseHeight(String.valueOf(comboBox.getSelectedItem()));
+                lastHeight[0] = typed > 0 ? typed : lastHeight[0];
+                String text = getText(lastHeight[0]);
+                if (!text.equals(comboBox.getSelectedItem()))
+                {
+                    comboBox.setSelectedItem(text);
+                }
+                changeHeight(lastHeight[0]);
+            });
+            JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+            panel.setOpaque(false);
+            panel.add(checkBox);
+            panel.add(Box.createHorizontalStrut(8));
+            panel.add(comboBox);
+            return panel;
+        }
+
+        private int getHeight()
+        {
+            return getValue() instanceof Number ? ((Number) getValue()).intValue() : 0;
+        }
+
+        private void changeHeight(int newHeight)
+        {
+            if (newHeight != getHeight())
+            {
+                setValue(Integer.valueOf(newHeight));
+            }
+        }
+
+        /**
+         * @return the height shown, as blocks when it is a whole number of them
+         */
+        static String getText(int height)
+        {
+            int blocks = height / BLOCK_HEIGHT;
+            if (height % BLOCK_HEIGHT != 0 || blocks > MAX_BLOCKS)
+            {
+                return height + " cm";
+            }
+            return MessageFormat.format(PlanDrawing.getString(blocks == 1 ? "plan.crawlspace.block" : "plan.crawlspace.blocks"), blocks, height);
+        }
+
+        /**
+         * @return the height typed, in cm: one of the texts offered, a number of blocks up to the most offered, else centimeters; 0 if
+         *         it can't be read
+         */
+        static int parseHeight(String typed)
+        {
+            String text = typed.trim();
+            for (int i = 1; i <= MAX_BLOCKS; i++)
+            {
+                if (text.equals(getText(i * BLOCK_HEIGHT)) || text.equals(String.valueOf(i)))
+                {
+                    return i * BLOCK_HEIGHT;
+                }
+            }
+            try
+            {
+                double number = Double.parseDouble(text.replace("cm", "").trim().replace(',', '.'));
+                return number > 0 && number <= MAX_HEIGHT ? (int) Math.round(number) : 0;
+            }
+            catch (NumberFormatException exception)
+            {
+                return 0;
+            }
+        }
+
+        /** Height of a concrete block with its joint, cm */
+        private static final int BLOCK_HEIGHT = 20;
+
+        private static final int MAX_BLOCKS = 6;
+
+        private static final int MAX_HEIGHT = 1000;
     }
 
     /**

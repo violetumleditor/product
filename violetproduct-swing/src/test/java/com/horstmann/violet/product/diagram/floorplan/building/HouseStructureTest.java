@@ -4,12 +4,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Container;
 import java.awt.geom.Area;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.util.Arrays;
 import java.util.List;
+
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -174,6 +179,66 @@ class HouseStructureTest
         assertEquals(-45, drawing.getGround());
         assertEquals(45, ground.getAltitude());
         assertEquals(first.getElevation() + 45, first.getAltitude());
+    }
+
+    @Test
+    void shouldRaiseTheGroundFloorWithItsCrawlSpace()
+    {
+        FloorPlanDiagramGraph graph = createHouseWithGarage();
+        SectionNode drawing = graph.getSection().getDrawing();
+        PlanLevel ground = graph.getLevels().get(0);
+        assertEquals(60, ground.getCrawlSpace());
+        ground.setCrawlSpace(40);
+        assertEquals(50, drawing.getFloorAboveGround());
+        assertEquals(50, ground.getAltitude());
+        ground.setCrawlSpace(80);
+        assertEquals(90, drawing.getFloorAboveGround());
+        ground.setCrawlSpace(0);
+        assertEquals(10, drawing.getFloorAboveGround());
+        // A basement doesn't move the ground floor, nor does its own crawl space
+        ground.setCrawlSpace(40);
+        PlanLevel basement = graph.addLevel(false);
+        basement.setCrawlSpace(0);
+        assertEquals(50, drawing.getFloorAboveGround());
+        // An altitude typed wins, until the automatic one is typed again
+        drawing.setFloorAboveGround(70);
+        ground.setCrawlSpace(80);
+        assertEquals(70, drawing.getFloorAboveGround());
+        drawing.setFloorAboveGround(90);
+        ground.setCrawlSpace(60);
+        assertEquals(70, drawing.getFloorAboveGround());
+    }
+
+    @Test
+    void shouldChooseTheCrawlSpaceInBlocksOrCentimeters()
+    {
+        PlanEditors.CrawlSpaceEditor editor = new PlanEditors.CrawlSpaceEditor();
+        editor.setValue(60);
+        Container panel = (Container) editor.getCustomEditor();
+        JCheckBox checkBox = find(panel, JCheckBox.class);
+        JComboBox<?> comboBox = find(panel, JComboBox.class);
+        assertTrue(checkBox.isSelected());
+        assertEquals(2, comboBox.getSelectedIndex());
+        comboBox.setSelectedIndex(3);
+        assertEquals(80, editor.getValue());
+        comboBox.setSelectedItem("55");
+        assertEquals(55, editor.getValue());
+        assertEquals("55 cm", comboBox.getSelectedItem());
+        comboBox.setSelectedItem("2");
+        assertEquals(40, editor.getValue());
+        assertEquals(1, comboBox.getSelectedIndex());
+        comboBox.setSelectedItem("?");
+        assertEquals(40, editor.getValue());
+        checkBox.doClick();
+        assertEquals(0, editor.getValue());
+        assertFalse(comboBox.isEnabled());
+        checkBox.doClick();
+        assertEquals(40, editor.getValue());
+    }
+
+    private static <T> T find(Container container, Class<T> type)
+    {
+        return Arrays.stream(container.getComponents()).filter(type::isInstance).map(type::cast).findFirst().orElseThrow();
     }
 
     private WallNode addWall(FloorPlanDiagramGraph graph, WallKind kind, double x1, double y1, double x2, double y2)

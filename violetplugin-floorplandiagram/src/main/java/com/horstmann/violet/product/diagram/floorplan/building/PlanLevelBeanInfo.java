@@ -9,6 +9,6 @@ public class PlanLevelBeanInfo extends PlanBeanInfo
     {
         super(PlanLevel.class, "name", null, "ceilingHeight", PlanEditors.CentimeterEditor.class, "technicalSpace",
                 PlanEditors.CentimeterEditor.class, "floorThickness",
-                PlanEditors.CentimeterEditor.class, "crawlSpace", PlanEditors.CentimeterEditor.class, "attic", PlanEditors.YesNoEditor.class);
+                PlanEditors.CentimeterEditor.class, "crawlSpace", PlanEditors.CrawlSpaceEditor.class, "attic", PlanEditors.YesNoEditor.class);
     }
 }

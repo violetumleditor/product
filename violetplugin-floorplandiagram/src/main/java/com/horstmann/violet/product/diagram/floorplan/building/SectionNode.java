@@ -51,12 +51,29 @@ public class SectionNode extends RectangularNode implements IDynamicPropertyBean
         {
             return getMainDrawing().getGround();
         }
-        return this.ground == null ? DEFAULT_GROUND : this.ground;
+        return this.ground == null ? getAutomaticGround() : this.ground;
+    }
+
+    /**
+     * @return the ground while its altitude isn't typed: it follows the crawl space of the ground floor and its slab, partly buried
+     *         (three blocks and a slab of 20 cm: the ground floor lies at +70). With a basement, those the ground floor had stay
+     */
+    private int getAutomaticGround()
+    {
+        IBuilding building = getGraph() instanceof PlanSection ? ((PlanSection) getGraph()).getBuilding() : null;
+        for (PlanLevel aLevel : building == null ? List.<PlanLevel> of() : building.getLevels())
+        {
+            if (building.getLevelNumber(aLevel) == 0)
+            {
+                return BURIED_HEIGHT - aLevel.getCrawlSpace() - aLevel.getFloorThickness();
+            }
+        }
+        return BURIED_HEIGHT - PlanLevel.DEFAULT_CRAWL_SPACE - PlanLevel.DEFAULT_FLOOR_THICKNESS;
     }
 
     public void setGround(Integer newValue)
     {
-        this.ground = newValue == null || newValue == DEFAULT_GROUND ? null : newValue;
+        this.ground = newValue == null || newValue == getAutomaticGround() ? null : newValue;
     }
 
     /**
@@ -2546,7 +2563,7 @@ public class SectionNode extends RectangularNode implements IDynamicPropertyBean
             if (aLevel.getElevation() > m.groundAltitude - 1)
             {
                 String name = aLevel.getName().isEmpty() ? "" : aLevel.getName() + " ";
-                drawMark(g2, toX(m, m.left) - MARGIN_X + 50, toY(m, aLevel.getElevation()), name + formatAltitude(aLevel.getElevation()),
+                drawMark(g2, getLevelMarkX(m, aLevel.getElevation()), toY(m, aLevel.getElevation()), name + formatAltitude(aLevel.getElevation()),
                         formatNgf(aLevel.getElevation()));
             }
         }
@@ -3235,6 +3252,15 @@ public class SectionNode extends RectangularNode implements IDynamicPropertyBean
                 formatNgf(m.groundAltitude));
     }
 
+    /**
+     * @return where the altitude of a level is told, at the left: beside the one of the ground when it would lie upon it
+     */
+    private double getLevelMarkX(Model m, double elevation)
+    {
+        double x = toX(m, m.left) - MARGIN_X + 50;
+        return Math.abs(elevation - m.getGroundAt(x - toX(m, 0))) < MARK_HEIGHT * this.textScale ? x + BESIDE_MARK : x;
+    }
+
     private void drawLevelMarks(Graphics2D g2, Model m)
     {
         double right = toX(m, m.right) + 60;
@@ -3250,7 +3276,7 @@ public class SectionNode extends RectangularNode implements IDynamicPropertyBean
             List<PlanLevel> levels = building.getLevels();
             String level = "level" + building.getLevelNumber(levels.get(levels.size() - m.levelMarks.size() + i)) + ":";
             String altitude = (name.isEmpty() ? "" : name + " ") + formatAltitude(elevation);
-            drawMark(g2, toX(m, m.left) - MARGIN_X + 50, toY(m, elevation), altitude,
+            drawMark(g2, getLevelMarkX(m, elevation), toY(m, elevation), altitude,
                     formatNgf(elevation));
             if (i + 1 < m.levelMarks.size() && m.levelMarks.get(i + 1)[0] - elevation - ceiling - aMark[4] > 1)
             {
@@ -3698,7 +3724,11 @@ public class SectionNode extends RectangularNode implements IDynamicPropertyBean
 
     private transient double textScale = 1;
 
-    private static final int DEFAULT_GROUND = -70;
+    /** How deep the crawl space starts below the natural ground, cm */
+    private static final int BURIED_HEIGHT = 10;
+
+    /** From the altitude of the ground to the one of a level told beside it */
+    private static final double BESIDE_MARK = 88;
 
     private static final double MARGIN_X = 220;
 
