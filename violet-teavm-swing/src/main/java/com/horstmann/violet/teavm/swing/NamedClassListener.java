@@ -1,6 +1,12 @@
 package com.horstmann.violet.teavm.swing;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import org.teavm.dependency.AbstractDependencyListener;
@@ -26,6 +32,32 @@ class NamedClassListener extends AbstractDependencyListener
             policy.initialize(agent.extensionEnvironment());
             this.policies.add(policy);
         }
+        for (String className : readClassNames())
+        {
+            agent.linkClass(className);
+        }
+    }
+
+    /** The classes that an application or a library only names, told by its resources */
+    private static List<String> readClassNames()
+    {
+        List<String> names = new ArrayList<String>();
+        try
+        {
+            for (URL list : Collections.list(NamedClassListener.class.getClassLoader().getResources(LIST)))
+            {
+                try (InputStream input = list.openStream())
+                {
+                    new String(input.readAllBytes(), StandardCharsets.UTF_8).lines().map(String::strip)
+                            .filter(line -> !line.isEmpty()).forEach(names::add);
+                }
+            }
+        }
+        catch (IOException e)
+        {
+            throw new UncheckedIOException(e);
+        }
+        return names;
     }
 
     @Override
@@ -91,6 +123,7 @@ class NamedClassListener extends AbstractDependencyListener
         return className.startsWith(SWING) ? className.substring(SWING.length()).replace("$", "") : null;
     }
 
+    private static final String LIST = "META-INF/teavm-swing/classes";
     private static final String BEAN_INFO = "BeanInfo";
     private static final String SWING = "javax.swing.J";
     private static final List<String> STARTS = List.of("javax.swing.plaf.basic.Basic", "javax.swing.plaf.metal.Metal");

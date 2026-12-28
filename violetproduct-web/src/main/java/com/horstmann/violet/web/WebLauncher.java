@@ -37,6 +37,15 @@ final class WebLauncher
         WebPage page = new WebPage();
         page.stageReceivedFiles();
         BrowserInterfaceService.setPage(page);
-        VioletLauncher.launch(product, args);
+        try
+        {
+            VioletLauncher.launch(product, args);
+        }
+        catch (RuntimeException e)
+        {
+            // The console of the browser would only tell the last of the causes
+            e.printStackTrace();
+            throw e;
+        }
     }
 }

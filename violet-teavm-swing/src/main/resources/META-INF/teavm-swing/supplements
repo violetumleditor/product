@@ -12,3 +12,6 @@ com.horstmann.violet.teavm.swing.supplements.EncoderSupplement
 com.horstmann.violet.teavm.swing.supplements.ClassSupplement
 com.horstmann.violet.teavm.swing.supplements.ClassLoaderSupplement
 com.horstmann.violet.teavm.swing.supplements.DecimalFormatSymbolsSupplement
+com.horstmann.violet.teavm.swing.supplements.FileSupplement
+com.horstmann.violet.teavm.swing.supplements.ByteArrayOutputStreamSupplement
+com.horstmann.violet.teavm.swing.supplements.ExecutableSupplement

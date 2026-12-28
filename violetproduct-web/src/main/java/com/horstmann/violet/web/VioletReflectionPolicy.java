@@ -13,14 +13,17 @@ public class VioletReflectionPolicy extends SimpleReflectionPolicy
     @Override
     protected void setup()
     {
-        // Injected beans and texts, fields saved in the files
-        selectPackage(ROOT, true).reflectableFields(field -> true);
+        // Injected beans and texts
+        selectPackage(ROOT, true).reflectableFields(withAnnotation(MANIOC + "InjectedBean")::test)
+                .reflectableFields(withAnnotation(ROOT + ".framework.injection.resources.annotation.ResourceBundleBean")::test)
+                .reflectableMethods(withAnnotation(MANIOC + "PostConstruct")::test);
+        // What is saved in the files
+        selectClasses(VioletReflectionPolicy::isElement).reflectableFields(field -> !STATIC.test(field) && !TRANSIENT.test(field));
         selectClasses(cls -> cls.name().startsWith(ROOT) && (isElement(cls) || isBean(cls) || cls.name().endsWith("Editor")
                 || cls.name().endsWith("BeanInfo"))).reflectableMethods(IntrospectMethod::isConstructor);
         // The accessors of the elements, and what the framework of the beans calls
         selectClasses(VioletReflectionPolicy::isElement)
                 .reflectableMethods(method -> method.name().matches("(get|set|is)[A-Z].*|clone") || method.name().equals("draw"));
-        selectPackage(ROOT, true).reflectableMethods(withAnnotation("com.horstmann.violet.framework.injection.bean.ManiocFramework$PostConstruct")::test);
         selectClasses(cls -> cls.name().startsWith(ROOT) && cls.name().endsWith("BeanInfo")).foundByName();
         selectClasses(cls -> cls.name().startsWith(ROOT + ".framework.theme.laf.") && cls.name().endsWith("LookAndFeel")).foundByName()
                 .reflectableMethods(IntrospectMethod::isConstructor);
@@ -40,4 +43,5 @@ public class VioletReflectionPolicy extends SimpleReflectionPolicy
     }
 
     private static final String ROOT = "com.horstmann.violet";
+    private static final String MANIOC = ROOT + ".framework.injection.bean.ManiocFramework$";
 }

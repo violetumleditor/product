@@ -462,7 +462,7 @@ public class BufferedImage extends Image implements WritableRenderedImage, Trans
 
     public Graphics2D createGraphics()
     {
-        return GraphicsEnvironment.getLocalGraphicsEnvironment().createGraphics(this);
+        return new sun.awt.canvas.CanvasGraphics2D(getSurfaceToDrawOn(), 1, 1, java.awt.Color.WHITE, java.awt.Color.BLACK, null);
     }
 
     public BufferedImage getSubimage(int x, int y, int w, int h)

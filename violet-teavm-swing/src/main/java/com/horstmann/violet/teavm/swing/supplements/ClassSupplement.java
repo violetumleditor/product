@@ -16,6 +16,14 @@ final class ClassSupplement
         return name.substring(0, Math.max(0, name.lastIndexOf('.')));
     }
 
+    /** That of TeaVM ends its name with a dot */
+    @SuppressWarnings("deprecation")
+    @Supplement.Replacing
+    static Package getPackage(Class<?> cls)
+    {
+        return Package.getPackage(getPackageName(cls));
+    }
+
     static ProtectionDomain getProtectionDomain(Class<?> cls)
     {
         return new ProtectionDomain(null, null);

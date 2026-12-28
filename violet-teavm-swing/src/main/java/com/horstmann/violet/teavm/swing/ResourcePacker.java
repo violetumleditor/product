@@ -42,6 +42,9 @@ public final class ResourcePacker
                 readArchive(path, isKept, files);
             }
         }
+        // The icons of Swing, its style sheet and its definition of HTML
+        Path desktop = FileSystems.getFileSystem(URI.create("jrt:/")).getPath("modules", "java.desktop");
+        readFolder(desktop, path -> path.startsWith("javax/swing/") && !path.matches(".*/(sounds|beaninfo|rtf)/.*"), files);
         for (String bundle : JDK_BUNDLES)
         {
             readBundles(bundle, files);

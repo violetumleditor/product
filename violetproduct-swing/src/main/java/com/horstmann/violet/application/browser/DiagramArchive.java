@@ -7,7 +7,6 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,7 +35,7 @@ public class DiagramArchive {
      * Writes the given files into a zip archive, then closes the stream
      */
     public void write(List<File> files, OutputStream out) throws IOException {
-        try (ZipOutputStream zip = new ZipOutputStream(out, StandardCharsets.UTF_8)) {
+        try (ZipOutputStream zip = new ZipOutputStream(out)) {
             for (File aFile : files) {
                 ZipEntry entry = new ZipEntry(aFile.getName());
                 entry.setTime(aFile.lastModified());
@@ -90,7 +89,7 @@ public class DiagramArchive {
     public List<Entry> read(InputStream in, UnaryOperator<String> toStoredFilename) throws IOException {
         Map<String, Entry> diagrams = new LinkedHashMap<String, Entry>();
         BufferedInputStream buffered = new BufferedInputStream(in);
-        try (ZipInputStream zip = new ZipInputStream(buffered, StandardCharsets.UTF_8)) {
+        try (ZipInputStream zip = new ZipInputStream(buffered)) {
             // ZipInputStream sees no entry at all in a file which isn't a zip: tell it by its signature
             buffered.mark(4);
             byte[] signature = buffered.readNBytes(4);
