@@ -1,8 +1,11 @@
 package com.horstmann.violet.teavm.swing.supplements;
 
 import java.io.InputStream;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.net.URL;
 import java.security.ProtectionDomain;
+import java.util.Arrays;
 
 import com.horstmann.violet.teavm.swing.PageResources;
 import com.horstmann.violet.teavm.swing.Supplement;
@@ -22,6 +25,42 @@ final class ClassSupplement
     static Package getPackage(Class<?> cls)
     {
         return Package.getPackage(getPackageName(cls));
+    }
+
+    /** The one of the class itself before those it inherits: TeaVM gives the static method of the superclass instead */
+    @Supplement.Replacing
+    static Method getMethod(Class<?> cls, String name, Class<?>[] parameterTypes) throws NoSuchMethodException
+    {
+        Method method = findMethod(cls, name, parameterTypes);
+        if (method == null)
+        {
+            throw new NoSuchMethodException(cls.getName() + "." + name);
+        }
+        return method;
+    }
+
+    private static Method findMethod(Class<?> cls, String name, Class<?>[] parameterTypes)
+    {
+        Method result = null;
+        for (Method method : cls.getDeclaredMethods())
+        {
+            if (Modifier.isPublic(method.getModifiers()) && method.getName().equals(name)
+                    && Arrays.equals(method.getParameterTypes(), parameterTypes)
+                    && (result == null || result.getReturnType().isAssignableFrom(method.getReturnType())))
+            {
+                result = method;
+            }
+        }
+        if (result == null && cls.getSuperclass() != null)
+        {
+            result = findMethod(cls.getSuperclass(), name, parameterTypes);
+        }
+        Class<?>[] interfaces = cls.getInterfaces();
+        for (int i = 0; result == null && i < interfaces.length; i++)
+        {
+            result = findMethod(interfaces[i], name, parameterTypes);
+        }
+        return result;
     }
 
     static ProtectionDomain getProtectionDomain(Class<?> cls)

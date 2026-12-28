@@ -2,6 +2,8 @@ package com.horstmann.violet.web;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Locale;
+import java.util.Map;
 
 import com.horstmann.violet.application.browser.BrowserInterfaceService;
 import com.horstmann.violet.application.product.IVioletProduct;
@@ -23,6 +25,9 @@ final class WebLauncher
      */
     static void launch(IVioletProduct product, String[] args) throws IOException
     {
+        // First of all: the texts are read in this language. With a country, which the formats of numbers need for their currency.
+        String language = WebPage.getLanguage();
+        Locale.setDefault(Locale.of(language, COUNTRIES.getOrDefault(language, "US")));
         new File(BrowserInterfaceService.STAGING_DIRECTORY).mkdirs();
         try
         {
@@ -48,4 +53,6 @@ final class WebLauncher
             throw e;
         }
     }
+
+    private static final Map<String, String> COUNTRIES = Map.of("fr", "FR", "de", "DE", "pl", "PL");
 }

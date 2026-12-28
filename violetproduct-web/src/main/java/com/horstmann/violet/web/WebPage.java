@@ -155,6 +155,10 @@ final class WebPage implements IBrowserPage
     @JSBody(script = "return violetPage.receivedFiles;")
     private static native JSArrayReader<PageFile> getReceivedFiles();
 
+    /** @return that of the page, such as fr */
+    @JSBody(script = "return violetPage.language;")
+    static native String getLanguage();
+
     @JSBody(params = { "filename", "mimeType", "content" }, script = "violetPage.download(filename, mimeType, content);")
     private static native void download(String filename, String mimeType, @JSByRef byte[] content);
 

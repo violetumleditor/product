@@ -1,0 +1,646 @@
+<!-- data-application: the application of the website this page is published on, "uml" or "home" (replaced by maven-publish.yml
+     for the website of Violet Home Editor) -->
+<html data-application="uml">
+<head>
+  <meta charset="utf-8">
+  <!-- The online editor is an application, not content: keep it out of search engines. -->
+  <meta name="robots" content="noindex">
+  <!-- Without it, mobile browsers lay the page out on a 980 px wide virtual screen. interactive-widget: the virtual
+       keyboard shrinks the page instead of covering it, so the display, and the dialog shown as a page over it,
+       keep their buttons above the keyboard (Chrome and Firefox on Android; Safari ignores it) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>Violet</title>
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden; /* utile en mode kiosque */
+      overscroll-behavior: none;
+    }
+    /* Pinned to the visible area: on mobile, 100% / 100vh include the space under the address bar,
+       so the page could scroll and hide the menu bar. 100dvh follows the address bar and rotation. */
+    body {
+      position: fixed;
+      inset: 0;
+      height: 100vh;
+      height: 100dvh;
+    }
+    /* The fingers belong to Violet: else the browser takes a two finger gesture over (pointercancel) */
+    html, body, body * { touch-action: none; }
+    /* The windows of the application are elements of the page: same colors as the menu bar of the themes */
+    html { --dialog-frame-color: #6C4EBE; }
+    html[data-theme="dark"] { --dialog-frame-color: #4B3699; }
+    .awt-title-bar {
+      background: var(--dialog-frame-color);
+      color: #FFFFFF;
+      font: 600 13px/30px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    .awt-close:hover { background: rgba(255, 255, 255, 0.2) !important; }
+    .awt-decorated {
+      border-radius: 8px;
+      box-shadow: 0 0 0 1px var(--dialog-frame-color), 0 10px 32px rgba(0, 0, 0, 0.3);
+    }
+    /* Shown from the first paint until the application displays its window (see hideStartupScreenOnFirstWindow) */
+    #startup-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 2147483000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      background: #FFFFFF;
+      color: #4A4458;
+      font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      transition: opacity 250ms ease-out;
+      --startup-accent: #6C4EBE;
+      --startup-track: #E8E0F8;
+    }
+    html[data-theme="dark"] #startup-screen {
+      background: #1F1D27;
+      color: #CAC4D7;
+      --startup-accent: #B69DF8;
+      --startup-track: #35304A;
+    }
+    #startup-screen.hidden { opacity: 0; pointer-events: none; }
+    #startup-screen .startup-icon {
+      width: 72px;
+      height: 72px;
+      border-radius: 18px;
+      background: #6C4EBE;
+      box-shadow: 0 6px 20px rgba(108, 78, 190, 0.35);
+    }
+    #startup-screen .startup-icon path { fill: #FFFFFF; }
+    #startup-screen .startup-title { font-size: 20px; font-weight: 600; letter-spacing: 0.01em; }
+    #startup-screen .startup-bar {
+      position: relative;
+      width: 200px;
+      height: 4px;
+      border-radius: 2px;
+      overflow: hidden;
+      background: var(--startup-track);
+    }
+    #startup-screen .startup-bar::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 40%;
+      border-radius: 2px;
+      background: var(--startup-accent);
+      animation: startup-progress 1.3s ease-in-out infinite;
+    }
+    @keyframes startup-progress {
+      from { left: -40%; }
+      to { left: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #startup-screen .startup-bar::before { animation: none; left: 0; width: 100%; opacity: 0.6; }
+    }
+    #startup-screen .startup-step { font-size: 13px; opacity: 0.8; min-height: 1.4em; }
+    /* Warning shown when Violet is already open in another tab of the same browser (see watchOtherTabs) */
+    #other-tab-warning {
+      position: fixed;
+      left: 50%;
+      top: calc(8px + env(safe-area-inset-top, 0px));
+      transform: translateX(-50%);
+      z-index: 2147483001;
+      max-width: min(560px, calc(100% - 24px));
+      box-sizing: border-box;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px 10px 14px;
+      border-radius: 10px;
+      background: #FFF4E5;
+      color: #5A3B00;
+      border: 1px solid #F0C27A;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+      font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    html[data-theme="dark"] #other-tab-warning {
+      background: #3A2E17;
+      color: #F6DDB0;
+      border-color: #7A5A1E;
+    }
+    #other-tab-warning button {
+      flex: none;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 2px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Language of the application: the one of the website's page it is opened from ("?lang=fr"), else the browser's -->
+  <script>
+    (function () {
+      const asked = (new URLSearchParams(location.search).get("lang") || "").toLowerCase();
+      window.violetLanguage = ["en", "fr", "de"].includes(asked) ? asked : null;
+      document.documentElement.lang = window.violetLanguage || (navigator.language || "en").slice(0, 2).toLowerCase();
+    })();
+  </script>
+  <!-- Startup screen: the page would stay blank while Violet is loading. Colored at once like the page (same rule as applyPageTheme) -->
+  <script>
+    (function () {
+      var theme = null;
+      try { theme = localStorage.getItem("violet.theme"); } catch (e) { }
+      if (theme !== "dark" && theme !== "light") {
+        theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
+  <div id="startup-screen" role="status" aria-live="polite">
+    <svg class="startup-icon" viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(12 12.5) scale(0.8)"><path transform="rotate(-84)" d="M2.2 0C5.050 -3.410 9.690 -4.185 11.4 0C9.690 4.185 5.050 3.410 2.2 0Z"/><path transform="rotate(-8)" d="M2.2 0C5.000 -3.080 9.520 -3.780 11.2 0C9.520 3.780 5.000 3.080 2.2 0Z"/><path transform="rotate(58)" d="M2.2 0C4.450 -2.970 7.650 -3.645 9.0 0C7.650 3.645 4.450 2.970 2.2 0Z"/><path transform="rotate(124)" d="M2.2 0C4.450 -2.970 7.650 -3.645 9.0 0C7.650 3.645 4.450 2.970 2.2 0Z"/><path transform="rotate(188)" d="M2.2 0C5.000 -3.080 9.520 -3.780 11.2 0C9.520 3.780 5.000 3.080 2.2 0Z"/></g></svg>
+    <div class="startup-title" id="startup-title">Violet UML Editor</div>
+    <script>
+      // The application of the family this page runs: Violet Home Editor (plans of houses) on its own website or with
+      // "?app=home", else Violet UML Editor
+      window.violetApplication = document.documentElement.dataset.application === "home"
+          || new URLSearchParams(location.search).get("app") === "home"
+        ? { name: "Violet Home Editor", script: "violethomeeditor-" }
+        : { name: "Violet UML Editor", script: "violetumleditor-" };
+      document.getElementById("startup-title").textContent = window.violetApplication.name;
+      if (window.violetApplication.name === "Violet Home Editor") {
+        // Its icon: the flower in a house (HomeLogo)
+        const icon = document.querySelector("#startup-screen .startup-icon");
+        const flower = icon.innerHTML.replace("translate(12 12.5) scale(0.8)", "translate(12 14.4) scale(0.46)");
+        icon.innerHTML = '<g transform="translate(3.36 3.36) scale(0.72)">'
+          + '<path style="fill: none; stroke: #FFFFFF; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"'
+          + ' d="M1.6 11.6L12 2.2L22.4 11.6M4.4 9.4V21.6H19.6V9.4"/>' + flower + '</g>';
+      }
+    </script>
+    <div class="startup-bar"></div>
+    <div class="startup-step" id="startup-step">Loading Violet…</div>
+    <script>
+      document.getElementById("startup-step").textContent =
+        { fr: "Chargement de Violet…", de: "Violet wird geladen…" }[document.documentElement.lang] || "Loading Violet…";
+    </script>
+  </div>
+  <script type="module">
+    // The application is Java compiled into JavaScript by TeaVM (see violetproduct-web): "main" of its script starts it, once its
+    // resources (texts, images, fonts) are read. It calls the object "violetPage" below (WebPage in Java).
+
+    // Startup steps, in the console ([VioletStartup], milliseconds since the page started loading) and as performance
+    // marks, to compare two versions of the page
+    function markStartup(step) {
+      performance.mark("violet-" + step.replace(/\s+/g, "-"));
+      console.info(`[VioletStartup] ${Math.round(performance.now())} ms: ${step}`);
+    }
+
+    // Diagrams received from another page, opened at startup
+
+    const INCOMING_TRANSFER_PREFIX = "violet-import-v1:";
+    const MAX_INCOMING_IMPORT_BYTES = 16 * 1024 * 1024;
+    const TRUSTED_TRANSFER_ORIGINS = ["https://violetumleditor.github.io", "https://violethomeeditor.github.io"];
+    let receivedFile = null;
+
+    function sanitizeFilename(filename) {
+      const proposed = String(filename || "").trim() || "diagram.violet.html";
+      return proposed.replace(/[\\/:*?"<>|]/g, "-");
+    }
+
+    function receive(payload) {
+      const content = payload && typeof payload.htmlContent === "string" ? payload.htmlContent : null;
+      if (!content) {
+        console.warn("[VioletTransfer] Invalid payload: the whole file is required");
+        return false;
+      }
+      if (content.length > MAX_INCOMING_IMPORT_BYTES) {
+        window.alert("This diagram is too large to import automatically in the online editor.");
+        return false;
+      }
+      receivedFile = { name: sanitizeFilename(payload.filename), content: new TextEncoder().encode(content).buffer };
+      return true;
+    }
+
+    window.addEventListener("message", (event) => {
+      // A file opened from the disk has the origin "null"
+      if (!TRUSTED_TRANSFER_ORIGINS.includes(event.origin) && event.origin !== "null") {
+        return;
+      }
+      const message = event.data;
+      if (!message || message.type !== INCOMING_TRANSFER_PREFIX) {
+        return;
+      }
+      if (receive(message.payload) && event.source && typeof event.source.postMessage === "function") {
+        event.source.postMessage({ type: "violet-import-ack" }, "*");
+      }
+    });
+
+    // Files written by older versions send their diagram by the name of the window
+    function readWindowName() {
+      if (!window.name || !window.name.startsWith(INCOMING_TRANSFER_PREFIX)) {
+        return;
+      }
+      try {
+        const binary = atob(window.name.substring(INCOMING_TRANSFER_PREFIX.length));
+        receive(JSON.parse(new TextDecoder().decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)))));
+      } catch (error) {
+        console.warn("[VioletTransfer] Unable to read the diagram received", error);
+      }
+      // Not imported again if the page is reloaded
+      window.name = "";
+    }
+
+    // Opened by another page, e.g. a diagram file: its diagram comes within 2 seconds. Waited for while the application loads.
+    async function waitForIncomingTransfer() {
+      const end = performance.now() + 2000;
+      while (window.opener && !receivedFile && performance.now() < end) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    }
+
+    // The application
+
+    // Published next to this page: the latest build, and one per version (see maven-publish.yml). The version is named by the
+    // "version" parameter of the page (index.html?version=2.8.0), as a diagram file opens the version that saved it. A version
+    // that was never published as JavaScript (or a development build, 0.0.0) falls back to the latest.
+    const BUILD = "@BUILD@";
+
+    async function findVersion() {
+      const version = (new URLSearchParams(location.search).get("version") || "").trim();
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(version) || version === "0.0.0" || version === "latest") {
+        return "latest";
+      }
+      try {
+        const response = await fetch(window.violetApplication.script + version + ".js", { method: "HEAD", cache: "no-store" });
+        if (response.ok) {
+          return version;
+        }
+      } catch (e) {
+        // The latest one, then
+      }
+      console.warn("Violet version " + version + " not found, running the latest one");
+      return "latest";
+    }
+
+    // The number of the build keeps the script and its resources together, whatever the browser remembers
+    function getAddress(version, extension) {
+      return window.violetApplication.script + version + extension + "?build=" + encodeURIComponent(BUILD);
+    }
+
+    function loadScript(address) {
+      return new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = address;
+        script.onload = resolve;
+        script.onerror = () => reject(new Error("Not loaded: " + address));
+        document.head.appendChild(script);
+      });
+    }
+
+    async function loadResources(address) {
+      const response = await fetch(address);
+      if (!response.ok) {
+        throw new Error("Not loaded: " + address);
+      }
+      return new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+    }
+
+    // The startup screen stays until the application shows its first window, then fades out
+    function hideStartupScreenOnFirstWindow() {
+      const screen = document.getElementById("startup-screen");
+      const observer = new MutationObserver(() => {
+        if (!document.querySelector(".awt-window")) {
+          return;
+        }
+        observer.disconnect();
+        markStartup("first window shown");
+        // Let the window be painted first
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          screen.classList.add("hidden");
+          setTimeout(() => screen.remove(), 300);
+        }));
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    }
+
+    function showStartupFailure(error) {
+      console.error("[VioletStartup]", error);
+      const step = document.getElementById("startup-step");
+      if (step) {
+        step.textContent = {
+          fr: "Violet n'a pas pu être chargé. Vérifiez votre connexion, puis rechargez la page.",
+          de: "Violet konnte nicht geladen werden. Prüfen Sie Ihre Verbindung und laden Sie die Seite neu."
+        }[document.documentElement.lang] || "Violet could not be loaded. Check your connection, then reload the page.";
+      }
+    }
+
+    const THEME_STORAGE_KEY = "violet.theme";
+
+    // The theme forced by the user, or null to follow the system
+    function getStoredTheme() {
+      try {
+        const theme = localStorage.getItem(THEME_STORAGE_KEY);
+        return theme === "dark" || theme === "light" ? theme : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function getSystemTheme() {
+      return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    }
+
+    // Colors what is visible around the application, and while it starts
+    function applyPageTheme(theme) {
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.style.background = theme === "dark" ? "#1F1D27" : "#FFFFFF";
+    }
+
+    // Files
+
+    function download(filename, mimeType, content) {
+      const url = URL.createObjectURL(new Blob([content], { type: mimeType || "application/octet-stream" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename || "diagram.violet.html";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    }
+
+    // The files the user picks, none if the user gives up
+    function pickFiles(acceptedExtensions, isMultiple) {
+      return new Promise((resolve, reject) => {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = acceptedExtensions || "";
+        input.multiple = isMultiple;
+        input.style.display = "none";
+        const end = (files) => {
+          input.remove();
+          Promise.all(files.map(async (file) => ({ name: file.name, content: await file.arrayBuffer() }))).then(resolve, reject);
+        };
+        input.addEventListener("change", () => end(Array.from(input.files)));
+        input.addEventListener("cancel", () => end([]));
+        document.body.appendChild(input);
+        input.click();
+      });
+    }
+
+    // A file published next to this page
+    async function fetchFile(name) {
+      const response = await fetch(name + "?build=" + encodeURIComponent(BUILD));
+      if (!response.ok) {
+        throw new Error(name + ": " + response.status);
+      }
+      return { name, content: await response.arrayBuffer() };
+    }
+
+    function printPdf(content) {
+      const url = URL.createObjectURL(new Blob([content], { type: "application/pdf" }));
+      const tab = window.open(url, "_blank");
+      if (tab) {
+        tab.addEventListener("load", () => {
+          try {
+            tab.focus();
+            tab.print();
+          } catch (error) {
+            // The user prints it from the viewer of the browser
+          }
+        });
+      } else {
+        download("diagram.pdf", "application/pdf", content);
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    }
+
+    function storeTheme(theme) {
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, theme);
+      } catch (e) {
+        console.warn("[VioletTheme] Theme not stored", e);
+      }
+      applyPageTheme(theme);
+    }
+
+    // Leaving or reloading the page asks for confirmation only while a diagram still waits for its auto-save
+    window.addEventListener("beforeunload", (event) => {
+      if (violetPage.hasUnsavedChanges) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    });
+
+    // Violet open in two tabs of the same browser: both auto-save the same diagrams in the same storage, each one writing over
+    // the changes of the other. Nothing is blocked (the user may have a reason), but a warning says so.
+    function watchOtherTabs() {
+      if (typeof BroadcastChannel !== "function") {
+        return;
+      }
+      const tabId = Math.random().toString(36).slice(2);
+      const channel = new BroadcastChannel("violet-editor-tabs");
+      channel.onmessage = (event) => {
+        const message = event.data || {};
+        if (message.from === tabId) {
+          return;
+        }
+        if (message.type === "hello") {
+          channel.postMessage({ type: "here", from: tabId });
+        }
+        showOtherTabWarning();
+      };
+      channel.postMessage({ type: "hello", from: tabId });
+    }
+
+    function showOtherTabWarning() {
+      if (document.getElementById("other-tab-warning")) {
+        return;
+      }
+      const language = document.documentElement.lang;
+      const texts = {
+        fr: "Violet est aussi ouvert dans un autre onglet. Les deux enregistrent les mêmes diagrammes et peuvent effacer les changements l'un de l'autre : gardez un seul onglet ouvert.",
+        de: "Violet ist auch in einem anderen Tab geöffnet. Beide speichern dieselben Diagramme und können die Änderungen des anderen überschreiben: Lassen Sie nur einen Tab offen.",
+        en: "Violet is also open in another tab. Both save the same diagrams and may overwrite each other's changes: keep only one tab open."
+      };
+      const warning = document.createElement("div");
+      warning.id = "other-tab-warning";
+      warning.setAttribute("role", "alert");
+      const text = document.createElement("span");
+      text.textContent = texts[language] || texts.en;
+      const close = document.createElement("button");
+      close.type = "button";
+      close.textContent = "\u00D7";
+      close.setAttribute("aria-label", language === "fr" ? "Fermer" : language === "de" ? "Schließen" : "Close");
+      close.addEventListener("click", () => warning.remove());
+      warning.append(text, close);
+      document.body.appendChild(warning);
+    }
+    watchOtherTabs();
+
+    // Full screen of the whole page
+
+    function isFullScreen() {
+      return !!(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+
+    async function toggleFullScreen() {
+      try {
+        if (isFullScreen()) {
+          await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        } else {
+          const root = document.documentElement;
+          await (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+        }
+      } catch (e) {
+        console.warn("[VioletFullScreen] Full screen not changed", e);
+      }
+    }
+
+    // Two finger zoom. The application knows the first finger only, as a mouse: the page follows both.
+    // A first finger is kept from the application until it moves, leaves the screen or stays a moment, as the second one comes just
+    // after: else the start of a pinch would press a tool, move an element...
+    const PINCH_HOLD_DELAY = 120;
+    const PINCH_HOLD_DISTANCE = 10;
+    const fingers = new Map();
+    const replayedEvents = new WeakSet();
+    let heldPress = null;
+    let ignoredPointerId = null;
+    let pinchId = 0;
+    let isPinching = false;
+
+    function tellPinch() {
+      const [a, b] = [...fingers.values()];
+      const origin = document.body.getBoundingClientRect();
+      violetPage.pinchListener(pinchId, (a.x + b.x) / 2 - origin.left, (a.y + b.y) / 2 - origin.top,
+        Math.hypot(a.x - b.x, a.y - b.y));
+    }
+
+    function releaseHeldPress() {
+      if (!heldPress) return;
+      const { event, target, timer } = heldPress;
+      clearTimeout(timer);
+      heldPress = null;
+      const replayed = new PointerEvent(event.type, {
+        bubbles: true, cancelable: true, composed: true, view: window, detail: event.detail,
+        pointerId: event.pointerId, pointerType: event.pointerType, isPrimary: event.isPrimary,
+        width: event.width, height: event.height, pressure: event.pressure,
+        clientX: event.clientX, clientY: event.clientY, screenX: event.screenX, screenY: event.screenY,
+        button: event.button, buttons: event.buttons,
+        ctrlKey: event.ctrlKey, shiftKey: event.shiftKey, altKey: event.altKey, metaKey: event.metaKey,
+      });
+      replayedEvents.add(replayed);
+      target.dispatchEvent(replayed);
+    }
+
+    function onFingerDown(event) {
+      if (event.pointerType !== "touch" || !violetPage.pinchListener || replayedEvents.has(event)) return;
+      if (event.isPrimary) {
+        // Whatever the end of the former gesture, no other finger is on the screen
+        fingers.clear();
+        isPinching = false;
+        ignoredPointerId = null;
+        releaseHeldPress();
+      }
+      fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (event.isPrimary && event.target.closest(".awt-window canvas")) {
+        event.stopImmediatePropagation();
+        heldPress = { event, target: event.target, timer: setTimeout(releaseHeldPress, PINCH_HOLD_DELAY) };
+      } else if (fingers.size === 2) {
+        if (heldPress) {
+          // The application never knows this finger
+          clearTimeout(heldPress.timer);
+          ignoredPointerId = heldPress.event.pointerId;
+          heldPress = null;
+        }
+        isPinching = true;
+        pinchId++;
+        tellPinch();
+      } else if (fingers.size > 2) {
+        isPinching = false;
+      }
+    }
+
+    function onFingerMove(event) {
+      const finger = fingers.get(event.pointerId);
+      if (!finger) return;
+      finger.x = event.clientX;
+      finger.y = event.clientY;
+      if (event.pointerId === ignoredPointerId) {
+        event.stopImmediatePropagation();
+      } else if (heldPress && event.pointerId === heldPress.event.pointerId) {
+        if (Math.hypot(finger.x - heldPress.event.clientX, finger.y - heldPress.event.clientY) < PINCH_HOLD_DISTANCE) {
+          event.stopImmediatePropagation();
+        } else {
+          releaseHeldPress();
+        }
+      }
+      if (isPinching) {
+        tellPinch();
+      }
+    }
+
+    function onFingerUp(event) {
+      if (!fingers.delete(event.pointerId)) return;
+      isPinching = false;
+      if (event.pointerId === ignoredPointerId) {
+        event.stopImmediatePropagation();
+        ignoredPointerId = null;
+      } else if (heldPress && event.pointerId === heldPress.event.pointerId) {
+        releaseHeldPress();
+      }
+    }
+
+    window.addEventListener("pointerdown", onFingerDown, true);
+    window.addEventListener("pointermove", onFingerMove, true);
+    window.addEventListener("pointerup", onFingerUp, true);
+    window.addEventListener("pointercancel", onFingerUp, true);
+
+    // What the application asks for (see WebPage in Java)
+    const violetPage = {
+      language: document.documentElement.lang,
+      receivedFiles: [],
+      hasUnsavedChanges: false,
+      pinchListener: null,
+      download, pickFiles, fetchFile, printPdf, storeTheme, isFullScreen, toggleFullScreen,
+      isFullScreenSupported: () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled),
+      openUrl: (url) => window.open(url, "_blank"),
+      showFilename: (filename) => { document.title = filename ? "Violet - " + filename : "Violet"; }
+    };
+    window.violetPage = violetPage;
+
+    async function start() {
+      applyPageTheme(getStoredTheme() || getSystemTheme());
+      markStartup("page script running");
+      readWindowName();
+      const transfer = waitForIncomingTransfer();
+      const version = await findVersion();
+      const [resources] = await Promise.all([loadResources(getAddress(version, ".data")), loadScript(getAddress(version, ".js"))]);
+      window.swingResources = resources;
+      markStartup("application loaded");
+      await transfer;
+      const args = ["-kioskMode", "-browserMode", "-systemTheme=" + getSystemTheme()];
+      // Tablet or phone (finger as main pointer): a drag on the diagram moves it, no selection lasso
+      if (window.matchMedia("(pointer: coarse)").matches) {
+        args.push("-touchScreen");
+      }
+      if (getStoredTheme()) {
+        args.push("-theme=" + getStoredTheme());
+      }
+      if (receivedFile) {
+        violetPage.receivedFiles = [receivedFile];
+        args.push("-file=/str/" + receivedFile.name);
+      }
+      hideStartupScreenOnFirstWindow();
+      window.addEventListener("error", (event) => showStartupFailure(event.error));
+      window.main(args);
+    }
+
+    start().catch(showStartupFailure);
+  </script>
+</body>
+</html>

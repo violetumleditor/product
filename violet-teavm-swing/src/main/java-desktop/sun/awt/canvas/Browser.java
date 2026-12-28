@@ -216,9 +216,6 @@ public final class Browser
     @JSBody(params = { "canvas" }, script = "try { if (navigator.clipboard && window.ClipboardItem) { navigator.clipboard.write([new ClipboardItem({ 'image/png': new Promise(function(done) { canvas.toBlob(done, 'image/png'); }) })])['catch'](function() { }); } } catch (e) { }")
     public static native void writeClipboardImage(JSObject canvas);
 
-    @JSBody(script = "return navigator.language || 'en';")
-    public static native String getLanguage();
-
     @JSBody(script = "return /Mac|iPhone|iPad/.test(navigator.platform || '');")
     public static native boolean isMac();
 
