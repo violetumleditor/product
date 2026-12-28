@@ -44,40 +44,15 @@ jobs:
       env:
         GITHUB_TOKEN: ${{ github.token }}
 
-    - name: Prepare the download for GitHub Pages
-      run: |
-        set -euo pipefail
-        LATEST_JAR=$(find violetproduct-swing/target -maxdepth 1 -type f -name 'violetumleditor-*.jar' | sort -V | tail -n 1)
-        if [ -z "$LATEST_JAR" ]; then
-          echo "No violetumleditor jar found in violetproduct-swing/target"
-          exit 1
-        fi
-        JAR_FILENAME=$(basename "$LATEST_JAR")
-        VERSION=${JAR_FILENAME#violetumleditor-}
-        VERSION=${VERSION%.jar}
-        mkdir -p gh-pages-download
-        cp "$LATEST_JAR" gh-pages-download/violetumleditor-latest.jar
-        cp "$LATEST_JAR" "gh-pages-download/$JAR_FILENAME"
-        printf '%s\n' "$VERSION" > gh-pages-download/violetumleditor-latest-version.txt
-
-    # keep_files: the web version beside it is published by violethomeeditor/product
-    - name: Publish the jar to GitHub Pages
-      uses: peaceiris/actions-gh-pages@v4
-      with:
-        github_token: ${{ github.token }}
-        publish_branch: gh-pages
-        publish_dir: gh-pages-download
-        keep_files: true
-
-    # Both web versions follow this branch. The secret holds a token allowed to start the workflows of violethomeeditor/product,
+    # The websites, web version and jar, follow this branch. The secret holds a token allowed to start the workflows of violethomeeditor/product,
     # and nothing else; without it, or if it expired, everything above is published all the same.
-    - name: Ask for the web versions to be built again
+    - name: Ask for the websites to be built again
       continue-on-error: true
       env:
         HOME_BUILD_TOKEN: ${{ secrets.HOME_BUILD_TOKEN }}
       run: |
         if [ -z "$HOME_BUILD_TOKEN" ]; then
-          echo "::warning::No secret HOME_BUILD_TOKEN: the web versions are not built again"
+          echo "::warning::No secret HOME_BUILD_TOKEN: the websites are not built again"
           exit 0
         fi
         curl --fail --silent --show-error -X POST \

@@ -1,7 +1,7 @@
-# Publishes the jar of a work branch next to the released one on GitHub Pages, to try it for real:
-#   https://violetumleditor.github.io/product/violetumleditor-<branch with "/" replaced by "-">.jar
+# Publishes the jar of a work branch, to try it for real, in the pre-release "preview" of this repository:
+#   https://github.com/violetumleditor/product/releases/download/preview/violetumleditor-<branch with "/" replaced by "-">.jar
 # e.g. branch preview/menus -> violetumleditor-preview-menus.jar (also ...-<short commit>.jar for one precise build).
-# Nothing else changes on the site, and nothing is deployed to GitHub Packages nor SourceForge. The web version of a branch is
+# The website is left as it is, and nothing is deployed to GitHub Packages nor SourceForge. The web version of a branch is
 # tried from the repository violethomeeditor/product.
 
 name: Branch preview
@@ -13,9 +13,9 @@ on:
       - 'preview/**'
   workflow_dispatch:
 
-# Two previews never push to gh-pages at the same time
+# One preview at a time
 concurrency:
-  group: gh-pages
+  group: preview
   cancel-in-progress: false
 
 jobs:
@@ -39,27 +39,26 @@ jobs:
     - name: Build and test
       run: mvn -B package
 
-    - name: Prepare the jar of the branch for GitHub Pages
+    - name: Prepare the jar of the branch to publish
       run: |
         set -euo pipefail
         SLUG=$(echo "${GITHUB_REF_NAME}" | tr '/' '-' | tr -c 'A-Za-z0-9._-' '-' | sed 's/-*$//')
         SHORT_SHA=$(git rev-parse --short=7 HEAD)
         JAR=$(find violetproduct-swing/target -maxdepth 1 -type f -name 'violetumleditor-*.jar' | head -n 1)
-        mkdir -p gh-pages-preview
-        cp "$JAR" "gh-pages-preview/violetumleditor-${SLUG}.jar"
-        cp "$JAR" "gh-pages-preview/violetumleditor-${SLUG}-${SHORT_SHA}.jar"
+        mkdir -p preview-jars
+        cp "$JAR" "preview-jars/violetumleditor-${SLUG}.jar"
+        cp "$JAR" "preview-jars/violetumleditor-${SLUG}-${SHORT_SHA}.jar"
         {
           echo "### Preview of ${GITHUB_REF_NAME}"
           echo ""
-          echo "- Latest build of the branch: https://violetumleditor.github.io/product/violetumleditor-${SLUG}.jar"
-          echo "- This commit: https://violetumleditor.github.io/product/violetumleditor-${SLUG}-${SHORT_SHA}.jar"
+          echo "- Latest build of the branch: https://github.com/violetumleditor/product/releases/download/preview/violetumleditor-${SLUG}.jar"
+          echo "- This commit: https://github.com/violetumleditor/product/releases/download/preview/violetumleditor-${SLUG}-${SHORT_SHA}.jar"
         } >> "$GITHUB_STEP_SUMMARY"
 
-    - name: Publish the jar of the branch to GitHub Pages
-      uses: peaceiris/actions-gh-pages@v4
-      with:
-        github_token: ${{ github.token }}
-        publish_branch: gh-pages
-        publish_dir: gh-pages-preview
-        keep_files: true
-        commit_message: "Preview of ${{ github.ref_name }} (${{ github.sha }})"
+    - name: Publish the jar of the branch
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        gh release view preview > /dev/null 2>&1 || gh release create preview --prerelease --target master \
+          --title "Previews" --notes "Jars of the work branches, to try them. Not released versions."
+        gh release upload preview preview-jars/*.jar --clobber
