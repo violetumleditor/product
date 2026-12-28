@@ -154,6 +154,14 @@
   </style>
 </head>
 <body>
+  <!-- Language of the application: the one of the website's page it is opened from ("?lang=fr"), else the browser's -->
+  <script>
+    (function () {
+      const asked = (new URLSearchParams(location.search).get("lang") || "").toLowerCase();
+      window.violetLanguage = ["en", "fr", "de"].includes(asked) ? asked : null;
+      document.documentElement.lang = window.violetLanguage || (navigator.language || "en").slice(0, 2).toLowerCase();
+    })();
+  </script>
   <!-- Startup screen: the page would stay blank while Java starts. Colored at once like the page (same rule as applyPageTheme) -->
   <script>
     (function () {
@@ -187,6 +195,13 @@
     </script>
     <div class="startup-bar"></div>
     <div class="startup-step" id="startup-step">Starting Java…</div>
+    <script>
+      window.violetStartupTexts = {
+        fr: { java: "Démarrage de Java…", violet: "Chargement de Violet…" },
+        de: { java: "Java wird gestartet…", violet: "Violet wird geladen…" }
+      }[document.documentElement.lang] || { java: "Starting Java…", violet: "Loading Violet…" };
+      document.getElementById("startup-step").textContent = window.violetStartupTexts.java;
+    </script>
     <div class="startup-credit">
       Built with <a href="https://cheerpj.com/" target="_blank" rel="noopener">CheerpJ</a>
       · <a href="https://cheerpj.com/docs/licensing" target="_blank" rel="noopener">Community licence</a>
@@ -731,7 +746,7 @@
       if (document.getElementById("other-tab-warning")) {
         return;
       }
-      const language = (navigator.language || "en").slice(0, 2).toLowerCase();
+      const language = document.documentElement.lang;
       const texts = {
         fr: "Violet est aussi ouvert dans un autre onglet. Les deux enregistrent les mêmes diagrammes et peuvent effacer les changements l'un de l'autre : gardez un seul onglet ouvert.",
         de: "Violet ist auch in einem anderen Tab geöffnet. Beide speichern dieselben Diagramme und können die Änderungen des anderen überschreiben: Lassen Sie nur einen Tab offen.",
@@ -948,6 +963,8 @@
         preloadResources: RUNTIME_RESOURCES,
         version: 17,
         clipboardMode: "permission",
+        // Java takes its texts from its default locale
+        javaProperties: window.violetLanguage ? ["user.language=" + window.violetLanguage] : [],
         natives: {
             Java_com_horstmann_violet_application_cheerpj_CheerpJInterfaceService_nativeSetApplication,
             Java_com_horstmann_violet_application_cheerpj_CheerpJInterfaceService_nativeMethodCallback,
@@ -973,7 +990,7 @@
         }
     });
     markStartup("runtime ready");
-    showStartupStep("Loading Violet…");
+    showStartupStep(window.violetStartupTexts.violet);
     await incomingTransferWait;
     const incomingFilename = await writePendingImportToFilesMount();
     cheerpjCreateDisplay(-1, -1, document.body);

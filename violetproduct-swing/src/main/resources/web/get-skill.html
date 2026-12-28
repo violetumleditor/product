@@ -252,7 +252,10 @@
         editor: "Violet Home Editor, kostenlos, in Ihrem Browser:"
       }
     };
-    const language = (navigator.language || "en").slice(0, 2).toLowerCase();
+    // The language of the website's page it is opened from ("?lang=fr"), else the browser's
+    const askedLanguage = (new URLSearchParams(window.location.search).get("lang") || "").toLowerCase();
+    const isLanguageAsked = Object.hasOwn(TEXTS, askedLanguage);
+    const language = isLanguageAsked ? askedLanguage : (navigator.language || "en").slice(0, 2).toLowerCase();
     const texts = TEXTS[language] || TEXTS.en;
     document.documentElement.lang = TEXTS[language] ? language : "en";
     // The skill of Violet Home Editor: on its own website, or with "?app=home"
@@ -261,6 +264,13 @@
     if (isHomeEditor) {
       Object.assign(texts, HOME_TEXTS[language] || HOME_TEXTS.en);
       document.querySelector("footer a").href = "./?app=home";
+    }
+    if (isLanguageAsked) {
+      // Opens the editor in the same language
+      const editorLink = document.querySelector("footer a");
+      const editorUrl = new URL(editorLink.getAttribute("href"), window.location.href);
+      editorUrl.searchParams.set("lang", language);
+      editorLink.href = editorUrl.href;
     }
     const text = (key, value, value1) => texts[key]
       .replace("{0}", value === undefined ? "" : value)
