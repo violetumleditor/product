@@ -1,9 +1,4 @@
-# Maintenance of the skills `violet` and `violet-home`
-
-Each application hands out its own skill: `violet` (Violet UML Editor, 15 diagram types) and `violet-home` (Violet Home
-Editor, house plans), side by side in `violetproduct-swing/src/main/resources/ai`. The script `violet.py` and the page
-template exist once, in `ai/violet`; Violet adds them to the archive of `violet-home` (`AiSkill.sharedFiles`). What this
-page says of `ai/violet` is true of both; the generator writes both at once.
+# Maintenance of the skill `violet`
 
 The skill `violetproduct-swing/src/main/resources/ai/violet` lets an AI write `.violet.html` files without the application. Most of what it
 knows about the diagrams (tags, default sizes and text styles, links, connection rules, containment, shapes with their

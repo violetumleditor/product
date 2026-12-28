@@ -35,31 +35,19 @@ jobs:
         server-id: github # Value of the distributionManagement/repository/id field of the pom.xml
         settings-path: ${{ github.workspace }} # location for the settings.xml file
 
-    # Both applications, Violet UML Editor and Violet Home Editor: jars, Windows executables and Debian packages.
+    # The application: jar, Windows executable and Debian package, and the modules other projects depend on.
     # "deploy" runs "package" and the tests first: naming both would build everything twice.
-    # "web": the two websites too, both applications compiled to JavaScript (violetproduct-web/target/site).
-    - name: Build and publish both applications to GitHub Packages Apache Maven and Sourceforge.net
-      run: mvn -B deploy -Pweb -Dweb.build=$GITHUB_SHA -s $GITHUB_WORKSPACE/settings.xml
+    # Nothing here depends on Violet Home Editor nor on the web version, which are built from the private repository
+    # violethomeeditor/product with the artifacts published by this step.
+    - name: Build and publish the application to GitHub Packages Apache Maven and Sourceforge.net
+      run: mvn -B deploy -s $GITHUB_WORKSPACE/settings.xml
       env:
         GITHUB_TOKEN: ${{ github.token }}
 
-    # No website is published if an application doesn't start, draw and keep its file in a real browser
-    - name: Try the websites in Chrome
-      run: |
-        npm install --no-save --no-package-lock playwright-core@1
-        NODE_PATH=$PWD/node_modules node violetproduct-web/src/test/web/smoke-test.js violetproduct-web/target/site/uml uml
-        NODE_PATH=$PWD/node_modules node violetproduct-web/src/test/web/smoke-test.js violetproduct-web/target/site/home home
-
-    - name: Prepare the websites and the downloads for GitHub Pages
+    - name: Prepare the download for GitHub Pages
       run: |
         set -euo pipefail
-        # The websites: pages, icons, scripts and skills, the scripts both as the latest and under their version name
-        # (keep_files: true keeps the older ones), so that index.html?version=<version> runs the version a file was saved with
-        cp -r violetproduct-web/target/site/uml gh-pages-download
-        cp -r violetproduct-web/target/site/home home-site-product
-
-        # The desktop applications, to be downloaded
-        LATEST_JAR=$(find violetproduct-swing/target -maxdepth 1 -type f -name 'violetumleditor-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | sort -V | tail -n 1)
+        LATEST_JAR=$(find violetproduct-swing/target -maxdepth 1 -type f -name 'violetumleditor-*.jar' | sort -V | tail -n 1)
         if [ -z "$LATEST_JAR" ]; then
           echo "No violetumleditor jar found in violetproduct-swing/target"
           exit 1
@@ -67,22 +55,13 @@ jobs:
         JAR_FILENAME=$(basename "$LATEST_JAR")
         VERSION=${JAR_FILENAME#violetumleditor-}
         VERSION=${VERSION%.jar}
+        mkdir -p gh-pages-download
         cp "$LATEST_JAR" gh-pages-download/violetumleditor-latest.jar
         cp "$LATEST_JAR" "gh-pages-download/$JAR_FILENAME"
         printf '%s\n' "$VERSION" > gh-pages-download/violetumleditor-latest-version.txt
 
-        HOME_JAR="violetproduct-swing/target/violethomeeditor-${VERSION}.jar"
-        if [ ! -f "$HOME_JAR" ]; then
-          echo "Missing Violet Home Editor jar: $HOME_JAR"
-          exit 1
-        fi
-        cp "$HOME_JAR" home-site-product/violethomeeditor-latest.jar
-        cp "$HOME_JAR" "home-site-product/violethomeeditor-${VERSION}.jar"
-        cp "violetproduct-exe/target/violethomeeditor-${VERSION}.exe" home-site-product/violethomeeditor-latest.exe
-        cp "violetproduct-deb/target/violethomeeditor-${VERSION}.deb" home-site-product/violethomeeditor-latest.deb
-        printf '%s\n' "$VERSION" > home-site-product/violethomeeditor-latest-version.txt
-
-    - name: Publish the online editors and the jars to GitHub Pages
+    # keep_files: the web version beside it is published by violethomeeditor/product
+    - name: Publish the jar to GitHub Pages
       uses: peaceiris/actions-gh-pages@v4
       with:
         github_token: ${{ github.token }}
@@ -90,27 +69,18 @@ jobs:
         publish_dir: gh-pages-download
         keep_files: true
 
-    # The website of Violet Home Editor is the repository violethomeeditor/violethomeeditor.github.io: its pages are edited
-    # there, only its folder "product" (the online editor) is written from here. The secret holds the private part of a
-    # deploy key of that repository, allowed to write; without it, this step is left out.
-    - name: Look for the key of the Violet Home Editor website
-      id: home-site
+    # Both web versions follow this branch. The secret holds a token allowed to start the workflows of violethomeeditor/product,
+    # and nothing else; without it, or if it expired, everything above is published all the same.
+    - name: Ask for the web versions to be built again
+      continue-on-error: true
       env:
-        HOME_SITE_DEPLOY_KEY: ${{ secrets.HOME_SITE_DEPLOY_KEY }}
+        HOME_BUILD_TOKEN: ${{ secrets.HOME_BUILD_TOKEN }}
       run: |
-        if [ -n "$HOME_SITE_DEPLOY_KEY" ]; then
-          echo "publish=true" >> "$GITHUB_OUTPUT"
-        else
-          echo "::warning::No secret HOME_SITE_DEPLOY_KEY: the website of Violet Home Editor is not updated"
+        if [ -z "$HOME_BUILD_TOKEN" ]; then
+          echo "::warning::No secret HOME_BUILD_TOKEN: the web versions are not built again"
+          exit 0
         fi
-
-    - name: Publish the online editor to the Violet Home Editor website
-      if: steps.home-site.outputs.publish == 'true'
-      uses: peaceiris/actions-gh-pages@v4
-      with:
-        deploy_key: ${{ secrets.HOME_SITE_DEPLOY_KEY }}
-        external_repository: violethomeeditor/violethomeeditor.github.io
-        publish_branch: main
-        publish_dir: home-site-product
-        destination_dir: product
-        keep_files: true
+        curl --fail --silent --show-error -X POST \
+          -H "Authorization: Bearer $HOME_BUILD_TOKEN" -H "Accept: application/vnd.github+json" \
+          https://api.github.com/repos/violethomeeditor/product/actions/workflows/publish.yml/dispatches \
+          -d '{"ref":"master"}'

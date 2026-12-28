@@ -16,6 +16,7 @@ import com.horstmann.violet.application.menu.HelpMenu;
 import com.horstmann.violet.application.menu.MenuFactory;
 import com.horstmann.violet.application.product.IVioletProduct;
 import com.horstmann.violet.application.product.ProductFamily;
+import com.horstmann.violet.framework.plugin.IDiagramPlugin;
 import com.horstmann.violet.application.product.VioletFlower;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.ManagedBean;
 
@@ -91,6 +92,12 @@ public class UmlProduct implements IVioletProduct
     public GettingStartedScenes createGettingStartedScenes()
     {
         return new UmlGettingStartedScenes();
+    }
+
+    @Override
+    public List<IDiagramPlugin> getPluginsOfOtherProducts()
+    {
+        return List.of(new HousePlanPlugin());
     }
 
     @Override

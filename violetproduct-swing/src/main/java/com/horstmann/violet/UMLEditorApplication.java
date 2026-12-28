@@ -24,8 +24,8 @@ import com.horstmann.violet.application.uml.UmlProduct;
 import com.horstmann.violet.application.product.VioletLauncher;
 
 /**
- * Violet UML Editor: every kind of diagram but the plans of houses, which have an application of their own
- * ({@link HomeEditorApplication}). What is proper to it is in the package {@code application.uml}.
+ * Violet UML Editor: every kind of diagram but the plans of houses, which have an application of their own.
+ * What is proper to it is in the package {@code application.uml}.
  */
 public final class UMLEditorApplication
 {

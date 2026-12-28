@@ -57,7 +57,6 @@ import com.horstmann.violet.product.diagram.infrastructure.datacenter.RackNode;
 import com.horstmann.violet.product.diagram.mockup.MockupDiagramGraph;
 import com.horstmann.violet.product.diagram.mockup.MockupDiagramPlugin;
 import com.horstmann.violet.product.diagram.orgchart.OrgChartDiagramGraph;
-import com.horstmann.violet.product.diagram.floorplan.FloorPlanDiagramGraph;
 import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
 import com.horstmann.violet.framework.shape.IShape;
 import com.horstmann.violet.framework.shape.ShapeLabel;
@@ -97,9 +96,6 @@ class ShapeDiagramTest
                 InfrastructureDiagramGraph.class, List.of("Servers and devices", "Network", "Datacenter", "Audiovisual and telephony", "Cloud", "Applications"),
                 MockupDiagramGraph.class, List.of("Windows", "Controls"),
                 OrgChartDiagramGraph.class, List.of("Organization chart"),
-                FloorPlanDiagramGraph.class, List.of(planString("plan.category.walls"), planString("plan.category.openings"),
-                        planString("plan.category.stairs"), planString("plan.category.measures"), planString("plan.category.roofs"),
-                        planString("plan.category.furniture"), planString("plan.category.kitchen"), planString("plan.category.outside")),
                 FlowchartDiagramGraph.class, List.of("Flowchart"),
                 ElectricalDiagramGraph.class, List.of("Electrical installation"),
                 ElectronicDiagramGraph.class, List.of("Passive components", "Semiconductors", "Integrated circuits", "Sources"));
@@ -970,14 +966,6 @@ class ShapeDiagramTest
     /**
      * @return the library of this name, among the library files of the plugins
      */
-    /**
-     * @return a string of the building plan (its own tool sections), in the language of the user interface
-     */
-    private String planString(String key)
-    {
-        return java.util.ResourceBundle.getBundle("properties.FloorPlanDiagramGraphStrings", Locale.getDefault()).getString(key);
-    }
-
     /**
      * @return the name of the library in the language of the user interface; a category that isn't a library file (Datacenter)
      *         as given

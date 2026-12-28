@@ -13,14 +13,13 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import com.horstmann.violet.application.home.HomeProduct;
 import com.horstmann.violet.application.product.IVioletProduct;
 import com.horstmann.violet.application.uml.UmlProduct;
 import com.horstmann.violet.framework.theme.FlatLightTheme;
 import com.horstmann.violet.framework.theme.ThemeManager;
 
 /**
- * The guide of each application: every page has its texts and draws without error all along its demonstration
+ * The guide of the application: every page has its texts and draws without error all along its demonstration
  */
 class GettingStartedScenesTest
 {
@@ -37,7 +36,7 @@ class GettingStartedScenesTest
 
     static List<IVioletProduct> products()
     {
-        return List.of(new UmlProduct(), new HomeProduct());
+        return List.of(new UmlProduct());
     }
 
     @ParameterizedTest

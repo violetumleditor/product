@@ -77,7 +77,7 @@ Edit a diagram you received, in one click
 
 When you receive a `.violet.html` file, just open it in your browser and click **Edit online**. The page opens the online version of Violet (`https://violetumleditor.github.io/product`, with the version of Violet that saved the file) in a new tab and **sends it the diagram** (file name, XML content and the whole HTML page) with the browser's `window.postMessage()` API, until the editor acknowledges it. The editor checks the origin of the message, stores the diagram in its own browser storage and opens it, ready to edit. Nothing is uploaded to a server: the transfer happens between the two tabs of your browser. (If messages are filtered, the diagram is passed through `window.name` instead.)
 
-The implementation lives in [`XHTMLFileTemplate.violet.html`](violet-framework/src/main/java/com/horstmann/violet/framework/file/persistence/XHTMLFileTemplate.violet.html) (the viewer and the sender, template of every saved file) and [`web/index.html`](violetproduct-web/src/main/web/index.html) (the receiver).
+The implementation lives in [`XHTMLFileTemplate.violet.html`](violet-framework/src/main/java/com/horstmann/violet/framework/file/persistence/XHTMLFileTemplate.violet.html) (the viewer and the sender, template of every saved file) and the page of the online version (the receiver).
 
 > Try it: [`framework.class.violet.html`](docs/images/framework.class.violet.html), the class diagram below, is such a file. Download it, open it in your browser, and click **Edit online**.
 
@@ -218,8 +218,6 @@ violetplugin-bpmndiagram            ┘
 violetproduct-common                what the applications share: main window, menus, help, startup, browser bridge
 violetproduct-swing                 the application itself, fat JAR
 violetproduct-exe / -deb            installers (Windows / Debian)
-violet-teavm-swing                  Swing and AWT for TeaVM, drawn on HTML canvases
-violetproduct-web                   the browser version: page and websites
 ```
 
 A plugin contains:
@@ -380,7 +378,7 @@ public class BranchEdge extends SegmentedLineEdge
 com.example.violet.mindmap.MindMapPlugin
 ```
 
-Then add `<module>violetplugin-mindmap</module>` to the root `pom.xml` and the module as a dependency of `violetproduct-swing/pom.xml` (the browser version takes it from there). Add a small mind map to `LayeredDrawingTest.diagrams()` in `violetproduct-swing/src/test` to check the drawing setting. Run `mvn clean package`: "Mind map" appears in File > New, with its own section in the side bar, and saves to `.violet.html` files, undo/redo, copy/paste, colors and export included.
+Then add `<module>violetplugin-mindmap</module>` to the root `pom.xml` and the module as a dependency of `violetproduct-swing/pom.xml`. Add a small mind map to `LayeredDrawingTest.diagrams()` in `violetproduct-swing/src/test` to check the drawing setting. Run `mvn clean package`: "Mind map" appears in File > New, with its own section in the side bar, and saves to `.violet.html` files, undo/redo, copy/paste, colors and export included.
 
 > Real plugins keep their texts (names, tooltips) in `.properties` files in English, French and German rather than in the code: see `ClassDiagramPlugin` and `ClassDiagramGraph` for the complete pattern.
 
@@ -404,9 +402,8 @@ mvn clean package
 This compiles every module, runs the tests and packages everything. Each module puts its result in its own `target` directory, for example:
 
 + `violetproduct-swing/target/violetumleditor-<version>.jar`: the application (a single runnable JAR with all plugins)
-+ `violetproduct-swing/target/violethomeeditor-<version>.jar`: Violet Home Editor, the application for plans of houses
-+ `violetproduct-exe/target/violetumleditor-<version>.exe` and `violethomeeditor-<version>.exe`: the Windows executables
-+ `violetproduct-deb/target/violetumleditor-<version>.deb` and `violethomeeditor-<version>.deb`: the Debian packages
++ `violetproduct-exe/target/violetumleditor-<version>.exe`: the Windows executable
++ `violetproduct-deb/target/violetumleditor-<version>.deb`: the Debian package
 
 To build and run only the application:
 
@@ -417,16 +414,10 @@ java -jar violetproduct-swing/target/violetumleditor-<version>.jar
 
 Useful launch options: `-english` (force English), `-theme=light|dark`, `-file=<path>` (open a diagram), `-reset` (clear the preferences), `-help`.
 
-Build and try the browser version
----------------------------------
+The browser version
+-------------------
 
-The online version is the very same Swing application, compiled to JavaScript by [TeaVM](https://teavm.org): nothing is installed nor downloaded but this script. TeaVM knows neither Swing nor AWT: the module `violet-teavm-swing` brings them. It compiles the real Swing classes of the JDK that runs the build, and gives them a toolkit that draws each window on an HTML canvas. The module `violetproduct-web` holds the page and builds the websites.
-
-1. With **JDK 21** (this very version: its Swing classes are the ones compiled), run `mvn package -DskipTests -Pweb -pl violetproduct-web -am` from the root directory. It takes about three minutes. Add `-Dweb.readable=true` for a script with readable names, larger, to debug it.
-2. Serve the folder of a website, for instance `python3 -m http.server -d violetproduct-web/target/site/uml`, then open `http://localhost:8000/` (Violet UML Editor) or `http://localhost:8000/?app=home` (Violet Home Editor).
-3. `node violetproduct-web/src/test/web/smoke-test.js violetproduct-web/target/site/uml uml` starts the website in Chromium and checks it (it needs `playwright`).
-
-Without `-Pweb`, the build makes no website, so it stays short. With another JDK than 21, both modules are left out.
+The online version is the very same Swing application, compiled to JavaScript by [TeaVM](https://teavm.org). It is built apart, from the artifacts this repository publishes: nothing here needs it.
 
 How files are handled in the browser version
 --------------------------------------------

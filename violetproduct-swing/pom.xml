@@ -4,7 +4,7 @@
          http://maven.apache.org/maven-v4_0_0.xsd">
 	<modelVersion>4.0.0</modelVersion>
 	<artifactId>violetproduct-swing</artifactId>
-	<name>Violet UML Editor and Violet Home Editor Pure Java packaging</name>
+	<name>Violet UML Editor Pure Java packaging</name>
 	<version>${applicationVersion}</version>
 	<packaging>jar</packaging>
 	<parent>
@@ -99,11 +99,6 @@
 			<version>${applicationVersion}</version>
 		</dependency>
 		<dependency>
-			<groupId>com.horstmann.violet</groupId>
-			<artifactId>violetplugin-floorplandiagram</artifactId>
-			<version>${applicationVersion}</version>
-		</dependency>
-		<dependency>
 			<groupId>org.junit.jupiter</groupId>
 			<artifactId>junit-jupiter</artifactId>
 			<version>5.11.3</version>
@@ -111,8 +106,8 @@
 		</dependency>
 	</dependencies>
 	<build>
-		<!-- The jar of the module holds its own classes alone, for the projects depending on it through Maven. The applications to
-		     run are the shaded jars beside it: violetumleditor-<version>.jar (classifier "app") and violethomeeditor-<version>.jar -->
+		<!-- The jar of the module holds its own classes alone, for the projects depending on it through Maven. The application to
+		     run is the shaded jar beside it: violetumleditor-<version>.jar (classifier "app") -->
 		<resources>
 			<resource>
 				<directory>src/main/java</directory>
@@ -159,37 +154,6 @@
 				<artifactId>maven-shade-plugin</artifactId>
 				<version>1.3.3</version>
 				<executions>
-					<!-- Violet Home Editor: the same jar started by its own class -->
-					<execution>
-						<id>home-editor</id>
-						<phase>package</phase>
-						<goals>
-							<goal>shade</goal>
-						</goals>
-						<configuration>
-							<outputFile>${project.build.directory}/violethomeeditor-${project.version}.jar</outputFile>
-							<filters>
-								<filter>
-									<artifact>*:*</artifact>
-									<excludes>
-										<exclude>META-INF/*.SF</exclude>
-										<exclude>META-INF/*.DSA</exclude>
-										<exclude>META-INF/*.RSA</exclude>
-									</excludes>
-								</filter>
-							</filters>
-							<transformers>
-								<transformer
-									implementation="org.apache.maven.plugins.shade.resource.AppendingTransformer">
-									<resource>META-INF/services/com.horstmann.violet.framework.plugin.IDiagramPlugin</resource>
-								</transformer>
-								<transformer
-									implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-									<mainClass>com.horstmann.violet.HomeEditorApplication</mainClass>
-								</transformer>
-							</transformers>
-						</configuration>
-					</execution>
 					<execution>
 						<id>uml-editor</id>
 						<phase>package</phase>
@@ -222,14 +186,26 @@
 					</execution>
 				</executions>
 			</plugin>
-			<!-- The jars to run beside the one of the module, for violetproduct-exe, violetproduct-deb and the Maven repository -->
+			<!-- What the tests use, for those of the projects depending on this one -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-jar-plugin</artifactId>
+				<executions>
+					<execution>
+						<goals>
+							<goal>test-jar</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+			<!-- The jar to run beside the one of the module, for violetproduct-exe, violetproduct-deb and the Maven repository -->
 			<plugin>
 				<groupId>org.codehaus.mojo</groupId>
 				<artifactId>build-helper-maven-plugin</artifactId>
 				<version>3.5.0</version>
 				<executions>
 					<execution>
-						<id>attach-applications</id>
+						<id>attach-application</id>
 						<phase>package</phase>
 						<goals>
 							<goal>attach-artifact</goal>
@@ -240,11 +216,6 @@
 									<file>${project.build.directory}/violetumleditor-${project.version}.jar</file>
 									<type>jar</type>
 									<classifier>app</classifier>
-								</artifact>
-								<artifact>
-									<file>${project.build.directory}/violethomeeditor-${project.version}.jar</file>
-									<type>jar</type>
-									<classifier>home</classifier>
 								</artifact>
 							</artifacts>
 						</configuration>
@@ -269,8 +240,6 @@
 								<property environment="env" />
 								<echo message="Push to Sourceforge" />
 								<copy file="target/violetumleditor-${project.version}.jar"
-									todir="target/${project.version}" />
-								<copy file="target/violethomeeditor-${project.version}.jar"
 									todir="target/${project.version}" />
 								<scp password="${env.SOURCEFORGE_PASSWORD}" trust="yes"
 									todir="${env.SOURCEFORGE_USERNAME}@frs.sourceforge.net:/home/frs/project/violet/violetumleditor">

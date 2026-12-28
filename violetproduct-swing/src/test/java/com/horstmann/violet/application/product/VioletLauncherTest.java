@@ -29,7 +29,7 @@ class VioletLauncherTest
     Path folder;
 
     @ParameterizedTest
-    @ValueSource(strings = { "com.horstmann.violet.application.uml.UmlProduct", "com.horstmann.violet.application.home.HomeProduct" })
+    @ValueSource(strings = "com.horstmann.violet.application.uml.UmlProduct")
     void shouldStart(String product) throws Exception
     {
         // The tests themselves run without display

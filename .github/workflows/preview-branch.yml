@@ -1,12 +1,8 @@
-# Publishes the online editors of a work branch next to the released ones on GitHub Pages, to try them for real in a browser:
-#   https://violetumleditor.github.io/product/?version=<branch with "/" replaced by "-">
-# e.g. branch perf/rendu -> ?version=perf-rendu (also ?version=perf-rendu-<short commit> for one precise build).
-# The branch's index.html is published as preview-<that name>.html, to try changes of the page:
-#   https://violetumleditor.github.io/product/preview-<that name>.html?version=<that name>
-# and its get-skill.html as get-skill-preview-<that name>.html (same ?version=<that name>).
-# Violet Home Editor: add &app=home to any of these addresses.
-# Nothing else changes on the site: index.html, the latest scripts and those of the versions stay those of master,
-# and nothing is deployed to GitHub Packages nor SourceForge.
+# Publishes the jar of a work branch next to the released one on GitHub Pages, to try it for real:
+#   https://violetumleditor.github.io/product/violetumleditor-<branch with "/" replaced by "-">.jar
+# e.g. branch preview/menus -> violetumleditor-preview-menus.jar (also ...-<short commit>.jar for one precise build).
+# Nothing else changes on the site, and nothing is deployed to GitHub Packages nor SourceForge. The web version of a branch is
+# tried from the repository violethomeeditor/product.
 
 name: Branch preview
 
@@ -41,36 +37,25 @@ jobs:
         cache: maven
 
     - name: Build and test
-      run: mvn -B package -Pweb -Dweb.build=$GITHUB_SHA
+      run: mvn -B package
 
-    - name: Prepare the online editors of the branch for GitHub Pages
+    - name: Prepare the jar of the branch for GitHub Pages
       run: |
         set -euo pipefail
         SLUG=$(echo "${GITHUB_REF_NAME}" | tr '/' '-' | tr -c 'A-Za-z0-9._-' '-' | sed 's/-*$//')
         SHORT_SHA=$(git rev-parse --short=7 HEAD)
-        SITE=violetproduct-web/target/site/uml
+        JAR=$(find violetproduct-swing/target -maxdepth 1 -type f -name 'violetumleditor-*.jar' | head -n 1)
         mkdir -p gh-pages-preview
-        for FILE in "$SITE"/*-latest.*; do
-          NAME=$(basename "$FILE")
-          cp "$FILE" "gh-pages-preview/${NAME/-latest./-${SLUG}.}"
-          # The skill is large and only of the branch
-          case "$NAME" in *.zip) ;; *) cp "$FILE" "gh-pages-preview/${NAME/-latest./-${SLUG}-${SHORT_SHA}.}" ;; esac
-        done
-        # The branch's pages too, under their own names (index.html stays master's), for changes of the pages themselves
-        cp "$SITE/index.html" "gh-pages-preview/preview-${SLUG}.html"
-        cp "$SITE/get-skill.html" "gh-pages-preview/get-skill-preview-${SLUG}.html"
+        cp "$JAR" "gh-pages-preview/violetumleditor-${SLUG}.jar"
+        cp "$JAR" "gh-pages-preview/violetumleditor-${SLUG}-${SHORT_SHA}.jar"
         {
           echo "### Preview of ${GITHUB_REF_NAME}"
           echo ""
-          echo "- Violet UML Editor, latest build of the branch: https://violetumleditor.github.io/product/?version=${SLUG}"
-          echo "- Violet Home Editor, latest build of the branch: https://violetumleditor.github.io/product/?version=${SLUG}&app=home"
-          echo "- This commit: https://violetumleditor.github.io/product/?version=${SLUG}-${SHORT_SHA}"
-          echo "- Page and application of the branch: https://violetumleditor.github.io/product/preview-${SLUG}.html?version=${SLUG}"
-          echo "- Skill of the branch: https://violetumleditor.github.io/product/get-skill-preview-${SLUG}.html?version=${SLUG}"
-          echo "- Pages of the branch for Violet Home Editor: the two links above with &app=home"
+          echo "- Latest build of the branch: https://violetumleditor.github.io/product/violetumleditor-${SLUG}.jar"
+          echo "- This commit: https://violetumleditor.github.io/product/violetumleditor-${SLUG}-${SHORT_SHA}.jar"
         } >> "$GITHUB_STEP_SUMMARY"
 
-    - name: Publish the online editors of the branch to GitHub Pages
+    - name: Publish the jar of the branch to GitHub Pages
       uses: peaceiris/actions-gh-pages@v4
       with:
         github_token: ${{ github.token }}

@@ -25,14 +25,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import com.horstmann.violet.application.browser.StoredDiagrams;
-import com.horstmann.violet.application.home.HomeProduct;
 import com.horstmann.violet.application.uml.UmlProduct;
 import com.horstmann.violet.framework.plugin.IDiagramPlugin;
 import com.horstmann.violet.framework.plugin.PluginRegistry;
 
 /**
- * Violet UML Editor and Violet Home Editor: each offers its own kinds of diagrams, one of them exactly each, and has its own
- * pictures and skill
+ * Violet UML Editor offers every kind of diagram it is packaged with, has its pictures and skill, and tells which application opens
+ * the plan of a house
  */
 class ProductsTest
 {
@@ -41,29 +40,34 @@ class ProductsTest
 
     static List<IVioletProduct> products()
     {
-        return List.of(new UmlProduct(), new HomeProduct());
+        return List.of(new UmlProduct());
     }
 
     @Test
-    void shouldOfferEachKindOfDiagramInOneApplicationOnly()
+    void shouldOfferEveryKindOfDiagramItIsPackagedWith()
     {
         List<IDiagramPlugin> plugins = ServiceLoader.load(IDiagramPlugin.class).stream().map(ServiceLoader.Provider::get)
                 .collect(Collectors.toList());
-        assertTrue(plugins.size() > 10);
-        for (IDiagramPlugin aPlugin : plugins)
-        {
-            long count = products().stream().filter(p -> p.isOffering(aPlugin)).count();
-            assertEquals(1, count, aPlugin.getName());
-        }
-        assertEquals(List.of("FloorPlanDiagramGraph"), plugins.stream().filter(new HomeProduct()::isOffering)
-                .map(p -> p.getGraphClass().getSimpleName()).collect(Collectors.toList()));
+        assertEquals(15, plugins.size());
+        assertTrue(plugins.stream().allMatch(new UmlProduct()::isOffering));
+    }
+
+    @Test
+    void shouldTellWhichApplicationOpensAHousePlan() throws IOException
+    {
+        PluginRegistry registry = new PluginRegistry();
+        new UmlProduct().getPluginsOfOtherProducts().forEach(registry::registerLeftOut);
+        IDiagramPlugin plugin = registry.findLeftOutPlugin("floorPlanDiagramGraph");
+        assertNotNull(plugin);
+        assertFalse(new UmlProduct().isOffering(plugin));
+        assertEquals(ProductFamily.HOME_EDITOR, ProductFamily.getProductOffering(plugin));
+        assertFalse(plugin.getName().isBlank());
     }
 
     @Test
     void shouldLeadToItsOwnWebsite()
     {
         assertTrue(new UmlProduct().getHomePage().startsWith("https://violetumleditor.github.io/"));
-        assertTrue(new HomeProduct().getHomePage().startsWith("https://violethomeeditor.github.io/"));
     }
 
     @Test
@@ -72,20 +76,14 @@ class ProductsTest
         PluginRegistry registry = new PluginRegistry();
         for (IDiagramPlugin aPlugin : ServiceLoader.load(IDiagramPlugin.class))
         {
-            if (new HomeProduct().isOffering(aPlugin))
-            {
-                registry.register(aPlugin);
-            }
-            else
-            {
-                registry.registerLeftOut(aPlugin);
-            }
+            registry.register(aPlugin);
         }
+        new UmlProduct().getPluginsOfOtherProducts().forEach(registry::registerLeftOut);
         write("house", "floorPlanDiagramGraph");
         write("orders", "classDiagramGraph");
         write("unknown", "somethingElse");
         List<StoredDiagrams.StoredDiagram> stored = new StoredDiagrams(this.folder.toFile(), registry).list();
-        assertEquals(List.of("house.violet.html", "unknown.violet.html"),
+        assertEquals(List.of("orders.violet.html", "unknown.violet.html"),
                 stored.stream().map(d -> d.file().getName()).sorted().collect(Collectors.toList()));
         for (StoredDiagrams.StoredDiagram aDiagram : stored)
         {

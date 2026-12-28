@@ -5,7 +5,7 @@
 	<modelVersion>4.0.0</modelVersion>
 	<groupId>com.horstmann.violet</groupId>
 	<artifactId>parent</artifactId>
-	<name>Violet UML Editor and Violet Home Editor Parent Maven Project</name>
+	<name>Violet UML Editor Parent Maven Project</name>
 	<version>1.0.0-SNAPSHOT</version>
 	<packaging>pom</packaging>
 	<modules>
@@ -20,7 +20,6 @@
 		<module>violetplugin-electronicdiagram</module>
 		<module>violetplugin-datadiagram</module>
 		<module>violetplugin-orgchartdiagram</module>
-		<module>violetplugin-floorplandiagram</module>
 		<module>violetplugin-classdiagram</module>
 		<module>violetplugin-objectdiagram</module>
 		<module>violetplugin-sequencediagram</module>
@@ -111,21 +110,6 @@
 		<url>https://maven.pkg.github.com/violetumleditor/product</url>
 		</repository>
 	</distributionManagement>
-
-	<profiles>
-		<!-- The web version, compiled to JavaScript with the Swing classes of the JDK running the build: version 21 only.
-		     Its two modules are always compiled with that JDK; "-Pweb" also makes the websites (see violetproduct-web) -->
-		<profile>
-			<id>web-modules</id>
-			<activation>
-				<jdk>21</jdk>
-			</activation>
-			<modules>
-				<module>violet-teavm-swing</module>
-				<module>violetproduct-web</module>
-			</modules>
-		</profile>
-	</profiles>
 
 	<repositories>
 		<repository>

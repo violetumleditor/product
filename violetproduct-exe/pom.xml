@@ -9,7 +9,7 @@
 	</parent>
 	<artifactId>violetproduct-exe</artifactId>
 	<packaging>pom</packaging>
-	<name>Violet UML Editor and Violet Home Editor Microsoft Windows packaging</name>
+	<name>Violet UML Editor Microsoft Windows packaging</name>
 	<version>${applicationVersion}</version>
 	<organization>
     	<name>Violet UML Editor</name>
@@ -120,39 +120,6 @@
 							</versionInfo>
 						</configuration>
 					</execution>
-					<execution>
-						<id>l4j-clui-home</id>
-						<phase>package</phase>
-						<goals>
-							<goal>launch4j</goal>
-						</goals>
-						<configuration>
-							<headerType>gui</headerType>
-							<jar>${project.build.directory}/dependency/violetumleditor-${project.version}.jar</jar>
-							<classPath>
-								<mainClass>com.horstmann.violet.HomeEditorApplication</mainClass>
-							</classPath>
-							<outfile>${project.build.directory}/violethomeeditor-${project.version}.exe</outfile>
-							<downloadUrl>https://aka.ms/download-jdk/microsoft-jdk-21.0.2-windows-x64.msi</downloadUrl>
-							<icon>src/main/resources/icon/violethome.ico</icon>
-							<jre>
-								<minVersion>17</minVersion>
-								<requiresJdk>preferJre</requiresJdk>
-							</jre>
-							<versionInfo>
-								<fileVersion>1.0.0.0</fileVersion>
-								<txtFileVersion>1.0.0.0</txtFileVersion>
-								<fileDescription>Violet Home Editor</fileDescription>
-								<copyright>Under GPL license</copyright>
-								<productVersion>1.0.0.0</productVersion>
-								<txtProductVersion>1.0.0.0</txtProductVersion>
-								<productName>Violet Home Editor</productName>
-								<companyName>Cay S. Horstman and Alexandre de Pellegrin</companyName>
-								<internalName>Violet Home Editor</internalName>
-								<originalFilename>violethomeeditor-${project.version}.exe</originalFilename>
-							</versionInfo>
-						</configuration>
-					</execution>
 				</executions>
 			</plugin>
 			<!-- PACKAGE JAR INTO WIN32 EXECUTABLE (end) -->
@@ -170,22 +137,6 @@
 						<configuration>
 							<file>${project.build.directory}/violetumleditor-${project.version}.exe</file>
 							<name>Violet UML Editor</name>
-							<url>https://alexdp.free.fr/violetumleditor</url>
-							<keystore>${project.build.directory}/certificate/self-signed.jks</keystore>
-							<alias>violetumleditor</alias>
-							<storepass>violetumleditor</storepass>
-							<algorithm>SHA-256</algorithm>
-						</configuration>
-					</execution>
-					<execution>
-						<id>sign-home</id>
-						<phase>package</phase>
-						<goals>
-							<goal>sign</goal>
-						</goals>
-						<configuration>
-							<file>${project.build.directory}/violethomeeditor-${project.version}.exe</file>
-							<name>Violet Home Editor</name>
 							<url>https://alexdp.free.fr/violetumleditor</url>
 							<keystore>${project.build.directory}/certificate/self-signed.jks</keystore>
 							<alias>violetumleditor</alias>
@@ -215,9 +166,6 @@
 								<echo message="Push to Sourceforge" />
 								<copy
 									file="${project.build.directory}/violetumleditor-${project.version}.exe"
-									todir="target/${project.version}" />
-								<copy
-									file="${project.build.directory}/violethomeeditor-${project.version}.exe"
 									todir="target/${project.version}" />
 								<scp password="${env.SOURCEFORGE_PASSWORD}"
 									trust="yes"
