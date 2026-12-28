@@ -13,10 +13,10 @@ final class Canvas2D
     {
     }
 
-    @JSBody(params = { "width", "height" }, script = "var c = document.createElement('canvas'); c.width = width; c.height = height; return c;")
+    @JSBody(params = { "width", "height" }, script = "var canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height; return canvas;")
     static native JSObject createCanvas(int width, int height);
 
-    @JSBody(params = { "canvas", "isReadOften" }, script = "var g = canvas.getContext('2d', isReadOften ? { willReadFrequently: true } : undefined); g.save(); return g;")
+    @JSBody(params = { "canvas", "isReadOften" }, script = "var graphics = canvas.getContext('2d', isReadOften ? { willReadFrequently: true } : undefined); graphics.save(); return graphics;")
     static native JSObject getContext(JSObject canvas, boolean isReadOften);
 
     /** Changes the size, the drawing kept at the same place */
@@ -36,10 +36,10 @@ final class Canvas2D
     /**
      * @param ops 0 move, 1 line, 2 quadratic, 3 cubic, 4 close, as in PathIterator
      */
-    @JSBody(params = { "g", "ops", "count", "c" }, script = "g.beginPath(); var p = 0; for (var i = 0; i < count; i++) { switch (ops[i]) {"
-            + "case 0: g.moveTo(c[p], c[p + 1]); p += 2; break; case 1: g.lineTo(c[p], c[p + 1]); p += 2; break;"
-            + "case 2: g.quadraticCurveTo(c[p], c[p + 1], c[p + 2], c[p + 3]); p += 4; break;"
-            + "case 3: g.bezierCurveTo(c[p], c[p + 1], c[p + 2], c[p + 3], c[p + 4], c[p + 5]); p += 6; break;"
+    @JSBody(params = { "g", "ops", "count", "c" }, script = "g.beginPath(); var at = 0; for (var index = 0; index < count; index++) { switch (ops[index]) {"
+            + "case 0: g.moveTo(c[at], c[at + 1]); at += 2; break; case 1: g.lineTo(c[at], c[at + 1]); at += 2; break;"
+            + "case 2: g.quadraticCurveTo(c[at], c[at + 1], c[at + 2], c[at + 3]); at += 4; break;"
+            + "case 3: g.bezierCurveTo(c[at], c[at + 1], c[at + 2], c[at + 3], c[at + 4], c[at + 5]); at += 6; break;"
             + "default: g.closePath(); } }")
     static native void path(JSObject g, @JSByRef byte[] ops, int count, @JSByRef double[] c);
 
@@ -80,7 +80,7 @@ final class Canvas2D
     @JSBody(params = { "gradient", "offset", "color" }, script = "gradient.addColorStop(offset, color);")
     static native void addStop(JSObject gradient, double offset, String color);
 
-    @JSBody(params = { "g", "canvas", "x", "y", "sx", "sy" }, script = "var p = g.createPattern(canvas, 'repeat'); p.setTransform(new DOMMatrix([sx, 0, 0, sy, x, y])); return p;")
+    @JSBody(params = { "g", "canvas", "x", "y", "sx", "sy" }, script = "var pattern = g.createPattern(canvas, 'repeat'); pattern.setTransform(new DOMMatrix([sx, 0, 0, sy, x, y])); return pattern;")
     static native JSObject createPattern(JSObject g, JSObject canvas, double x, double y, double sx, double sy);
 
     @JSBody(params = { "g", "isSmooth" }, script = "g.imageSmoothingEnabled = isSmooth; if (isSmooth) { g.imageSmoothingQuality = 'high'; }")
@@ -98,25 +98,25 @@ final class Canvas2D
     @JSBody(params = { "g", "text" }, script = "return g.measureText(text).width;")
     static native double measureText(JSObject g, String text);
 
-    @JSBody(params = { "g" }, script = "var m = g.measureText('Hg'); return m.fontBoundingBoxAscent || 0;")
+    @JSBody(params = { "g" }, script = "var metrics = g.measureText('Hg'); return metrics.fontBoundingBoxAscent || 0;")
     static native double getFontAscent(JSObject g);
 
-    @JSBody(params = { "g" }, script = "var m = g.measureText('Hg'); return m.fontBoundingBoxDescent || 0;")
+    @JSBody(params = { "g" }, script = "var metrics = g.measureText('Hg'); return metrics.fontBoundingBoxDescent || 0;")
     static native double getFontDescent(JSObject g);
 
     /** Pixels of a canvas into an array: alpha, red, green, blue */
-    @JSBody(params = { "g", "x", "y", "w", "h", "pixels", "offset", "stride", "isPremultiplied" }, script = "var d = new Uint32Array(g.getImageData(x, y, w, h).data.buffer); var s = 0;"
-            + "for (var j = 0; j < h; j++) { var o = offset + j * stride; for (var i = 0; i < w; i++) { var v = d[s++], a = v >>> 24;"
-            + " if (isPremultiplied && a < 255) { if (a === 0) { pixels[o++] = 0; continue; }"
-            + " var r = Math.round((v & 255) * a / 255), n = Math.round((v >> 8 & 255) * a / 255), b = Math.round((v >> 16 & 255) * a / 255); pixels[o++] = a << 24 | r << 16 | n << 8 | b; }"
-            + " else { pixels[o++] = (v & 0xff00ff00) | (v & 255) << 16 | (v >> 16 & 255); } } }")
+    @JSBody(params = { "g", "x", "y", "w", "h", "pixels", "offset", "stride", "isPremultiplied" }, script = "var data = new Uint32Array(g.getImageData(x, y, w, h).data.buffer); var source = 0;"
+            + "for (var row = 0; row < h; row++) { var target = offset + row * stride; for (var column = 0; column < w; column++) { var pixel = data[source++], alpha = pixel >>> 24;"
+            + " if (isPremultiplied && alpha < 255) { if (alpha === 0) { pixels[target++] = 0; continue; }"
+            + " var red = Math.round((pixel & 255) * alpha / 255), green = Math.round((pixel >> 8 & 255) * alpha / 255), blue = Math.round((pixel >> 16 & 255) * alpha / 255); pixels[target++] = alpha << 24 | red << 16 | green << 8 | blue; }"
+            + " else { pixels[target++] = (pixel & 0xff00ff00) | (pixel & 255) << 16 | (pixel >> 16 & 255); } } }")
     static native void readPixels(JSObject g, int x, int y, int w, int h, @JSByRef int[] pixels, int offset, int stride, boolean isPremultiplied);
 
-    @JSBody(params = { "g", "x", "y", "w", "h", "pixels", "offset", "stride", "isPremultiplied", "isOpaque" }, script = "var m = g.createImageData(w, h); var d = new Uint32Array(m.data.buffer); var s = 0;"
-            + "for (var j = 0; j < h; j++) { var o = offset + j * stride; for (var i = 0; i < w; i++) { var v = pixels[o++]; if (isOpaque) { v |= 0xff000000; } var a = v >>> 24;"
-            + " if (isPremultiplied && a < 255) { if (a === 0) { d[s++] = 0; continue; }"
-            + " var r = Math.min(255, Math.round((v >> 16 & 255) * 255 / a)), n = Math.min(255, Math.round((v >> 8 & 255) * 255 / a)), b = Math.min(255, Math.round((v & 255) * 255 / a)); d[s++] = a << 24 | b << 16 | n << 8 | r; }"
-            + " else { d[s++] = (v & 0xff00ff00) | (v & 255) << 16 | (v >> 16 & 255); } } } g.putImageData(m, x, y);")
+    @JSBody(params = { "g", "x", "y", "w", "h", "pixels", "offset", "stride", "isPremultiplied", "isOpaque" }, script = "var image = g.createImageData(w, h); var data = new Uint32Array(image.data.buffer); var target = 0;"
+            + "for (var row = 0; row < h; row++) { var source = offset + row * stride; for (var column = 0; column < w; column++) { var pixel = pixels[source++]; if (isOpaque) { pixel |= 0xff000000; } var alpha = pixel >>> 24;"
+            + " if (isPremultiplied && alpha < 255) { if (alpha === 0) { data[target++] = 0; continue; }"
+            + " var red = Math.min(255, Math.round((pixel >> 16 & 255) * 255 / alpha)), green = Math.min(255, Math.round((pixel >> 8 & 255) * 255 / alpha)), blue = Math.min(255, Math.round((pixel & 255) * 255 / alpha)); data[target++] = alpha << 24 | blue << 16 | green << 8 | red; }"
+            + " else { data[target++] = (pixel & 0xff00ff00) | (pixel & 255) << 16 | (pixel >> 16 & 255); } } } g.putImageData(image, x, y);")
     static native void writePixels(JSObject g, int x, int y, int w, int h, @JSByRef int[] pixels, int offset, int stride, boolean isPremultiplied, boolean isOpaque);
 
     @JSBody(params = { "canvas" }, script = "return canvas.toDataURL('image/png');")

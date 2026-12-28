@@ -47,8 +47,8 @@ final class BrowserImageDecoder
         });
     }
 
-    @JSBody(params = { "content", "listener" }, script = "var u = URL.createObjectURL(new Blob([content.slice()])); var i = new Image();"
-            + "i.onload = function() { URL.revokeObjectURL(u); listener(i, i.naturalWidth, i.naturalHeight); };"
-            + "i.onerror = function() { URL.revokeObjectURL(u); listener(null, 0, 0); }; i.src = u;")
+    @JSBody(params = { "content", "listener" }, script = "var url = URL.createObjectURL(new Blob([content.slice()])); var image = new Image();"
+            + "image.onload = function() { URL.revokeObjectURL(url); listener(image, image.naturalWidth, image.naturalHeight); };"
+            + "image.onerror = function() { URL.revokeObjectURL(url); listener(null, 0, 0); }; image.src = url;")
     private static native void read(@JSByRef byte[] content, Listener listener);
 }

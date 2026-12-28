@@ -1012,23 +1012,34 @@ public class PdfGraphics2D extends Graphics2D
 
     // ---------------------------------------------------------------- PDF helpers
 
+    /**
+     * A number with at most 4 decimals. Written digit by digit, as a page holds tens of thousands of them, which String.format makes
+     * very slowly
+     */
     private static String num(double value)
     {
-        if (Math.abs(value) < 0.00005)
+        long scaled = Math.round(Math.abs(value) * 10000);
+        if (scaled == 0)
         {
             return "0";
         }
-        String s = String.format(java.util.Locale.ROOT, "%.4f", value);
-        int end = s.length();
-        while (s.charAt(end - 1) == '0')
+        StringBuilder text = new StringBuilder();
+        if (value < 0)
         {
-            end--;
+            text.append('-');
         }
-        if (s.charAt(end - 1) == '.')
+        text.append(scaled / 10000);
+        int decimals = (int) (scaled % 10000);
+        if (decimals > 0)
         {
-            end--;
+            text.append('.');
+            for (int unit = 1000; decimals > 0; unit /= 10)
+            {
+                text.append((char) ('0' + decimals / unit));
+                decimals %= unit;
+            }
         }
-        return s.substring(0, end);
+        return text.toString();
     }
 
     private static byte[] ascii(String s)

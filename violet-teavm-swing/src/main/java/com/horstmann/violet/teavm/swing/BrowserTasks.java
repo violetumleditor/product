@@ -20,10 +20,10 @@ public final class BrowserTasks
     }
 
     /** Runs an action once the current one is over, sooner than a timer of the browser would */
-    @JSBody(params = { "task" }, script = "var s = globalThis.$swingTasks;"
-            + "if (!s) { var c = new MessageChannel(); var q = []; c.port1.onmessage = function() { var t = q.shift(); if (t) { t(); } };"
-            + " s = globalThis.$swingTasks = function(t) { q.push(t); c.port2.postMessage(0); }; }"
-            + "s(task);")
+    @JSBody(params = { "task" }, script = "var post = globalThis.$swingTasks;"
+            + "if (!post) { var channel = new MessageChannel(); var queue = []; channel.port1.onmessage = function() { var next = queue.shift(); if (next) { next(); } };"
+            + " post = globalThis.$swingTasks = function(next) { queue.push(next); channel.port2.postMessage(0); }; }"
+            + "post(task);")
     public static native void postTask(Task task);
 
     @JSBody(params = { "task", "delay" }, script = "return setTimeout(task, delay);")

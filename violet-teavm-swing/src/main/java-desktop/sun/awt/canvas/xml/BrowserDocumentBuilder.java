@@ -89,16 +89,16 @@ public final class BrowserDocumentBuilder extends DocumentBuilder
      * @return what the document holds, in order: "&lt;name" then the namespace, "@name" then the namespace and the value, "ttext",
      *         "&gt;" at the end of an element, "!message" when it can't be read
      */
-    @JSBody(params = { "text" }, script = "var d = new DOMParser().parseFromString(text, 'application/xml'), r = [];"
-            + "var e = d.getElementsByTagName('parsererror')[0]; if (e) { return ['!' + (e.textContent || 'Not an XML document').trim()]; }"
-            + "if (d.doctype) { return ['!DOCTYPE is disallowed']; }"
-            + "var n = d.documentElement, root = n;"
-            + "while (n) { if (n.nodeType === 1) { r.push('<' + n.nodeName, n.namespaceURI || '');"
-            + " for (var i = 0; i < n.attributes.length; i++) { var a = n.attributes[i]; r.push('@' + a.nodeName, a.namespaceURI || '', a.value); }"
-            + " if (n.firstChild) { n = n.firstChild; continue; } r.push('>'); }"
-            + " else if (n.nodeType === 3 || n.nodeType === 4) { r.push('t' + n.data); }"
-            + " while (n !== root && !n.nextSibling) { n = n.parentNode; r.push('>'); }"
-            + " n = n === root ? null : n.nextSibling; } return r;")
+    @JSBody(params = { "text" }, script = "var tree = new DOMParser().parseFromString(text, 'application/xml'), result = [];"
+            + "var error = tree.getElementsByTagName('parsererror')[0]; if (error) { return ['!' + (error.textContent || 'Not an XML document').trim()]; }"
+            + "if (tree.doctype) { return ['!DOCTYPE is disallowed']; }"
+            + "var node = tree.documentElement, root = node;"
+            + "while (node) { if (node.nodeType === 1) { result.push('<' + node.nodeName, node.namespaceURI || '');"
+            + " for (var index = 0; index < node.attributes.length; index++) { var attribute = node.attributes[index]; result.push('@' + attribute.nodeName, attribute.namespaceURI || '', attribute.value); }"
+            + " if (node.firstChild) { node = node.firstChild; continue; } result.push('>'); }"
+            + " else if (node.nodeType === 3 || node.nodeType === 4) { result.push('t' + node.data); }"
+            + " while (node !== root && !node.nextSibling) { node = node.parentNode; result.push('>'); }"
+            + " node = node === root ? null : node.nextSibling; } return result;")
     private static native String[] readDocument(String text);
 
     private static String read(InputSource source) throws IOException

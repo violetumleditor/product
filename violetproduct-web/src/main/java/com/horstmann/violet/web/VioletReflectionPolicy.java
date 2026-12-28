@@ -19,6 +19,8 @@ public class VioletReflectionPolicy extends SimpleReflectionPolicy
                 .reflectableMethods(withAnnotation(MANIOC + "PostConstruct")::test);
         // What is saved in the files
         selectClasses(VioletReflectionPolicy::isElement).reflectableFields(field -> !STATIC.test(field) && !TRANSIENT.test(field));
+        // The styles of the links (SerializableEnumeration), saved by the name of their constant
+        selectClasses(VioletReflectionPolicy::isStyle).reflectableFields(STATIC::test);
         selectClasses(cls -> cls.name().startsWith(ROOT) && (isElement(cls) || isBean(cls) || cls.name().endsWith("Editor")
                 || cls.name().endsWith("BeanInfo"))).reflectableMethods(IntrospectMethod::isConstructor);
         // The accessors of the elements, and what the framework of the beans calls
@@ -34,6 +36,11 @@ public class VioletReflectionPolicy extends SimpleReflectionPolicy
     private static boolean isElement(IntrospectClass<?> cls)
     {
         return cls.name().startsWith(ROOT + ".product.diagram.");
+    }
+
+    private static boolean isStyle(IntrospectClass<?> cls)
+    {
+        return cls.superclass() != null && cls.superclass().name().equals(ROOT + ".framework.util.SerializableEnumeration");
     }
 
     private static boolean isBean(IntrospectClass<?> cls)

@@ -163,11 +163,11 @@ final class WebPage implements IBrowserPage
     private static native void download(String filename, String mimeType, @JSByRef byte[] content);
 
     @JSBody(params = { "accepted", "isMultiple", "listener" }, script = "violetPage.pickFiles(accepted, isMultiple)"
-            + ".then(function(files) { listener(files, null); }, function(e) { listener(null, String(e && e.message || e)); });")
+            + ".then(function(files) { listener(files, null); }, function(error) { listener(null, String(error && error.message || error)); });")
     private static native void pickFiles(String accepted, boolean isMultiple, FilesListener listener);
 
     @JSBody(params = { "name", "listener" }, script = "violetPage.fetchFile(name)"
-            + ".then(function(file) { listener([file], null); }, function(e) { listener(null, String(e && e.message || e)); });")
+            + ".then(function(file) { listener([file], null); }, function(error) { listener(null, String(error && error.message || error)); });")
     private static native void fetchFile(String name, FilesListener listener);
 
     @JSBody(params = { "content" }, script = "violetPage.printPdf(content);")

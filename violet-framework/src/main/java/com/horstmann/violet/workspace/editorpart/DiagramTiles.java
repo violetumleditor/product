@@ -1,13 +1,12 @@
 package com.horstmann.violet.workspace.editorpart;
 
+import java.awt.AlphaComposite;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
-import java.awt.image.DataBufferInt;
-import java.awt.image.WritableRaster;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -580,12 +579,11 @@ class DiagramTiles
             this.tiles.put(getTileKey(left, top), image);
             return;
         }
-        int[] pixels = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
         for (int row = 0; row < rows; row++)
         {
             for (int column = 0; column < columns; column++)
             {
-                this.tiles.put(getTileKey(left + column, top + row), copyTile(pixels, width, column, row));
+                this.tiles.put(getTileKey(left + column, top + row), copyTile(image, column, row));
             }
         }
     }
@@ -595,20 +593,21 @@ class DiagramTiles
      * its tiles is, whatever the budget of {@link #forgetOldest(int)} (in a web browser, several views of images kept for a few
      * tiles each)
      *
-     * @param pixels the pixels of the image, one int each (opaque RGB)
-     * @param width the width of the image
+     * @param image the image drawn for several tiles, opaque
      */
-    private static BufferedImage copyTile(int[] pixels, int width, int column, int row)
+    private static BufferedImage copyTile(BufferedImage image, int column, int row)
     {
         BufferedImage tile = new BufferedImage(TILE_SIZE, TILE_SIZE, BufferedImage.TYPE_INT_RGB);
-        // Through the raster, never its array: the tile stays an image the screen pipeline may keep accelerated
-        WritableRaster raster = tile.getRaster();
-        int[] line = new int[TILE_SIZE];
-        int from = row * TILE_SIZE * width + column * TILE_SIZE;
-        for (int y = 0; y < TILE_SIZE; y++)
+        // Drawn, never through the arrays of pixels: both images stay in the memory of the graphics card, on a canvas too
+        Graphics2D tileGraphics = tile.createGraphics();
+        try
         {
-            System.arraycopy(pixels, from + y * width, line, 0, TILE_SIZE);
-            raster.setDataElements(0, y, TILE_SIZE, 1, line);
+            tileGraphics.setComposite(AlphaComposite.Src);
+            tileGraphics.drawImage(image, -column * TILE_SIZE, -row * TILE_SIZE, null);
+        }
+        finally
+        {
+            tileGraphics.dispose();
         }
         return tile;
     }

@@ -379,13 +379,16 @@ public class FileMenu extends JMenu
                             // Action cancelled by user
                             return;
                         }
-                        OutputStream out = fileSaver.getOutputStream();
-                        if(null == out)
+                        // Closed in any case: in the browser, that is what gives the file to the user
+                        try (OutputStream out = fileSaver.getOutputStream())
                         {
-                            throw new IOException("Unable to get output stream for extension "
-                                                    + extensionFilter.getExtension());
+                            if(null == out)
+                            {
+                                throw new IOException("Unable to get output stream for extension "
+                                                        + extensionFilter.getExtension());
+                            }
+                            workspace.getGraphFile().exportToPdf(exportedGraph, out);
                         }
-                        workspace.getGraphFile().exportToPdf(exportedGraph, out);
                     }
                     catch (IOException | java.io.UncheckedIOException e1)
                     {

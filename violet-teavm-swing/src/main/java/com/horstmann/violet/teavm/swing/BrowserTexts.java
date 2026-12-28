@@ -12,7 +12,7 @@ public final class BrowserTexts
     }
 
     @JSBody(params = { "first", "second", "language", "sensitivity" }, script = "try { return first.localeCompare(second, language, { sensitivity: sensitivity }); }"
-            + " catch (e) { return first < second ? -1 : first > second ? 1 : 0; }")
+            + " catch (failure) { return first < second ? -1 : first > second ? 1 : 0; }")
     public static native int compare(String first, String second, String language, String sensitivity);
 
     @JSBody(params = { "text", "form" }, script = "return text.normalize(form);")
