@@ -1,0 +1,62 @@
+# Authors
+
+Violet UML Editor was created by Cay S. Horstmann (https://horstmann.com) and is maintained by Alexandre de Pellegrin.
+
+Thanks to:
+
+- Avi Bercovich
+- Andrew Brandt
+- Lars Arne Brekken
+- Chandler Burgess
+- Jorgen Cederberg
+- Robert Colburn
+- Piyush Devnani
+- Jeremy Driver
+- Jay Dunning
+- Morten Elling
+- Cris Fuhrman
+- Igor Garcia
+- Mark George
+- Mike Godfrey
+- Daniel Guerrero
+- Stefan Gründel
+- Wee Jin Goh
+- Laurent Hayoun
+- Graham King
+- Peter Kehl
+- Sebastian Kurt
+- Raymund J. Lin
+- Kevin McConnell
+- Matijs Moest
+- Tri Nguyen
+- Evelyn Obaid
+- Norbert Oertel
+- Johannes Päivinen
+- Bill Pine
+- Bruce Raggett
+- Zack Rubinstein
+- Grant Talarico
+- Jordan Thompson
+- Simon Tokumine
+- Jesper Trägårdh
+- Trygve Utstumo
+- Glenn Vanmarcke
+- Sam Watkins
+- Martin Wehner
+- Raphael Wimmer
+- Ed Zaron
+- Marc Godin
+- Victor Freches
+- Alexandre Debril
+- Martin Schleyer
+- Adrian Bobrowski
+- Artur Ratajczak
+- Dawid Pohling
+- Piotr Fediów
+- Michał Leśniak
+- Piotr Janik
+- Bartosz Boguniewicz
+- Wojtek Pazio
+- Maciej Knichał
+- Paweł Majka
+- Jacek Piątek

@@ -193,7 +193,7 @@ All behaviors implement `IEditorPartBehavior` and are fired by the behavior mana
 
 ### Style
 - Java 21 features are available (records, pattern matching, sealed classes, etc.)
-- Copyright header: GPLv2+ with Cay S. Horstmann attribution
+- Copyright header: see "Conventions" in CLAUDE.md
 - Properties files (`*.properties`) are co-located with Java source files for i18n
 - Resources (GIF, JPG, properties, XML) in `src/main/java` are included in the JAR
 
