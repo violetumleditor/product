@@ -24,16 +24,12 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import com.horstmann.violet.application.NavigationToolTest;
 import com.horstmann.violet.application.OnEventDispatchThread;
 import com.horstmann.violet.framework.file.GraphFile;
-import com.horstmann.violet.framework.file.chooser.IFileChooserService;
-import com.horstmann.violet.framework.file.chooser.JFileChooserService;
-import com.horstmann.violet.framework.file.persistence.IFilePersistenceService;
 import com.horstmann.violet.framework.file.persistence.XHTMLPersistenceService;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanFactory;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjector;
-import com.horstmann.violet.framework.userpreferences.DefaultUserPreferencesDao;
-import com.horstmann.violet.framework.userpreferences.IUserPreferencesDao;
 import com.horstmann.violet.framework.userpreferences.LaunchingPreferences;
 import com.horstmann.violet.framework.util.ScreenDrawing;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
@@ -55,12 +51,8 @@ class DimensionAndJoineryTest
         {
             BeanFactory.getFactory().register(LaunchingPreferences.class, new LaunchingPreferences(new String[] { "-english" }));
         }
-        if (!BeanFactory.getFactory().contains(IFileChooserService.class))
-        {
-            BeanFactory.getFactory().register(IUserPreferencesDao.class, new DefaultUserPreferencesDao());
-            BeanFactory.getFactory().register(IFileChooserService.class, new JFileChooserService());
-            BeanFactory.getFactory().register(IFilePersistenceService.class, new XHTMLPersistenceService());
-        }
+        // The theme too: this class may be the first one to run
+        NavigationToolTest.registerBeans();
     }
 
     /**

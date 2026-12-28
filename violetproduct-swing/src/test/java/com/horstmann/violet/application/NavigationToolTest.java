@@ -40,7 +40,7 @@ import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
  * With the navigation tool, a drag moves the view, even from an element, and changes nothing else, in a real workspace
  */
 @ExtendWith(OnEventDispatchThread.class)
-class NavigationToolTest
+public class NavigationToolTest
 {
     private Workspace workspace;
     private IEditorPart editorPart;
