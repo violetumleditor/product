@@ -1,0 +1,42 @@
+package com.horstmann.violet.web;
+
+import java.io.File;
+import java.io.IOException;
+
+import com.horstmann.violet.application.browser.BrowserInterfaceService;
+import com.horstmann.violet.application.product.IVioletProduct;
+import com.horstmann.violet.application.product.VioletLauncher;
+import com.horstmann.violet.teavm.swing.StoredFileSystem;
+
+/**
+ * Starts an application in the page of the online editor
+ */
+final class WebLauncher
+{
+    private WebLauncher()
+    {
+    }
+
+    /**
+     * @param product the application
+     * @param args given by the page
+     */
+    static void launch(IVioletProduct product, String[] args) throws IOException
+    {
+        new File(BrowserInterfaceService.STAGING_DIRECTORY).mkdirs();
+        try
+        {
+            StoredFileSystem.start(BrowserInterfaceService.STORAGE_DIRECTORY);
+        }
+        catch (IOException e)
+        {
+            // Some private windows: the application works, its diagrams are to be downloaded
+            System.err.println("The browser keeps no file: " + e.getMessage());
+        }
+        FormerPreferences.read(product);
+        WebPage page = new WebPage();
+        page.stageReceivedFiles();
+        BrowserInterfaceService.setPage(page);
+        VioletLauncher.launch(product, args);
+    }
+}

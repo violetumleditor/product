@@ -94,7 +94,7 @@ public interface IFileChooserService
 
     /**
      * Returns a deleter for the given file, using the appropriate storage mechanism
-     * for the current environment (standard filesystem, CheerpJ virtual FS, etc.).
+     * for the current environment (standard filesystem, browser storage, etc.).
      * Analogous to {@link #getFileWriter(IFile)} for write operations.
      *
      * @param file the file to delete
@@ -114,7 +114,7 @@ public interface IFileChooserService
 
     /**
      * Returns the directory used for temporary auto-saves in this environment.
-     * For Swing: the OS temporary directory. For CheerpJ: the browser storage mount (/files).
+     * For Swing: the OS temporary directory. In the browser: its storage (/files).
      *
      * @return absolute path of the temp directory
      */

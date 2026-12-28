@@ -470,7 +470,7 @@ public class FileMenu extends JMenu
             return;
         }
         IGraphFile graphFile = workspace.getGraphFile();
-        if (graphFile.isTemporaryFilename() && !this.launchingPreferences.isCheerpjMode())
+        if (graphFile.isTemporaryFilename() && !this.launchingPreferences.isBrowserMode())
         {
             graphFile.saveToNewLocation();
             return;

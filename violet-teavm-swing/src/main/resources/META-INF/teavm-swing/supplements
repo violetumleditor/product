@@ -1,0 +1,14 @@
+com.horstmann.violet.teavm.swing.supplements.ThreadSupplement
+com.horstmann.violet.teavm.swing.supplements.AccessControllerSupplement
+com.horstmann.violet.teavm.swing.supplements.SystemSupplement
+com.horstmann.violet.teavm.swing.supplements.CharsetSupplement
+com.horstmann.violet.teavm.swing.supplements.ReferenceSupplement
+com.horstmann.violet.teavm.swing.supplements.RuntimeSupplement
+com.horstmann.violet.teavm.swing.supplements.ReaderSupplement
+com.horstmann.violet.teavm.swing.supplements.EnumerationSupplement
+com.horstmann.violet.teavm.swing.supplements.MethodSupplement
+com.horstmann.violet.teavm.swing.supplements.MatcherSupplement
+com.horstmann.violet.teavm.swing.supplements.EncoderSupplement
+com.horstmann.violet.teavm.swing.supplements.ClassSupplement
+com.horstmann.violet.teavm.swing.supplements.ClassLoaderSupplement
+com.horstmann.violet.teavm.swing.supplements.DecimalFormatSymbolsSupplement

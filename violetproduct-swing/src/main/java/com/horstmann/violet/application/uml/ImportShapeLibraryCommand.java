@@ -19,7 +19,7 @@ import javax.swing.SwingWorker;
 
 import com.horstmann.violet.framework.dialog.DialogFactory;
 import com.horstmann.violet.framework.userpreferences.LaunchingPreferences;
-import com.horstmann.violet.application.cheerpj.CheerpJInterfaceService;
+import com.horstmann.violet.application.browser.BrowserInterfaceService;
 import com.horstmann.violet.framework.file.naming.ExtensionFilter;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjector;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
@@ -90,7 +90,7 @@ public class ImportShapeLibraryCommand
         List<PickedFile> files;
         try
         {
-            files = this.launchingPreferences != null && this.launchingPreferences.isCheerpjMode() ? pickInBrowser() : pickOnDesktop();
+            files = this.launchingPreferences != null && this.launchingPreferences.isBrowserMode() ? pickInBrowser() : pickOnDesktop();
         }
         catch (Exception e)
         {
@@ -162,12 +162,13 @@ public class ImportShapeLibraryCommand
      */
     private List<PickedFile> pickInBrowser() throws IOException
     {
-        if (!CheerpJInterfaceService.showOpenDialog(String.join(",", VisioLibraryImporter.EXTENSIONS)))
+        List<String> names = BrowserInterfaceService.pickFiles(String.join(",", VisioLibraryImporter.EXTENSIONS), true);
+        if (names.isEmpty())
         {
             return null;
         }
         List<PickedFile> files = new ArrayList<PickedFile>();
-        for (String aName : CheerpJInterfaceService.getFileNames())
+        for (String aName : names)
         {
             files.add(new PickedFile(aName, new File(STAGING_DIRECTORY, aName)));
         }
@@ -379,7 +380,7 @@ public class ImportShapeLibraryCommand
     private static File lastDirectory;
 
     /** Where the page of the browser stages the files picked */
-    private static final String STAGING_DIRECTORY = "/str";
+    private static final String STAGING_DIRECTORY = BrowserInterfaceService.STAGING_DIRECTORY;
 
     @InjectedBean
     private DialogFactory dialogFactory;

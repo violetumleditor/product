@@ -40,12 +40,14 @@ import javax.swing.Scrollable;
 import javax.swing.WindowConstants;
 import javax.swing.border.EmptyBorder;
 
+import com.horstmann.violet.application.browser.BrowserInterfaceService;
 import com.horstmann.violet.framework.file.chooser.IFileChooserService;
 import com.horstmann.violet.framework.file.naming.ExtensionFilter;
 import com.horstmann.violet.framework.file.persistence.IFileWriter;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjector;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
 import com.horstmann.violet.framework.swingextension.ToolShapes;
+import com.horstmann.violet.framework.userpreferences.LaunchingPreferences;
 
 /**
  * File &gt; Artificial intelligence: what an AI assistant can do with Violet, then the skill {@code violet} as a card,
@@ -58,6 +60,9 @@ import com.horstmann.violet.framework.swingextension.ToolShapes;
 public class ArtificialIntelligenceDialog extends JDialog
 {
     private static final int SIDE_MARGIN = 22;
+
+    /** End of the name of the archive the website holds beside the web version */
+    private static final String PUBLISHED_ARCHIVE_SUFFIX = "latest.zip";
 
     /** Room left around the dialog within its owner */
     private static final int OWNER_MARGIN = 24;
@@ -235,6 +240,12 @@ public class ArtificialIntelligenceDialog extends JDialog
 
     private void refreshSkill()
     {
+        if (this.launchingPreferences.isBrowserMode())
+        {
+            // The files of the skill are on the website, already in an archive
+            this.skillState.setState(StatusPill.State.ON, this.skill.name());
+            return;
+        }
         try
         {
             this.skillState.setState(StatusPill.State.ON, MessageFormat.format(this.bundle.getString("skill.state"),
@@ -258,6 +269,17 @@ public class ArtificialIntelligenceDialog extends JDialog
             {
                 // Cancelled
                 relayout();
+                return;
+            }
+            if (this.launchingPreferences.isBrowserMode())
+            {
+                // Published with the web version, made by the desktop one
+                byte[] archive = BrowserInterfaceService.readPublishedFile(this.skill.archivePrefix() + PUBLISHED_ARCHIVE_SUFFIX);
+                try (OutputStream out = writer.getOutputStream())
+                {
+                    out.write(archive);
+                }
+                showMessage(this.skillMessage, this.bundle.getString("skill.downloaded"), false);
                 return;
             }
             // Violet's jar goes with the skill: where Java is, its script has Violet write the files with their pictures
@@ -381,6 +403,9 @@ public class ArtificialIntelligenceDialog extends JDialog
             return parent instanceof JViewport && parent.getHeight() > getPreferredSize().height;
         }
     }
+
+    @InjectedBean
+    private LaunchingPreferences launchingPreferences;
 
     @InjectedBean
     private IFileChooserService fileChooserService;

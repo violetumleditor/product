@@ -16,7 +16,7 @@ import java.awt.image.BufferedImage;
 /**
  * Open hand, shown over what can be held, and closed hand, shown while it is held: no standard cursor of Java is either. Drawn at
  * the size of the system's cursors, like them (white, thin black outline), so that the mouse doesn't seem to change. The same on
- * the desktop and in the browser (CheerpJ supports custom cursors).
+ * the desktop and in the browser (whose pages have custom cursors).
  */
 public class HandCursors
 {

@@ -52,9 +52,9 @@ public class LaunchingPreferences
                 this.adminPassword = arg.substring("-adminPassword=".length());
                 optionArgList.add(arg);
             }
-            if ("-cheerpjMode".equals(arg))
+            if ("-browserMode".equals(arg))
             {
-                this.isCheerpjMode = true;
+                this.isBrowserMode = true;
                 optionArgList.add(arg);
             }
             if ("-touchScreen".equals(arg))
@@ -116,9 +116,9 @@ public class LaunchingPreferences
         return adminPassword;
     }
 
-    public boolean isCheerpjMode()
+    public boolean isBrowserMode()
     {
-        return isCheerpjMode;
+        return isBrowserMode;
     }
 
     /**
@@ -151,7 +151,7 @@ public class LaunchingPreferences
     private String adminPassword = "admin";
     private boolean isEnglishLanguageForced;
     private boolean isHelpRequested;
-    private boolean isCheerpjMode;
+    private boolean isBrowserMode;
     private boolean isTouchScreen;
     private String fileToOpen;
     private String forcedTheme;

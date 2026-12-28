@@ -6,7 +6,7 @@ import java.text.MessageFormat;
 import javax.swing.ImageIcon;
 import javax.swing.JOptionPane;
 
-import com.horstmann.violet.application.cheerpj.CheerpJInterfaceService;
+import com.horstmann.violet.application.browser.BrowserInterfaceService;
 import com.horstmann.violet.application.menu.MenuFactory;
 import com.horstmann.violet.framework.dialog.DialogFactory;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjector;
@@ -45,7 +45,7 @@ public class HelpManager
         // to the desktop launcher if it fails. This attempts the native bridge
         // even if availability check earlier returned false due to timing.
         try {
-            CheerpJInterfaceService.openUrl(this.userGuideURL);
+            BrowserInterfaceService.openUrl(this.userGuideURL);
             return;
         } catch (Exception ex) {
             // fall back to desktop behavior
@@ -69,7 +69,7 @@ public class HelpManager
         // to the desktop launcher if it fails. This attempts the native bridge
         // even if availability check earlier returned false due to timing.
         try {
-            CheerpJInterfaceService.openUrl(url);
+            BrowserInterfaceService.openUrl(url);
             return;
         } catch (Exception ex) {
             // fall back to desktop behavior
