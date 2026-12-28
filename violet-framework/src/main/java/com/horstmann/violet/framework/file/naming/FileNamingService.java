@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -38,28 +37,31 @@ public class FileNamingService
 
 
     /**
-     * Edits the file path so that it ends in the desired extension.
+     * Gives a file name another extension, unless it has it already
      * 
-     * @param original the file to use as a starting point
-     * @param toBeRemoved the extension that is to be removed before adding the desired extension. Use null if nothing needs to be
-     *            removed.
-     * @param desired the desired extension (e.g. ".png"), or a | separated list of extensions
-     * @return original if it already has the desired extension, or a new file with the edited file path
+     * @param name the name or path of a file, may be null
+     * @param formerExtension taken off the name first if it ends with it; null to keep all of the name
+     * @param newExtension dot included (".png")
+     * @return the name with the new extension, null without name
      */
-    public String changeFileExtension(String original, String toBeRemoved, String desired)
+    public String changeFileExtension(String name, String formerExtension, String newExtension)
     {
-        if (original == null) return null;
-        int n = desired.indexOf('|');
-        if (n >= 0) desired = desired.substring(0, n);
-        String path = original;
-        if (!path.toLowerCase().endsWith(desired.toLowerCase()))
+        if (name == null || hasEnding(name, newExtension))
         {
-            if (toBeRemoved != null && path.toLowerCase().endsWith(toBeRemoved.toLowerCase())) path = path.substring(0, path
-                    .length()
-                    - toBeRemoved.length());
-            path = path + desired;
+            return name;
         }
-        return path;
+        boolean isFormerRemoved = formerExtension != null && hasEnding(name, formerExtension);
+        int keptLength = isFormerRemoved ? name.length() - formerExtension.length() : name.length();
+        return name.substring(0, keptLength) + newExtension;
+    }
+
+    /**
+     * @return true if the name ends with the extension, in lower or upper case
+     */
+    static boolean hasEnding(String name, String extension)
+    {
+        int start = name.length() - extension.length();
+        return start >= 0 && name.regionMatches(true, start, extension, 0, extension.length());
     }
 
 

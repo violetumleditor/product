@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 

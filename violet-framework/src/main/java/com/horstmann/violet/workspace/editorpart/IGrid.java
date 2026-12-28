@@ -19,10 +19,7 @@ public interface IGrid
 {
 
     /**
-     * Draws this grid inside a rectangle.
-     * 
-     * @param g2 the graphics context
-     * @param bounds the bounding rectangle
+     * Paints the background of the diagram and the lines of the grid
      */
     public abstract void paint(Graphics2D g2);
 

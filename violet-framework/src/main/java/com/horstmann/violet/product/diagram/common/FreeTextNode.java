@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -46,10 +45,10 @@ public class FreeTextNode extends RectangularNode implements IRotatableNode
      */
     public FreeTextNode()
     {
-        ResourceBundle rs = ResourceBundle.getBundle(ResourceBundleConstant.NODE_AND_EDGE_STRINGS, Locale.getDefault());
-        text = new MultiLineString();
-        text.setJustification(MultiLineString.Justification.LEFT);
-        text.setText(rs.getString("freetextnode.text"));
+        this.text = new MultiLineString();
+        this.text.setText(ResourceBundle.getBundle(ResourceBundleConstant.NODE_AND_EDGE_STRINGS, Locale.getDefault())
+                .getString("freetextnode.text"));
+        this.text.setJustification(MultiLineString.Justification.LEFT);
     }
 
     /**
@@ -228,30 +227,20 @@ public class FreeTextNode extends RectangularNode implements IRotatableNode
         return normalized;
     }
 
-    /**
-     * Gets the value of the text property.
-     *
-     * @return the displayed text
-     */
     public MultiLineString getText()
     {
-        return text;
+        return this.text;
     }
 
-    /**
-     * Sets the value of the text property.
-     *
-     * @param newValue the displayed text
-     */
-    public void setText(MultiLineString newValue)
+    public void setText(MultiLineString content)
     {
-        text = newValue;
+        this.text = content;
     }
 
     @Override
     public void draw(Graphics2D g2)
     {
-        Color oldColor = g2.getColor();
+        Color formerColor = g2.getColor();
         g2.setColor(getTextColor());
         if (this.toolIcon)
         {
@@ -270,7 +259,7 @@ public class FreeTextNode extends RectangularNode implements IRotatableNode
             text.draw(g2, box);
             g2.setTransform(oldTransform);
         }
-        g2.setColor(oldColor);
+        g2.setColor(formerColor);
     }
 
     /**

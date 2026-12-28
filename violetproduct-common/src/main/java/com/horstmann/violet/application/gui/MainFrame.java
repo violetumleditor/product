@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -21,13 +20,10 @@ import java.awt.GraphicsDevice;
 import java.awt.Image;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
-import java.awt.Toolkit;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.awt.geom.Point2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
-import java.beans.BeanInfo;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -63,19 +59,14 @@ import com.horstmann.violet.framework.swingextension.ShapeIcon;
 import com.horstmann.violet.framework.theme.ThemeManager;
 import com.horstmann.violet.framework.userpreferences.LaunchingPreferences;
 import com.horstmann.violet.framework.userpreferences.UserPreferencesService;
-import com.horstmann.violet.product.diagram.abstracts.IGraph;
-import com.horstmann.violet.product.diagram.abstracts.node.AbstractNode;
-import com.horstmann.violet.product.diagram.abstracts.property.ArrowHead;
-import com.horstmann.violet.product.diagram.abstracts.property.BentStyle;
-import com.horstmann.violet.product.diagram.abstracts.property.LineStyle;
 import com.horstmann.violet.workspace.IWorkspace;
 import com.horstmann.violet.workspace.IWorkspaceListener;
 import com.horstmann.violet.workspace.Workspace;
 import com.horstmann.violet.workspace.WorkspacePanel;
 
 /**
- * This desktop frame contains panes that show graphs.
- * 
+ * The window of the application: its menu bar, the tabs of the opened diagrams, or the welcome page
+ *
  * @author Alexandre de Pellegrin
  */
 @ResourceBundleBean(resourceReference = AboutDialog.class)
@@ -84,8 +75,7 @@ public class MainFrame extends JFrame
 {
     
     /**
-     * Constructs a blank frame with a desktop pane but no graph windows.
-     * 
+     * Builds the window, without any diagram
      */
     @PostConstruct
     public void initialize()
@@ -105,11 +95,8 @@ public class MainFrame extends JFrame
      */
     private void setInitialSize()
     {
-        Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
-        int screenWidth = (int) screenSize.getWidth();
-        int screenHeight = (int) screenSize.getHeight();
-        setBounds(screenWidth / 16, screenHeight / 16, screenWidth * 7 / 8, screenHeight * 7 / 8);
-        setLocation(0, 0);
+        Dimension screen = getToolkit().getScreenSize();
+        setBounds(0, 0, screen.width * 7 / 8, screen.height * 7 / 8);
         // For screenshots only -> setBounds(50, 50, 850, 650);
     }
 
@@ -143,8 +130,8 @@ public class MainFrame extends JFrame
         double scale = size * 0.72 / 24;
         double offset = (size - 24 * scale) / 2;
         g2.translate(offset, offset);
-        g2.scale(scale, scale);
         g2.setColor(Color.WHITE);
+        g2.scale(scale, scale);
         g2.fill(this.product.getLogo());
         g2.dispose();
         return image;
@@ -645,8 +632,6 @@ public class MainFrame extends JFrame
     private UserPreferencesService userPreferencesService;
 
 
-
-
     /**
      * Needed to open files
      */
@@ -692,30 +677,4 @@ public class MainFrame extends JFrame
 
     /** Tool bar at the right of the menu bar, which shows the zoom of the active diagram */
     private MenuBarToolBar menuBarToolBar;
-
-    // workaround for bug #4646747 in J2SE SDK 1.4.0
-    private static java.util.HashMap<Class<?>, BeanInfo> beanInfos;
-    static
-    {
-        beanInfos = new java.util.HashMap<Class<?>, BeanInfo>();
-        Class<?>[] cls = new Class<?>[]
-        {
-                Point2D.Double.class,
-                BentStyle.class,
-                ArrowHead.class,
-                LineStyle.class,
-                IGraph.class,
-                AbstractNode.class,
-        };
-        for (int i = 0; i < cls.length; i++)
-        {
-            try
-            {
-                beanInfos.put(cls[i], java.beans.Introspector.getBeanInfo(cls[i]));
-            }
-            catch (java.beans.IntrospectionException ex)
-            {
-            }
-        }
-    }
 }

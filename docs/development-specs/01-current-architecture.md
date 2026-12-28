@@ -51,7 +51,7 @@ Root package: `com.horstmann.violet`.
 | Layer | Package | Responsibility | Java files [V] |
 |---|---|---|---:|
 | Graph model | `product.diagram.abstracts` | `IGraph`, `INode`, `IEdge`, base classes, style properties | 33 |
-| Common elements | `product.diagram.common` | `NoteNode`, `NoteEdge`, `ImageNode`, `PointNode`, `DiagramLink*` | 6 |
+| Common elements | `product.diagram.common` | `NoteNode`, `NoteEdge`, `ImageNode`, `PointNode` | 6 |
 | Workspace | `workspace` | `Workspace` (facade), `EditorPart` (canvas), `SideBar` (tools) | — |
 | Behaviours | `workspace.editorpart.behavior` | One class per user interaction (see 04) | 35 |
 | Side bar | `workspace.sidebar.*` | Drawing tools, colours, thicknesses, navigator | — |
@@ -143,7 +143,7 @@ Usage: `BeanInjector.getInjector().inject(this)` is called **inside the construc
 
 - Dependencies: **FlatLaf 3.3** (modern look-and-feel), **pgslookandfeel 1.1.1** (historical theme).
 - Interface `ITheme`, base class `AbstractTheme`, manager `ThemeManager`, descriptor `ThemeInfo` [V].
-- Implementations present [V]: `BasicTheme`, `FlatLightTheme`, `BlueAmbianceTheme`, `ClassicMetalTheme`, `DarkAmbianceTheme`, `DarkBlueTheme`.
+- Implementations present [V]: `FlatLightTheme`, `BlueAmbianceTheme`, `ClassicMetalTheme`, `DarkAmbianceTheme`, `DarkBlueTheme`.
 - The theme is chosen at startup; the presence of a splash screen and the `-kioskMode` option (undecorated window) change the window.
 
 ## 9. Third-party dependencies

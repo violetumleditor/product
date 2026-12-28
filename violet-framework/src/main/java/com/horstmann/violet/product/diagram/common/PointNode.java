@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -19,52 +18,35 @@ import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.AbstractNode;
 
 /**
- * An inivisible node that is used in the toolbar to draw an edge, and in notes to serve as an end point of the node connector.
+ * A place without anything to see: an end for the edges drawn in the tool bar, which link nothing
  */
 public class PointNode extends AbstractNode
 {
-    public boolean contains(Point2D p)
-    {
-        final double THRESHOLD = 5;
-        return getLocation().distance(p) < THRESHOLD;
-    }
+    /** How far from it a click is still for it */
+    private static final double REACH = 5;
 
+    @Override
     public Rectangle2D getBounds()
     {
-        return new Rectangle2D.Double(getLocation().getX(), getLocation().getY(), 0, 0);
+        Point2D place = getLocation();
+        return new Rectangle2D.Double(place.getX(), place.getY(), 0, 0);
     }
 
     @Override
-    public Point2D getLocation()
+    public boolean contains(Point2D click)
     {
-        if (tempLocation != null) return tempLocation;
-        else return super.getLocation();
+        return click.distance(getLocation()) < REACH;
     }
-    
-    public void setBounds(Rectangle2D bounds)
-    {
-        if (tempLocation != null) tempLocation.setLocation(bounds.getX(), bounds.getY());
-    }
-    
+
+    @Override
     public Point2D getConnectionPoint(IEdge e)
     {
         return getLocation();
     }
-    
-    @Override
-    public void translate(double dx, double dy)
-    {
-        super.translate(dx, dy);
-        tempLocation = null; 
-    }
-    
-    private Point2D.Double tempLocation = new Point2D.Double(); 
-    // Legacy grief--some versions of the XML encoder wrote calls to setBounds
-    // We use the location set by setBounds until the first call to translate.
 
     @Override
     public void draw(Graphics2D g2)
     {
-        // Invisible node
+        // Nothing to see
     }
 }

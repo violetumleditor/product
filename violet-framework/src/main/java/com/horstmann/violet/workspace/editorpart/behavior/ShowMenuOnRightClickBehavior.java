@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -11,11 +10,10 @@
 
 package com.horstmann.violet.workspace.editorpart.behavior;
 
-import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
 import java.util.List;
+import java.util.function.Consumer;
 
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
@@ -30,7 +28,6 @@ import com.horstmann.violet.product.diagram.abstracts.ISelectable;
 import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
-import com.horstmann.violet.workspace.editorpart.IEditorPartBehaviorManager;
 import com.horstmann.violet.workspace.editorpart.IEditorPartSelectionHandler;
 
 public class ShowMenuOnRightClickBehavior extends AbstractEditorPartBehavior
@@ -77,8 +74,7 @@ public class ShowMenuOnRightClickBehavior extends AbstractEditorPartBehavior
     
     private JPopupMenu getPopupMenu() {
         if (this.popupMenu == null) {
-            this.popupMenu = new JPopupMenu();
-            this.popupMenu = fillMenu(this.popupMenu);
+            fillMenu();
             this.popupMenuTheme = ThemeManager.getInstance().getTheme();
         }
         // This menu stays out of the windows updated when the theme changes
@@ -91,119 +87,37 @@ public class ShowMenuOnRightClickBehavior extends AbstractEditorPartBehavior
         return this.popupMenu;
     }
     
-    /**
-     * Initializes menu
-     */
-    private JPopupMenu fillMenu(JPopupMenu aPopupMenu)
+    private void fillMenu()
     {
-        undo.addActionListener(new ActionListener()
-        {
-            public void actionPerformed(ActionEvent event)
-            {
-                IEditorPartBehaviorManager behaviorManager = ShowMenuOnRightClickBehavior.this.editorPart.getBehaviorManager();
-                List<UndoRedoCompoundBehavior> found = behaviorManager.getBehaviors(UndoRedoCompoundBehavior.class);
-                if (found.size() != 1) {
-                    return;
-                }
-                found.get(0).undo();
-            }
-        });
-        aPopupMenu.add(undo);
+        this.popupMenu = new JPopupMenu();
+        addItem(this.undo, UndoRedoCompoundBehavior.class, UndoRedoCompoundBehavior::undo);
+        addItem(this.redo, UndoRedoCompoundBehavior.class, UndoRedoCompoundBehavior::redo);
+        addItem(this.properties, EditSelectedBehavior.class, EditSelectedBehavior::editSelected);
+        addItem(this.cut, CutCopyPasteBehavior.class, CutCopyPasteBehavior::cut);
+        addItem(this.copy, CutCopyPasteBehavior.class, CutCopyPasteBehavior::copy);
+        addItem(this.paste, CutCopyPasteBehavior.class, CutCopyPasteBehavior::paste);
+        addItem(this.delete, IEditorPart::removeSelected);
+        addItem(this.selectAll, SelectAllBehavior.class, SelectAllBehavior::selectAllGraphElements);
+    }
 
-        redo.addActionListener(new ActionListener()
-        {
-            public void actionPerformed(ActionEvent event)
+    /**
+     * Runs an action of the displayed diagram when the item is chosen, and adds the item to this menu
+     */
+    private <T extends IEditorPartBehavior> void addItem(JMenuItem item, Class<T> behaviorType, Consumer<T> action)
+    {
+        addItem(item, editorPart -> {
+            List<T> behaviors = editorPart.getBehaviorManager().getBehaviors(behaviorType);
+            if (behaviors.size() == 1)
             {
-                IEditorPartBehaviorManager behaviorManager = ShowMenuOnRightClickBehavior.this.editorPart.getBehaviorManager();
-                List<UndoRedoCompoundBehavior> found = behaviorManager.getBehaviors(UndoRedoCompoundBehavior.class);
-                if (found.size() != 1) {
-                    return;
-                }
-                found.get(0).redo();
+                action.accept(behaviors.get(0));
             }
         });
-        aPopupMenu.add(redo);
+    }
 
-        properties.addActionListener(new ActionListener()
-        {
-            public void actionPerformed(ActionEvent event)
-            {
-                IEditorPartBehaviorManager behaviorManager = ShowMenuOnRightClickBehavior.this.editorPart.getBehaviorManager();
-                List<EditSelectedBehavior> found = behaviorManager.getBehaviors(EditSelectedBehavior.class);
-                if (found.size() != 1) {
-                    return;
-                }
-                found.get(0).editSelected();
-            }
-        });
-        aPopupMenu.add(properties);
-
-        cut.addActionListener(new ActionListener()
-        {
-            public void actionPerformed(ActionEvent event)
-            {
-                IEditorPartBehaviorManager behaviorManager = ShowMenuOnRightClickBehavior.this.editorPart.getBehaviorManager();
-                List<CutCopyPasteBehavior> found = behaviorManager.getBehaviors(CutCopyPasteBehavior.class);
-                if (found.size() != 1) {
-                    return;
-                }
-                found.get(0).cut();
-            }
-        });
-        aPopupMenu.add(cut);
-
-        copy.addActionListener(new ActionListener()
-        {
-            public void actionPerformed(ActionEvent event)
-            {
-                IEditorPartBehaviorManager behaviorManager = ShowMenuOnRightClickBehavior.this.editorPart.getBehaviorManager();
-                List<CutCopyPasteBehavior> found = behaviorManager.getBehaviors(CutCopyPasteBehavior.class);
-                if (found.size() != 1) {
-                    return;
-                }
-                found.get(0).copy();
-            }
-        });
-        aPopupMenu.add(copy);
-
-        paste.addActionListener(new ActionListener()
-        {
-            public void actionPerformed(ActionEvent event)
-            {
-                IEditorPartBehaviorManager behaviorManager = ShowMenuOnRightClickBehavior.this.editorPart.getBehaviorManager();
-                List<CutCopyPasteBehavior> found = behaviorManager.getBehaviors(CutCopyPasteBehavior.class);
-                if (found.size() != 1) {
-                    return;
-                }
-                found.get(0).paste();
-            }
-        });
-        aPopupMenu.add(paste);
-
-        delete.addActionListener(new ActionListener()
-        {
-            public void actionPerformed(ActionEvent event)
-            {
-                ShowMenuOnRightClickBehavior.this.editorPart.removeSelected();
-            }
-        });
-        aPopupMenu.add(delete);
-        
-        selectAll.addActionListener(new ActionListener()
-        {
-            public void actionPerformed(ActionEvent event)
-            {
-                IEditorPartBehaviorManager behaviorManager = ShowMenuOnRightClickBehavior.this.editorPart.getBehaviorManager();
-                List<SelectAllBehavior> found = behaviorManager.getBehaviors(SelectAllBehavior.class);
-                if (found.size() != 1) {
-                    return;
-                }
-                found.get(0).selectAllGraphElements();
-            }
-        });
-        aPopupMenu.add(selectAll);
-        
-        return aPopupMenu;
+    private void addItem(JMenuItem item, Consumer<IEditorPart> action)
+    {
+        item.addActionListener(e -> action.accept(this.editorPart));
+        this.popupMenu.add(item);
     }
     
     private JPopupMenu popupMenu; 

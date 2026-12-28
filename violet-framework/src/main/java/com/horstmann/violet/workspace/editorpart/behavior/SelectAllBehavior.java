@@ -20,56 +20,43 @@ import com.horstmann.violet.workspace.editorpart.IEditorPartBehaviorManager;
 import com.horstmann.violet.workspace.editorpart.IEditorPartSelectionHandler;
 import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
 
+/**
+ * Selects everything on the diagram
+ */
 public class SelectAllBehavior extends AbstractEditorPartBehavior
 {
+    private final IEditorPart editorPart;
 
+    private final IGraphToolsBar graphToolsBar;
 
     public SelectAllBehavior(IEditorPart editorPart, IGraphToolsBar graphToolsBar)
     {
         this.editorPart = editorPart;
-        this.graph = editorPart.getGraph();
-        this.selectionHandler = editorPart.getSelectionHandler();
-        this.behaviorManager = editorPart.getBehaviorManager();
         this.graphToolsBar = graphToolsBar;
     }
 
-    
-    /**
-     * Selects all graph element.
-     * 
-     */
     public void selectAllGraphElements()
     {
-        ArrayList<Object> selectables = new ArrayList<Object>();
-        selectables.addAll(graph.getAllNodes());
-        selectables.addAll(graph.getAllEdges());
-        if (selectables.size() == 0) return;
-        selectionHandler.clearSelection();
-        for (Object toSelect : selectables) {
-        	if (toSelect instanceof INode)
-            {
-                selectionHandler.addSelectedElement((INode) toSelect);
-                behaviorManager.fireOnNodeSelected((INode) toSelect);
-            }
-            if (toSelect instanceof IEdge)
-            {
-                selectionHandler.addSelectedElement((IEdge) toSelect);
-                behaviorManager.fireOnEdgeSelected((IEdge) toSelect);
-            }
+        IGraph graph = this.editorPart.getGraph();
+        if (graph.getAllNodes().isEmpty() && graph.getAllEdges().isEmpty())
+        {
+            return;
         }
-        editorPart.getSwingComponent().invalidate();
-        graphToolsBar.reset();
+        IEditorPartSelectionHandler selection = this.editorPart.getSelectionHandler();
+        IEditorPartBehaviorManager behaviors = this.editorPart.getBehaviorManager();
+        selection.clearSelection();
+        // Copies: a behavior may change the graph
+        for (INode node : new ArrayList<INode>(graph.getAllNodes()))
+        {
+            selection.addSelectedElement(node);
+            behaviors.fireOnNodeSelected(node);
+        }
+        for (IEdge edge : new ArrayList<IEdge>(graph.getAllEdges()))
+        {
+            selection.addSelectedElement(edge);
+            behaviors.fireOnEdgeSelected(edge);
+        }
+        this.editorPart.getSwingComponent().invalidate();
+        this.graphToolsBar.reset();
     }
-
-    private IEditorPart editorPart;
-    
-    private IGraph graph;
-
-    private IEditorPartSelectionHandler selectionHandler;
-    
-    private IEditorPartBehaviorManager behaviorManager;
-    
-    private IGraphToolsBar graphToolsBar;
-
-    
 }

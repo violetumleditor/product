@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -341,9 +340,7 @@ public class ContainerNode extends RectangularNode implements IResizableNode, IC
     }
 
     /**
-     * Sets the line style property.
-     *
-     * @param newValue the new value
+     * @param newValue the style of the frame
      */
     public void setLineStyle(LineStyle newValue)
     {
@@ -351,9 +348,7 @@ public class ContainerNode extends RectangularNode implements IResizableNode, IC
     }
 
     /**
-     * Gets the line style property.
-     *
-     * @return the line style (dotted by default)
+     * @return the style of the frame, dotted by default
      */
     public LineStyle getLineStyle()
     {

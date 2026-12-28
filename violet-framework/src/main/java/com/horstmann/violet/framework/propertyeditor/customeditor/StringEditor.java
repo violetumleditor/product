@@ -8,22 +8,25 @@
  web version of Violet, whatever their license. See LICENSE-EXCEPTION.md.
  */
 
-/**
- * 
- */
 package com.horstmann.violet.framework.propertyeditor.customeditor;
 
 import java.beans.PropertyEditorSupport;
 
+/**
+ * Edits a plain text, typed as it is
+ */
 public class StringEditor extends PropertyEditorSupport
 {
+    @Override
     public String getAsText()
     {
-        return (String) getValue();
+        Object typed = getValue();
+        return typed == null ? null : typed.toString();
     }
 
-    public void setAsText(String s)
+    @Override
+    public void setAsText(String typed)
     {
-        setValue(s);
+        super.setValue(typed);
     }
 }

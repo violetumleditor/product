@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -32,45 +31,30 @@ public abstract class EllipticalNode extends RectangularNode
         return true;
     }
 
+    /**
+     * The point of the outline toward the edge, a bit further for a thick line so that it doesn't overlap the node; the center when
+     * the edge goes nowhere yet
+     */
     @Override
     public Point2D getConnectionPoint(IEdge e)
     {
-        Direction d = e.getDirection(this).turn(180);
+        Direction toEdge = e.getDirection(this).turn(180);
         Rectangle2D bounds = getBounds();
-        double a = bounds.getWidth() / 2;
-        double b = bounds.getHeight() / 2;
-        double x = d.getX();
-        double y = d.getY();
-        double cx = bounds.getCenterX();
-        double cy = bounds.getCenterY();
-
-        if (a != 0 && b != 0 && !(x == 0 && y == 0))
-        {
-            double t = Math.sqrt((x * x) / (a * a) + (y * y) / (b * b));
-            double px = cx + x / t;
-            double py = cy + y / t;
-
-            // Offset outward so thick strokes don't overlap the node.
-            double offset = LineThickness.getLinkEndOffset(this, e);
-            px += offset * d.getX();
-            py += offset * d.getY();
-
-            return new Point2D.Double(px, py);
-        }
-        else
-        {
-            return new Point2D.Double(cx, cy);
-        }
+        // How many times the outline is passed when going by one unit toward the edge
+        double outlines = Math.hypot(2 * toEdge.getX() / bounds.getWidth(), 2 * toEdge.getY() / bounds.getHeight());
+        double distance = outlines > 0 && !Double.isInfinite(outlines) ? 1 / outlines + LineThickness.getLinkEndOffset(this, e) : 0;
+        return new Point2D.Double(bounds.getCenterX() + distance * toEdge.getX(), bounds.getCenterY() + distance * toEdge.getY());
     }
 
-    /*
-     * (non-Javadoc)
-     * 
-     * @see com.horstmann.violet.framework.AbstractNode#getShape()
+    /**
+     * One pixel smaller than the bounds, for the border to stay inside
      */
+    @Override
     public Shape getShape()
     {
-        return new Ellipse2D.Double(getBounds().getX(), getBounds().getY(), getBounds().getWidth() - 1, getBounds().getHeight() - 1);
+        Rectangle2D bounds = getBounds();
+        Ellipse2D ellipse = new Ellipse2D.Double();
+        ellipse.setFrame(bounds.getX(), bounds.getY(), bounds.getWidth() - 1, bounds.getHeight() - 1);
+        return ellipse;
     }
-
 }

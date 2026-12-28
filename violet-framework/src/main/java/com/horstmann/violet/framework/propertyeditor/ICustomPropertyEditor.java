@@ -20,16 +20,12 @@ public interface ICustomPropertyEditor
     public abstract JComponent getAWTComponent();
 
     /**
-     * Adds a property change listener to the list of listeners.
-     * 
-     * @param listener the listener to add
+     * @param listener told of each change made in the sheet, from now on
      */
     public abstract void addPropertyChangeListener(PropertyChangeListener listener);
 
     /**
-     * Adds a property change listener to the list of listeners.
-     * 
-     * @param listener the listener to add
+     * @param listener no longer told of the changes
      */
     public abstract void removePropertyChangeListener(PropertyChangeListener listener);
 

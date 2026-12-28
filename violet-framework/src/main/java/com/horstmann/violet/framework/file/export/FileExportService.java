@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -272,18 +271,16 @@ public class FileExportService
 
     private static Graphics2D renderIGraphToGraphics2D(IGraph graph, Graphics2D g2, double scale)
     {
-        Rectangle2D bounds = graph.getClipBounds();
-
-        g2.scale(scale, scale);
-        g2.translate(-bounds.getX(), -bounds.getY());
-        g2.setColor(Color.WHITE);
-        g2.fill(new Rectangle2D.Double(bounds.getX(), bounds.getY(), bounds.getWidth() + 1, bounds.getHeight() + 1));
-
-        g2.setColor(Color.BLACK);
+        Rectangle2D drawn = graph.getClipBounds();
         g2.setBackground(Color.WHITE);
-
+        g2.scale(scale, scale);
+        g2.translate(-drawn.getX(), -drawn.getY());
+        // One pixel more, for the last lines
+        drawn.setFrame(drawn.getX(), drawn.getY(), drawn.getWidth() + 1, drawn.getHeight() + 1);
+        g2.setColor(Color.WHITE);
+        g2.fill(drawn);
+        g2.setColor(Color.BLACK);
         graph.draw(g2);
-
         return g2;
     }
 

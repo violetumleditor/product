@@ -102,10 +102,7 @@ public interface IEdge extends Serializable, Cloneable, IIdentifiable, ISelectab
     
     
     /**
-     * Finds a transition point on this edge for the given point.
-     * 
-     * @param p a point
-     * @return a transition point t or null if nothing
+     * @return the transition point of this edge lying there, null if there is none
      */
     ITransitionPoint findTransitionPoint(Point2D p);
     
@@ -127,24 +124,17 @@ public interface IEdge extends Serializable, Cloneable, IIdentifiable, ISelectab
     void clearTransitionPoints();
 
     /**
-     * Gets the points at which this edge is connected to its node.
-     * 
-     * @return a line joining the two connection points
+     * @return from where the edge leaves its first node to where it reaches the second one, on the graph
      */
     Line2D getConnectionPoints();
 
     /**
-     * Tests whether the edge contains a point.
-     * 
-     * @param aPoint the point to test
-     * @return true if this edge contains aPoint
+     * @return true if a click there is for this edge
      */
     boolean contains(Point2D aPoint);
 
     /**
-     * Gets the smallest rectangle that bounds this edge. The bounding rectangle contains all labels.
-     * 
-     * @return the bounding rectangle
+     * @return the area this edge is drawn in, with its texts
      */
     Rectangle2D getBounds();
 
@@ -189,9 +179,7 @@ public interface IEdge extends Serializable, Cloneable, IIdentifiable, ISelectab
     Direction getDirection(INode node);
 
     /**
-     * Draw the edge.
-     * 
-     * @param g2 the graphics context
+     * Paints the line, its heads and its texts
      */
     void draw(Graphics2D g2);
 

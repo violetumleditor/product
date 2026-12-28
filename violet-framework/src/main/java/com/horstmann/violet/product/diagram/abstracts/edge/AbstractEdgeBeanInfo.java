@@ -14,22 +14,13 @@ import java.beans.PropertyDescriptor;
 import java.beans.SimpleBeanInfo;
 
 /**
- * The bean info for the AbstractEdge type. This hides the ID. 
- * 
- * @author Cay Horstmann
+ * An edge shows no property in the properties dialog, unless the BeanInfo of its class lists some
  */
 public class AbstractEdgeBeanInfo extends SimpleBeanInfo
 {
-    /*
-     * (non-Javadoc)
-     * 
-     * @see java.beans.BeanInfo#getPropertyDescriptors()
-     */
+    @Override
     public PropertyDescriptor[] getPropertyDescriptors()
     {
-            return new PropertyDescriptor[]
-            {
-            };
+        return new PropertyDescriptor[0];
     }
-
 }

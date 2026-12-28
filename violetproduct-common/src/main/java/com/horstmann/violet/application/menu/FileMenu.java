@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -199,7 +198,8 @@ public class FileMenu extends JMenu
     {
         this.mainFrame.addWindowListener(new WindowAdapter()
         {
-            public void windowClosing(WindowEvent event)
+            @Override
+            public void windowClosing(WindowEvent closing)
             {
                 stopper.exitProgram(mainFrame);
             }
@@ -326,11 +326,10 @@ public class FileMenu extends JMenu
                             // Action cancelled by user
                             return;
                         }
-                        OutputStream out = fileSaver.getOutputStream();
-                        if (out != null)
+                        OutputStream target = fileSaver.getOutputStream();
+                        if (target != null)
                         {
-                            String format = exportFilter.getExtension().replace(".", "");
-                            workspace.getGraphFile().exportImage(exportedGraph, out, format);
+                            workspace.getGraphFile().exportImage(exportedGraph, target, exportFilter.getExtension().substring(1));
                         }
                     }
                     catch (Exception e1)
@@ -606,24 +605,20 @@ public class FileMenu extends JMenu
      */
     private void initFileCloseItem()
     {
-        this.fileCloseItem.addActionListener(new ActionListener()
-        {
-            public void actionPerformed(ActionEvent event)
+        this.fileCloseItem.addActionListener(event -> {
+            IWorkspace workspace = null;
+            try
             {
-                IWorkspace workspace = null;
-                try
-                {
-                    workspace = (Workspace) mainFrame.getActiveWorkspace();
-                }
-                catch (RuntimeException e)
-                {
-                    // If no diagram is opened, close app
-                    stopper.exitProgram(mainFrame);
-                }
-                if (workspace != null)
-                {
-                    closeWorkspace(workspace);
-                }
+                workspace = (Workspace) mainFrame.getActiveWorkspace();
+            }
+            catch (RuntimeException e)
+            {
+                // If no diagram is opened, close app
+                stopper.exitProgram(mainFrame);
+            }
+            if (workspace != null)
+            {
+                closeWorkspace(workspace);
             }
         });
     }
@@ -707,31 +702,27 @@ public class FileMenu extends JMenu
      */
     private void initFileOpenItem()
     {
-        this.fileOpenItem.addActionListener(new ActionListener()
-        {
-            public void actionPerformed(ActionEvent event)
+        this.fileOpenItem.addActionListener(event -> {
+            IFile selectedFile = null;
+            try
             {
-                IFile selectedFile = null;
-                try
+                ExtensionFilter[] filters = fileNamingService.getFileFilters();
+                IFileReader fileOpener = fileChooserService.chooseAndGetFileReader(filters);
+                if (fileOpener == null)
                 {
-                    ExtensionFilter[] filters = fileNamingService.getFileFilters();
-                    IFileReader fileOpener = fileChooserService.chooseAndGetFileReader(filters);
-                    if (fileOpener == null)
-                    {
-                        // Action cancelled by user
-                        return;
-                    }
-                    selectedFile = fileOpener.getFileDefinition();
-                    IGraphFile graphFile = new GraphFile(selectedFile);
-                    IWorkspace workspace = new Workspace(graphFile);
-                    mainFrame.addWorkspace(workspace);
-                    userPreferencesService.addOpenedFile(graphFile);
-                    userPreferencesService.addRecentFile(graphFile);
+                    // Action cancelled by user
+                    return;
                 }
-                catch (Exception e)
-                {
-                    dialogFactory.showErrorDialog(getOpenErrorMessage(e));
-                }
+                selectedFile = fileOpener.getFileDefinition();
+                IGraphFile graphFile = new GraphFile(selectedFile);
+                IWorkspace workspace = new Workspace(graphFile);
+                mainFrame.addWorkspace(workspace);
+                userPreferencesService.addOpenedFile(graphFile);
+                userPreferencesService.addRecentFile(graphFile);
+            }
+            catch (Exception e)
+            {
+                dialogFactory.showErrorDialog(getOpenErrorMessage(e));
             }
         });
         if (this.fileChooserService == null) this.fileOpenItem.setEnabled(false);
@@ -779,13 +770,7 @@ public class FileMenu extends JMenu
     {
         final String label = withoutOrderPrefix(plugin.getName());
         JMenuItem item = plugin.isPreview() ? createPreviewItem(label) : new JMenuItem(label);
-        item.addActionListener(new ActionListener()
-        {
-            public void actionPerformed(ActionEvent event)
-            {
-                createNewDiagram(plugin);
-            }
-        });
+        item.addActionListener(event -> createNewDiagram(plugin));
         return item;
     }
 
@@ -903,27 +888,21 @@ public class FileMenu extends JMenu
         fileRecentMenu.removeAll();
         for (final IFile aFile : userPreferencesService.getRecentFiles())
         {
-            String name = aFile.getFilename();
-            JMenuItem item = new JMenuItem(name);
-            fileRecentMenu.add(item);
-            item.addActionListener(new ActionListener()
-            {
-                public void actionPerformed(ActionEvent event)
+            JMenuItem item = fileRecentMenu.add(aFile.getFilename());
+            item.addActionListener(event -> {
+                try
                 {
-                    try
-                    {
-                        IGraphFile graphFile = new GraphFile(aFile);
-                        IWorkspace workspace = new Workspace(graphFile);
-                        mainFrame.addWorkspace(workspace);
-                        userPreferencesService.addOpenedFile(aFile);
-                        userPreferencesService.addRecentFile(aFile);
-                    }
-                    catch (Exception e)
-                    {
-                        dialogFactory.showErrorDialog(getOpenErrorMessage(e));
-                        userPreferencesService.removeOpenedFile(aFile);
-                        userPreferencesService.removeRecentFile(aFile);
-                    }
+                    IGraphFile graphFile = new GraphFile(aFile);
+                    IWorkspace workspace = new Workspace(graphFile);
+                    mainFrame.addWorkspace(workspace);
+                    userPreferencesService.addOpenedFile(aFile);
+                    userPreferencesService.addRecentFile(aFile);
+                }
+                catch (Exception e)
+                {
+                    dialogFactory.showErrorDialog(getOpenErrorMessage(e));
+                    userPreferencesService.removeOpenedFile(aFile);
+                    userPreferencesService.removeRecentFile(aFile);
                 }
             });
         }

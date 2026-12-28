@@ -16,7 +16,7 @@ import java.io.OutputStream;
 import com.horstmann.violet.framework.file.IFile;
 
 /**
- * A FileSaverHandler object handles the stream and name of the file that the user selected for writing.
+ * A file being saved: which one, and where its content goes
  */
 public interface IFileWriter
 {

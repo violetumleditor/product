@@ -41,7 +41,7 @@ import com.horstmann.violet.framework.injection.resources.annotation.ResourceBun
 import com.horstmann.violet.framework.userpreferences.UserPreferencesService;
 
 /**
- * This class implements a FileService with a JFileChooser
+ * Files chosen in the dialogs of Swing
  */
 @ManagedBean(registeredManually=true)
 public class JFileChooserService implements IFileChooserService

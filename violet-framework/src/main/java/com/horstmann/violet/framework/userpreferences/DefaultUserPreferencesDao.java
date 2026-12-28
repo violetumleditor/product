@@ -16,7 +16,8 @@ import java.util.prefs.Preferences;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.ManagedBean;
 
 /**
- * The default preferences service that uses the java.util.prefs API.
+ * Keeps the preferences where Java keeps those of the applications: registry or hidden folder of the user, storage of the
+ * browser
  */
 @ManagedBean
 public class DefaultUserPreferencesDao implements IUserPreferencesDao

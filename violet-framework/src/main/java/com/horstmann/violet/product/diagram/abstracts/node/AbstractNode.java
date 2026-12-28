@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -30,14 +29,13 @@ import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
 
 /**
- * A class that supplies convenience implementations for a number of methods in the Node interface
- * 
- * @author Cay Horstmann
+ * What all the nodes share: their place, their parent and children, their style, their copy. A node takes neither children nor
+ * special connections unless its class says so.
  */
 public abstract class AbstractNode implements INode, IColorable
 {
     /**
-     * Constructs a node with no parents or children at location (0, 0).
+     * A node alone, at the origin
      */
     public AbstractNode()
     {
@@ -157,8 +155,10 @@ public abstract class AbstractNode implements INode, IColorable
     @Override
     public void removeChild(INode node)
     {
-        if (node.getParent() != this) return;
-        getChildren().remove(node);
+        if (this == node.getParent())
+        {
+            getChildren().remove(node);
+        }
     }
 
     @Override
@@ -197,16 +197,18 @@ public abstract class AbstractNode implements INode, IColorable
     @Override
     public boolean addChild(INode node, int index)
     {
-        INode oldParent = node.getParent();
-        if (oldParent != null) oldParent.removeChild(node);
-        getChildren().add(index, node);
+        if (node.getParent() != null)
+        {
+            node.getParent().removeChild(node);
+        }
         node.setParent(this);
         node.setGraph(getGraph());
+        getChildren().add(index, node);
         return true;
     }
 
     /**
-     * @return the shape to be used for computing the drop shadow
+     * @return the outline of the node, for what is drawn around it (shadow, selection); empty by default
      */
     public Shape getShape()
     {
@@ -218,22 +220,21 @@ public abstract class AbstractNode implements INode, IColorable
     {
         try
         {
-            AbstractNode cloned = (AbstractNode) super.clone();
-            cloned.id = getId().clone();
-            cloned.children = new ArrayList<INode>();
-            cloned.location = (Point2D.Double) getLocation().clone();
-
+            AbstractNode copy = (AbstractNode) super.clone();
+            copy.location = (Point2D.Double) getLocation().clone();
+            copy.id = getId().clone();
+            copy.children = new ArrayList<INode>();
             for (INode child : getChildren())
             {
-                INode clonedChild = child.clone();
-                cloned.children.add(clonedChild);
-                clonedChild.setParent(cloned);
+                INode childCopy = child.clone();
+                childCopy.setParent(copy);
+                copy.children.add(childCopy);
             }
-            return cloned;
+            return copy;
         }
-        catch (CloneNotSupportedException exception)
+        catch (CloneNotSupportedException e)
         {
-            return null;
+            throw new IllegalStateException(e);
         }
     }
 

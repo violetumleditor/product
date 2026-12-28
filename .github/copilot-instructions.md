@@ -70,7 +70,7 @@ The framework follows a **layered architecture** with clear separation:
 | `IEditorPartBehavior` | — | Individual interaction handler (strategy pattern) |
 | `IDiagramPlugin` | — | Plugin descriptor |
 | `IFilePersistenceService` | `XStreamBasedPersistenceService` | Read/write diagrams |
-| `ITheme` | `BasicTheme`, `FlatLightTheme`, etc. | UI theme definition |
+| `ITheme` | `FlatLightTheme`, etc. | UI theme definition |
 
 ### Dependency Injection — Manioc (custom, NOT Spring)
 
@@ -234,4 +234,4 @@ All behaviors implement `IEditorPartBehavior` and are fired by the behavior mana
 
 
 ### Special notes :
-- Don't use MultiLineLabel.java in MultilineString.java which can only use JLabel to display text using HTML. This is because MultiLineLabel.java uses a custom implementation to display text and does not support HTML rendering, which is necessary for displaying multiline text properly in the application.
+- Texts are drawn by `MultiLineString` only, which handles plain text and HTML.

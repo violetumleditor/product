@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -18,9 +17,7 @@ import java.awt.Image;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.Stroke;
-import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
-import java.awt.geom.GeneralPath;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
@@ -54,7 +51,7 @@ import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 public class ImageNode extends RectangularNode implements IResizableNode, ICroppableNode
 {
     /**
-     * Default construct a note node with a default size and color
+     * @param img the picture to show, at its own size
      */
     public ImageNode(Image img)
     {
@@ -156,31 +153,19 @@ public class ImageNode extends RectangularNode implements IResizableNode, ICropp
             if (preferredSize.getWidth() > 0) w = preferredSize.getWidth();
             if (preferredSize.getHeight() > 0) h = preferredSize.getHeight();
         }
-        if (w <= 0) w = 100; // Use a sensible default if everything else is missing
-        if (h <= 0) h = 100;
-        return new Rectangle2D.Double(x, y, w, h);
+        // Neither picture nor size: a square that can still be seen and picked
+        return new Rectangle2D.Double(x, y, w > 0 ? w : 100, h > 0 ? h : 100);
     }
 
 
-
-    /**
-     * Gets the value of the text property.
-     * 
-     * @return the text inside the note
-     */
     public MultiLineString getText()
     {
-        return text;
+        return this.text;
     }
 
-    /**
-     * Sets the value of the text property.
-     * 
-     * @param newValue the text inside the note
-     */
-    public void setText(MultiLineString newValue)
+    public void setText(MultiLineString content)
     {
-        text = newValue;
+        this.text = content;
     }
 
     // ------------------------------------------------------------------
@@ -213,11 +198,11 @@ public class ImageNode extends RectangularNode implements IResizableNode, ICropp
             return point;
         }
         // The edge adds (locationOnGraph - location) to this point: snap it where it is drawn
-        Point2D locationOnGraph = getLocationOnGraph();
-        Point2D location = getLocation();
-        double dx = locationOnGraph.getX() - location.getX();
-        double dy = locationOnGraph.getY() - location.getY();
-        Point2D snapped = graph.getGridSticker().snap(new Point2D.Double(point.getX() + dx, point.getY() + dy));
+        Point2D onGraph = getLocationOnGraph();
+        double dx = onGraph.getX() - getLocation().getX();
+        double dy = onGraph.getY() - getLocation().getY();
+        Point2D snapped = new Point2D.Double(point.getX() + dx, point.getY() + dy);
+        graph.getGridSticker().snap(snapped);
         Direction side = e.getDirection(this).getNearestCardinalDirection();
         if (Direction.NORTH.equals(side) || Direction.SOUTH.equals(side))
         {
@@ -417,11 +402,9 @@ public class ImageNode extends RectangularNode implements IResizableNode, ICropp
     /**
      * Draws a framed landscape filling the given bounds
      */
-    private void drawPlaceholder(Graphics2D g2, Rectangle2D bounds)
+    private void drawPlaceholder(Graphics2D diagramGraphics, Rectangle2D bounds)
     {
-        Stroke oldStroke = g2.getStroke();
-        AffineTransform oldTransform = g2.getTransform();
-
+        Graphics2D g2 = (Graphics2D) diagramGraphics.create();
         g2.translate(bounds.getX(), bounds.getY());
         g2.scale(bounds.getWidth() / PLACEHOLDER_SIZE, bounds.getHeight() / PLACEHOLDER_SIZE);
 
@@ -449,26 +432,16 @@ public class ImageNode extends RectangularNode implements IResizableNode, ICropp
         g2.setColor(PLACEHOLDER_FRAME_COLOR);
         g2.fill(mountains);
 
-        g2.setTransform(oldTransform);
-        g2.setStroke(oldStroke);
+        g2.dispose();
     }
 
-    /*
-     * (non-Javadoc)
-     * 
-     * @see com.horstmann.violet.product.diagram.abstracts.RectangularNode#getShape()
+    /**
+     * The part left by the cropping, so that the outline of the selection matches what is painted
      */
+    @Override
     public Shape getShape()
     {
-        // Use visible (cropped) bounds so the selection outline matches the painted area
-        Rectangle2D bounds = getBounds();
-        GeneralPath path = new GeneralPath();
-        path.moveTo((float) bounds.getX(),    (float) bounds.getY());
-        path.lineTo((float) bounds.getMaxX(), (float) bounds.getY());
-        path.lineTo((float) bounds.getMaxX(), (float) bounds.getMaxY());
-        path.lineTo((float) bounds.getX(),    (float) bounds.getMaxY());
-        path.closePath();
-        return path;
+        return getBounds();
     }
 
     /**

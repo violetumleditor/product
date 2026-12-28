@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -11,147 +10,122 @@
 
 package com.horstmann.violet.workspace.editorpart;
 
-import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
-import java.awt.Stroke;
 import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 
+import com.horstmann.violet.framework.theme.ITheme;
 import com.horstmann.violet.framework.theme.ThemeManager;
 import com.horstmann.violet.product.diagram.abstracts.IGridSticker;
 
 /**
- * A grid to which points and rectangles can be "snapped". The snapping operation moves a point to the nearest grid point.
+ * The square grid behind a diagram: its lines, and how points and frames are brought onto it
  */
 public class PlainGrid implements IGrid
 {
+    public static final int DEFAULT_GRID_SIZE = 10;
+
+    /** A frame is an even number of steps wide and high, so that its middle lies on the grid too */
+    private static final int FRAME_STEPS = 2;
+
+    private final IEditorPart editorPart;
+
+    private final IGridSticker sticker = new IGridSticker()
+    {
+        @Override
+        public Point2D snap(Point2D point)
+        {
+            point.setLocation(toLine(point.getX()), toLine(point.getY()));
+            return point;
+        }
+
+        @Override
+        public Rectangle2D snap(Rectangle2D frame)
+        {
+            frame.setFrame(toLine(frame.getX()), toLine(frame.getY()), toFrameSize(frame.getWidth()), toFrameSize(frame.getHeight()));
+            return frame;
+        }
+    };
+
     /**
-     * Constructs a grid with its grid size.
-     * 
-     * @param snappingWidth the grid point distance in x-direction
-     * @param snappingHeight the grid point distance in y-direction
+     * @param editorPart the view the grid is drawn in
      */
     public PlainGrid(IEditorPart editorPart)
     {
         this.editorPart = editorPart;
-        this.snappingWidth = DEFAULT_GRID_SIZE;
-        this.snappingHeight = DEFAULT_GRID_SIZE;
+    }
+
+    private static double toLine(double coordinate)
+    {
+        return Math.round(coordinate / DEFAULT_GRID_SIZE) * (double) DEFAULT_GRID_SIZE;
+    }
+
+    private static double toFrameSize(double length)
+    {
+        double unit = FRAME_STEPS * DEFAULT_GRID_SIZE;
+        return Math.ceil(length / unit) * unit;
     }
 
     @Override
     public void paint(Graphics2D g2)
     {
-        if (snappingWidth == 0 || snappingHeight == 0) return;
-        Color oldColor = g2.getColor();
-        Rectangle2D bounds = editorPart.getDrawingArea();
-        // Only the painted part: on a large diagram, the lines of the whole drawing area are many more. All of it, even beyond the
-        // drawing area: the editor keeps tiles of its drawing larger than the view, which must stay right when the area grows
-        // (what is shown is always inside it)
-        Rectangle clip = g2.getClipBounds();
-        if (clip != null)
+        Rectangle2D area = getPaintedArea(g2.getClipBounds());
+        ITheme theme = ThemeManager.getInstance().getTheme();
+        Graphics2D canvas = (Graphics2D) g2.create();
+        canvas.setColor(theme.getDiagramBackgroundColor());
+        canvas.fill(area);
+        canvas.setColor(theme.getGridColor());
+        // Line by line: one path of all of them would be stroked as a whole, which is slower
+        for (double x = getFirstLine(area.getMinX()); x < area.getMaxX(); x += DEFAULT_GRID_SIZE)
         {
-            bounds = new Rectangle2D.Double(clip.getX() - 1, clip.getY() - 1, clip.getWidth() + 2, clip.getHeight() + 2);
+            canvas.draw(new Line2D.Double(x, area.getMinY(), x, area.getMaxY()));
         }
-        g2.setColor(ThemeManager.getInstance().getTheme().getDiagramBackgroundColor());
-        g2.fill(bounds);
-        g2.setColor(ThemeManager.getInstance().getTheme().getGridColor());
-        Stroke oldStroke = g2.getStroke();
-        for (double x = Math.floor(bounds.getX() / snappingWidth) * snappingWidth; x < bounds.getMaxX(); x += snappingWidth)
-            g2.draw(new Line2D.Double(x, bounds.getY(), x, bounds.getMaxY()));
-        for (double y = Math.floor(bounds.getY() / snappingHeight) * snappingHeight; y < bounds.getMaxY(); y += snappingHeight)
-            g2.draw(new Line2D.Double(bounds.getX(), y, bounds.getMaxX(), y));
-        g2.setStroke(oldStroke);
-        g2.setColor(oldColor);
+        for (double y = getFirstLine(area.getMinY()); y < area.getMaxY(); y += DEFAULT_GRID_SIZE)
+        {
+            canvas.draw(new Line2D.Double(area.getMinX(), y, area.getMaxX(), y));
+        }
+        canvas.dispose();
     }
-    
-    
+
+    /**
+     * Only the painted part: on a large diagram, the lines of the whole drawing area are many more. All of it, even beyond the
+     * drawing area: the editor keeps tiles of its drawing larger than the view, which must stay right when the area grows (what is
+     * shown is always inside it)
+     */
+    private Rectangle2D getPaintedArea(Rectangle clip)
+    {
+        if (clip == null)
+        {
+            return this.editorPart.getDrawingArea();
+        }
+        Rectangle area = new Rectangle(clip);
+        area.grow(1, 1);
+        return area;
+    }
+
+    private static double getFirstLine(double start)
+    {
+        return Math.floor(start / DEFAULT_GRID_SIZE) * DEFAULT_GRID_SIZE;
+    }
+
 
     @Override
     public IGridSticker getGridSticker()
     {
-        return new IGridSticker()
-        {
-            
-            @Override
-            public Rectangle2D snap(Rectangle2D r)
-            {
-                return PlainGrid.this.snap(r);
-            }
-            
-            @Override
-            public Point2D snap(Point2D p)
-            {
-                return PlainGrid.this.snap(p);
-            }
-        };
+        return this.sticker;
     }
 
-
-    private Point2D snap(Point2D p)
-    {
-        double x;
-        if (snappingWidth == 0) x = p.getX();
-        else x = Math.round(p.getX() / snappingWidth) * snappingWidth;
-        double y;
-        if (snappingHeight == 0) y = p.getY();
-        else y = Math.round(p.getY() / snappingHeight) * snappingHeight;
-        p.setLocation(x, y);
-        return p;
-    }
-
-    private Rectangle2D snap(Rectangle2D r)
-    {
-        double x;
-        double w;
-        if (snappingWidth == 0)
-        {
-            x = r.getX();
-            w = r.getWidth();
-        }
-        else
-        {
-            x = Math.round(r.getX() / snappingWidth) * snappingWidth;
-            w = Math.ceil(r.getWidth() / (2 * snappingWidth)) * (2 * snappingWidth);
-        }
-        double y;
-        double h;
-        if (snappingHeight == 0)
-        {
-            y = r.getY();
-            h = r.getHeight();
-        }
-        else
-        {
-            y = Math.round(r.getY() / snappingHeight) * snappingHeight;
-            h = Math.ceil(r.getHeight() / (2 * snappingHeight)) * (2 * snappingHeight);
-        }
-
-        r.setFrame(x, y, w, h);
-        return r;
-    }
-
-    /* (non-Javadoc)
-     * @see com.horstmann.violet.product.diagram.abstracts.IGrid#getSnappingWidth()
-     */
     @Override
     public double getSnappingWidth()
     {
-        return snappingWidth;
+        return DEFAULT_GRID_SIZE;
     }
 
-    /* (non-Javadoc)
-     * @see com.horstmann.violet.product.diagram.abstracts.IGrid#getSnappingHeight()
-     */
     @Override
     public double getSnappingHeight()
     {
-        return snappingHeight;
+        return DEFAULT_GRID_SIZE;
     }
-
-    private double snappingWidth;
-    private double snappingHeight;
-    public static final int DEFAULT_GRID_SIZE = 10;
-    private IEditorPart editorPart;
 }

@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -21,38 +20,33 @@ import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.common.ContainerNode;
 
 /**
- * A class that assumes that an edge can yield its shape and then takes advantage of the fact that containment testing can be done
- * by stroking the shape with a fat stroke. NOTE: Ideally, you should be able to draw the same shape that is used for containment
- * testing. However, in JDK 1.4, BasicStroke.createStrokedShape returns shitty-looking shapes.
+ * An edge known by the line it draws: its bounds, and whether a point is on it, follow from it
  */
 public abstract class ShapeEdge extends AbstractEdge
 {
     /**
-     * Returns the path that should be stroked to draw this edge. The path does not include arrow tips or labels.
-     * 
-     * @return a path along the edge
+     * @return the line this edge draws, texts excepted
      */
     public abstract Shape getShape();
 
     @Override
     public Rectangle2D getBounds()
     {
-        return getShape().getBounds();
+        Shape line = getShape();
+        return line.getBounds();
     }
 
+    /**
+     * A line is thin: it is found up to HIT_DISTANCE from it, but never inside the nodes it links, which keep their clicks, nor
+     * right at its ends, where a node may be tiny
+     */
+    @Override
     public boolean contains(Point2D aPoint)
     {
-        // the end points may contain small nodes, so don't
-        // match them
-        Line2D conn = getConnectionPoints();
-        if (aPoint.distance(conn.getP1()) <= END_POINT_DISTANCE || aPoint.distance(conn.getP2()) <= END_POINT_DISTANCE) return false;
-        // A line is thin: it is found up to HIT_DISTANCE from it, but never inside the nodes it links, which keep their clicks
-        if (isInsideLinkedNode(aPoint)) return false;
-
-        Shape p = getShape();
-        BasicStroke fatStroke = new BasicStroke((float) (2 * HIT_DISTANCE), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
-        Shape fatPath = fatStroke.createStrokedShape(p);
-        return fatPath.contains(aPoint);
+        Line2D ends = getConnectionPoints();
+        double distanceToEnds = Math.min(ends.getP1().distance(aPoint), ends.getP2().distance(aPoint));
+        return distanceToEnds > END_POINT_DISTANCE && !isInsideLinkedNode(aPoint)
+                && HIT_AREA.createStrokedShape(getShape()).contains(aPoint);
     }
 
     /**
@@ -80,7 +74,9 @@ public abstract class ShapeEdge extends AbstractEdge
     }
 
     /** Distance from the line under which a point is on the edge */
-    private static final double HIT_DISTANCE = 6;
+    private static final float HIT_DISTANCE = 6;
+
+    private static final BasicStroke HIT_AREA = new BasicStroke(2 * HIT_DISTANCE, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
 
     /** Distance from an end point under which a point is never on the edge */
     private static final double END_POINT_DISTANCE = 3;

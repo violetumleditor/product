@@ -102,11 +102,11 @@ public interface IGraphFile extends IFile
     public abstract IGraph chooseExportedGraph();
 
     /**
-     * Exports a graph to an image file.
-     * 
+     * Writes a picture of a graph
+     *
      * @param exportedGraph the one of {@link #chooseExportedGraph()}
-     * @param out the output stream
-     * @param format the desired file format
+     * @param out where the picture goes, closed by this method
+     * @param format its type, as ImageIO names it ("png")
      */
     public abstract void exportImage(IGraph exportedGraph, OutputStream out, String format);
 

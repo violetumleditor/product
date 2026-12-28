@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -135,11 +134,7 @@ public class SelectByLassoBehavior extends AbstractEditorPartBehavior
             return;
         }
         this.isLassoDrawn = true;
-        double x1 = mouseDownPoint.getX();
-        double y1 = mouseDownPoint.getY();
-        double x2 = mousePoint.getX();
-        double y2 = mousePoint.getY();
-        Rectangle2D.Double lasso = new Rectangle2D.Double(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x1 - x2), Math.abs(y1 - y2));
+        Rectangle2D.Double lasso = getLasso(this.mouseDownPoint, mousePoint);
         Set<Object> formerInside = this.lastInside;
         Rectangle2D formerLasso = getDrawnLasso(this.lastMousePoint);
         selectInside(lasso);
@@ -376,18 +371,23 @@ public class SelectByLassoBehavior extends AbstractEditorPartBehavior
         {
             return;
         }
-        Color oldColor = g2.getColor();
-        g2.setColor(PURPLE);
-        double x1 = mouseDownPoint.getX();
-        double y1 = mouseDownPoint.getY();
-        double x2 = lastMousePoint.getX();
-        double y2 = lastMousePoint.getY();
-        Rectangle2D.Double lasso = new Rectangle2D.Double(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x1 - x2), Math.abs(y1 - y2));
-        g2.draw(lasso);
-        g2.setColor(oldColor);
+        Color formerColor = g2.getColor();
+        g2.setColor(LASSO_COLOR);
+        g2.draw(getLasso(this.mouseDownPoint, this.lastMousePoint));
+        g2.setColor(formerColor);
     }
 
-    private static final Color PURPLE = new Color(0.7f, 0.4f, 0.7f);
+    /**
+     * @return the rectangle with these opposite corners
+     */
+    private static Rectangle2D.Double getLasso(Point2D pressed, Point2D current)
+    {
+        Rectangle2D.Double lasso = new Rectangle2D.Double();
+        lasso.setFrameFromDiagonal(pressed, current);
+        return lasso;
+    }
+
+    private static final Color LASSO_COLOR = new Color(179, 102, 179);
 
     /**
      * Room around the selected elements where what shows their selection is drawn, in pixels on the screen: handles, the pencil

@@ -16,16 +16,14 @@ import java.io.InputStream;
 import com.horstmann.violet.framework.file.IFile;
 
 /**
- * An FileOpenHandler object handles the stream and name of the file that the user selected for reading.
+ * A file being opened: which one, and its content
  */
 public interface IFileReader
 {
 
     
     /**
-     * Gets the input stream corresponding to the user selection.
-     * 
-     * @return the input stream
+     * @return the content of the file, from its start
      */
     public InputStream getInputStream() throws IOException;
 

@@ -30,8 +30,7 @@ public class UserPreferencesService
 
     public void setPreferedLookAndFeel(String className)
     {
-        IUserPreferencesDao pService = PreferencesServiceFactory.getInstance();
-        pService.put(PreferencesConstant.LOOK_AND_FEEL, className);
+        getSharedPreferences().put(PreferencesConstant.LOOK_AND_FEEL, className);
     }
 
     /**
@@ -39,9 +38,22 @@ public class UserPreferencesService
      */
     public String getPreferedLookAndFeel()
     {
-        IUserPreferencesDao pService = PreferencesServiceFactory.getInstance();
-        return pService.get(PreferencesConstant.LOOK_AND_FEEL, "");
+        return getSharedPreferences().get(PreferencesConstant.LOOK_AND_FEEL, "");
     }
+
+    /**
+     * @return the preferences common to all the applications of the family, unlike {@link #dao}
+     */
+    private static synchronized IUserPreferencesDao getSharedPreferences()
+    {
+        if (sharedPreferences == null)
+        {
+            sharedPreferences = new DefaultUserPreferencesDao();
+        }
+        return sharedPreferences;
+    }
+
+    private static IUserPreferencesDao sharedPreferences;
 
     /**
      * @return the list of lastest opened files (as path strings)

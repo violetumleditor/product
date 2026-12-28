@@ -17,19 +17,16 @@ public interface IUserPreferencesDao
 {
 
     /**
-     * Gets a previously stored string from the service.
-     * 
-     * @param key the key of the string
-     * @param defval the value to return if no matching value was found
-     * @return the value stored with the given key, or defval if none was found
+     * @param key which preference
+     * @param defval what to answer when it was never set
+     * @return the preference
      */
     public abstract String get(PreferencesConstant key, String defval);
 
     /**
-     * Saves a key/value pair for later retrieval.
-     * 
-     * @param key the key of the string to be stored
-     * @param value the value to to be stored
+     * Remembers a preference, in place of the former one
+     *
+     * @param key which one
      */
     public abstract void put(PreferencesConstant key, String value);
 

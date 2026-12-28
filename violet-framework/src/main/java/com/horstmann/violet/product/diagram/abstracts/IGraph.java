@@ -26,9 +26,7 @@ public interface IGraph
 {
 
     /**
-     * Gets the node types of a particular graph type.
-     * 
-     * @return a list of node prototypes
+     * @return one node of each kind this diagram offers, copied by the tools that add nodes
      */
     public abstract List<INode> getNodePrototypes();
 
@@ -42,9 +40,7 @@ public interface IGraph
 
 
     /**
-     * Gets the edge types of a particular graph type.
-     * 
-     * @return a list of edge prototypes
+     * @return one edge of each kind this diagram offers, copied by the tools that add edges
      */
     public abstract List<IEdge> getEdgePrototypes();
 
@@ -153,17 +149,13 @@ public interface IGraph
 
 
     /**
-     * Gets ALL the nodes of this graph.
-     * 
-     * @return an unmodifiable collection of the nodes
+     * @return every node, those inside other nodes included; not to be modified
      */
     public abstract Collection<INode> getAllNodes();
 
 
     /**
-     * Gets ALL the edges of this graph.
-     * 
-     * @return an unmodifiable collection of the edges
+     * @return every edge; not to be modified
      */
     public abstract Collection<IEdge> getAllEdges();
 
@@ -183,11 +175,11 @@ public interface IGraph
     public abstract void removeNode(INode... nodesToRemove);    
     
     /**
-     * Adds a node to the graph so that the top left corner of the bounding rectangle is at the given point.
-     * This method is called by a decoder when reading a data file.
-     * 
-     * @param n the node to add
-     * @param p the desired location
+     * Puts a node on the diagram, in the node lying there if it takes it. Also used to load a file.
+     *
+     * @param n the new node
+     * @param p where its top left corner goes
+     * @return false if the diagram refuses it
      */
     public abstract boolean addNode(INode n, Point2D p);
 
@@ -290,15 +282,14 @@ public interface IGraph
 
 
     /**
-     * Adds an edge to this graph. 
-     * 
-     * @param e the new edge to add (don't forget to populate it with the following nodes and points!)
-     * @param start the start node of the edge
-     * @param startLocation the point inside the start node where the edge begins
-     * @param end the end node of the edge
-     * @param endLocation the point inside the end node where the edge ends
-     * @param list a points for edge that supports free path 
-     * @return isOK as true if successfully connected
+     * Puts an edge on the diagram, between two of its nodes
+     *
+     * @param e the new edge
+     * @param start the node it leaves
+     * @param startLocation where it leaves it, relative to this node
+     * @param end the node it reaches
+     * @param endLocation where it reaches it, relative to this node
+     * @return false if one of the nodes refuses it
      */
     public abstract boolean connect(IEdge e, INode start, Point2D startLocation, INode end, Point2D endLocation);
 
@@ -314,19 +305,13 @@ public interface IGraph
 
 
     /**
-     * Finds a node containing the given point.
-     * 
-     * @param p a point
-     * @return a node containing p or null if no nodes contain p
+     * @return the node drawn there, the topmost one if several overlap; null if there is none
      */
     public abstract INode findNode(Point2D p);
 
     /**
-     * Same as {@link #findNode(Point2D)}, leaving out the marker strokes drawn upon the other elements: for what takes a child, a
-     * link or a text.
-     *
-     * @param p a point
-     * @return a node containing p or null if no nodes contain p
+     * Same as {@link #findNode(Point2D)}, leaving out the marker strokes drawn upon the other elements: for what takes a child,
+     * a link or a text
      */
     public default INode findNodeUnderMarkers(Point2D p)
     {
@@ -344,17 +329,12 @@ public interface IGraph
 
 
     /**
-     * Finds an edge containing the given point.
-     * 
-     * @param p a point
-     * @return an edge containing p or null if no edges contain p
+     * @return the edge whose line passes there; null if there is none
      */
     public abstract IEdge findEdge(Point2D p);
 
     /**
-     * Draws the graph
-     * 
-     * @param g2 the graphics context
+     * Paints all the elements, the background excepted
      */
     public abstract void draw(Graphics2D g2);
 

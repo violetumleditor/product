@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -12,7 +11,6 @@
 package com.horstmann.violet.product.diagram.abstracts.edge;
 
 import java.awt.Color;
-import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Shape;
 import java.awt.Stroke;
@@ -25,6 +23,7 @@ import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.ListIterator;
 
 import com.horstmann.violet.product.diagram.abstracts.Direction;
 import com.horstmann.violet.product.diagram.abstracts.GeometryCache;
@@ -44,7 +43,7 @@ import com.horstmann.violet.framework.util.GeometryUtils;
 import com.horstmann.violet.framework.util.LineThickness;
 
 /**
- * An edge that is composed of multiple line segments
+ * An edge made of straight segments, with a head and a text at each end, and a text in the middle
  */
 public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable, IMovableLabelElement
 {
@@ -115,9 +114,7 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     }
 
     /**
-     * Sets the bentStyle property
-     * 
-     * @param newValue the bent style
+     * @param newValue how the line goes from one node to the other
      */
     public void setBentStyle(BentStyle newValue)
     {
@@ -125,9 +122,7 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     }
 
     /**
-     * Gets the bentStyle property
-     * 
-     * @return the bent style
+     * @return how the line goes from one node to the other
      */
     public BentStyle getBentStyle()
     {
@@ -163,9 +158,7 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     }
 
     /**
-     * Sets the line style property.
-     * 
-     * @param newValue the new value
+     * @param newValue solid, dotted...
      */
     public void setLineStyle(LineStyle newValue)
     {
@@ -173,9 +166,7 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     }
 
     /**
-     * Gets the line style property.
-     * 
-     * @return the line style
+     * @return solid, dotted...
      */
     public LineStyle getLineStyle()
     {
@@ -187,9 +178,7 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     }
 
     /**
-     * Sets the start arrow head property
-     * 
-     * @param newValue the new value
+     * @param newValue what the line has where it leaves its first node
      */
     public void setStartArrowHead(ArrowHead newValue)
     {
@@ -197,9 +186,7 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     }
 
     /**
-     * Gets the start arrow head property
-     * 
-     * @return the start arrow head style
+     * @return what the line has where it leaves its first node
      */
     public ArrowHead getStartArrowHead()
     {
@@ -211,9 +198,7 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     }
 
     /**
-     * Sets the end arrow head property
-     * 
-     * @param newValue the new value
+     * @param newValue what the line has where it reaches its second node
      */
     public void setEndArrowHead(ArrowHead newValue)
     {
@@ -221,9 +206,7 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     }
 
     /**
-     * Gets the end arrow head property
-     * 
-     * @return the end arrow head style
+     * @return what the line has where it reaches its second node
      */
     public ArrowHead getEndArrowHead()
     {
@@ -235,9 +218,7 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     }
 
     /**
-     * Sets the start label property
-     *
-     * @param newValue the new value
+     * @param newValue the text beside the first node
      */
     public void setStartLabel(MultiLineString newValue)
     {
@@ -245,10 +226,8 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     }
 
     /**
-     * Gets the start label property: a rich text, like the texts of the nodes. An older file saved it as a plain String, which the
+     * The text beside the first node: a rich text, like those of the nodes. An older file saved it as a plain String, which the
      * reader turns into a MultiLineString (XMLPersistenceService).
-     *
-     * @return the label at the start of the edge
      */
     public MultiLineString getStartLabel()
     {
@@ -260,9 +239,7 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     }
 
     /**
-     * Sets the middle label property
-     *
-     * @param newValue the new value
+     * @param newValue the text halfway
      */
     public void setMiddleLabel(MultiLineString newValue)
     {
@@ -270,9 +247,7 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     }
 
     /**
-     * Gets the middle label property
-     *
-     * @return the label at the middle of the edge
+     * @return the text halfway, never null
      */
     public MultiLineString getMiddleLabel()
     {
@@ -284,9 +259,7 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     }
 
     /**
-     * Sets the end label property
-     *
-     * @param newValue the new value
+     * @param newValue the text beside the second node
      */
     public void setEndLabel(MultiLineString newValue)
     {
@@ -294,9 +267,7 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     }
 
     /**
-     * Gets the end label property
-     *
-     * @return the label at the end of the edge
+     * @return the text beside the second node, never null
      */
     public MultiLineString getEndLabel()
     {
@@ -308,19 +279,37 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     }
 
     /**
-     * Draws the edge.
-     * 
-     * @param g2 the graphics context
+     * Paints the line, but where another edge already draws it, then its heads and its texts
      */
     public void draw(Graphics2D g2)
     {
-    	Color oldColor = g2.getColor();
-    	g2.setColor(getBorderColor());
-    	ArrayList<Point2D> points = getPoints();
-        Stroke oldStroke = g2.getStroke();
-        g2.setStroke(getLineStyle().getStroke(LineThickness.getDrawnWidth(getBorderWidth())));
+        Color formerColor = g2.getColor();
+        g2.setColor(getBorderColor());
+        float width = LineThickness.getDrawnWidth(getBorderWidth());
         // The parts lying upon another edge are drawn by that one only, else they would look thicker
         SharedLineParts sharedParts = new SharedLineParts(this);
+        drawLine(g2, getLineStyle().getStroke(width), sharedParts);
+        List<Point2D> points = getPoints();
+        int last = points.size() - 1;
+        if (!sharedParts.isArrowHeadHidden(true))
+        {
+            getStartArrowHead().draw(g2, points.get(1), points.get(0), width);
+        }
+        if (!sharedParts.isArrowHeadHidden(false))
+        {
+            getEndArrowHead().draw(g2, points.get(last - 1), points.get(last), width);
+        }
+        for (String labelName : LABEL_NAMES)
+        {
+            drawLabel(g2, labelName);
+        }
+        g2.setColor(formerColor);
+    }
+
+    private void drawLine(Graphics2D g2, Stroke stroke, SharedLineParts sharedParts)
+    {
+        Stroke formerStroke = g2.getStroke();
+        g2.setStroke(stroke);
         GeneralPath segmentPath = getSegmentPath();
         Shape hiddenArea = sharedParts.getHiddenArea(g2);
         if (hiddenArea == null)
@@ -338,23 +327,7 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
             g2.draw(segmentPath);
             g2.setClip(oldClip);
         }
-        g2.setStroke(oldStroke);
-        if (!sharedParts.isArrowHeadHidden(true))
-        {
-            getStartArrowHead().draw(g2, (Point2D) points.get(1), (Point2D) points.get(0),
-                    LineThickness.getDrawnWidth(getBorderWidth()));
-        }
-        if (!sharedParts.isArrowHeadHidden(false))
-        {
-            getEndArrowHead().draw(g2, (Point2D) points.get(points.size() - 2), (Point2D) points.get(points.size() - 1),
-                    LineThickness.getDrawnWidth(getBorderWidth()));
-        }
-
-        for (String labelName : LABEL_NAMES)
-        {
-            drawLabel(g2, labelName);
-        }
-        g2.setColor(oldColor);
+        g2.setStroke(formerStroke);
     }
 
     /**
@@ -366,12 +339,14 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
      */
     private void drawLabel(Graphics2D g2, String labelName)
     {
-        Rectangle2D b = getLabelBounds(labelName);
-        if (b == null) return;
-        Color oldColor = g2.getColor();
-        g2.setColor(getTextColor());
-        getLabel(labelName).draw(g2, b);
-        g2.setColor(oldColor);
+        Rectangle2D place = getLabelBounds(labelName);
+        if (place != null)
+        {
+            Color formerColor = g2.getColor();
+            g2.setColor(getTextColor());
+            getLabel(labelName).draw(g2, place);
+            g2.setColor(formerColor);
+        }
     }
 
     /**
@@ -403,13 +378,13 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
         ArrayList<Point2D> points = getPoints();
         if (START_LABEL.equals(labelName))
         {
-            return getStringBounds(points.get(1), points.get(0), getStartArrowHead(), label, false);
+            return getBoundsAtEnd(points.get(1), points.get(0), getStartArrowHead(), label);
         }
         if (END_LABEL.equals(labelName))
         {
-            return getStringBounds(points.get(points.size() - 2), points.get(points.size() - 1), getEndArrowHead(), label, false);
+            return getBoundsAtEnd(points.get(points.size() - 2), points.get(points.size() - 1), getEndArrowHead(), label);
         }
-        return getStringBounds(points.get(points.size() / 2 - 1), points.get(points.size() / 2), null, label, true);
+        return getBoundsAtMiddle(points.get(points.size() / 2 - 1), points.get(points.size() / 2), label);
     }
 
     /**
@@ -445,9 +420,7 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
         {
             return points.get(points.size() - 1);
         }
-        Point2D p = points.get(points.size() / 2 - 1);
-        Point2D q = points.get(points.size() / 2);
-        return new Point2D.Double((p.getX() + q.getX()) / 2, (p.getY() + q.getY()) / 2);
+        return getMiddle(points.get(points.size() / 2 - 1), points.get(points.size() / 2));
     }
 
     /**
@@ -571,74 +544,56 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     }
 
     /**
-     * Computes the attachment point for drawing a string.
-     * 
-     * @param p an endpoint of the segment along which to draw the string
-     * @param q the other endpoint of the segment along which to draw the string
-     * @param b the bounds of the string to draw
-     * @param center true if the string should be centered along the segment
-     * @return the point at which to draw the string
+     * Places a text at an end of the line: before the arrow head, on the side of the line the other segments of the edge are not
+     *
+     * @param before where the last segment comes from
+     * @param tip the end of the line
      */
-    private Point2D getAttachmentPoint(Point2D p, Point2D q, ArrowHead arrow, Dimension d, boolean center)
+    private Rectangle2D getBoundsAtEnd(Point2D before, Point2D tip, ArrowHead head, MultiLineString label)
     {
-        final int GAP = 3;
-        double xoff = GAP;
-        double yoff = -GAP - d.getHeight();
-        Point2D attach = q;
-        if (center)
-        {
-            if (p.getX() > q.getX())
-            {
-                return getAttachmentPoint(q, p, arrow, d, center);
-            }
-            attach = new Point2D.Double((p.getX() + q.getX()) / 2, (p.getY() + q.getY()) / 2);
-            if (p.getY() < q.getY()) yoff = -GAP - d.getHeight();
-            else if (p.getY() == q.getY()) xoff = -d.getWidth() / 2;
-            else yoff = GAP;
-        }
-        else
-        {
-            if (p.getX() < q.getX())
-            {
-                xoff = -GAP - d.getWidth();
-            }
-            if (p.getY() > q.getY())
-            {
-                yoff = GAP;
-            }
-            if (arrow != null)
-            {
-                Rectangle2D arrowBounds = arrow.getPath(p, q, LineThickness.getDrawnWidth(getBorderWidth())).getBounds2D();
-                if (p.getX() < q.getX())
-                {
-                    xoff -= arrowBounds.getWidth();
-                }
-                else
-                {
-                    xoff += arrowBounds.getWidth();
-                }
-            }
-        }
-        return new Point2D.Double(attach.getX() + xoff, attach.getY() + yoff);
+        Rectangle2D size = label.getBounds();
+        double width = Math.ceil(size.getWidth());
+        double height = Math.ceil(size.getHeight());
+        double headWidth = head == null ? 0
+                : head.getPath(before, tip, LineThickness.getDrawnWidth(getBorderWidth())).getBounds2D().getWidth();
+        double space = LABEL_GAP + headWidth;
+        double x = before.getX() < tip.getX() ? tip.getX() - space - width : tip.getX() + space;
+        double y = getLabelTop(tip.getY(), before.getY() > tip.getY(), height);
+        return moveOffSegment(new Rectangle2D.Double(x, y, width, height), before, tip);
     }
 
     /**
-     * Computes the extent of a string that is drawn along a line segment.
-     * 
-     * @param g2 the graphics context
-     * @param p an endpoint of the segment along which to draw the string
-     * @param q the other endpoint of the segment along which to draw the string
-     * @param s the string to draw
-     * @param center true if the string should be centered along the segment
-     * @return the rectangle enclosing the string
+     * Places a text beside the middle of a segment: centered above it if it is horizontal, else on its right
      */
-    private Rectangle2D getStringBounds(Point2D p, Point2D q, ArrowHead arrow, MultiLineString s, boolean center)
+    private Rectangle2D getBoundsAtMiddle(Point2D one, Point2D other, MultiLineString label)
     {
-        Rectangle2D textBounds = s.getBounds();
-        Dimension d = new Dimension((int) Math.ceil(textBounds.getWidth()), (int) Math.ceil(textBounds.getHeight()));
-        Point2D a = getAttachmentPoint(p, q, arrow, d, center);
-        return moveOffSegment(new Rectangle2D.Double(a.getX(), a.getY(), d.getWidth(), d.getHeight()), p, q);
+        Rectangle2D size = label.getBounds();
+        double width = Math.ceil(size.getWidth());
+        double height = Math.ceil(size.getHeight());
+        boolean isReversed = one.getX() > other.getX();
+        Point2D left = isReversed ? other : one;
+        Point2D right = isReversed ? one : other;
+        Point2D middle = getMiddle(left, right);
+        double x = left.getY() == right.getY() ? middle.getX() - width / 2 : middle.getX() + LABEL_GAP;
+        double y = getLabelTop(middle.getY(), left.getY() > right.getY(), height);
+        return moveOffSegment(new Rectangle2D.Double(x, y, width, height), one, other);
     }
+
+    /**
+     * @param isBelow true to place the text under a point rather than above it
+     */
+    private static double getLabelTop(double y, boolean isBelow, double height)
+    {
+        return isBelow ? y + LABEL_GAP : y - LABEL_GAP - height;
+    }
+
+    private static Point2D getMiddle(Point2D one, Point2D other)
+    {
+        return new Point2D.Double((one.getX() + other.getX()) / 2, (one.getY() + other.getY()) / 2);
+    }
+
+    /** Between a text and the line it goes with */
+    private static final int LABEL_GAP = 3;
 
     @Override
     public Rectangle2D getBounds()
@@ -687,12 +642,13 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     @Override
     public Shape getShape()
     {
-        GeneralPath path = getSegmentPath();
-        ArrayList<Point2D> points = getPoints();
-        path.append(getStartArrowHead().getPath((Point2D) points.get(1), (Point2D) points.get(0), LineThickness.getDrawnWidth(getBorderWidth())), false);
-        path.append(getEndArrowHead().getPath((Point2D) points.get(points.size() - 2), (Point2D) points.get(points.size() - 1),
-                LineThickness.getDrawnWidth(getBorderWidth())), false);
-        return path;
+        List<Point2D> points = getPoints();
+        int last = points.size() - 1;
+        float width = LineThickness.getDrawnWidth(getBorderWidth());
+        GeneralPath outline = getSegmentPath();
+        outline.append(getStartArrowHead().getPath(points.get(1), points.get(0), width), false);
+        outline.append(getEndArrowHead().getPath(points.get(last - 1), points.get(last), width), false);
+        return outline;
     }
 
     private GeneralPath getSegmentPath()
@@ -740,12 +696,18 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
         if (radius <= 0 || pts.size() < 3)
         {
             // RAW mode or simple line: straight segments only
-            Point2D p = pts.get(pts.size() - 1);
-            path.moveTo((float) p.getX(), (float) p.getY());
-            for (int i = pts.size() - 2; i >= 0; i--)
+            for (ListIterator<Point2D> back = pts.listIterator(pts.size()); back.hasPrevious();)
             {
-                p = pts.get(i);
-                path.lineTo((float) p.getX(), (float) p.getY());
+                boolean isFirst = !back.hasNext();
+                Point2D point = back.previous();
+                if (isFirst)
+                {
+                    path.moveTo(point.getX(), point.getY());
+                }
+                else
+                {
+                    path.lineTo(point.getX(), point.getY());
+                }
             }
             return path;
         }
@@ -800,9 +762,7 @@ public abstract class SegmentedLineEdge extends ShapeEdge implements IColorable,
     }
 
     /**
-     * Gets the corner points of this segmented line edge
-     * 
-     * @return an array list of Point2D objects, containing the corner points
+     * @return the ends of the line and its bends between them, from the first node to the second one
      */
     public ArrayList<Point2D> getPoints()
     {

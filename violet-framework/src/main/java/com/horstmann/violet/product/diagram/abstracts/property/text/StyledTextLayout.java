@@ -67,11 +67,10 @@ public class StyledTextLayout
     }
 
     /**
-     * Draws the text in a rectangle: centered vertically, each line aligned horizontally. The pieces without a color of their
-     * own take the current color of the graphics.
+     * Paints the text in the middle of an area, from top to bottom, each line aligned on its sides. The pieces without a color
+     * of their own take the current color of the graphics.
      *
-     * @param g2 the graphics context
-     * @param r the rectangle
+     * @param r this area
      * @param defaultJustification of the lines that have none of their own, one of {@link MultiLineString.Justification}
      */
     public void draw(Graphics2D g2, Rectangle2D r, int defaultJustification)

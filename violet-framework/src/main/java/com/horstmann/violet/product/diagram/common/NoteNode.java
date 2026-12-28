@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -14,7 +13,7 @@ package com.horstmann.violet.product.diagram.common;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Shape;
-import java.awt.geom.GeneralPath;
+import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 
@@ -24,18 +23,12 @@ import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
 import com.horstmann.violet.workspace.sidebar.colortools.ColorChoice;
 
 /**
- * A note node in a UML diagram.
- * 
- * FIXME : manage Z order
- * 
- * for (IEdge e : getGraph().getEdges()) { if (e.getStart() == this) { INode end = e.getEnd(); Point2D endPoint = end.getLocation();
- * INode n = getGraph().findNode(endPoint); if (n != end) end.setZ(n.getZ() + 1); } }
- * 
+ * A comment on a diagram: a sheet of paper with a folded corner, always above the other elements
  */
 public class NoteNode extends RectangularNode
 {
     /**
-     * Construct a note node with a default size and color
+     * An empty note
      */
     public NoteNode()
     {
@@ -75,59 +68,44 @@ public class NoteNode extends RectangularNode
         Rectangle2D snappedBounds = getGraph().getGridSticker().snapSize(currentBounds);
         // The grid rounds sizes up to twice its step (20 px), so 2 and 3 lines of text would give the same height: keep the
         // snapped location and width, but the height the text needs.
-        return new Rectangle2D.Double(snappedBounds.getX(), snappedBounds.getY(), snappedBounds.getWidth(), h);
+        snappedBounds.setFrame(snappedBounds.getX(), snappedBounds.getY(), snappedBounds.getWidth(), h);
+        return snappedBounds;
     }
 
-    /**
-     * Gets the value of the text property.
-     * 
-     * @return the text inside the note
-     */
     public MultiLineString getText()
     {
-        return text;
+        return this.text;
     }
 
-    /**
-     * Sets the value of the text property.
-     * 
-     * @param newValue the text inside the note
-     */
-    public void setText(MultiLineString newValue)
+    public void setText(MultiLineString content)
     {
-        text = newValue;
+        this.text = content;
     }
-
 
     @Override
     public void draw(Graphics2D g2)
     {
-        // Backup current color;
-        Color oldColor = g2.getColor();
-
-        // Perform drawing
-        g2.setColor(getBackgroundColor());
-        Shape path = getShape();
-        g2.fill(path);
-        g2.setColor(getBorderColor());
-        g2.draw(path);
-
         Rectangle2D bounds = getBounds();
-        GeneralPath fold = new GeneralPath();
-        fold.moveTo((float) (bounds.getMaxX() - FOLD_X), (float) bounds.getY());
-        fold.lineTo((float) bounds.getMaxX() - FOLD_X, (float) bounds.getY() + FOLD_X);
-        fold.lineTo((float) bounds.getMaxX(), (float) (bounds.getY() + FOLD_Y));
-        fold.closePath();
-        g2.setColor(Color.WHITE);
-        g2.fill(fold);
-        g2.setColor(getBorderColor());
-        g2.draw(fold);
+        double right = bounds.getMaxX();
+        double top = bounds.getY();
+        Shape foldedCorner = createPolygon(right - FOLD, top, right - FOLD, top + FOLD, right, top + FOLD);
+        Graphics2D canvas = (Graphics2D) g2.create();
+        paint(canvas, getShape(), getBackgroundColor());
+        paint(canvas, foldedCorner, Color.WHITE);
+        canvas.dispose();
 
+        Color formerColor = g2.getColor();
         g2.setColor(getTextColor());
-        text.draw(g2, getTextBounds());
+        this.text.draw(g2, getTextBounds());
+        g2.setColor(formerColor);
+    }
 
-        // Restore first color
-        g2.setColor(oldColor);
+    private void paint(Graphics2D canvas, Shape part, Color background)
+    {
+        canvas.setColor(background);
+        canvas.fill(part);
+        canvas.setColor(getBorderColor());
+        canvas.draw(part);
     }
 
     /**
@@ -146,39 +124,51 @@ public class NoteNode extends RectangularNode
         return new Rectangle2D.Double(bounds.getX() + PADDING_LEFT, y, width, height);
     }
 
+    /**
+     * The sheet without its folded corner
+     */
     @Override
     public Shape getShape()
     {
-        Rectangle2D bounds = getBounds();
-        GeneralPath path = new GeneralPath();
-        path.moveTo((float) bounds.getX(), (float) bounds.getY());
-        path.lineTo((float) (bounds.getMaxX() - FOLD_X), (float) bounds.getY());
-        path.lineTo((float) bounds.getMaxX(), (float) (bounds.getY() + FOLD_Y));
-        path.lineTo((float) bounds.getMaxX(), (float) bounds.getMaxY());
-        path.lineTo((float) bounds.getX(), (float) bounds.getMaxY());
-        path.closePath();
-        return path;
+        Rectangle2D sheet = getBounds();
+        return createPolygon(sheet.getX(), sheet.getY(), sheet.getMaxX() - FOLD, sheet.getY(), sheet.getMaxX(), sheet.getY() + FOLD,
+                sheet.getMaxX(), sheet.getMaxY(), sheet.getX(), sheet.getMaxY());
+    }
+
+    /**
+     * @param coordinates x then y of each corner
+     */
+    private static Shape createPolygon(double... coordinates)
+    {
+        Path2D polygon = new Path2D.Double();
+        polygon.moveTo(coordinates[0], coordinates[1]);
+        for (int i = 2; i < coordinates.length; i += 2)
+        {
+            polygon.lineTo(coordinates[i], coordinates[i + 1]);
+        }
+        polygon.closePath();
+        return polygon;
     }
 
     @Override
     public NoteNode clone()
     {
-        NoteNode cloned = (NoteNode) super.clone();
-        cloned.text = text.clone();
-        return cloned;
+        NoteNode copy = (NoteNode) super.clone();
+        copy.setText(this.text.clone());
+        return copy;
     }
 
     private MultiLineString text;
 
-    private static int DEFAULT_WIDTH = 60;
-    private static int DEFAULT_HEIGHT = 40;
-    private static Color DEFAULT_BACKGROUND_COLOR = ColorChoice.PASTEL_YELLOW_ORANGE.getBackgroundColor();
-    private static Color DEFAULT_BORDER_COLOR = ColorChoice.PASTEL_YELLOW_ORANGE.getBorderColor();
-    private static int FOLD_X = 8;
-    private static int FOLD_Y = 8;
-    private static int INFINITE_Z_LEVEL = 10000;
-    private static int PADDING_LEFT = 8;
-    private static int PADDING_RIGHT = 8;
-    private static int PADDING_TOP = 6;
-    private static int PADDING_BOTTOM = 6;
+    private static final int DEFAULT_WIDTH = 60;
+    private static final int DEFAULT_HEIGHT = 40;
+    private static final Color DEFAULT_BACKGROUND_COLOR = ColorChoice.PASTEL_YELLOW_ORANGE.getBackgroundColor();
+    private static final Color DEFAULT_BORDER_COLOR = ColorChoice.PASTEL_YELLOW_ORANGE.getBorderColor();
+    /** Side of the folded corner */
+    private static final int FOLD = 8;
+    private static final int INFINITE_Z_LEVEL = 10000;
+    private static final int PADDING_LEFT = 8;
+    private static final int PADDING_RIGHT = 8;
+    private static final int PADDING_TOP = 6;
+    private static final int PADDING_BOTTOM = 6;
 }

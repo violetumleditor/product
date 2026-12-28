@@ -25,19 +25,17 @@ public interface IFilePersistenceService
 {
 
     /**
-     * Writes the given graph in an outputstream. We use long-term bean persistence to save the program data. See
-     * http://java.sun.com/products/jfc/tsc/articles/persistence4/index.html for an overview.
-     * 
-     * @param out the stream for saving
+     * Saves a graph
+     *
+     * @param out where it goes
      */
     public void write(IGraph graph, OutputStream out);
     
     
     /**
-     * Reads a graph file
-     * 
-     * @param in the input stream to read
-     * @return the graph that is read in
+     * Loads a graph saved by {@link #write(IGraph, OutputStream)}
+     *
+     * @param in what was saved
      */
     public IGraph read(InputStream in) throws IOException;
     

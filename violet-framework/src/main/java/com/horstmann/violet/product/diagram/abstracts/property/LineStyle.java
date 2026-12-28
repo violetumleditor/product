@@ -1,6 +1,5 @@
 /*
  Violet UML Editor
- Copyright (C) 2002-2008 Cay S. Horstmann
  Copyright (C) 2007-2026 Alexandre de Pellegrin and contributors
  SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -17,68 +16,51 @@ import java.awt.Stroke;
 import com.horstmann.violet.framework.util.SerializableEnumeration;
 
 /**
- * This class defines line styles of various shapes.
+ * Whether a line is continuous or cut into dashes
  */
 public class LineStyle extends SerializableEnumeration
 {
+    public static final LineStyle SOLID = new LineStyle(0);
+
+    /** Short dashes */
+    public static final LineStyle DOTTED = new LineStyle(1);
+
     /**
-     * Private constructor. Note that this class is nearly construct as a singleton.
+     * Dashes twice as long, as a BPMN message flow. Not offered by the line style editor: it is given by the edges that need it.
      */
-    private LineStyle()
+    public static final LineStyle DASHED = new LineStyle(2);
+
+    /** Compared with short dashes, 0 for a continuous line */
+    private final transient float dashLength;
+
+    private LineStyle(float dashLength)
     {
+        this.dashLength = dashLength;
     }
 
     /**
-     * Gets a stroke with which to draw this line style (default width 1).
-     * 
-     * @return the stroke object that strokes this line style
+     * @return what draws a line one pixel wide in this style
      */
     public Stroke getStroke()
     {
-        return getStroke(1.0f);
+        return getStroke(1);
     }
 
     /**
-     * Gets a stroke with the given width. The dashes grow with the width, but much slower than it, so that a thick line keeps short
-     * dashes (as in office tools); their ends are flat, so a dash is exactly as long as told.
+     * The dashes grow with the width, but much slower than it, so that a thick line keeps short dashes (as in office tools); their ends
+     * are flat, so a dash is exactly as long as told.
      *
-     * @param width the desired line width in pixels
-     * @return the stroke object that strokes this line style at the given width
+     * @param width in pixels, at least 1
+     * @return what draws a line this wide in this style
      */
     public Stroke getStroke(float width)
     {
-        if (width < 1.0f) width = 1.0f;
-        if (this == DOTTED)
+        float drawnWidth = Math.max(1, width);
+        if (this.dashLength == 0)
         {
-            float[] dash = new float[]
-            {
-                    2.5f + 1.5f * width,
-                    1.5f + 1.0f * width
-            };
-            return new BasicStroke(width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10.0f, dash, 0.0f);
+            return new BasicStroke(drawnWidth);
         }
-        if (this == DASHED)
-        {
-            float[] dash = new float[]
-            {
-                    5.0f + 3.0f * width,
-                    3.0f + 2.0f * width
-            };
-            return new BasicStroke(width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10.0f, dash, 0.0f);
-        }
-        return new BasicStroke(width);
+        float[] pattern = { this.dashLength * (2.5f + 1.5f * drawnWidth), this.dashLength * (1.5f + drawnWidth) };
+        return new BasicStroke(drawnWidth, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10, pattern, 0);
     }
-
-    /** The unique solid linestyle instance */
-    public static final LineStyle SOLID = new LineStyle();
-
-    /** The unique dotted linestyle instance */
-    public static final LineStyle DOTTED = new LineStyle();
-
-    /**
-     * The unique dashed linestyle instance (long dashes, as a BPMN message flow). Not offered by the line style editor: it is
-     * given by the edges that need it.
-     */
-    public static final LineStyle DASHED = new LineStyle();
-
 }
