@@ -215,7 +215,8 @@ violetplugin-statediagram           │
 violetplugin-objectdiagram          │
 violetplugin-usecasediagram         │
 violetplugin-bpmndiagram            ┘
-violetproduct-swing                 the application: menus, main window, browser bridge, fat JAR
+violetproduct-common                what the applications share: main window, menus, help, startup, browser bridge
+violetproduct-swing                 the application itself, fat JAR
 violetproduct-exe / -deb            installers (Windows / Debian)
 violet-teavm-swing                  Swing and AWT for TeaVM, drawn on HTML canvases
 violetproduct-web                   the browser version: page and websites

@@ -29,6 +29,7 @@
 									<groupId>com.horstmann.violet</groupId>
 									<artifactId>violetproduct-swing</artifactId>
 									<version>${project.version}</version>
+									<classifier>app</classifier>
 									<type>jar</type>
 									<overWrite>true</overWrite>
 									<destFileName>violetumleditor-${project.version}.jar</destFileName>

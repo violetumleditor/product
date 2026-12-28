@@ -48,6 +48,7 @@
 									<groupId>com.horstmann.violet</groupId>
 									<artifactId>violetproduct-swing</artifactId>
 									<version>${project.version}</version>
+									<classifier>app</classifier>
 									<type>jar</type>
 								</artifactItem>
 							</artifactItems>
@@ -80,7 +81,7 @@
 							<filemode>0755</filemode>
 							<sources>
 								<source>
-									<location>${project.build.directory}/dependency/violetproduct-swing-${project.version}.jar</location>
+									<location>${project.build.directory}/dependency/violetproduct-swing-${project.version}-app.jar</location>
 								</source>
 								<source>
 									<location>src/main/resources/violet.sh</location>
