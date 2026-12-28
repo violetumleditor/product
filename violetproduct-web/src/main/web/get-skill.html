@@ -11,12 +11,10 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <!--
-    Hands out the skill violet (the zip an assistant installs) straight from the website: the page runs Violet's jar in
-    the browser with CheerpJ, without window, as "java -jar violetumleditor.jar -writeSkill <file.zip>" (WriteSkillCommand),
-    then offers the archive it wrote, downloaded when the button is pressed. So the skill is always the one of the jar published, Violet's jar included, exactly as
-    File > Artificial intelligence > Download the skill gives it. ?version=<v> takes that version's jar, as index.html does.
+    Hands out the skill violet (the zip an assistant installs), published beside this page: Violet writes it when it is built
+    ("java -jar violetumleditor.jar -writeSkill <file.zip>"), with its own jar inside, exactly as
+    File > Artificial intelligence > Download the skill gives it. ?version=<v> takes that version's, as index.html does.
   -->
-  <script src="https://cjrtnc.leaningtech.com/4.2/loader.js"></script>
   <style>
     :root {
       --background: #F6F4FB;
@@ -111,29 +109,6 @@
     button:disabled { opacity: 0.55; cursor: default; }
     .status { font-size: 13px; color: var(--muted); min-height: 1.5em; }
     .status.error { color: var(--error); }
-    .bar {
-      position: relative;
-      height: 4px;
-      border-radius: 2px;
-      background: var(--track);
-      overflow: hidden;
-      margin: 14px 0 4px;
-    }
-    .bar::before {
-      content: "";
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      width: 35%;
-      border-radius: 2px;
-      background: var(--brand);
-      animation: slide 1.4s ease-in-out infinite;
-    }
-    .bar.hidden { display: none; }
-    @keyframes slide { from { left: -35%; } to { left: 100%; } }
-    @media (prefers-reduced-motion: reduce) {
-      .bar::before { animation: none; left: 0; width: 100%; opacity: 0.6; }
-    }
     .hint { font-size: 13px; color: var(--muted); margin-top: 18px; }
     footer { font-size: 12px; color: var(--muted); margin-top: 18px; }
     a { color: var(--brand); }
@@ -160,12 +135,10 @@
     <div class="actions">
       <button id="download" type="button" disabled data-text="preparing"></button>
     </div>
-    <div class="bar" id="bar"></div>
     <div class="status" id="status" role="status" aria-live="polite"></div>
     <p class="hint" data-text="hint"></p>
     <footer>
       <span data-text="editor"></span> <a href="./" data-text="editorLink"></a>
-      · Built with <a href="https://cheerpj.com/" target="_blank" rel="noopener">CheerpJ</a>
     </footer>
   </main>
   <script type="module">
@@ -180,8 +153,6 @@
         point4: "The diagram shows right in your AI: ask for corrections without leaving the conversation",
         preparing: "Preparing the skill…",
         download: "Download the skill",
-        starting: "Starting Violet in your browser…",
-        writing: "Violet is writing the skill…",
         ready: "Ready: {1} ({0} MB).",
         failed: "The skill couldn't be prepared ({0}). Try again later, or download it from Violet: File > Artificial intelligence.",
         hint: "Then add the .zip file to the skills of your assistant. Violet itself gives the same skill: File > Artificial intelligence.",
@@ -198,8 +169,6 @@
         point4: "Le diagramme s'affiche directement dans votre IA : demandez les corrections sans quitter la conversation",
         preparing: "Préparation de la skill…",
         download: "Télécharger la skill",
-        starting: "Démarrage de Violet dans votre navigateur…",
-        writing: "Violet écrit la skill…",
         ready: "Prête : {1} ({0} Mo).",
         failed: "La skill n'a pas pu être préparée ({0}). Réessayez plus tard, ou téléchargez-la depuis Violet : Fichier > Intelligence artificielle.",
         hint: "Ajoutez ensuite le fichier .zip aux skills de votre assistant. Violet donne la même skill : Fichier > Intelligence artificielle.",
@@ -216,8 +185,6 @@
         point4: "Das Diagramm erscheint direkt in Ihrer KI: Korrekturen, ohne das Gespräch zu verlassen",
         preparing: "Skill wird vorbereitet…",
         download: "Skill herunterladen",
-        starting: "Violet startet in Ihrem Browser…",
-        writing: "Violet schreibt den Skill…",
         ready: "Bereit: {1} ({0} MB).",
         failed: "Der Skill konnte nicht vorbereitet werden ({0}). Versuchen Sie es später erneut oder laden Sie ihn in Violet herunter: Datei > Künstliche Intelligenz.",
         hint: "Fügen Sie die .zip-Datei dann den Skills Ihres Assistenten hinzu. Violet selbst gibt denselben Skill: Datei > Künstliche Intelligenz.",
@@ -236,7 +203,6 @@
         point4: "The plan shows right in your AI: ask for corrections without leaving the conversation",
         preparing: "Preparing the file…",
         download: "Download the .zip file",
-        writing: "Violet is writing the file…",
         ready: "Ready: {1} ({0} MB).",
         failed: "The file couldn't be prepared ({0}). Try again later, or download it from Violet Home Editor: File > Artificial intelligence.",
         hint: "Then add the .zip file in the settings of your AI, under “Skills”. The application gives the same file: File > Artificial intelligence.",
@@ -251,7 +217,6 @@
         point4: "Le plan s'affiche directement dans votre IA : demandez les corrections sans quitter la conversation",
         preparing: "Préparation du fichier…",
         download: "Télécharger le fichier .zip",
-        writing: "Violet écrit le fichier…",
         ready: "Prêt : {1} ({0} Mo).",
         failed: "Le fichier n'a pas pu être préparé ({0}). Réessayez plus tard, ou téléchargez-le depuis Violet Home Editor : Fichier > Intelligence artificielle.",
         hint: "Ajoutez ensuite le fichier .zip dans les réglages de votre IA, à la rubrique « Skills ». L'application donne le même fichier : Fichier > Intelligence artificielle.",
@@ -266,7 +231,6 @@
         point4: "Der Plan erscheint direkt in Ihrer KI: Korrekturen, ohne das Gespräch zu verlassen",
         preparing: "Datei wird vorbereitet…",
         download: ".zip-Datei herunterladen",
-        writing: "Violet schreibt die Datei…",
         ready: "Bereit: {1} ({0} MB).",
         failed: "Die Datei konnte nicht vorbereitet werden ({0}). Versuchen Sie es später erneut oder laden Sie sie in Violet Home Editor herunter: Datei > Künstliche Intelligenz.",
         hint: "Fügen Sie die .zip-Datei dann in den Einstellungen Ihrer KI unter „Skills“ hinzu. Die Anwendung gibt dieselbe Datei: Datei > Künstliche Intelligenz.",
@@ -303,25 +267,23 @@
 
     const button = document.getElementById("download");
     const status = document.getElementById("status");
-    const bar = document.getElementById("bar");
-    // Name offered when the archive's comment gives none (Violet writes its name there, suffixed with its version)
-    const DEFAULT_ARCHIVE_NAME = isHomeEditor ? "violet-home-editor-skill.zip" : "violet-uml-editor-skill.zip";
-    // In the browser storage of CheerpJ, where cjFileBlob reads it back
-    const ARCHIVE_PATH = "/files/violet-uml-editor-skill.zip";
+    // Beside this page: the archive of the "version" parameter (get-skill.html?version=2.4.0-SNAPSHOT), else the latest
+    const ARCHIVE_PREFIX = isHomeEditor ? "violet-home-editor-skill-" : "violet-uml-editor-skill-";
     let archiveUrl = null;
-    let archiveName = DEFAULT_ARCHIVE_NAME;
+    let archiveName = ARCHIVE_PREFIX.slice(0, -1) + ".zip";
 
-    // The comment of a zip archive ends its "end of central directory" record (signature PK\5\6, comment length at +20)
+    // The comment of a zip archive ends its "end of central directory" record (signature PK\5\6, comment length at +20): Violet
+    // writes there the name of the archive, suffixed with its version
     async function readArchiveName(blob) {
       const tail = new Uint8Array(await blob.slice(Math.max(0, blob.size - 1024)).arrayBuffer());
       for (let i = tail.length - 22; i >= 0; i--) {
         if (tail[i] === 0x50 && tail[i + 1] === 0x4b && tail[i + 2] === 0x05 && tail[i + 3] === 0x06) {
           const length = tail[i + 20] | (tail[i + 21] << 8);
           const name = new TextDecoder().decode(tail.subarray(i + 22, i + 22 + length));
-          return /^violet-(uml|home)-editor-skill-[A-Za-z0-9._-]+\.zip$/.test(name) ? name : DEFAULT_ARCHIVE_NAME;
+          return /^violet-(uml|home)-editor-skill-[A-Za-z0-9._-]+\.zip$/.test(name) ? name : archiveName;
         }
       }
-      return DEFAULT_ARCHIVE_NAME;
+      return archiveName;
     }
 
     function showStatus(message, isError) {
@@ -329,26 +291,21 @@
       status.classList.toggle("error", !!isError);
     }
 
-    // Same jar as index.html: the one of the "version" parameter (get-skill.html?version=2.4.0-SNAPSHOT), else the latest
-    const JAR_DIRECTORY = "/product/";
-    const JAR_PREFIX = isHomeWebsite ? "violethomeeditor-" : "violetumleditor-";
-    const LATEST_JAR_NAME = JAR_PREFIX + "latest.jar";
-    async function getJarPath() {
-      const latestPath = "/app" + JAR_DIRECTORY + LATEST_JAR_NAME;
+    async function fetchArchive() {
       const version = (new URLSearchParams(window.location.search).get("version") || "").trim();
-      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(version) || version === "0.0.0" || version === "latest") {
-        return latestPath;
-      }
-      const jarName = JAR_PREFIX + version + ".jar";
-      try {
-        const response = await fetch(JAR_DIRECTORY + jarName, { method: "HEAD", cache: "no-store" });
+      if (/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(version) && version !== "0.0.0" && version !== "latest") {
+        const response = await fetch(ARCHIVE_PREFIX + version + ".zip");
         if (response.ok) {
-          return "/app" + JAR_DIRECTORY + jarName;
+          return response;
         }
-      } catch (e) {
-        console.warn("Violet version " + version + " not reachable, taking the latest one", e);
+        console.warn("No skill of the version " + version + ", taking the latest one");
       }
-      return latestPath;
+      // "no-cache": asks the site whether the one kept by the browser is still the latest
+      const response = await fetch(ARCHIVE_PREFIX + "latest.zip", { cache: "no-cache" });
+      if (!response.ok) {
+        throw new Error("HTTP " + response.status);
+      }
+      return response;
     }
 
     function save() {
@@ -365,27 +322,15 @@
 
     async function prepare() {
       try {
-        showStatus(text("starting"));
-        const jarPathPromise = getJarPath();
-        await cheerpjInit({ version: 17 });
-        showStatus(text("writing"));
-        // java -jar violetumleditor.jar -writeSkill /files/violet-uml-editor-skill.zip: no window, exits when written
-        const mainClass = isHomeEditor ? "com.horstmann.violet.HomeEditorApplication" : "com.horstmann.violet.UMLEditorApplication";
-        const exitCode = await cheerpjRunMain(mainClass, await jarPathPromise, "-writeSkill", ARCHIVE_PATH);
-        if (exitCode !== 0) {
-          throw new Error("exit code " + exitCode);
-        }
-        const blob = await cjFileBlob(ARCHIVE_PATH);
+        const blob = await (await fetchArchive()).blob();
         archiveName = await readArchiveName(blob);
         archiveUrl = URL.createObjectURL(new Blob([blob], { type: "application/zip" }));
-        bar.classList.add("hidden");
         button.disabled = false;
         button.textContent = text("download");
         showStatus(text("ready", (blob.size / (1024 * 1024)).toFixed(1), archiveName));
         // No download until the button is pressed: started by itself, a press then downloaded it a second time
       } catch (e) {
         console.error("Skill not prepared", e);
-        bar.classList.add("hidden");
         button.textContent = text("download");
         showStatus(text("failed", e && e.message ? e.message : String(e)), true);
       }

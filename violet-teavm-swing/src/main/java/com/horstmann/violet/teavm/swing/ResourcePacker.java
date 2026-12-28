@@ -2,7 +2,6 @@ package com.horstmann.violet.teavm.swing;
 
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -103,15 +102,6 @@ public final class ResourcePacker
             throw new IOException(e);
         }
     }
-
-    /** From the command line: archive, class path, then regular expressions of the paths to leave out */
-    public static void main(String[] args) throws IOException
-    {
-        List<Path> classPath = Stream.of(args[1].split(File.pathSeparator)).map(Path::of).toList();
-        List<String> leftOut = List.of(args).subList(2, args.length);
-        pack(classPath, path -> leftOut.stream().noneMatch(path::matches), Path.of(args[0]));
-    }
-
 
     private static void readFolder(Path folder, Predicate<String> isKept, Map<String, byte[]> files) throws IOException
     {

@@ -30,9 +30,9 @@ import org.objectweb.asm.commons.SimpleRemapper;
  * Makes the classes of AWT and Swing TeaVM compiles, from those of the JDK running the build. Nothing of the JDK is kept in the
  * sources of this project: only what replaces the parts written for an operating system.
  * <ul>
- * <li><code>open &lt;output&gt;</code>: every class of the modules with its members public and not final, only used to compile the
+ * <li><code>open</code>: every class of the modules with its members public and not final, only used to compile the
  * patches, which reach private members;</li>
- * <li><code>assemble &lt;patches&gt; &lt;output&gt;</code>: the classes TeaVM reads. A class of the patches replaces the one of
+ * <li><code>assemble</code>: the classes TeaVM reads. A class of the patches replaces the one of
  * the JDK bearing its name; a class annotated with <code>sun.awt.canvas.Patch</code> replaces methods of another class: each of
  * its static methods is called instead of the body of the method of the same name (its first parameter is the object, unless the
  * method is static; <code>staticInit</code> replaces the static initializer). Without the locks of the JDK: threads of TeaVM
@@ -62,18 +62,19 @@ public class JdkAssembler
 
     private static final String PATCH_ANNOTATION = "Lsun/awt/canvas/Patch;";
 
+    /** Only used by the build of this extension: <code>open</code>, see above */
     public static void main(String[] args) throws IOException
     {
-        long start = System.currentTimeMillis();
-        if ("open".equals(args[0]))
-        {
-            open(Path.of(args[1]));
-        }
-        else
-        {
-            new JdkAssembler(Path.of(args[1]), Path.of(args[2])).assemble();
-        }
-        System.out.println("JDK classes, " + args[0] + ": " + (System.currentTimeMillis() - start) + " ms");
+        open(Path.of(args[0]));
+    }
+
+    /**
+     * @param patches folder of the compiled patches
+     * @param output folder of the classes TeaVM reads
+     */
+    static void assemble(Path patches, Path output) throws IOException
+    {
+        new JdkAssembler(patches, output).assemble();
     }
 
     private static void open(Path output) throws IOException
