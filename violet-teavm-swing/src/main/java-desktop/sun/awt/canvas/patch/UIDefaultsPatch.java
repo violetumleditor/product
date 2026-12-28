@@ -3,7 +3,6 @@ package sun.awt.canvas.patch;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.MissingResourceException;
@@ -35,13 +34,13 @@ final class UIDefaultsPatch
         }
     }
 
-    /** The texts of the look and feel, as they are written in its bundles */
+    /** The texts of the look and feel, and the letters underlined in them */
     static Map<String, Object> getResourceCache(UIDefaults defaults, Locale locale)
     {
         Map<String, Object> result = defaults.resourceCache.get(locale);
         if (result == null)
         {
-            result = new HashMap<String, Object>();
+            result = new UIDefaults.TextAndMnemonicHashMap();
             for (int i = defaults.resourceBundles.size() - 1; i >= 0; i--)
             {
                 try
@@ -49,7 +48,10 @@ final class UIDefaultsPatch
                     ResourceBundle bundle = ResourceBundle.getBundle(defaults.resourceBundles.get(i), locale);
                     for (String key : Collections.list(bundle.getKeys()))
                     {
-                        result.putIfAbsent(key, bundle.getObject(key));
+                        if (!result.containsKey(key))
+                        {
+                            result.put(key, bundle.getObject(key));
+                        }
                     }
                 }
                 catch (MissingResourceException e)

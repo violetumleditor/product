@@ -102,13 +102,32 @@ public abstract class TResourceBundle
                 text = new String(content, StandardCharsets.ISO_8859_1);
             }
             Properties properties = new Properties();
-            properties.load(new StringReader(text));
+            properties.load(new StringReader(escape(text)));
             return new TextBundle(properties);
         }
         catch (IOException e)
         {
             throw new MissingResourceException(e.getMessage(), name, "");
         }
+    }
+
+    /** The properties of TeaVM only keep the last byte of a character */
+    private static String escape(String text)
+    {
+        StringBuilder result = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++)
+        {
+            char c = text.charAt(i);
+            if (c > 255)
+            {
+                result.append("\\u").append(Integer.toHexString(0x10000 | c), 1, 5);
+            }
+            else
+            {
+                result.append(c);
+            }
+        }
+        return result.toString();
     }
 
     private static TResourceBundle loadClass(String name)

@@ -198,6 +198,8 @@ public final class Browser
             + "t.addEventListener('beforeinput', function(e) { if (e.inputType === 'deleteContentBackward' && !composing) { typed('\\b'); e.preventDefault(); }"
             + " else if (e.inputType === 'insertLineBreak' && !composing) { typed('\\n'); e.preventDefault(); } });"
             + "t.addEventListener('input', function(e) { if (composing || handled) { return; } var v = t.value; t.value = ''; if (v && e.inputType !== 'insertFromPaste') { typed(v); } });"
+            // A press gives the keys back to the application, once something else of the page has taken them
+            + "document.getElementById('swing-desktop').addEventListener('pointerdown', function(e) { if (e.pointerType !== 'touch' && document.activeElement !== t) { t.focus({ preventScroll: true }); } });"
             + "document.addEventListener('paste', function(e) { var a = document.activeElement; if (a && a !== t && /INPUT|TEXTAREA/.test(a.tagName)) { return; } var d = e.clipboardData && e.clipboardData.getData('text/plain'); if (d) { e.preventDefault(); pasted(d); } });")
     public static native void listenToKeyboard(KeyListener listener, TextListener typed, TextListener pasted);
 

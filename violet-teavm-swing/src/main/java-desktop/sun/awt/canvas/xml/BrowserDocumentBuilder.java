@@ -52,7 +52,8 @@ public final class BrowserDocumentBuilder extends DocumentBuilder
             switch (part.charAt(0))
             {
             case '<':
-                parent = parent.appendChild(this.isNamespaceAware ? document.createElementNS(toNamespace(parts[++i]), content)
+                i++;
+                parent = parent.appendChild(this.isNamespaceAware ? document.createElementNS(toNamespace(parts[i]), content)
                         : document.createElement(content));
                 break;
             case '@':
