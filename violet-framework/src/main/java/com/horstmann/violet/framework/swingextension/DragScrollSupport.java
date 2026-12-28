@@ -28,7 +28,7 @@ import javax.swing.Timer;
  * cancel what they started when {@link #isScrollGesture()} becomes true; they find this object as the client property
  * {@link #CLIENT_PROPERTY} of the scroll pane.
  * <p>
- * CheerpJ gives the touch screen to Java as a mouse, so the same code serves the browser and the desktop. The mouse events are
+ * The browser version gives the touch screen to Java as a mouse, so the same code serves the browser and the desktop. The mouse events are
  * watched through the toolkit, before the components get them, only while the scroll pane is displayable.
  */
 public class DragScrollSupport

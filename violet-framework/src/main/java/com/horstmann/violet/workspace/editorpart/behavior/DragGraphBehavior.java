@@ -36,7 +36,7 @@ import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBarListener;
  * Moves the view of the diagram by holding it on an empty spot: double tap (or double click) and drag without lifting the second
  * tap, with the selection tool, so that a plain drag still draws the lasso. Ctrl + drag does it at once, whatever the tool, on
  * an empty spot or on a grouping area (a background): the whole gesture is then consumed, so the area is neither selected nor
- * moved, and the selection stays. As soon as Ctrl is pressed with the mouse over such a spot, the cursor is an open hand. The same with the finger (CheerpJ gives it to Java as a mouse) and the mouse.
+ * moved, and the selection stays. As soon as Ctrl is pressed with the mouse over such a spot, the cursor is an open hand. The same with the finger (the web page gives it as a mouse) and the mouse.
  * <p>
  * On a touch screen (web page on a tablet or a phone, launch argument <code>-touchScreen</code>), there is no lasso: a plain drag
  * on an empty spot with the selection tool moves the view, as the finger does in any other application. So it does with the mouse on a

@@ -24,7 +24,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import com.horstmann.violet.application.cheerpj.StoredDiagrams;
+import com.horstmann.violet.application.browser.StoredDiagrams;
 import com.horstmann.violet.application.home.HomeProduct;
 import com.horstmann.violet.application.uml.UmlProduct;
 import com.horstmann.violet.framework.plugin.IDiagramPlugin;

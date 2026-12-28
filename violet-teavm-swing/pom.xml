@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+	<artifactId>violet-teavm-swing</artifactId>
+	<name>Swing and AWT for TeaVM, drawn on an HTML canvas</name>
+	<version>${applicationVersion}</version>
+	<packaging>jar</packaging>
+	<parent>
+		<groupId>com.horstmann.violet</groupId>
+		<artifactId>parent</artifactId>
+		<version>1.0.0-SNAPSHOT</version>
+	</parent>
+	<properties>
+		<maven.compiler.release>21</maven.compiler.release>
+		<teavm.version>0.17.1</teavm.version>
+	</properties>
+	<dependencies>
+		<dependency>
+			<groupId>org.teavm</groupId>
+			<artifactId>teavm-tooling</artifactId>
+			<version>${teavm.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.teavm</groupId>
+			<artifactId>teavm-classlib</artifactId>
+			<version>${teavm.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.teavm</groupId>
+			<artifactId>teavm-extension-spi</artifactId>
+			<version>${teavm.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.teavm</groupId>
+			<artifactId>teavm-jso-apis</artifactId>
+			<version>${teavm.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.teavm</groupId>
+			<artifactId>teavm-jso-impl</artifactId>
+			<version>${teavm.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.teavm</groupId>
+			<artifactId>teavm-metaprogramming-impl</artifactId>
+			<version>${teavm.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.ow2.asm</groupId>
+			<artifactId>asm-commons</artifactId>
+			<version>9.10.1</version>
+		</dependency>
+		<dependency>
+			<groupId>org.ow2.asm</groupId>
+			<artifactId>asm-analysis</artifactId>
+			<version>9.10.1</version>
+		</dependency>
+		<dependency>
+			<groupId>org.junit.jupiter</groupId>
+			<artifactId>junit-jupiter</artifactId>
+			<version>5.11.3</version>
+			<scope>test</scope>
+		</dependency>
+	</dependencies>
+	<build>
+		<plugins>
+			<!-- What replaces parts of the JDK: compiled as if it belonged to its modules, which the compiler plugin can't do beside
+			     the rest. Kept in the jar under "patches": the classes of the JDK themselves are only taken when an application is
+			     built (WebApplicationBuilder) -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-antrun-plugin</artifactId>
+				<version>3.1.0</version>
+				<executions>
+					<execution>
+						<id>compile-patches</id>
+						<phase>process-classes</phase>
+						<goals>
+							<goal>run</goal>
+						</goals>
+						<configuration>
+							<target>
+								<property name="opened" location="${project.build.directory}/opened-jdk" />
+								<property name="patches" location="${project.build.outputDirectory}/patches" />
+								<mkdir dir="${patches}/java.base" />
+								<mkdir dir="${patches}/java.desktop" />
+								<!-- The classes of the JDK with every member public, as the patches reach private ones -->
+								<java classname="com.horstmann.violet.teavm.swing.JdkAssembler" fork="true" failonerror="true">
+									<classpath refid="maven.compile.classpath" />
+									<arg file="${opened}" />
+								</java>
+								<javac srcdir="src/main/java-base" destdir="${patches}/java.base" includeantruntime="false" fork="true"
+									encoding="UTF-8" nowarn="true">
+									<classpath refid="maven.compile.classpath" />
+									<compilerarg value="--patch-module" />
+									<compilerarg value="java.base=${basedir}/src/main/java-base" />
+									<compilerarg line="--add-reads java.base=ALL-UNNAMED" />
+								</javac>
+								<javac srcdir="src/main/java-desktop" destdir="${patches}/java.desktop" includeantruntime="false" fork="true"
+									encoding="UTF-8" nowarn="true">
+									<classpath refid="maven.compile.classpath" />
+									<compilerarg value="--patch-module" />
+									<compilerarg value="java.base=${patches}/java.base" />
+									<compilerarg value="--patch-module" />
+									<compilerarg value="java.desktop=${opened}/java.desktop${path.separator}${basedir}/src/main/java-desktop" />
+									<compilerarg line="--add-reads java.desktop=ALL-UNNAMED" />
+									<compilerarg line="--add-exports java.xml/com.sun.org.apache.xerces.internal.dom=java.desktop" />
+									<compilerarg line="--add-exports java.base/jdk.internal.access=java.desktop" />
+									<compilerarg line="--add-exports java.base/sun.security.action=java.desktop" />
+								</javac>
+							</target>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+		</plugins>
+	</build>
+</project>

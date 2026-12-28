@@ -27,7 +27,7 @@ What is Violet?
 Violet is a UML editor written in Java (Swing) and designed to be **simple and fast**: pick an element in the side bar, drop it on the diagram, link it to another one. No project to configure, no model repository, no learning curve. It is the editor you open to sketch a design in a meeting, illustrate a course or document a piece of code.
 
 + **Six UML diagrams**: class, sequence, activity, state, object and use case, plus a simple **BPMN process diagram**.
-+ **One JAR, two ways to run it**: as a desktop application (Windows, macOS, Linux), or **directly in a web browser** with nothing to install, thanks to [CheerpJ](https://cheerpj.com/).
++ **One JAR, two ways to run it**: as a desktop application (Windows, macOS, Linux), or **directly in a web browser** with nothing to install, compiled to JavaScript with [TeaVM](https://teavm.org).
 + **Diagrams are HTML files** (`*.violet.html`): anyone can open them in a browser to see the picture, and reopen them in Violet to edit them (see [below](#diagrams-are-html-files)).
 + **Touch friendly**: the same interface works with a mouse, a tablet or a phone.
 + Light and dark themes, English, French and German user interface, export to PNG and PDF, printing, undo/redo, auto-save.
@@ -77,7 +77,7 @@ Edit a diagram you received, in one click
 
 When you receive a `.violet.html` file, just open it in your browser and click **Edit online**. The page opens the online version of Violet (`https://violetumleditor.github.io/product`, with the version of Violet that saved the file) in a new tab and **sends it the diagram** (file name, XML content and the whole HTML page) with the browser's `window.postMessage()` API, until the editor acknowledges it. The editor checks the origin of the message, stores the diagram in its own browser storage and opens it, ready to edit. Nothing is uploaded to a server: the transfer happens between the two tabs of your browser. (If messages are filtered, the diagram is passed through `window.name` instead.)
 
-The implementation lives in [`XHTMLFileTemplate.violet.html`](violet-framework/src/main/java/com/horstmann/violet/framework/file/persistence/XHTMLFileTemplate.violet.html) (the viewer and the sender, template of every saved file) and [`web/index.html`](violetproduct-swing/src/main/resources/web/index.html) (the receiver).
+The implementation lives in [`XHTMLFileTemplate.violet.html`](violet-framework/src/main/java/com/horstmann/violet/framework/file/persistence/XHTMLFileTemplate.violet.html) (the viewer and the sender, template of every saved file) and [`web/index.html`](violetproduct-web/src/main/web/index.html) (the receiver).
 
 > Try it: [`framework.class.violet.html`](docs/images/framework.class.violet.html), the class diagram below, is such a file. Download it, open it in your browser, and click **Edit online**.
 
@@ -184,7 +184,7 @@ Three rules keep the display right and fast (see the next section for the reason
 How the diagram is drawn
 ========================
 
-Diagrams are drawn with Java2D, and in the browser this Java code runs through CheerpJ, much slower than on the desktop. The framework therefore avoids computing or drawing twice what didn't change. Plugins get all of this for free, provided they declare one setting (see [Plugin architecture](#plugin-architecture)).
+Diagrams are drawn with Java2D, and in the browser this Java code is compiled to JavaScript, slower than on the desktop. The framework therefore avoids computing or drawing twice what didn't change. Plugins get all of this for free, provided they declare one setting (see [Plugin architecture](#plugin-architecture)).
 
 **One geometry per state of the graph.** Laying out an edge (its route, where it meets its nodes, its texts) depends on the other edges of its nodes and, for routed diagrams, on every node. `GeometryCache` (package `product.diagram.abstracts`) remembers these results during a *pass* over the graph: drawing it, measuring it, or looking for the element under the mouse. The editor keeps the same cache from one pass to the next as long as the graph hasn't changed: it counts every `repaint()` asked outside a mouse move, and every press, drag, release and click, as a possible change. So all the behaviors that look under the mouse share one computation, and a mouse move costs almost nothing. Code that changes the graph *during* a pass (the sequence diagram spaces its activation bars just before drawing them) must call `GeometryCache.suspend()` / `resume()` around the change, then `forget()`.
 
@@ -217,6 +217,8 @@ violetplugin-usecasediagram         │
 violetplugin-bpmndiagram            ┘
 violetproduct-swing                 the application: menus, main window, browser bridge, fat JAR
 violetproduct-exe / -deb            installers (Windows / Debian)
+violet-teavm-swing                  Swing and AWT for TeaVM, drawn on HTML canvases
+violetproduct-web                   the browser version: page and websites
 ```
 
 A plugin contains:
@@ -377,7 +379,7 @@ public class BranchEdge extends SegmentedLineEdge
 com.example.violet.mindmap.MindMapPlugin
 ```
 
-Then add `<module>violetplugin-mindmap</module>` to the root `pom.xml` and the module as a dependency of `violetproduct-swing/pom.xml` (its `cheerpj-test` profile takes it from the classpath to try it in the browser). Add a small mind map to `LayeredDrawingTest.diagrams()` in `violetproduct-swing/src/test` to check the drawing setting. Run `mvn clean package`: "Mind map" appears in File > New, with its own section in the side bar, and saves to `.violet.html` files, undo/redo, copy/paste, colors and export included.
+Then add `<module>violetplugin-mindmap</module>` to the root `pom.xml` and the module as a dependency of `violetproduct-swing/pom.xml` (the browser version takes it from there). Add a small mind map to `LayeredDrawingTest.diagrams()` in `violetproduct-swing/src/test` to check the drawing setting. Run `mvn clean package`: "Mind map" appears in File > New, with its own section in the side bar, and saves to `.violet.html` files, undo/redo, copy/paste, colors and export included.
 
 > Real plugins keep their texts (names, tooltips) in `.properties` files in English, French and German rather than in the code: see `ClassDiagramPlugin` and `ClassDiagramGraph` for the complete pattern.
 
@@ -414,24 +416,21 @@ java -jar violetproduct-swing/target/violetumleditor-<version>.jar
 
 Useful launch options: `-english` (force English), `-theme=light|dark`, `-file=<path>` (open a diagram), `-reset` (clear the preferences), `-help`.
 
-Test the browser version (CheerpJ) without packaging
-----------------------------------------------------
+Build and try the browser version
+---------------------------------
 
-The online version runs the very same Swing application in the browser with CheerpJ (see `violetproduct-swing/src/main/resources/web/index.html`). While developing, you can run your local code the same way, from your file system, with no web server:
+The online version is the very same Swing application, compiled to JavaScript by [TeaVM](https://teavm.org): nothing is installed nor downloaded but this script. TeaVM knows neither Swing nor AWT: the module `violet-teavm-swing` brings them. It compiles the real Swing classes of the JDK that runs the build, and gives them a toolkit that draws each window on an HTML canvas. The module `violetproduct-web` holds the page and builds the websites.
 
-1. From the root directory, run `mvn compile -Pcheerpj-test`. Besides compiling, this profile generates `violetproduct-swing/target/cheerpj-test/bundle.js`, which contains the compiled classes of every module and all the third-party jars.
-2. Open `violetproduct-swing/src/main/resources/web/test.html` in your browser (double-click it, or use a `file://` URL). An internet connection is required to download the CheerpJ runtime.
-3. After each change in the Java code, run step 1 again, then reload the page.
+1. With **JDK 21** (this very version: its Swing classes are the ones compiled), run `mvn package -DskipTests -Pweb -pl violetproduct-web -am` from the root directory. It takes about three minutes. Add `-Dweb.readable=true` for a script with readable names, larger, to debug it.
+2. Serve the folder of a website, for instance `python3 -m http.server -d violetproduct-web/target/site/uml`, then open `http://localhost:8000/` (Violet UML Editor) or `http://localhost:8000/?app=home` (Violet Home Editor).
+3. `node violetproduct-web/src/test/web/smoke-test.js violetproduct-web/target/site/uml uml` starts the website in Chromium and checks it (it needs `playwright`).
 
-Notes:
-+ Always run the command from the root directory. From `violetproduct-swing` alone, Maven would use previously installed framework and plugin jars instead of your current code.
-+ Compiling from your IDE is not enough: the bundle is only refreshed by the Maven command.
-+ `test.html` is a copy of `index.html` that only differs by the way it starts the application. When you change the JavaScript bridge (native functions) in `index.html`, report the change in `test.html`.
+Without `-Pweb`, the build makes no website, so it stays short. With another JDK than 21, both modules are left out.
 
 How files are handled in the browser version
 --------------------------------------------
 
-In the browser, diagrams are kept in the browser's own storage (CheerpJ's `/files` directory, stored in IndexedDB). They survive a page reload, but they are tied to this browser and this site.
+In the browser, diagrams are kept in the browser's own storage (a `/files` directory, stored in IndexedDB). They survive a page reload, but they are tied to this browser and this site.
 
 + New diagrams are auto-saved 2 seconds after the last change, then show up in File > Recent files.
 + File > Open lists the diagrams kept in the browser, most recent first; the trash icon (or the Delete key) removes one.

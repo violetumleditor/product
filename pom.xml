@@ -89,6 +89,21 @@
 		</repository>
 	</distributionManagement>
 
+	<profiles>
+		<!-- The web version, compiled to JavaScript with the Swing classes of the JDK running the build: version 21 only.
+		     Its two modules are always compiled with that JDK; "-Pweb" also makes the websites (see violetproduct-web) -->
+		<profile>
+			<id>web-modules</id>
+			<activation>
+				<jdk>21</jdk>
+			</activation>
+			<modules>
+				<module>violet-teavm-swing</module>
+				<module>violetproduct-web</module>
+			</modules>
+		</profile>
+	</profiles>
+
 	<repositories>
 		<repository>
 			<id>violet.repo</id>

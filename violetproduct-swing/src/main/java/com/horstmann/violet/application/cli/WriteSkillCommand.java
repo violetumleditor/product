@@ -43,8 +43,6 @@ public class WriteSkillCommand
         {
             Path archive = Path.of(args[0]);
             Path parent = archive.toAbsolutePath().getParent();
-            // Only when missing: in the browser, CheerpJ refuses to "create" its mount point /files, which always exists
-            // ("/files: Operation not permitted"), so get-skill.html failed
             if (parent != null && !Files.isDirectory(parent))
             {
                 Files.createDirectories(parent);

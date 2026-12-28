@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+	<artifactId>violetproduct-web</artifactId>
+	<name>Violet UML Editor and Violet Home Editor in the browser</name>
+	<version>${applicationVersion}</version>
+	<packaging>jar</packaging>
+	<parent>
+		<groupId>com.horstmann.violet</groupId>
+		<artifactId>parent</artifactId>
+		<version>1.0.0-SNAPSHOT</version>
+	</parent>
+	<properties>
+		<maven.compiler.release>21</maven.compiler.release>
+		<!-- Only the websites are of use, see the profile "web" -->
+		<maven.deploy.skip>true</maven.deploy.skip>
+	</properties>
+	<dependencies>
+		<dependency>
+			<groupId>com.horstmann.violet</groupId>
+			<artifactId>violetproduct-swing</artifactId>
+			<version>${applicationVersion}</version>
+		</dependency>
+		<dependency>
+			<groupId>com.horstmann.violet</groupId>
+			<artifactId>violet-teavm-swing</artifactId>
+			<version>${applicationVersion}</version>
+		</dependency>
+	</dependencies>
+	<profiles>
+		<!-- "mvn package -Pweb": the two websites, each ready to be served as it is.
+		     target/site/uml: both applications (Violet Home Editor by "?app=home"); target/site/home: Violet Home Editor alone -->
+		<profile>
+			<id>web</id>
+			<properties>
+				<!-- Asked with the script by the page, so that a browser never keeps the one of a former build -->
+				<web.build>${maven.build.timestamp}</web.build>
+				<web.memory>6g</web.memory>
+				<!-- "true" for scripts one can debug -->
+				<web.readable>false</web.readable>
+			</properties>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-antrun-plugin</artifactId>
+						<version>3.1.0</version>
+						<executions>
+							<execution>
+								<id>build-websites</id>
+								<phase>package</phase>
+								<goals>
+									<goal>run</goal>
+								</goals>
+								<configuration>
+									<target>
+										<property name="swing.target" location="${project.basedir}/../violetproduct-swing/target" />
+										<property name="web" location="${project.basedir}/src/main/web" />
+										<property name="uml" location="${project.build.directory}/site/uml" />
+										<property name="home" location="${project.build.directory}/site/home" />
+										<delete dir="${project.build.directory}/site" />
+										<mkdir dir="${uml}" />
+										<mkdir dir="${home}" />
+										<macrodef name="compile-application">
+											<attribute name="main" />
+											<attribute name="output" />
+											<sequential>
+												<java classname="com.horstmann.violet.teavm.swing.WebApplicationBuilder" fork="true" failonerror="true"
+													maxmemory="${web.memory}">
+													<classpath refid="maven.runtime.classpath" />
+													<arg value="main=@{main}" />
+													<arg value="classPath=${toString:maven.runtime.classpath}" />
+													<arg value="resources=${com.horstmann.violet:violetproduct-swing:jar}" />
+													<!-- Sources, large pictures of screens the page doesn't show, skills and texts read elsewhere -->
+													<arg value="leaveOut=.*\.java|.*\.(png|gif)@.*|ai/.*|web/.*|properties/version.*" />
+													<arg value="work=${project.build.directory}/jdk" />
+													<arg value="output=@{output}" />
+													<arg value="readable=${web.readable}" />
+												</java>
+											</sequential>
+										</macrodef>
+										<compile-application main="com.horstmann.violet.web.UMLEditorWeb"
+											output="${uml}/violetumleditor-${project.version}" />
+										<compile-application main="com.horstmann.violet.web.HomeEditorWeb"
+											output="${home}/violethomeeditor-${project.version}" />
+										<!-- The skills for AI assistants, written by the applications themselves -->
+										<java jar="${swing.target}/violetumleditor-${project.version}.jar" fork="true" failonerror="true">
+											<arg value="-writeSkill" />
+											<arg file="${uml}/violet-uml-editor-skill-${project.version}.zip" />
+										</java>
+										<java jar="${swing.target}/violethomeeditor-${project.version}.jar" fork="true" failonerror="true">
+											<arg value="-writeSkill" />
+											<arg file="${home}/violet-home-editor-skill-${project.version}.zip" />
+										</java>
+										<!-- Each version stays under its own name, so that a file opens with the version that saved it -->
+										<copy todir="${uml}">
+											<fileset dir="${uml}" />
+											<regexpmapper from="^(.*)-${project.version}\.(js|data|zip)$" to="\1-latest.\2" />
+										</copy>
+										<copy todir="${home}">
+											<fileset dir="${home}" />
+											<regexpmapper from="^(.*)-${project.version}\.(js|data|zip)$" to="\1-latest.\2" />
+										</copy>
+										<!-- Violet UML Editor's website shows both -->
+										<copy todir="${uml}">
+											<fileset dir="${home}" />
+										</copy>
+										<copy todir="${uml}">
+											<fileset dir="${web}" excludes="home/**,*.html" />
+										</copy>
+										<copy todir="${uml}">
+											<fileset dir="${web}" includes="*.html" />
+											<filterset begintoken="@" endtoken="@">
+												<filter token="BUILD" value="${web.build}" />
+											</filterset>
+										</copy>
+										<copy todir="${home}">
+											<fileset dir="${web}/home" />
+										</copy>
+										<copy todir="${home}">
+											<fileset dir="${uml}" includes="*.html" />
+										</copy>
+										<replace dir="${home}" includes="*.html" token=' data-application="uml"' value=' data-application="home"' />
+									</target>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
+</project>

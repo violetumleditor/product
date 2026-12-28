@@ -37,60 +37,52 @@ jobs:
 
     # Both applications, Violet UML Editor and Violet Home Editor: jars, Windows executables and Debian packages.
     # "deploy" runs "package" and the tests first: naming both would build everything twice.
+    # "web": the two websites too, both applications compiled to JavaScript (violetproduct-web/target/site).
     - name: Build and publish both applications to GitHub Packages Apache Maven and Sourceforge.net
-      run: mvn -B deploy -s $GITHUB_WORKSPACE/settings.xml
+      run: mvn -B deploy -Pweb -Dweb.build=$GITHUB_SHA -s $GITHUB_WORKSPACE/settings.xml
       env:
         GITHUB_TOKEN: ${{ github.token }}
 
-    - name: Prepare latest Swing jars, index.html and icons for GitHub Pages
+    # No website is published if an application doesn't start, draw and keep its file in a real browser
+    - name: Try the websites in Chrome
+      run: |
+        npm install --no-save --no-package-lock playwright-core@1
+        NODE_PATH=$PWD/node_modules node violetproduct-web/src/test/web/smoke-test.js violetproduct-web/target/site/uml uml
+        NODE_PATH=$PWD/node_modules node violetproduct-web/src/test/web/smoke-test.js violetproduct-web/target/site/home home
+
+    - name: Prepare the websites and the downloads for GitHub Pages
       run: |
         set -euo pipefail
-        mkdir -p gh-pages-download
+        # The websites: pages, icons, scripts and skills, the scripts both as the latest and under their version name
+        # (keep_files: true keeps the older ones), so that index.html?version=<version> runs the version a file was saved with
+        cp -r violetproduct-web/target/site/uml gh-pages-download
+        cp -r violetproduct-web/target/site/home home-site-product
+
+        # The desktop applications, to be downloaded
         LATEST_JAR=$(find violetproduct-swing/target -maxdepth 1 -type f -name 'violetumleditor-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | sort -V | tail -n 1)
         if [ -z "$LATEST_JAR" ]; then
           echo "No violetumleditor jar found in violetproduct-swing/target"
           exit 1
         fi
-        cp "$LATEST_JAR" gh-pages-download/violetumleditor-latest.jar
         JAR_FILENAME=$(basename "$LATEST_JAR")
-        # Also kept under its version name (keep_files: true keeps the older ones), so that
-        # index.html?version=<version> runs the version a diagram file was saved with
-        cp "$LATEST_JAR" "gh-pages-download/$JAR_FILENAME"
         VERSION=${JAR_FILENAME#violetumleditor-}
         VERSION=${VERSION%.jar}
+        cp "$LATEST_JAR" gh-pages-download/violetumleditor-latest.jar
+        cp "$LATEST_JAR" "gh-pages-download/$JAR_FILENAME"
         printf '%s\n' "$VERSION" > gh-pages-download/violetumleditor-latest-version.txt
 
-        WEB_INDEX="violetproduct-swing/src/main/resources/web/index.html"
-        if [ ! -f "$WEB_INDEX" ]; then
-          echo "Missing web index file: $WEB_INDEX"
-          exit 1
-        fi
-        cp "$WEB_INDEX" gh-pages-download/index.html
-        WEB_DIR=$(dirname "$WEB_INDEX")
-        cp "$WEB_DIR/favicon.ico" "$WEB_DIR/favicon.svg" "$WEB_DIR/apple-touch-icon.png" gh-pages-download/
-        # The page handing out the skill for AI assistants, beside index.html (runs the same jar)
-        cp "$WEB_DIR/get-skill.html" gh-pages-download/get-skill.html
-
-        # The same pages for the website of Violet Home Editor, with its own jar and icons: see the last step
         HOME_JAR="violetproduct-swing/target/violethomeeditor-${VERSION}.jar"
         if [ ! -f "$HOME_JAR" ]; then
           echo "Missing Violet Home Editor jar: $HOME_JAR"
           exit 1
         fi
-        mkdir -p home-site-product
         cp "$HOME_JAR" home-site-product/violethomeeditor-latest.jar
         cp "$HOME_JAR" "home-site-product/violethomeeditor-${VERSION}.jar"
-        # Downloaded from its home page
         cp "violetproduct-exe/target/violethomeeditor-${VERSION}.exe" home-site-product/violethomeeditor-latest.exe
         cp "violetproduct-deb/target/violethomeeditor-${VERSION}.deb" home-site-product/violethomeeditor-latest.deb
         printf '%s\n' "$VERSION" > home-site-product/violethomeeditor-latest-version.txt
-        cp "$WEB_DIR"/home/* home-site-product/
-        for PAGE in index.html get-skill.html; do
-          sed 's/ data-application="uml"/ data-application="home"/' "$WEB_DIR/$PAGE" > "home-site-product/$PAGE"
-          grep -q ' data-application="home"' "home-site-product/$PAGE"
-        done
 
-    - name: Publish latest Swing jars and index.html to GitHub Pages
+    - name: Publish the online editors and the jars to GitHub Pages
       uses: peaceiris/actions-gh-pages@v4
       with:
         github_token: ${{ github.token }}

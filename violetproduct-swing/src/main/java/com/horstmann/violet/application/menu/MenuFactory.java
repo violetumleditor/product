@@ -21,7 +21,7 @@
 
 package com.horstmann.violet.application.menu;
 
-import com.horstmann.violet.application.cheerpj.CheerpJFileMenuCustomizerCommand;
+import com.horstmann.violet.application.browser.BrowserFileMenuCustomizerCommand;
 import com.horstmann.violet.application.gui.MainFrame;
 import com.horstmann.violet.application.product.IVioletProduct;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
@@ -61,10 +61,10 @@ public class MenuFactory
     {
         if (this.fileMenu == null)
         {
-            boolean isCheerpJMode = this.launchingPreferences.isCheerpjMode();
+            boolean isBrowserMode = this.launchingPreferences.isBrowserMode();
             this.fileMenu = new FileMenu(editorFrame);
-            if (isCheerpJMode)  {
-                CheerpJFileMenuCustomizerCommand command = new CheerpJFileMenuCustomizerCommand(this.fileMenu);
+            if (isBrowserMode)  {
+                BrowserFileMenuCustomizerCommand command = new BrowserFileMenuCustomizerCommand(this.fileMenu);
                 this.fileMenu = command.execute();
             }
             this.product.customizeFileMenu(this.fileMenu);

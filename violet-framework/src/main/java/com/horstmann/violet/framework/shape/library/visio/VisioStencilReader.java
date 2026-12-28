@@ -401,7 +401,8 @@ final class VisioStencilReader
         {
             try
             {
-                shape.picture = java.util.Base64.getMimeDecoder().decode(foreign.getTextContent().trim());
+                // Without its line breaks, for the plain decoder: the web version has no other
+                shape.picture = java.util.Base64.getDecoder().decode(foreign.getTextContent().replaceAll("\\s", ""));
             }
             catch (IllegalArgumentException e)
             {

@@ -1,5 +1,7 @@
 # Violet UML Editor — Specifications for a Technology Migration
 
+> **Since this analysis** (2026-12-28): the browser version no longer runs with CheerpJ. It is compiled to JavaScript by TeaVM, with a port of Swing drawn on HTML canvases (modules `violet-teavm-swing` and `violetproduct-web`; see `CLAUDE.md`). What these documents say of CheerpJ is history.
+
 ## 1. Purpose
 
 This folder describes, from static analysis of the source code, the current behaviour of **Violet UML Editor**. It is meant as the reference for a migration to another technology.

@@ -103,7 +103,7 @@ public class FileNamingService
 
     /**
      * @return the extension filter for image export. PNG only: JPEG can't be encoded in the browser
-     *         (no native javajpeg library in CheerpJ), and it blurs the lines of a diagram
+     *         (no JPEG writer there), and it blurs the lines of a diagram
      */
     public ExtensionFilter getImageExportExtensionFilter()
     {

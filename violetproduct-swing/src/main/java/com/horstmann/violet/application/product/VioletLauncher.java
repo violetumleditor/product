@@ -33,8 +33,8 @@ import javax.swing.JFrame;
 import com.horstmann.violet.framework.util.ErrorRecovery;
 import com.horstmann.violet.application.cli.WriteDiagramCommand;
 import com.horstmann.violet.application.cli.WriteSkillCommand;
-import com.horstmann.violet.application.cheerpj.CheerpJFileChooserService;
-import com.horstmann.violet.application.cheerpj.CheerpJInterfaceService;
+import com.horstmann.violet.application.browser.BrowserFileChooserService;
+import com.horstmann.violet.application.browser.BrowserInterfaceService;
 import com.horstmann.violet.framework.shape.library.common.UserLibraries;
 import com.horstmann.violet.application.gui.MainFrame;
 import com.horstmann.violet.application.help.GettingStartedDialog;
@@ -109,16 +109,16 @@ public final class VioletLauncher
         BeanFactory.getFactory().register(IVioletProduct.class, product);
         // In the browser, the files saved go to its storage, read back by Violet only: no images there, the download
         // ("Export to > Diagram file") adds them
-        boolean isCheerpjMode = BeanFactory.getFactory().getBean(LaunchingPreferences.class).isCheerpjMode();
-        BeanFactory.getFactory().register(IFilePersistenceService.class, new XHTMLPersistenceService(!isCheerpjMode));
+        boolean isBrowserMode = BeanFactory.getFactory().getBean(LaunchingPreferences.class).isBrowserMode();
+        BeanFactory.getFactory().register(IFilePersistenceService.class, new XHTMLPersistenceService(!isBrowserMode));
         BeanFactory.getFactory().register(IUserPreferencesDao.class, new DefaultUserPreferencesDao(product.getPreferencesNode()));
-        BeanFactory.getFactory().register(IFileChooserService.class, isCheerpjMode
-                ? new CheerpJFileChooserService()
+        BeanFactory.getFactory().register(IFileChooserService.class, isBrowserMode
+                ? new BrowserFileChooserService()
                 : new JFileChooserService());
-        BeanFactory.getFactory().register(CheerpJInterfaceService.class, new CheerpJInterfaceService());
+        BeanFactory.getFactory().register(BrowserInterfaceService.class, new BrowserInterfaceService());
         // The libraries imported by the user (Library > Import from > This device > Visio library): in the browser storage, beside the diagrams
         // (which only list their own files), else in a folder of the user
-        UserLibraries.getInstance().setStorageDirectory(isCheerpjMode ? new File("/files")
+        UserLibraries.getInstance().setStorageDirectory(isBrowserMode ? new File(BrowserInterfaceService.STORAGE_DIRECTORY)
                 : new File(new File(System.getProperty("user.home"), ".violet"), "libraries"));
         // Before the main frame is injected: its menus (File > New) and side bars list the plugins
         BeanFactory.getFactory().getBean(PluginLoader.class).installPlugins(product::isOffering);
@@ -148,7 +148,7 @@ public final class VioletLauncher
                 System.out.println("-systemTheme=light or -systemTheme=dark to give the system theme when it can't be detected,");
                 System.out.println("-kioskMode to start violet in kiosk mode (no menu, no toolbar, no status bar).");
                 System.out.println("-autoSave to save modified diagrams after 10 seconds of inactivity.");
-                System.out.println("-cheeprjMode to enable special configuration for CheerpJ when app is exposed in a web browser.");
+                System.out.println("-browserMode to enable the special configuration of the web page.");
                 System.out.println(WriteDiagramCommand.OPTION + " <diagram> <file.violet.html>, alone, to write a diagram (its XML or a"
                         + " .violet.html file) as Violet saves it, pictures included, without window,");
                 System.out.println(WriteSkillCommand.OPTION + " <file.zip>, alone, to write the skill of this application for AI assistants,"

@@ -52,7 +52,7 @@ import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
 
 import com.horstmann.violet.framework.theme.laf.VioletStyle;
-import com.horstmann.violet.application.cheerpj.CheerpJInterfaceService;
+import com.horstmann.violet.application.browser.BrowserInterfaceService;
 import com.horstmann.violet.application.help.AboutDialog;
 import com.horstmann.violet.application.menu.MenuBarToolBar;
 import com.horstmann.violet.application.menu.MenuFactory;
@@ -202,7 +202,7 @@ public class MainFrame extends JFrame
      */
     private void updateActiveFilenameInBrowser()
     {
-        if (!this.launchingPreferences.isCheerpjMode())
+        if (!this.launchingPreferences.isBrowserMode())
         {
             return;
         }
@@ -214,7 +214,7 @@ public class MainFrame extends JFrame
             return;
         }
         this.filenameToldToBrowser = toTell;
-        CheerpJInterfaceService.setActiveFilename(toTell);
+        BrowserInterfaceService.setActiveFilename(toTell);
     }
 
     /**
@@ -270,10 +270,10 @@ public class MainFrame extends JFrame
                 SwingUtilities.updateComponentTreeUI(aWorkspace.getAWTComponent());
             }
         }
-        if (this.launchingPreferences.isCheerpjMode())
+        if (this.launchingPreferences.isBrowserMode())
         {
             boolean isDark = this.themeManager.getTheme().isDark();
-            CheerpJInterfaceService.storeTheme(isDark ? LaunchingPreferences.DARK_THEME : LaunchingPreferences.LIGHT_THEME);
+            BrowserInterfaceService.storeTheme(isDark ? LaunchingPreferences.DARK_THEME : LaunchingPreferences.LIGHT_THEME);
         }
     }
 
@@ -282,9 +282,9 @@ public class MainFrame extends JFrame
      */
     public void toggleFullScreen()
     {
-        if (this.launchingPreferences.isCheerpjMode())
+        if (this.launchingPreferences.isBrowserMode())
         {
-            CheerpJInterfaceService.toggleFullScreen();
+            BrowserInterfaceService.toggleFullScreen();
             return;
         }
         // The look and feel hides its title bar in full screen, the menu bar stays
@@ -320,9 +320,9 @@ public class MainFrame extends JFrame
      */
     public boolean isFullScreen()
     {
-        if (this.launchingPreferences.isCheerpjMode())
+        if (this.launchingPreferences.isBrowserMode())
         {
-            return CheerpJInterfaceService.isFullScreen();
+            return BrowserInterfaceService.isFullScreen();
         }
         return getGraphicsConfiguration().getDevice().getFullScreenWindow() == this;
     }
@@ -332,9 +332,9 @@ public class MainFrame extends JFrame
      */
     public boolean isFullScreenSupported()
     {
-        if (this.launchingPreferences.isCheerpjMode())
+        if (this.launchingPreferences.isBrowserMode())
         {
-            return CheerpJInterfaceService.isFullScreenSupported();
+            return BrowserInterfaceService.isFullScreenSupported();
         }
         return getGraphicsConfiguration().getDevice().isFullScreenSupported();
     }
@@ -446,7 +446,7 @@ public class MainFrame extends JFrame
      */
     private void listenToUnsavedChanges(IGraphFile graphFile)
     {
-        if (!this.launchingPreferences.isCheerpjMode())
+        if (!this.launchingPreferences.isBrowserMode())
         {
             return;
         }
@@ -472,7 +472,7 @@ public class MainFrame extends JFrame
      */
     private void updateUnsavedChangesInBrowser()
     {
-        if (!this.launchingPreferences.isCheerpjMode())
+        if (!this.launchingPreferences.isBrowserMode())
         {
             return;
         }
@@ -482,7 +482,7 @@ public class MainFrame extends JFrame
             return;
         }
         this.isUnsavedChangesToldToBrowser = isUnsaved;
-        CheerpJInterfaceService.setUnsavedChanges(isUnsaved);
+        BrowserInterfaceService.setUnsavedChanges(isUnsaved);
     }
     
     
