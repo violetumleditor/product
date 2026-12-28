@@ -88,6 +88,11 @@ public class ShapeIcon implements Icon
             {
                 return UIManager.getColor("MenuItem.disabledForeground");
             }
+            if (menuItem instanceof JMenu && ((JMenu) menuItem).isTopLevelMenu())
+            {
+                boolean isHighlighted = menuItem.isSelected() || menuItem.getModel().isRollover();
+                return UIManager.getColor(isHighlighted ? "MenuBar.selectionForeground" : "MenuBar.foreground");
+            }
             if (menuItem.isArmed() || (menuItem instanceof JMenu && menuItem.isSelected()))
             {
                 return UIManager.getColor("MenuItem.selectionForeground");

@@ -96,11 +96,11 @@
 										<!-- Each version stays under its own name, so that a file opens with the version that saved it -->
 										<copy todir="${uml}">
 											<fileset dir="${uml}" />
-											<globmapper from="*-${project.version}.*" to="*-latest.*" />
+											<regexpmapper from="^(.*)-${project.version}\.(js|data|zip)$" to="\1-latest.\2" />
 										</copy>
 										<copy todir="${home}">
 											<fileset dir="${home}" />
-											<globmapper from="*-${project.version}.*" to="*-latest.*" />
+											<regexpmapper from="^(.*)-${project.version}\.(js|data|zip)$" to="\1-latest.\2" />
 										</copy>
 										<!-- Violet UML Editor's website shows both -->
 										<copy todir="${uml}">
