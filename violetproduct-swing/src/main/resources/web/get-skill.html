@@ -228,27 +228,48 @@
     // What differs for Violet Home Editor
     const HOME_TEXTS = {
       en: {
-        title: "Violet Home Editor's skill for AI assistants",
+        title: "Violet Home Editor in your artificial intelligence",
         badge: "violet-home",
-        intro: "Describe the house you want to your AI assistant: with this skill, it draws its plan as a Violet file, ready to open and finish in Violet Home Editor. It needs no access to Violet.",
+        intro: "Add this .zip file to your AI, then describe your plot and the house you want: it draws the plans, ready to open and finish in Violet Home Editor.",
+        point1: "For Claude, ChatGPT, Gemini and any AI that accepts skills",
         point2: "Walls, openings, rooms, stairs, levels and roofs, with real dimensions",
         point4: "The plan shows right in your AI: ask for corrections without leaving the conversation",
+        preparing: "Preparing the file…",
+        download: "Download the .zip file",
+        writing: "Violet is writing the file…",
+        ready: "Ready: {1} ({0} MB).",
+        failed: "The file couldn't be prepared ({0}). Try again later, or download it from Violet Home Editor: File > Artificial intelligence.",
+        hint: "Then add the .zip file in the settings of your AI, under “Skills”. The application gives the same file: File > Artificial intelligence.",
         editor: "Violet Home Editor, free for individuals, teachers and students, in your browser:"
       },
       fr: {
-        title: "La skill de Violet Home Editor pour les assistants IA",
+        title: "Violet Home Editor dans votre intelligence artificielle",
         badge: "violet-home",
-        intro: "Décrivez la maison voulue à votre assistant IA : avec cette skill, il en dessine le plan sous forme de fichier Violet, prêt à ouvrir et à retoucher dans Violet Home Editor. Il n'a besoin d'aucun accès à Violet.",
+        intro: "Ajoutez ce fichier .zip à votre IA, puis décrivez votre terrain et la maison voulue : elle dessine les plans, prêts à ouvrir et à retoucher dans Violet Home Editor.",
+        point1: "Pour Claude, ChatGPT, Gemini et toute IA qui accepte les skills",
         point2: "Murs, ouvertures, pièces, escaliers, niveaux et toitures, aux vraies dimensions",
         point4: "Le plan s'affiche directement dans votre IA : demandez les corrections sans quitter la conversation",
+        preparing: "Préparation du fichier…",
+        download: "Télécharger le fichier .zip",
+        writing: "Violet écrit le fichier…",
+        ready: "Prêt : {1} ({0} Mo).",
+        failed: "Le fichier n'a pas pu être préparé ({0}). Réessayez plus tard, ou téléchargez-le depuis Violet Home Editor : Fichier > Intelligence artificielle.",
+        hint: "Ajoutez ensuite le fichier .zip dans les réglages de votre IA, à la rubrique « Skills ». L'application donne le même fichier : Fichier > Intelligence artificielle.",
         editor: "Violet Home Editor, gratuit pour les particuliers, les enseignants et les étudiants, dans votre navigateur :"
       },
       de: {
-        title: "Der Skill von Violet Home Editor für KI-Assistenten",
+        title: "Violet Home Editor in Ihrer künstlichen Intelligenz",
         badge: "violet-home",
-        intro: "Beschreiben Sie Ihrem KI-Assistenten das gewünschte Haus: Mit diesem Skill zeichnet er den Plan als Violet-Datei, bereit zum Öffnen und Bearbeiten in Violet Home Editor. Er braucht keinen Zugriff auf Violet.",
+        intro: "Fügen Sie diese .zip-Datei Ihrer KI hinzu und beschreiben Sie Ihr Grundstück und das gewünschte Haus: Sie zeichnet die Pläne, bereit zum Öffnen und Bearbeiten in Violet Home Editor.",
+        point1: "Für Claude, ChatGPT, Gemini und jede KI, die Skills unterstützt",
         point2: "Wände, Öffnungen, Räume, Treppen, Geschosse und Dächer, mit echten Maßen",
         point4: "Der Plan erscheint direkt in Ihrer KI: Korrekturen, ohne das Gespräch zu verlassen",
+        preparing: "Datei wird vorbereitet…",
+        download: ".zip-Datei herunterladen",
+        writing: "Violet schreibt die Datei…",
+        ready: "Bereit: {1} ({0} MB).",
+        failed: "Die Datei konnte nicht vorbereitet werden ({0}). Versuchen Sie es später erneut oder laden Sie sie in Violet Home Editor herunter: Datei > Künstliche Intelligenz.",
+        hint: "Fügen Sie die .zip-Datei dann in den Einstellungen Ihrer KI unter „Skills“ hinzu. Die Anwendung gibt dieselbe Datei: Datei > Künstliche Intelligenz.",
         editor: "Violet Home Editor, kostenlos für Privatpersonen, Lehrkräfte und Studierende, in Ihrem Browser:"
       }
     };
@@ -264,6 +285,7 @@
     if (isHomeEditor) {
       Object.assign(texts, HOME_TEXTS[language] || HOME_TEXTS.en);
       document.querySelector("footer a").href = "./?app=home";
+      document.title = texts.title;
     }
     if (isLanguageAsked) {
       // Opens the editor in the same language
