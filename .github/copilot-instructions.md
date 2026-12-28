@@ -21,11 +21,11 @@ violetumleditor/                          ← Parent POM (pom packaging)
 ├── violetplugin-sequencediagram/         ← Sequence diagram plugin
 ├── violetplugin-statediagram/            ← State diagram plugin
 ├── violetplugin-usecasediagram/          ← Use case diagram plugin
+├── violetproduct-common/                 ← What the applications share: window, menus, help, startup
 ├── violetproduct-swing/                  ← Swing desktop application
 ├── violetproduct-web/                    ← Web application (JWT + Jetty 10, WAR)
 ├── violetproduct-exe/                    ← Windows .exe packager
 ├── violetproduct-deb/                    ← Debian .deb packager
-├── violetproduct-jnlp/                   ← Java Web Start (disabled)
 └── violetproduct-rpm/                    ← RPM packager (disabled)
 ```
 

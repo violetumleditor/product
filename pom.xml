@@ -26,6 +26,7 @@
 		<module>violetplugin-sequencediagram</module>
 		<module>violetplugin-statediagram</module>
 		<module>violetplugin-usecasediagram</module>
+		<module>violetproduct-common</module>
 		<module>violetproduct-swing</module>
 		<module>violetproduct-exe</module>
 		<module>violetproduct-deb</module>
@@ -78,6 +79,28 @@
 				</plugin>
 			</plugins>
 		</pluginManagement>
+		<plugins>
+			<!-- The published POMs hold the real version numbers and nothing of the parent: a project depending on an artifact then
+			     reads the versions of that artifact, not those the parent has by then -->
+			<plugin>
+				<groupId>org.codehaus.mojo</groupId>
+				<artifactId>flatten-maven-plugin</artifactId>
+				<version>1.6.0</version>
+				<configuration>
+					<updatePomFile>true</updatePomFile>
+					<outputDirectory>${project.build.directory}</outputDirectory>
+				</configuration>
+				<executions>
+					<execution>
+						<id>flatten</id>
+						<phase>process-resources</phase>
+						<goals>
+							<goal>flatten</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+		</plugins>
 	</build>
 
 

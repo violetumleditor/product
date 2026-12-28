@@ -41,11 +41,12 @@ mvn package -DskipTests -Pweb -pl violetproduct-web -am   # the websites, ~3 min
 | `violetplugin-freediagram` | Blank diagram: the basic shapes (see Shape diagrams below) |
 | `violetplugin-{infrastructure,mockup,flowchart,orgchart,electrical,electronic}diagram` | Shape diagrams with their own libraries: IT & network architecture, interface mockup, flowchart, organization chart, electrical schematic, electronic schematic |
 | `violetplugin-floorplandiagram` | House plan, the only diagram of Violet Home Editor (see Two applications and Building plan below) |
-| `violetproduct-swing` | Two applications (see below): entry points `com.horstmann.violet.UMLEditorApplication` and `HomeEditorApplication`, menus, `MainFrame`, what the browser version changes (package `application.browser`), the AI skills (`src/main/resources/ai/violet` and `ai/violet-home`), two shaded JARs |
+| `violetproduct-common` | What the applications share (2026-12-28): `MainFrame`, menus, help, startup (`VioletLauncher`), command line, dialog of the AI skill, browser bridge (package `application`, but for `uml` and `home`). Knows no plugin and no application |
+| `violetproduct-swing` | Its own jar holds its classes alone (Maven dependency); the jars to run are the shaded ones, `violetumleditor-<version>.jar` (classifier `app`) and `violethomeeditor-<version>.jar` (`home`). Two applications (see below): entry points `com.horstmann.violet.UMLEditorApplication` and `HomeEditorApplication`, menus, `MainFrame`, what the browser version changes (package `application.browser`), the AI skills (`src/main/resources/ai/violet` and `ai/violet-home`), two shaded JARs |
 | `violetproduct-exe`, `violetproduct-deb` | Packaging only, no Java |
 | `violet-teavm-swing` | Swing and AWT for TeaVM, drawn on HTML canvases; knows nothing of Violet (JDK 21 only) |
 | `violetproduct-web` | The browser version: starts of both applications, page, websites (JDK 21 only) |
-| *(not in reactor)* `violetproduct-eclipseplugin`, `-jnlp`, `-rpm`, `violetplugin-communicationdiagram` | Obsolete / disabled — don't touch unless asked |
+| *(not in reactor)* `violetproduct-rpm` | Disabled, kept to be repaired later (user's choice, 2026-12-28; the Eclipse and JNLP modules are gone). Its parent version is no longer the right one |
 
 There is **no `violetproduct-web` (JWT/Jetty) module** any more and **no XStream** in the code.
 

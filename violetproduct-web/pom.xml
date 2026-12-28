@@ -71,7 +71,7 @@
 													<classpath refid="maven.runtime.classpath" />
 													<arg value="main=@{main}" />
 													<arg value="classPath=${toString:maven.runtime.classpath}" />
-													<arg value="resources=${com.horstmann.violet:violetproduct-swing:jar}" />
+													<arg value="resources=${swing.target}/violetumleditor-${project.version}.jar" />
 													<!-- Sources, large pictures of screens the page doesn't show, skills and texts read elsewhere -->
 													<arg value="leaveOut=.*\.java|.*\.(png|gif)@.*|ai/.*|web/.*|properties/version.*" />
 													<arg value="work=${project.build.directory}/jdk" />
