@@ -52,6 +52,7 @@ import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanFactory
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjector;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
 import com.horstmann.violet.framework.plugin.PluginLoader;
+import com.horstmann.violet.framework.plugin.PluginRegistry;
 import com.horstmann.violet.framework.userpreferences.DefaultUserPreferencesDao;
 import com.horstmann.violet.framework.userpreferences.IUserPreferencesDao;
 import com.horstmann.violet.framework.userpreferences.LaunchingPreferences;
@@ -122,6 +123,7 @@ public final class VioletLauncher
                 : new File(new File(System.getProperty("user.home"), ".violet"), "libraries"));
         // Before the main frame is injected: its menus (File > New) and side bars list the plugins
         BeanFactory.getFactory().getBean(PluginLoader.class).installPlugins(product::isOffering);
+        product.getPluginsOfOtherProducts().forEach(BeanFactory.getFactory().getBean(PluginRegistry.class)::registerLeftOut);
         // The look and feel first: it decides whether it draws the title bars of the windows created after it
         BeanFactory.getFactory().getBean(com.horstmann.violet.framework.theme.ThemeManager.class);
         BeanInjector.getInjector().inject(this);

@@ -23,7 +23,6 @@ violetumleditor/                          ← Parent POM (pom packaging)
 ├── violetplugin-usecasediagram/          ← Use case diagram plugin
 ├── violetproduct-common/                 ← What the applications share: window, menus, help, startup
 ├── violetproduct-swing/                  ← Swing desktop application
-├── violetproduct-web/                    ← Web application (JWT + Jetty 10, WAR)
 ├── violetproduct-exe/                    ← Windows .exe packager
 ├── violetproduct-deb/                    ← Debian .deb packager
 └── violetproduct-rpm/                    ← RPM packager (disabled)
@@ -38,8 +37,6 @@ mvn clean package
 # Run Swing desktop app
 java -cp "violetproduct-swing/target/*:violet-framework/target/*:violetplugin-*/target/*" com.horstmann.violet.UMLEditorApplication
 
-# Run web app (Jetty server on port 8080)
-java -cp "violetproduct-web/target/classes:..." com.horstmann.violet.web.UMLEditorJettyServer
 ```
 
 The Maven compiler plugin is configured with `-Xlint:deprecation` and `-Xlint:unchecked`.
@@ -152,15 +149,6 @@ UI interactions are implemented as **independent behavior classes** (Chain of Re
 - **Context**: `ShowMenuOnRightClickBehavior`, `EditSelectedBehavior`
 
 All behaviors implement `IEditorPartBehavior` and are fired by the behavior manager on mouse/keyboard events.
-
-### Web Product (`violetproduct-web`)
-
-- **Web toolkit**: JWT (Java Web Toolkit) 4.11.4 — server-side web framework
-- **Server**: Embedded Jetty 10.0.25 on port 8080
-- **Entry point**: `UMLEditorJettyServer` → `UMLEditorWebServlet` (extends `WtServlet`) → `UMLEditorWebApplication`
-- **Rendering**: `CustomWebGraphics2D` adapts Java2D Graphics2D to JWT's `WPainter` for HTML5 rendering
-- **Theme**: WBootstrapTheme
-- **Currently active plugin**: Only class diagram (other plugins commented out in web POM)
 
 ### Product Entry Points
 

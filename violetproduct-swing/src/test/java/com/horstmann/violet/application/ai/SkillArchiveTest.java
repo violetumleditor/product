@@ -18,7 +18,6 @@ import java.util.zip.ZipInputStream;
 
 import org.junit.jupiter.api.Test;
 
-import com.horstmann.violet.application.home.HomeProduct;
 import com.horstmann.violet.application.uml.UmlProduct;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -68,23 +67,6 @@ class SkillArchiveTest
         {
             assertEquals(name, zip.getComment());
         }
-    }
-
-    @Test
-    void shouldGiveTheHomeEditorASkillOfItsOwnWithTheSharedScriptAndNothingAboutTheOtherDiagrams() throws IOException
-    {
-        SkillResources resources = new SkillResources(new HomeProduct().getSkill());
-        assertTrue(resources.getArchiveName().startsWith("violet-home-editor-skill-"));
-        Map<String, byte[]> entries = read(resources, null);
-        assertEquals(java.util.Set.of("violet-home/SKILL.md", "violet-home/references/floorplan.md", "violet-home/scripts/catalog.json",
-                "violet-home/scripts/violet.py", "violet-home/assets/template.violet.html"), entries.keySet());
-        String catalog = new String(entries.get("violet-home/scripts/catalog.json"), StandardCharsets.UTF_8);
-        assertTrue(catalog.contains("floorPlanDiagramGraph"));
-        assertFalse(catalog.contains("classDiagramGraph"));
-
-        String classic = new String(read(null).get("violet/scripts/catalog.json"), StandardCharsets.UTF_8);
-        assertTrue(classic.contains("classDiagramGraph"));
-        assertFalse(classic.contains("floorPlanDiagramGraph"));
     }
 
     private Map<String, byte[]> read(Path jar) throws IOException

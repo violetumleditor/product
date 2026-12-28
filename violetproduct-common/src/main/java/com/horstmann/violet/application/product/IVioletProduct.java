@@ -45,6 +45,15 @@ public interface IVioletProduct
     String getPreferencesNode();
 
     /**
+     * @return the kinds of diagrams of the other applications of the family, if their plugins aren't in the jars of this one: their
+     *         files are then told from unknown ones, with the name of the application which opens them
+     */
+    default List<IDiagramPlugin> getPluginsOfOtherProducts()
+    {
+        return List.of();
+    }
+
+    /**
      * @return true if the side bar shows the libraries of shapes of the user
      */
     boolean isUsingShapeLibraries();
