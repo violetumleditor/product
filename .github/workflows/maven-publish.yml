@@ -44,18 +44,11 @@ jobs:
       env:
         GITHUB_TOKEN: ${{ github.token }}
 
-    # The websites, web version and jar, follow this branch. The secret holds a token allowed to start the workflows of violethomeeditor/product,
-    # and nothing else; without it, or if it expired, everything above is published all the same.
-    - name: Ask for the websites to be built again
-      continue-on-error: true
-      env:
-        HOME_BUILD_TOKEN: ${{ secrets.HOME_BUILD_TOKEN }}
+    # The websites (web versions and jars) are built and published by violethomeeditor/product, by hand
+    - name: Remind to update the websites
       run: |
-        if [ -z "$HOME_BUILD_TOKEN" ]; then
-          echo "::warning::No secret HOME_BUILD_TOKEN: the websites are not built again"
-          exit 0
-        fi
-        curl --fail --silent --show-error -X POST \
-          -H "Authorization: Bearer $HOME_BUILD_TOKEN" -H "Accept: application/vnd.github+json" \
-          https://api.github.com/repos/violethomeeditor/product/actions/workflows/publish.yml/dispatches \
-          -d '{"ref":"master"}'
+        {
+          echo "### Websites not updated yet"
+          echo ""
+          echo "The artifacts are published. To update the websites: [Actions > Publish > Run workflow](https://github.com/violethomeeditor/product/actions/workflows/publish.yml) (maintainers only)."
+        } >> "$GITHUB_STEP_SUMMARY"

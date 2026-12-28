@@ -419,6 +419,9 @@ The browser version
 
 The online version is the very same Swing application, compiled to JavaScript by [TeaVM](https://teavm.org). It is built apart, from the artifacts this repository publishes: nothing here needs it.
 
+> [!IMPORTANT]
+> **Maintainers: merging into `master` does not update the websites.** Once the [build](https://github.com/violetumleditor/product/actions) is green, open [Actions > Publish](https://github.com/violethomeeditor/product/actions/workflows/publish.yml) (private repository) and click **Run workflow**.
+
 How files are handled in the browser version
 --------------------------------------------
 
