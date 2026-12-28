@@ -1,4 +1,4 @@
-package com.horstmann.violet.product.diagram.bpmn;
+/*  */package com.horstmann.violet.product.diagram.bpmn;
 
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;

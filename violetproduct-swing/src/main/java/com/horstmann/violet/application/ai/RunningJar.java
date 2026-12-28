@@ -28,7 +28,7 @@ public class RunningJar
     {
         try
         {
-            CodeSource source = UMLEditorApplication.class.getProtectionDomain().getCodeSource();
+            CodeSource source = RunningJar.class.getProtectionDomain().getCodeSource();
             URL location = source != null ? source.getLocation() : null;
             if (location == null)
             {
@@ -57,7 +57,7 @@ public class RunningJar
      */
     private Path findFromClassResource() throws URISyntaxException
     {
-        URL resource = UMLEditorApplication.class.getResource(UMLEditorApplication.class.getSimpleName() + ".class");
+        URL resource = RunningJar.class.getResource(RunningJar.class.getSimpleName() + ".class");
         if (resource == null || !"jar".equals(resource.getProtocol()))
         {
             return null;

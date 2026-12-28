@@ -35,12 +35,14 @@ jobs:
         server-id: github # Value of the distributionManagement/repository/id field of the pom.xml
         settings-path: ${{ github.workspace }} # location for the settings.xml file
 
-    - name: Build and publish to GitHub Packages Apache Maven and Sourceforge.net
-      run: mvn -B package deploy -s $GITHUB_WORKSPACE/settings.xml
+    # Both applications, Violet UML Editor and Violet Home Editor: jars, Windows executables and Debian packages.
+    # "deploy" runs "package" and the tests first: naming both would build everything twice.
+    - name: Build and publish both applications to GitHub Packages Apache Maven and Sourceforge.net
+      run: mvn -B deploy -s $GITHUB_WORKSPACE/settings.xml
       env:
         GITHUB_TOKEN: ${{ github.token }}
 
-    - name: Prepare latest Swing jar, index.html and icons for GitHub Pages
+    - name: Prepare latest Swing jars, index.html and icons for GitHub Pages
       run: |
         set -euo pipefail
         mkdir -p gh-pages-download
@@ -69,7 +71,26 @@ jobs:
         # The page handing out the skill for AI assistants, beside index.html (runs the same jar)
         cp "$WEB_DIR/get-skill.html" gh-pages-download/get-skill.html
 
-    - name: Publish latest Swing jar and index.html to GitHub Pages
+        # The same pages for the website of Violet Home Editor, with its own jar and icons: see the last step
+        HOME_JAR="violetproduct-swing/target/violethomeeditor-${VERSION}.jar"
+        if [ ! -f "$HOME_JAR" ]; then
+          echo "Missing Violet Home Editor jar: $HOME_JAR"
+          exit 1
+        fi
+        mkdir -p home-site-product
+        cp "$HOME_JAR" home-site-product/violethomeeditor-latest.jar
+        cp "$HOME_JAR" "home-site-product/violethomeeditor-${VERSION}.jar"
+        # Downloaded from its home page
+        cp "violetproduct-exe/target/violethomeeditor-${VERSION}.exe" home-site-product/violethomeeditor-latest.exe
+        cp "violetproduct-deb/target/violethomeeditor-${VERSION}.deb" home-site-product/violethomeeditor-latest.deb
+        printf '%s\n' "$VERSION" > home-site-product/violethomeeditor-latest-version.txt
+        cp "$WEB_DIR"/home/* home-site-product/
+        for PAGE in index.html get-skill.html; do
+          sed 's/ data-application="uml"/ data-application="home"/' "$WEB_DIR/$PAGE" > "home-site-product/$PAGE"
+          grep -q ' data-application="home"' "home-site-product/$PAGE"
+        done
+
+    - name: Publish latest Swing jars and index.html to GitHub Pages
       uses: peaceiris/actions-gh-pages@v4
       with:
         github_token: ${{ github.token }}
@@ -77,4 +98,27 @@ jobs:
         publish_dir: gh-pages-download
         keep_files: true
 
+    # The website of Violet Home Editor is the repository violethomeeditor/violethomeeditor.github.io: its pages are edited
+    # there, only its folder "product" (the online editor) is written from here. The secret holds the private part of a
+    # deploy key of that repository, allowed to write; without it, this step is left out.
+    - name: Look for the key of the Violet Home Editor website
+      id: home-site
+      env:
+        HOME_SITE_DEPLOY_KEY: ${{ secrets.HOME_SITE_DEPLOY_KEY }}
+      run: |
+        if [ -n "$HOME_SITE_DEPLOY_KEY" ]; then
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "::warning::No secret HOME_SITE_DEPLOY_KEY: the website of Violet Home Editor is not updated"
+        fi
 
+    - name: Publish the online editor to the Violet Home Editor website
+      if: steps.home-site.outputs.publish == 'true'
+      uses: peaceiris/actions-gh-pages@v4
+      with:
+        deploy_key: ${{ secrets.HOME_SITE_DEPLOY_KEY }}
+        external_repository: violethomeeditor/violethomeeditor.github.io
+        publish_branch: main
+        publish_dir: home-site-product
+        destination_dir: product
+        keep_files: true

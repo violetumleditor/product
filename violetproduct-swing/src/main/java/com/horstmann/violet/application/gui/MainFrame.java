@@ -31,19 +31,15 @@ import java.awt.GraphicsDevice;
 import java.awt.Image;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
-import java.awt.Shape;
 import java.awt.Toolkit;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.awt.geom.AffineTransform;
-import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.beans.BeanInfo;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 import javax.swing.JFrame;
@@ -61,6 +57,7 @@ import com.horstmann.violet.application.help.AboutDialog;
 import com.horstmann.violet.application.menu.MenuBarToolBar;
 import com.horstmann.violet.application.menu.MenuFactory;
 import com.horstmann.violet.application.menu.ResponsiveMenuBar;
+import com.horstmann.violet.application.product.IVioletProduct;
 import com.horstmann.violet.framework.dialog.DialogFactory;
 import com.horstmann.violet.framework.file.GraphFile;
 import com.horstmann.violet.framework.file.IFile;
@@ -131,7 +128,7 @@ public class MainFrame extends JFrame
      */
     private void decorateFrame()
     {
-        setTitle(this.applicationName);
+        setTitle(this.product.getName());
         List<Image> icons = new ArrayList<Image>();
         for (int size : new int[] { 16, 20, 24, 32, 40, 48, 64, 128, 256 })
         {
@@ -142,7 +139,7 @@ public class MainFrame extends JFrame
 
     /**
      * @param size in pixels
-     * @return the icon of the web page (apple-touch-icon.png): the white flower on a violet rounded square
+     * @return the icon of the web page (apple-touch-icon.png): the white drawing of the application on a violet rounded square
      */
     private Image createApplicationIcon(int size)
     {
@@ -158,7 +155,7 @@ public class MainFrame extends JFrame
         g2.translate(offset, offset);
         g2.scale(scale, scale);
         g2.setColor(Color.WHITE);
-        g2.fill(createFlower());
+        g2.fill(this.product.getLogo());
         g2.dispose();
         return image;
     }
@@ -169,8 +166,7 @@ public class MainFrame extends JFrame
     private void createMenuBar()
     {
         JLabel logo = Boolean.FALSE.equals(UIManager.get("TitlePane.showIcon")) ? createMenuBarLogo() : null;
-        List<JMenu> menus = Arrays.asList(this.menuFactory.getFileMenu(this), this.menuFactory.getEditMenu(this),
-                this.menuFactory.getDocumentMenu(this), this.menuFactory.getLibraryMenu(this), this.menuFactory.getHelpMenu(this));
+        List<JMenu> menus = this.product.createMenus(this, this.menuFactory);
         // This label replaces the title that the look and feel draws in the window title bar, which can't be clicked
         getRootPane().putClientProperty(VioletStyle.TITLE_BAR_SHOW_TITLE, false);
         JMenuBar menuBar = new ResponsiveMenuBar(logo, menus, getFrameTitleInMenuBarLabel(), getMenuBarToolBar());
@@ -179,58 +175,14 @@ public class MainFrame extends JFrame
     }
 
     /**
-     * @return a simplified violet flower in the menu bar foreground color, as the window icon stays colored in the task bar
+     * @return the drawing of the application in the menu bar foreground color, as the window icon stays colored in the task bar
      */
     private JLabel createMenuBarLogo()
     {
         Color foreground = this.themeManager.getTheme().getMenubarForegroundColor();
-        JLabel logoLabel = new JLabel(new ShapeIcon(createFlower(), MENU_BAR_LOGO_SIZE, foreground, true));
+        JLabel logoLabel = new JLabel(new ShapeIcon(this.product.getLogo(), MENU_BAR_LOGO_SIZE, foreground, true));
         logoLabel.setBorder(new EmptyBorder(0, 8, 0, 8));
         return logoLabel;
-    }
-
-    /**
-     * @return the violet flower, on a 24x24 grid (also drawn by the getting started guide)
-     */
-    public static Shape createFlower()
-    {
-        Path2D flower = new Path2D.Double();
-        for (Shape aPetal : createFlowerPetals())
-        {
-            flower.append(aPetal, false);
-        }
-        return flower;
-    }
-
-    /**
-     * @return the five petals of the violet flower, on a 24x24 grid, its center at (12, 12.5)
-     */
-    public static Shape[] createFlowerPetals()
-    {
-        return new Shape[]
-        {
-                createFlowerPetal(-84, 11.4, 3.1), createFlowerPetal(-8, 11.2, 2.8), createFlowerPetal(58, 9.0, 2.7),
-                createFlowerPetal(124, 9.0, 2.7), createFlowerPetal(188, 11.2, 2.8)
-        };
-    }
-
-    /**
-     * @param angle in degrees, around the center of a 24x24 grid
-     * @param length
-     * @param width
-     * @return a petal, separated from the center of the flower
-     */
-    private static Shape createFlowerPetal(double angle, double length, double width)
-    {
-        double start = 2.2;
-        Path2D petal = new Path2D.Double();
-        petal.moveTo(start, 0);
-        petal.curveTo(start + length * 0.25, -width * 1.1, length * 0.85, -width * 1.35, length, 0);
-        petal.curveTo(length * 0.85, width * 1.35, start + length * 0.25, width * 1.1, start, 0);
-        petal.closePath();
-        AffineTransform transform = AffineTransform.getTranslateInstance(12, 12.5);
-        transform.rotate(Math.toRadians(angle));
-        return transform.createTransformedShape(petal);
     }
 
     @Override
@@ -462,7 +414,7 @@ public class MainFrame extends JFrame
             Component currentWorkspaceComponent = ((BorderLayout) getMainPanel().getLayout()).getLayoutComponent(BorderLayout.CENTER);
             getMainPanel().remove(currentWorkspaceComponent);
             getMainPanel().add(new JPanel(), BorderLayout.CENTER);
-            setTitle(this.applicationName);
+            setTitle(this.product.getName());
             getMenuBarToolBar().setActiveWorkspace(null);
             menuFactory.getDocumentMenu(this).updateMenuItem();
             getMainPanel().revalidate();
@@ -711,8 +663,9 @@ public class MainFrame extends JFrame
     @InjectedBean
     private IFileChooserService fileChooserService;
     
-    @ResourceBundleBean(key="app.name")
-    private String applicationName;
+    /** The application of the family running: its name, icon and menus */
+    @InjectedBean
+    private IVioletProduct product;
 
     @ResourceBundleBean(resourceReference = MenuFactory.class, key = "dialog.rename.tooltip")
     private String renameTooltip;

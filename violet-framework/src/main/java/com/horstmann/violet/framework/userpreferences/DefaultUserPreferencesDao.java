@@ -43,6 +43,19 @@ public class DefaultUserPreferencesDao implements IUserPreferencesDao
         prefs = Preferences.userNodeForPackage(DefaultUserPreferencesDao.class);
     }
 
+    /**
+     * @param productNode keeps the preferences of an application of the family apart from those of the others (its opened and
+     *            recent files...); null for those of Violet UML Editor, where they have always been
+     */
+    public DefaultUserPreferencesDao(String productNode)
+    {
+        this();
+        if (productNode != null)
+        {
+            prefs = prefs.node(productNode);
+        }
+    }
+
     public String get(PreferencesConstant key, String defval)
     {
         return prefs.get(key.toString(), defval);

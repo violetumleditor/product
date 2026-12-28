@@ -9,7 +9,7 @@ import com.horstmann.violet.framework.theme.ThemeManager;
  * Colors of the getting started guide, for the light or the dark theme. Read each time it is painted, as the theme switches
  * live.
  */
-final class GettingStartedPalette
+public final class GettingStartedPalette
 {
 
     private GettingStartedPalette(boolean isDark)
@@ -70,7 +70,7 @@ final class GettingStartedPalette
     /**
      * @return the colors of the current theme
      */
-    static GettingStartedPalette current()
+    public static GettingStartedPalette current()
     {
         ITheme theme = ThemeManager.getInstance().getTheme();
         return new GettingStartedPalette(theme != null && theme.isDark());
@@ -79,7 +79,7 @@ final class GettingStartedPalette
     /**
      * @return this color with this alpha (0 to 1, multiplied by its own)
      */
-    static Color alpha(Color color, double alpha)
+    public static Color alpha(Color color, double alpha)
     {
         int a = (int) Math.round(color.getAlpha() * Math.max(0, Math.min(1, alpha)));
         return new Color(color.getRed(), color.getGreen(), color.getBlue(), a);
@@ -88,7 +88,7 @@ final class GettingStartedPalette
     /**
      * @return the color between a (at 0) and b (at 1)
      */
-    static Color mix(Color a, Color b, double ratio)
+    public static Color mix(Color a, Color b, double ratio)
     {
         double r = Math.max(0, Math.min(1, ratio));
         return new Color((int) Math.round(a.getRed() + (b.getRed() - a.getRed()) * r),
@@ -97,35 +97,35 @@ final class GettingStartedPalette
                 (int) Math.round(a.getAlpha() + (b.getAlpha() - a.getAlpha()) * r));
     }
 
-    final boolean isDark;
+    public final boolean isDark;
 
     /** Violet of the logo, the same in both themes: filled buttons, medal, cursor ripples */
-    final Color brand = new Color(0x6C4EBE);
-    final Color brandLight = new Color(0x8C70E2);
-    final Color brandDark = new Color(0x52379E);
+    public final Color brand = new Color(0x6C4EBE);
+    public final Color brandLight = new Color(0x8C70E2);
+    public final Color brandDark = new Color(0x52379E);
 
     /** Violet for texts and lines upon the theme's background */
-    final Color accent;
-    final Color bandTop;
-    final Color bandBottom;
-    final Color glow;
-    final Color card;
-    final Color cardBorder;
-    final Color canvas;
-    final Color gridDot;
-    final Color text;
-    final Color textMuted;
-    final Color elementFill;
-    final Color elementBorder;
-    final Color placeholder;
-    final Color noteFill;
-    final Color noteBorder;
-    final Color shadow;
-    final Color tileHover;
-    final Color background;
-    final Color separator;
-    final Color track;
-    final Color gold;
+    public final Color accent;
+    public final Color bandTop;
+    public final Color bandBottom;
+    public final Color glow;
+    public final Color card;
+    public final Color cardBorder;
+    public final Color canvas;
+    public final Color gridDot;
+    public final Color text;
+    public final Color textMuted;
+    public final Color elementFill;
+    public final Color elementBorder;
+    public final Color placeholder;
+    public final Color noteFill;
+    public final Color noteBorder;
+    public final Color shadow;
+    public final Color tileHover;
+    public final Color background;
+    public final Color separator;
+    public final Color track;
+    public final Color gold;
     /** Teal of the common tools, the same in every diagram, while the diagram's own tools are violet */
-    final Color common;
+    public final Color common;
 }

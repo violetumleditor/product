@@ -1,6 +1,7 @@
 package com.horstmann.violet.product.diagram.abstracts;
 
 import java.awt.Graphics2D;
+import java.awt.Shape;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
@@ -20,6 +21,14 @@ public interface IGraph
      * @return a list of node prototypes
      */
     public abstract List<INode> getNodePrototypes();
+
+    /**
+     * @return the classes of the nodes a file may hold though no tool makes them: laid by the graph itself
+     */
+    default List<Class<? extends INode>> getNodeClassesWithoutTool()
+    {
+        return List.of();
+    }
 
 
     /**
@@ -92,6 +101,34 @@ public interface IGraph
     public default boolean canStartEdge(IEdge edge, INode start)
     {
         return false;
+    }
+
+    /**
+     * @param node a node of this graph
+     * @return true (the default) to show, while this node is selected alone, the handle drawing a link from it
+     */
+    public default boolean isLinkHandleShown(INode node)
+    {
+        return true;
+    }
+
+    /**
+     * @return true to move the view by a drag from an empty spot with the selection tool, as on a touch screen; false (the default)
+     *         to draw a lasso, which its own tool draws in both cases
+     */
+    public default boolean isViewMovedByDrag()
+    {
+        return false;
+    }
+
+    /**
+     * @param node a node dragged from the tools, refused off the screen: it is only added where it is released
+     * @param p where the mouse is
+     * @return what it would take if it was released there; null (the default) to show its bounds at the mouse
+     */
+    public default Shape getDropShape(INode node, Point2D p)
+    {
+        return null;
     }
 
     /**

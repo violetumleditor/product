@@ -117,6 +117,58 @@
 	:root[data-theme="dark"] .diagram-light { display: none !important; }
 	:root[data-theme="dark"] .diagram-dark { display: block !important; }
 
+	/* A file with several drawings has one image for each: its dark side is made here, on the color of the sheet */
+	:root[data-theme] .has-views .diagram-light { display: block !important; }
+	:root[data-theme] .has-views .diagram-dark { display: none !important; }
+	:root[data-theme="dark"] .has-views .diagram-light { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; opacity: 0.92; }
+
+	/* The drawing the reader turns, over the whole window */
+	.model { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+	.model[hidden], .stage[hidden] { display: none; }
+
+	/* One tab per drawing, under the top bar */
+	.tabs {
+		position: fixed;
+		top: calc(72px + env(safe-area-inset-top, 0px));
+		left: 50%;
+		transform: translateX(-50%);
+		max-width: calc(100% - 24px);
+		display: flex;
+		gap: 2px;
+		padding: 4px;
+		overflow-x: auto;
+		scrollbar-width: none;
+		background: var(--glass);
+		-webkit-backdrop-filter: blur(10px);
+		backdrop-filter: blur(10px);
+		border: 1px solid var(--line);
+		border-radius: 12px;
+		box-shadow: var(--bar-shadow);
+		z-index: 2;
+	}
+
+	.tabs[hidden] { display: none; }
+	.tabs::-webkit-scrollbar { display: none; }
+
+	.tabs button {
+		font: inherit;
+		font-size: 13px;
+		flex: none;
+		height: 28px;
+		padding: 0 11px;
+		border: 0;
+		border-radius: 8px;
+		background: transparent;
+		color: var(--text);
+		white-space: nowrap;
+		cursor: pointer;
+	}
+
+	.tabs button:hover { background: var(--hover); }
+	.tabs button[aria-selected="true"] { background: var(--violet); color: #ffffff; font-weight: 600; }
+	.tabs .tabs-separator { flex: none; width: 1px; margin: 5px 4px; background: var(--line); }
+	.has-tabs .zoom-notice { top: calc(122px + env(safe-area-inset-top, 0px)); }
+
 	/* Floating top bar */
 	.bar {
 		position: fixed;
@@ -343,7 +395,7 @@
 
 	.credit a:hover { text-decoration: underline; }
 
-	.tool:focus-visible, .theme-switch:focus-visible, .btn:focus-visible {
+	.tool:focus-visible, .theme-switch:focus-visible, .btn:focus-visible, .tabs button:focus-visible {
 		outline: 2px solid var(--violet);
 		outline-offset: 2px;
 	}
@@ -374,12 +426,9 @@
 <script>
 	var APP_VERSION = "${version}";
 	var DEVELOPMENT_VERSION = "0.0.0";
-	var WEBSITE_URL = "https://violetumleditor.github.io/";
-	var DOWNLOAD_BASE_URL = "https://violetumleditor.github.io/product/";
-	// Opens the version of the editor that saved this file (the page falls back to the latest one
-	// when that version isn't published)
-	var ONLINE_EDITOR_URL = DOWNLOAD_BASE_URL + "?version=" + encodeURIComponent(APP_VERSION);
-	var ONLINE_EDITOR_ORIGIN = "https://violetumleditor.github.io";
+	// The applications and their websites, the online editor being in "/product/" on both
+	var UML_EDITOR = { name: "Violet UML Editor", origin: "https://violetumleditor.github.io" };
+	var HOME_EDITOR = { name: "Violet Home Editor", origin: "https://violethomeeditor.github.io" };
 	var ONLINE_TRANSFER_PREFIX = "violet-import-v1:";
 	var THEME_KEY = "violet.diagramFile.theme";
 
@@ -398,7 +447,7 @@
 		"flowchartDiagramGraph": { notation: "Flowchart", name: "Flowchart" },
 		"processDiagramGraph": { notation: "BPMN", name: "Business process" },
 		"orgChartDiagramGraph": { notation: "Org", name: "Organization chart" },
-		"floorPlanDiagramGraph": { notation: "Plan", name: "Building plan" },
+		"floorPlanDiagramGraph": { notation: "Plan", name: "House plan", application: HOME_EDITOR },
 		"electricalDiagramGraph": { notation: "Electrical", name: "Electrical schematic" },
 		"electronicDiagramGraph": { notation: "Electronics", name: "Electronic schematic" },
 		"freeDiagramGraph": { notation: "Free", name: "Blank diagram" }
@@ -463,6 +512,12 @@
 		}
 	}
 
+	// The application this diagram opens in: a house plan in Violet Home Editor
+	function getApplication() {
+		var type = getDiagramType();
+		return type && type.application ? type.application : UML_EDITOR;
+	}
+
 	function openInOnlineEditor() {
 		var payload = {
 			filename: getSuggestedFilename(),
@@ -472,7 +527,11 @@
 		};
 		var message = { type: ONLINE_TRANSFER_PREFIX, payload: payload };
 
-		var editorWindow = window.open(ONLINE_EDITOR_URL, "_blank");
+		// Opens the version of the editor that saved this file (the page falls back to the latest one
+		// when that version isn't published)
+		var application = getApplication();
+		var editorUrl = application.origin + "/product/?version=" + encodeURIComponent(APP_VERSION);
+		var editorWindow = window.open(editorUrl, "_blank");
 		if (!editorWindow) {
 			window.alert("Popup blocked. Please allow popups and try again.");
 			return false;
@@ -497,7 +556,7 @@
 			}
 			attempts += 1;
 			try {
-				editorWindow.postMessage(message, ONLINE_EDITOR_ORIGIN);
+				editorWindow.postMessage(message, application.origin);
 			} catch (e) {
 				// Ignore and retry.
 			}
@@ -531,6 +590,13 @@
 		document.getElementById("diagramNotation").textContent = type ? type.notation : "";
 		document.getElementById("diagramTypeName").textContent = type ? type.name : "";
 		document.getElementById("diagramType").hidden = !type;
+		var application = getApplication();
+		var credit = document.getElementById("creditApplication");
+		var getTheApp = document.getElementById("getTheApp");
+		credit.textContent = application.name;
+		credit.href = application.origin + "/";
+		getTheApp.href = application.origin + "/";
+		getTheApp.title = application.name + " website";
 
 		// The version of Violet that saved the file, in the credit at the bottom of the page
 		var isDevelopmentBuild = APP_VERSION === DEVELOPMENT_VERSION || APP_VERSION.indexOf("$") === 0;
@@ -594,6 +660,173 @@
 		refresh();
 	}
 
+	// The drawings of a file having several, else an empty list
+	function getViews() {
+		try {
+			return JSON.parse(document.getElementById("views").textContent.trim() || "[]");
+		} catch (e) {
+			return []; // The first drawing is in the page anyway
+		}
+	}
+
+	// Draws a solid on a canvas covering the window, without perspective: its faces come sorted in a tree, so that they are painted
+	// from the farthest to the nearest whatever the direction. "view": x and y of the corner of its frame, scale; the frame is
+	// centered on the middle of the solid.
+	function drawModel(canvas, model, view) {
+		var ratio = window.devicePixelRatio || 1;
+		var width = Math.round(window.innerWidth * ratio);
+		var height = Math.round(window.innerHeight * ratio);
+		if (canvas.width !== width || canvas.height !== height) {
+			canvas.width = width;
+			canvas.height = height;
+		}
+		var g = canvas.getContext("2d");
+		g.setTransform(ratio, 0, 0, ratio, 0, 0);
+		g.clearRect(0, 0, window.innerWidth, window.innerHeight);
+		g.lineJoin = "round";
+		var around = model.azimuth * Math.PI / 180;
+		var up = model.heightAngle * Math.PI / 180;
+		var k = model.scale * view.scale;
+		var viewer = [Math.sin(around) * Math.cos(up), Math.cos(around) * Math.cos(up), Math.sin(up)];
+		var ax = Math.cos(around) * k, ay = -Math.sin(around) * k;
+		var dx = Math.sin(around) * Math.sin(up) * k, dy = Math.cos(around) * Math.sin(up) * k, dz = -Math.cos(up) * k;
+		var c = model.center;
+		var x0 = view.x + model.width * view.scale / 2 - c[0] * ax - c[1] * ay;
+		var y0 = view.y + model.height * view.scale / 2 - c[0] * dx - c[1] * dy - c[2] * dz;
+		var lineScale = Math.max(0.5, Math.min(2, view.scale));
+
+		function moveTo(x, y, z) { g.moveTo(x0 + x * ax + y * ay, y0 + x * dx + y * dy + z * dz); }
+		function lineTo(x, y, z) { g.lineTo(x0 + x * ax + y * ay, y0 + x * dx + y * dy + z * dz); }
+		function trace(p) {
+			g.beginPath();
+			moveTo(p[0], p[1], p[2]);
+			for (var i = 3; i < p.length; i += 3) {
+				lineTo(p[i], p[i + 1], p[i + 2]);
+			}
+			g.closePath();
+		}
+		// The sides drawn as lines ("1"), or the others
+		function traceSides(face, drawn) {
+			var p = face.p, any = false;
+			g.beginPath();
+			for (var i = 0; i < face.o.length; i++) {
+				if (face.o.charAt(i) === drawn) {
+					var a = 3 * i, b = 3 * ((i + 1) % face.o.length);
+					moveTo(p[a], p[a + 1], p[a + 2]);
+					lineTo(p[b], p[b + 1], p[b + 2]);
+					any = true;
+				}
+			}
+			return any;
+		}
+		function fill(face) {
+			trace(face.p);
+			g.fillStyle = model.colors[face.c];
+			g.fill();
+			if (traceSides(face, "0") && model.colors[face.c].charAt(0) === "#") { // two parts of a same face leave no hairline
+				g.strokeStyle = model.colors[face.c];
+				g.lineWidth = 1.2;
+				g.stroke();
+			}
+		}
+		function drawLines(face) {
+			if (traceSides(face, "1")) {
+				g.strokeStyle = model.ink;
+				g.lineWidth = 1.3 * lineScale;
+				g.stroke();
+			}
+		}
+		// What is seen through a hole of a wall, its window lying deeper
+		function drawInside(hole) {
+			if (!hole.i) {
+				return;
+			}
+			g.save();
+			trace(hole.p);
+			g.clip();
+			hole.i.forEach(function(face) {
+				if (face.n[0] * viewer[0] + face.n[1] * viewer[1] + face.n[2] * viewer[2] > 0) {
+					fill(face);
+					drawLines(face);
+				}
+			});
+			g.restore();
+		}
+		function drawTiles(face) {
+			var t = face.t;
+			if (!t) {
+				return;
+			}
+			g.beginPath();
+			for (var i = 0; i < t.length; i += 6) {
+				moveTo(t[i], t[i + 1], t[i + 2]);
+				lineTo(t[i + 3], t[i + 4], t[i + 5]);
+			}
+			g.strokeStyle = model.colors[face.l];
+			g.lineWidth = 0.5 * lineScale;
+			g.stroke();
+		}
+		function drawFaces(faces, sign) {
+			var seen = faces.filter(function(face) { return face.s * sign > 0; });
+			for (var from = 0; from < seen.length;) {
+				var to = from;
+				while (to < seen.length && seen[to].c === seen[from].c) {
+					to++;
+				}
+				var alike = seen.slice(from, to);
+				alike.forEach(fill);
+				alike.forEach(drawTiles);
+				alike.forEach(function(face) {
+					(face.k || []).forEach(function(decal) {
+						fill(decal);
+						drawInside(decal);
+						drawLines(decal);
+					});
+				});
+				alike.forEach(drawLines);
+				from = to;
+			}
+		}
+		function drawTree(node) {
+			if (!node) {
+				return;
+			}
+			var toFront = node.n[0] * viewer[0] + node.n[1] * viewer[1] + node.n[2] * viewer[2];
+			drawTree(toFront > 0 ? node.b : node.a);
+			if (Math.abs(toFront) >= 1e-6) {
+				drawFaces(node.f, toFront);
+			}
+			drawTree(toFront > 0 ? node.a : node.b);
+		}
+
+		drawTree(model.buried);
+		(model.earth || []).forEach(function(side) {
+			if (side.n[0] * viewer[0] + side.n[1] * viewer[1] > 1e-6) {
+				trace(side.p);
+				g.fillStyle = side.c;
+				g.fill();
+				g.strokeStyle = side.l;
+				g.lineWidth = lineScale;
+				g.stroke();
+			}
+		});
+		trace(model.ground.p);
+		g.fillStyle = model.ground.c;
+		g.fill();
+		g.beginPath();
+		model.shadow.p.forEach(function(p) {
+			moveTo(p[0], p[1], p[2]);
+			for (var i = 3; i < p.length; i += 3) {
+				lineTo(p[i], p[i + 1], p[i + 2]);
+			}
+			g.closePath();
+		});
+		g.strokeStyle = model.shadow.c;
+		g.lineWidth = model.shadow.w * view.scale;
+		g.stroke();
+		drawTree(model.tree);
+	}
+
 	// Pan and zoom of the diagram: wheel or pinch zooms around the pointer, drag moves it
 	function setUpViewer() {
 		var canvas = document.getElementById("canvas");
@@ -610,8 +843,134 @@
 		var stopMovingTimer = null;
 		var notice = document.getElementById("zoomNotice");
 		var noticeTimer = null;
+		// The drawings of the file under their tabs, the one shown, and where each one was left
+		var views = getViews();
+		var shown = views.length > 0 ? views[0] : null;
+		var tabs = document.getElementById("tabs");
+		var modelCanvas = document.getElementById("model");
+		var isModelAsked = false;
+		var leftViews = {};
+
+		function isModelShown() {
+			return !!(shown && shown.model);
+		}
+
+		// Drawn once per frame of the screen, however many moves the mouse tells
+		function askForModel() {
+			if (!isModelAsked) {
+				isModelAsked = true;
+				window.requestAnimationFrame(function() {
+					isModelAsked = false;
+					if (isModelShown()) {
+						drawModel(modelCanvas, shown.model, view);
+					}
+				});
+			}
+		}
+
+		function turnModel(right, down) {
+			var model = shown.model;
+			model.azimuth = (((model.azimuth - right * 0.4) % 360) + 360) % 360;
+			model.heightAngle = Math.max(5, Math.min(90, model.heightAngle + down * 0.4));
+			askForModel();
+		}
+
+		// Aligned drawings share their place: from one to the other, a same point stays where it is
+		function getPlaceKey(aView) {
+			return aView.aligned ? "aligned" : String(views.indexOf(aView));
+		}
+
+		function showView(aView) {
+			leftViews[getPlaceKey(shown)] = {
+				x: view.x - (shown.x || 0) * view.scale,
+				y: view.y - (shown.y || 0) * view.scale,
+				scale: view.scale,
+				minScale: minScale,
+				touched: touchedByUser
+			};
+			shown = aView;
+			refreshShownView();
+			var left = leftViews[getPlaceKey(aView)];
+			touchedByUser = !!(left && left.touched);
+			if (touchedByUser) {
+				hideZoomNotice();
+				view.scale = left.scale;
+				view.x = left.x + (aView.x || 0) * view.scale;
+				view.y = left.y + (aView.y || 0) * view.scale;
+				minScale = left.minScale;
+				apply();
+			} else {
+				fitAndTell();
+			}
+		}
+
+		function refreshShownView() {
+			var isModel = isModelShown();
+			modelCanvas.hidden = !isModel;
+			stage.hidden = isModel;
+			if (!isModel) {
+				var image = document.getElementById("diagramPreview");
+				image.src = shown.image || image.getAttribute("data-first");
+				image.setAttribute("width", shown.width);
+				image.setAttribute("height", shown.height);
+				image.alt = shown.name;
+			}
+			Array.prototype.forEach.call(tabs.querySelectorAll("button"), function(tab, i) {
+				var isShown = views[i] === shown;
+				tab.setAttribute("aria-selected", String(isShown));
+				tab.tabIndex = isShown ? 0 : -1;
+				if (isShown) {
+					tabs.scrollLeft = tab.offsetLeft - (tabs.clientWidth - tab.offsetWidth) / 2;
+				}
+			});
+		}
+
+		function setUpTabs() {
+			var image = document.getElementById("diagramPreview");
+			image.setAttribute("data-first", image.getAttribute("src"));
+			document.body.classList.add("has-views");
+			document.body.classList.toggle("has-tabs", views.length > 1);
+			tabs.hidden = views.length < 2;
+			views.forEach(function(aView, i) {
+				if (i > 0 && views[i - 1].group !== aView.group) {
+					var separator = document.createElement("span");
+					separator.className = "tabs-separator";
+					tabs.appendChild(separator);
+				}
+				var tab = document.createElement("button");
+				tab.type = "button";
+				tab.setAttribute("role", "tab");
+				tab.textContent = aView.name;
+				tab.addEventListener("click", function() { showView(aView); });
+				tabs.appendChild(tab);
+			});
+			refreshShownView();
+		}
+
+		// The box fitted in the window: the drawing with its margins, or that of all the aligned ones together
+		function getFittedBox() {
+			if (!shown) {
+				return { x: 0, y: 0, width: stage.offsetWidth, height: stage.offsetHeight, maxScale: 1 };
+			}
+			if (shown.model) {
+				return { x: 0, y: 0, width: shown.model.width, height: shown.model.height, maxScale: 3 };
+			}
+			var box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+			(shown.aligned ? views.filter(function(aView) { return aView.aligned; }) : [shown]).forEach(function(aView) {
+				box.left = Math.min(box.left, aView.x);
+				box.top = Math.min(box.top, aView.y);
+				box.right = Math.max(box.right, aView.x + aView.width);
+				box.bottom = Math.max(box.bottom, aView.y + aView.height);
+			});
+			return { x: box.left - shown.x, y: box.top - shown.y, width: box.right - box.left + 32, height: box.bottom - box.top + 32, maxScale: 1 };
+		}
 
 		function apply() {
+			if (isModelShown()) {
+				level.textContent = formatScale(view.scale);
+				askForModel();
+				return;
+			}
 			stage.style.transform = "translate(" + view.x + "px," + view.y + "px) scale(" + view.scale + ")";
 			level.textContent = formatScale(view.scale);
 			stage.classList.add("moving");
@@ -633,7 +992,9 @@
 		// The diagram is shown smaller than it is: tells by how much for a few seconds
 		function showZoomNotice() {
 			window.clearTimeout(noticeTimer);
-			if (view.scale >= 0.995) {
+			document.getElementById("zoomedOut").hidden = isModelShown();
+			document.getElementById("turnHint").hidden = !isModelShown();
+			if (view.scale >= 0.995 && !isModelShown()) {
 				notice.classList.remove("shown");
 				return;
 			}
@@ -659,26 +1020,27 @@
 		}
 
 		function fit() {
-			var bar = document.getElementById("bar").getBoundingClientRect();
+			var bar = (tabs.hidden ? document.getElementById("bar") : tabs).getBoundingClientRect();
 			var top = bar.bottom + 16;
 			var margin = 16;
 			var availableWidth = window.innerWidth - 2 * margin;
 			var credit = document.getElementById("credit").getBoundingClientRect();
 			var availableHeight = Math.min(window.innerHeight - margin, credit.top - 12) - top;
-			var width = stage.offsetWidth;
-			var height = stage.offsetHeight;
+			var box = getFittedBox();
+			var width = box.width;
+			var height = box.height;
 			if (!width || !height) {
 				return;
 			}
 			// The whole diagram, never enlarged, even below MIN_SCALE for a very large one
-			var scale = Math.min(availableWidth / width, availableHeight / height, 1);
+			var scale = Math.min(availableWidth / width, availableHeight / height, box.maxScale);
 			if (!(scale > 0)) {
 				return;
 			}
 			minScale = Math.min(MIN_SCALE, scale);
 			view.scale = Math.min(MAX_SCALE, scale);
-			view.x = (window.innerWidth - width * view.scale) / 2;
-			view.y = top + Math.max(0, (availableHeight - height * view.scale) / 2);
+			view.x = (window.innerWidth - width * view.scale) / 2 - box.x * view.scale;
+			view.y = top + Math.max(0, (availableHeight - height * view.scale) / 2) - box.y * view.scale;
 			apply();
 		}
 
@@ -739,7 +1101,10 @@
 			}
 			pointers[event.pointerId] = { x: event.clientX, y: event.clientY };
 			var ids = Object.keys(pointers);
-			if (gesture.type === "pan" && ids.length === 1) {
+			if (gesture.type === "pan" && ids.length === 1 && isModelShown() && !event.shiftKey && !(event.buttons & 6)) {
+				turnModel(event.clientX - gesture.startX, event.clientY - gesture.startY);
+				gesture = { type: "pan", startX: event.clientX, startY: event.clientY, viewX: view.x, viewY: view.y };
+			} else if (gesture.type === "pan" && ids.length === 1) {
 				view.x = gesture.viewX + event.clientX - gesture.startX;
 				view.y = gesture.viewY + event.clientY - gesture.startY;
 				apply();
@@ -770,7 +1135,12 @@
 
 		canvas.addEventListener("dblclick", function(event) {
 			touchedByUser = true;
-			if (view.scale < 0.99) {
+			if (isModelShown()) {
+				touchedByUser = false;
+				shown.model.azimuth = shown.model.firstAzimuth;
+				shown.model.heightAngle = shown.model.firstHeightAngle;
+				fitAndTell();
+			} else if (view.scale < 0.99) {
 				hideZoomNotice();
 				zoomAt(event.clientX, event.clientY, 1);
 			} else {
@@ -795,12 +1165,17 @@
 				fitAndTell();
 			} else if (event.key === "f" || event.key === "F") {
 				toggleFullScreen();
+			} else if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && views.length > 1) {
+				var next = views.indexOf(shown) + (event.key === "ArrowRight" ? 1 : -1);
+				showView(views[(next + views.length) % views.length]);
 			}
 		});
 
 		window.addEventListener("resize", function() {
 			if (!touchedByUser) {
 				fit();
+			} else if (isModelShown()) {
+				askForModel();
 			}
 		});
 
@@ -814,6 +1189,11 @@
 
 		// The whole diagram at the opening. The images carry their size (in graph units, they have more pixels than that), so the
 		// page knows it before decoding them; files of older versions don't, and wait for the image.
+		if (shown) {
+			setUpTabs();
+			fitAndTell();
+			return;
+		}
 		var image = document.getElementById("diagramPreview");
 		if (image.complete || image.getAttribute("width")) {
 			fitAndTell();
@@ -833,6 +1213,7 @@
 </head>
 <body>
 	<main class="canvas" id="canvas" aria-label="Diagram, drag to move, scroll or pinch to zoom">
+		<canvas class="model" id="model" hidden></canvas>
 		<div class="stage" id="stage">
 			<div class="sheet">
 				<img id="diagramPreview" class="diagram-light" alt="Diagram" src="${image}" width="${imageWidth}" height="${imageHeight}" />
@@ -841,7 +1222,9 @@
 		</div>
 	</main>
 
-	<div class="zoom-notice" id="zoomNotice" role="status" aria-live="polite">Zoomed out to <strong id="zoomNoticeLevel">100 %</strong> to show the whole diagram</div>
+	<div class="zoom-notice" id="zoomNotice" role="status" aria-live="polite"><span id="zoomedOut">Zoomed out to <strong id="zoomNoticeLevel">100 %</strong> to show the whole diagram</span><span id="turnHint" hidden>Drag to turn, scroll to zoom</span></div>
+
+	<nav class="tabs" id="tabs" role="tablist" aria-label="Drawings" hidden></nav>
 
 	<header class="bar" id="bar">
 		<svg class="logo" viewBox="0 0 24 24" role="img" aria-label="Violet UML Editor">
@@ -895,9 +1278,10 @@
 	</header>
 
 	<footer class="credit" id="credit">
-		This diagram was made with <a href="https://violetumleditor.github.io/" target="_blank" rel="noopener noreferrer">Violet UML Editor</a> <span id="creditVersion">${version}</span>
+		This diagram was made with <a href="https://violetumleditor.github.io/" target="_blank" rel="noopener noreferrer" id="creditApplication">Violet UML Editor</a> <span id="creditVersion">${version}</span>
 	</footer>
 
+	<script id="views" type="application/json">${views}</script>
 	<script id="content" type="text/xml"><![CDATA[${content}]]></script>
 </body>
 </html>

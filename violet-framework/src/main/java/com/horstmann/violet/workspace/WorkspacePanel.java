@@ -274,6 +274,15 @@ public class WorkspacePanel extends JPanel
                     super.paint(g);
                 }
 
+                /**
+                 * A diagram may lay a component of its own over the edge of the view (see SideBarHandle), painted after it
+                 */
+                @Override
+                public boolean isOptimizedDrawingEnabled()
+                {
+                    return false;
+                }
+
             };
             this.scrollableEditorPart.getViewport().setView(panel);
             // No copy of the screen: the view also moves when the drawing area grows on its left or top, with nothing to scroll

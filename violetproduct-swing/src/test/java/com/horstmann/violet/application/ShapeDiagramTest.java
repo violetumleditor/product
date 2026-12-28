@@ -97,7 +97,9 @@ class ShapeDiagramTest
                 InfrastructureDiagramGraph.class, List.of("Servers and devices", "Network", "Datacenter", "Audiovisual and telephony", "Cloud", "Applications"),
                 MockupDiagramGraph.class, List.of("Windows", "Controls"),
                 OrgChartDiagramGraph.class, List.of("Organization chart"),
-                FloorPlanDiagramGraph.class, List.of("Walls and openings", "Furniture", "Kitchen and bathroom"),
+                FloorPlanDiagramGraph.class, List.of(planString("plan.category.walls"), planString("plan.category.openings"),
+                        planString("plan.category.stairs"), planString("plan.category.measures"), planString("plan.category.roofs"),
+                        planString("plan.category.furniture"), planString("plan.category.kitchen"), planString("plan.category.outside")),
                 FlowchartDiagramGraph.class, List.of("Flowchart"),
                 ElectricalDiagramGraph.class, List.of("Electrical installation"),
                 ElectronicDiagramGraph.class, List.of("Passive components", "Semiconductors", "Integrated circuits", "Sources"));
@@ -969,6 +971,14 @@ class ShapeDiagramTest
      * @return the library of this name, among the library files of the plugins
      */
     /**
+     * @return a string of the building plan (its own tool sections), in the language of the user interface
+     */
+    private String planString(String key)
+    {
+        return java.util.ResourceBundle.getBundle("properties.FloorPlanDiagramGraphStrings", Locale.getDefault()).getString(key);
+    }
+
+    /**
      * @return the name of the library in the language of the user interface; a category that isn't a library file (Datacenter)
      *         as given
      */
@@ -1030,9 +1040,7 @@ class ShapeDiagramTest
             "/shapes/infrastructure/applications.ascii-shapes.txt", "/shapes/mockup/windows.ascii-shapes.txt", "/shapes/mockup/controls.ascii-shapes.txt",
             "/shapes/flowchart/flowchart.ascii-shapes.txt", "/shapes/electrical/electrical.ascii-shapes.txt", "/shapes/electronic/passives.ascii-shapes.txt",
             "/shapes/electronic/semiconductors.ascii-shapes.txt", "/shapes/electronic/circuits.ascii-shapes.txt",
-            "/shapes/electronic/sources.ascii-shapes.txt", "/shapes/orgchart/orgchart.ascii-shapes.txt",
-            "/shapes/floorplan/walls.ascii-shapes.txt", "/shapes/floorplan/furniture.ascii-shapes.txt",
-            "/shapes/floorplan/kitchen.ascii-shapes.txt").map(ShapeDiagramTest.class::getResource).toArray(URL[]::new);
+            "/shapes/electronic/sources.ascii-shapes.txt", "/shapes/orgchart/orgchart.ascii-shapes.txt").map(ShapeDiagramTest.class::getResource).toArray(URL[]::new);
 
     private List<ShapeNode> shapes(IGraph graph)
     {

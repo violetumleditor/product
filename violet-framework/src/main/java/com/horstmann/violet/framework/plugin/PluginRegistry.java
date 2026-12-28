@@ -35,6 +35,16 @@ public class PluginRegistry
     }
     
     /**
+     * Remembers a diagram plugin the application doesn't offer: neither created nor opened here, only recognized
+     *
+     * @param plugin
+     */
+    public void registerLeftOut(IDiagramPlugin plugin)
+    {
+        this.leftOutPlugins.add(plugin);
+    }
+
+    /**
      * @return diagram plugin list
      */
     public List<IDiagramPlugin> getDiagramPlugins() {
@@ -47,7 +57,21 @@ public class PluginRegistry
      */
     public IDiagramPlugin findDiagramPlugin(String rootElementName)
     {
-        for (IDiagramPlugin aPlugin : this.diagramPlugins)
+        return find(this.diagramPlugins, rootElementName);
+    }
+
+    /**
+     * @param rootElementName the root element of a diagram file's content
+     * @return the plugin of that diagram type if the application knows it but doesn't offer it, else null
+     */
+    public IDiagramPlugin findLeftOutPlugin(String rootElementName)
+    {
+        return find(this.leftOutPlugins, rootElementName);
+    }
+
+    private IDiagramPlugin find(List<IDiagramPlugin> plugins, String rootElementName)
+    {
+        for (IDiagramPlugin aPlugin : plugins)
         {
             String simpleName = aPlugin.getGraphClass().getSimpleName();
             String elementName = Character.toLowerCase(simpleName.charAt(0)) + simpleName.substring(1);
@@ -61,6 +85,9 @@ public class PluginRegistry
 
     /** diagram plugins */
     private List<IDiagramPlugin> diagramPlugins = new ArrayList<IDiagramPlugin>();
+
+    /** Those of the other applications of the family */
+    private List<IDiagramPlugin> leftOutPlugins = new ArrayList<IDiagramPlugin>();
 
 
 }

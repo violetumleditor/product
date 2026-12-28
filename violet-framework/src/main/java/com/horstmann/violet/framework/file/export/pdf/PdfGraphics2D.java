@@ -20,6 +20,7 @@ import java.awt.font.GlyphVector;
 import java.awt.font.TextLayout;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
+import java.awt.geom.Dimension2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.NoninvertibleTransformException;
@@ -44,7 +45,7 @@ import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
 
 /**
- * A Graphics2D writing a one-page PDF, with no library: every shape becomes a PDF path (strokes are filled as their outline, as
+ * A Graphics2D writing a PDF of one or several pages, with no library: every shape becomes a PDF path (strokes are filled as their outline, as
  * Java2D draws them), texts are filled as the outlines of their glyphs (Violet's texts already are), images are embedded
  * deflated, with their transparency as a soft mask. A paint other than a plain color is drawn into an image.
  *
@@ -61,22 +62,27 @@ public class PdfGraphics2D extends Graphics2D
         final double width;
         final double height;
         final StringBuilder content = new StringBuilder();
-        final List<byte[]> objects = new ArrayList<byte[]>();
+        /** The images and the transparencies, shared by the pages of the document */
+        final List<byte[]> objects;
+        /** How many objects come before them: the catalog, the list of pages, and two per page */
+        final int firstObjects;
         final Map<String, Integer> images = new LinkedHashMap<String, Integer>();
         final Map<String, Integer> alphaStates = new LinkedHashMap<String, Integer>();
         final BufferedImage scratch = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
 
-        Page(double width, double height)
+        Page(double width, double height, List<byte[]> objects, int firstObjects)
         {
+            this.objects = objects;
+            this.firstObjects = firstObjects;
             this.width = width;
             this.height = height;
         }
 
-        /** @return the number of the new object (objects 1 to 4 are written at the end) */
+        /** @return the number of the new object (the first objects are written at the end) */
         int addObject(byte[] object)
         {
             this.objects.add(object);
-            return this.objects.size() + 4;
+            return this.objects.size() + this.firstObjects;
         }
     }
 
@@ -86,10 +92,30 @@ public class PdfGraphics2D extends Graphics2D
      */
     public PdfGraphics2D(double width, double height)
     {
-        this.page = new Page(width, height);
+        this(new Page(width, height, new ArrayList<byte[]>(), 4));
+    }
+
+    private PdfGraphics2D(Page page)
+    {
+        this.page = page;
         Graphics2D g = this.page.scratch.createGraphics();
         this.font = g.getFont();
         g.dispose();
+    }
+
+    /**
+     * @param sizes of the pages of a document, in points
+     * @return a page to draw on for each of them, to be written together by {@link #writePdf(List, OutputStream)}
+     */
+    public static List<PdfGraphics2D> createPages(List<? extends Dimension2D> sizes)
+    {
+        List<byte[]> objects = new ArrayList<byte[]>();
+        List<PdfGraphics2D> pages = new ArrayList<PdfGraphics2D>();
+        for (Dimension2D aSize : sizes)
+        {
+            pages.add(new PdfGraphics2D(new Page(aSize.getWidth(), aSize.getHeight(), objects, 2 + 2 * sizes.size())));
+        }
+        return pages;
     }
 
     /**
@@ -114,7 +140,37 @@ public class PdfGraphics2D extends Graphics2D
      */
     public void writePdf(OutputStream out) throws IOException
     {
-        Page p = this.page;
+        writePdf(List.of(this), out);
+    }
+
+    /**
+     * Writes a document of several pages, all those of {@link #createPages(List)}
+     */
+    public static void writePdf(List<PdfGraphics2D> pages, OutputStream out) throws IOException
+    {
+        StringBuilder kids = new StringBuilder();
+        for (int i = 0; i < pages.size(); i++)
+        {
+            kids.append(i == 0 ? "" : " ").append(3 + 2 * i).append(" 0 R");
+        }
+        List<byte[]> all = new ArrayList<byte[]>();
+        all.add(ascii("<< /Type /Catalog /Pages 2 0 R >>"));
+        all.add(ascii("<< /Type /Pages /Kids [" + kids + "] /Count " + pages.size() + " >>"));
+        for (int i = 0; i < pages.size(); i++)
+        {
+            Page p = pages.get(i).page;
+            all.add(ascii("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + num(p.width) + " " + num(p.height) + "] /Resources "
+                    + getResources(p) + " /Contents " + (4 + 2 * i) + " 0 R /Group << /S /Transparency /CS /DeviceRGB >> >>"));
+            // Device space = Java2D space: origin at the top left, y downwards
+            all.add(stream("/Filter /FlateDecode",
+                    deflate(("1 0 0 -1 0 " + num(p.height) + " cm\n" + p.content).getBytes(StandardCharsets.ISO_8859_1))));
+        }
+        all.addAll(pages.get(0).page.objects);
+        writeObjects(all, out);
+    }
+
+    private static String getResources(Page p)
+    {
         StringBuilder resources = new StringBuilder("<< ");
         if (!p.images.isEmpty())
         {
@@ -134,18 +190,11 @@ public class PdfGraphics2D extends Graphics2D
             }
             resources.append(">> ");
         }
-        resources.append(">>");
-        // Device space = Java2D space: origin at the top left, y downwards
-        byte[] content = deflate(("1 0 0 -1 0 " + num(p.height) + " cm\n" + p.content).getBytes(StandardCharsets.ISO_8859_1));
+        return resources.append(">>").toString();
+    }
 
-        List<byte[]> all = new ArrayList<byte[]>();
-        all.add(ascii("<< /Type /Catalog /Pages 2 0 R >>"));
-        all.add(ascii("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"));
-        all.add(ascii("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + num(p.width) + " " + num(p.height) + "] /Resources "
-                + resources + " /Contents 4 0 R /Group << /S /Transparency /CS /DeviceRGB >> >>"));
-        all.add(stream("/Filter /FlateDecode", content));
-        all.addAll(p.objects);
-
+    private static void writeObjects(List<byte[]> all, OutputStream out) throws IOException
+    {
         ByteArrayOutputStream doc = new ByteArrayOutputStream();
         doc.write(ascii("%PDF-1.4\n%âãÏÓ\n"));
         long[] offsets = new long[all.size()];

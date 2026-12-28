@@ -274,6 +274,7 @@ public class GraphToolsBarPanel extends JPanel
     {
         GraphToolsBarButton button = createButton(tool);
         button.setText(getWrappedLabel(tool.getLabel()));
+        button.setToolTipText(tool.getDescription());
         button.setTextBelowIcon();
         return button;
     }
@@ -288,7 +289,7 @@ public class GraphToolsBarPanel extends JPanel
     }
 
     /**
-     * Shows only the tools whose name contains a text, whatever the case and the accents
+     * Shows only the tools whose name or description contains a text, whatever the case and the accents
      *
      * @param text typed by the user, empty to show all the tools
      * @return the number of tools shown
@@ -299,7 +300,8 @@ public class GraphToolsBarPanel extends JPanel
         int count = 0;
         for (GraphToolsBarButton aButton : this.buttons)
         {
-            boolean isMatching = normalize(aButton.getTool().getLabel()).contains(filter);
+            boolean isMatching = normalize(aButton.getTool().getLabel()).contains(filter)
+                    || normalize(aButton.getTool().getDescription()).contains(filter);
             aButton.setVisible(isMatching);
             if (isMatching)
             {
@@ -361,7 +363,7 @@ public class GraphToolsBarPanel extends JPanel
         for (final GraphTool aTool : category.getTools())
         {
             JButton choice = new JButton(getWrappedLabel(aTool.getLabel()), aTool.getIcon());
-            choice.setToolTipText(aTool.getLabel());
+            choice.setToolTipText(aTool.getDescription());
             choice.getAccessibleContext().setAccessibleName(aTool.getLabel());
             choice.putClientProperty("JButton.buttonType", "toolBarButton");
             choice.setFocusable(false);

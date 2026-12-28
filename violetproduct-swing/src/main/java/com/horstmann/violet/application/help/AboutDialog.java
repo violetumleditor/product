@@ -28,11 +28,11 @@ import java.awt.Point;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.net.URL;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
 
-import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
@@ -45,6 +45,7 @@ import javax.swing.WindowConstants;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.AbstractTableModel;
 
+import com.horstmann.violet.application.product.IVioletProduct;
 import com.horstmann.violet.application.swingextension.VerticalAutoScrollPane;
 import com.horstmann.violet.framework.dialog.FullPageDialogSupport;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjector;
@@ -64,7 +65,7 @@ public class AboutDialog extends JDialog
         super(parent);
         ResourceBundleInjector.getInjector().inject(this);
         BeanInjector.getInjector().inject(this);
-        this.setTitle(this.dialogTitle);
+        this.setTitle(MessageFormat.format(this.dialogTitle, this.product.getName()));
         this.setLocationRelativeTo(null);
         this.setModal(true);
         this.setResizable(false);
@@ -174,7 +175,7 @@ public class AboutDialog extends JDialog
     {
         if (this.authorsPanel == null)
         {
-            JLabel image = new JLabel(this.violetBanner);
+            JLabel image = new JLabel(this.product.getBanner());
             JTextPane tp = new JTextPane();
             try
             {
@@ -255,7 +256,7 @@ public class AboutDialog extends JDialog
             String mergedText = this.versionText;
             mergedText = mergedText.replace("${version}", this.versionChecker.getAppVersionNumber());
             mergedText = mergedText.replace("${date}", this.versionChecker.getAppReleaseDate());
-            JLabel image = new JLabel(this.image);
+            JLabel image = new JLabel(this.product.getSplashPicture());
             JLabel text = new JLabel(mergedText);
             text.setBorder(new EmptyBorder(0, 0, 0, 4));
             this.versionPanel = new JPanel();
@@ -372,8 +373,6 @@ public class AboutDialog extends JDialog
     @ResourceBundleBean(key="dialog.button.show_version")
     private String showVersionButtonLabel;
     
-    @ResourceBundleBean(key="authors.banner")
-    private ImageIcon violetBanner;
     
     @ResourceBundleBean(key="authors.file")
     private String authorsFilePath;
@@ -387,8 +386,6 @@ public class AboutDialog extends JDialog
     @ResourceBundleBean(key="dialog.button.show_systeminfo")
     private String showSystemInfoButtonLabel;
     
-    @ResourceBundleBean(key="dialog.about.image")
-    private ImageIcon image;
     
     @ResourceBundleBean(key="app.version.text")
     private String versionText;
@@ -398,6 +395,10 @@ public class AboutDialog extends JDialog
 
     @InjectedBean
     private VersionChecker versionChecker;
+
+    /** The application running: its name and pictures */
+    @InjectedBean
+    private IVioletProduct product;
 
     
 }

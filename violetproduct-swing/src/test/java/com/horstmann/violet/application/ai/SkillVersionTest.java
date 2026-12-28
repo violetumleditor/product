@@ -8,6 +8,8 @@ import java.util.ResourceBundle;
 
 import org.junit.jupiter.api.Test;
 
+import com.horstmann.violet.application.uml.UmlProduct;
+
 import com.horstmann.violet.framework.injection.resources.ResourceBundleConstant;
 
 /**
@@ -19,7 +21,7 @@ class SkillVersionTest
     void shouldGiveTheSkillTheVersionOfTheRunningViolet()
     {
         String version = ResourceBundle.getBundle(ResourceBundleConstant.OTHER_STRINGS, Locale.ROOT).getString("app.version.number");
-        SkillResources resources = new SkillResources();
+        SkillResources resources = createResources();
         for (var aFile : resources.getFiles().entrySet())
         {
             assertFalse(aFile.getValue().contains(SkillResources.VERSION_TOKEN), "Version mark left in " + aFile.getKey());
@@ -28,5 +30,10 @@ class SkillVersionTest
         assertTrue(catalog.contains("\"version\": \"" + version + "\""), "catalog.json must name " + version);
         String skill = resources.getFiles().get("violet/SKILL.md");
         assertTrue(skill.contains("`${version}` by `" + version + "`"), "SKILL.md must name " + version);
+    }
+
+    private SkillResources createResources()
+    {
+        return new SkillResources(new UmlProduct().getSkill());
     }
 }

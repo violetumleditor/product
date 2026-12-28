@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="en">
+<!-- data-application: as in index.html -->
+<html lang="en" data-application="uml">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -224,9 +225,43 @@
         editorLink: "Editor öffnen"
       }
     };
+    // What differs for Violet Home Editor
+    const HOME_TEXTS = {
+      en: {
+        title: "Violet Home Editor's skill for AI assistants",
+        badge: "violet-home",
+        intro: "Describe the house you want to your AI assistant: with this skill, it draws its plan as a Violet file, ready to open and finish in Violet Home Editor. It needs no access to Violet.",
+        point2: "Walls, openings, rooms, stairs, levels and roofs, with real dimensions",
+        point4: "The plan shows right in your AI: ask for corrections without leaving the conversation",
+        editor: "Violet Home Editor, free, in your browser:"
+      },
+      fr: {
+        title: "La skill de Violet Home Editor pour les assistants IA",
+        badge: "violet-home",
+        intro: "Décrivez la maison voulue à votre assistant IA : avec cette skill, il en dessine le plan sous forme de fichier Violet, prêt à ouvrir et à retoucher dans Violet Home Editor. Il n'a besoin d'aucun accès à Violet.",
+        point2: "Murs, ouvertures, pièces, escaliers, niveaux et toitures, aux vraies dimensions",
+        point4: "Le plan s'affiche directement dans votre IA : demandez les corrections sans quitter la conversation",
+        editor: "Violet Home Editor, gratuit, dans votre navigateur :"
+      },
+      de: {
+        title: "Der Skill von Violet Home Editor für KI-Assistenten",
+        badge: "violet-home",
+        intro: "Beschreiben Sie Ihrem KI-Assistenten das gewünschte Haus: Mit diesem Skill zeichnet er den Plan als Violet-Datei, bereit zum Öffnen und Bearbeiten in Violet Home Editor. Er braucht keinen Zugriff auf Violet.",
+        point2: "Wände, Öffnungen, Räume, Treppen, Geschosse und Dächer, mit echten Maßen",
+        point4: "Der Plan erscheint direkt in Ihrer KI: Korrekturen, ohne das Gespräch zu verlassen",
+        editor: "Violet Home Editor, kostenlos, in Ihrem Browser:"
+      }
+    };
     const language = (navigator.language || "en").slice(0, 2).toLowerCase();
     const texts = TEXTS[language] || TEXTS.en;
     document.documentElement.lang = TEXTS[language] ? language : "en";
+    // The skill of Violet Home Editor: on its own website, or with "?app=home"
+    const isHomeWebsite = document.documentElement.dataset.application === "home";
+    const isHomeEditor = isHomeWebsite || new URLSearchParams(window.location.search).get("app") === "home";
+    if (isHomeEditor) {
+      Object.assign(texts, HOME_TEXTS[language] || HOME_TEXTS.en);
+      document.querySelector("footer a").href = "./?app=home";
+    }
     const text = (key, value, value1) => texts[key]
       .replace("{0}", value === undefined ? "" : value)
       .replace("{1}", value1 === undefined ? "" : value1);
@@ -238,7 +273,7 @@
     const status = document.getElementById("status");
     const bar = document.getElementById("bar");
     // Name offered when the archive's comment gives none (Violet writes its name there, suffixed with its version)
-    const DEFAULT_ARCHIVE_NAME = "violet-uml-editor-skill.zip";
+    const DEFAULT_ARCHIVE_NAME = isHomeEditor ? "violet-home-editor-skill.zip" : "violet-uml-editor-skill.zip";
     // In the browser storage of CheerpJ, where cjFileBlob reads it back
     const ARCHIVE_PATH = "/files/violet-uml-editor-skill.zip";
     let archiveUrl = null;
@@ -251,7 +286,7 @@
         if (tail[i] === 0x50 && tail[i + 1] === 0x4b && tail[i + 2] === 0x05 && tail[i + 3] === 0x06) {
           const length = tail[i + 20] | (tail[i + 21] << 8);
           const name = new TextDecoder().decode(tail.subarray(i + 22, i + 22 + length));
-          return /^violet-uml-editor-skill-[A-Za-z0-9._-]+\.zip$/.test(name) ? name : DEFAULT_ARCHIVE_NAME;
+          return /^violet-(uml|home)-editor-skill-[A-Za-z0-9._-]+\.zip$/.test(name) ? name : DEFAULT_ARCHIVE_NAME;
         }
       }
       return DEFAULT_ARCHIVE_NAME;
@@ -264,14 +299,15 @@
 
     // Same jar as index.html: the one of the "version" parameter (get-skill.html?version=2.4.0-SNAPSHOT), else the latest
     const JAR_DIRECTORY = "/product/";
-    const LATEST_JAR_NAME = "violetumleditor-latest.jar";
+    const JAR_PREFIX = isHomeWebsite ? "violethomeeditor-" : "violetumleditor-";
+    const LATEST_JAR_NAME = JAR_PREFIX + "latest.jar";
     async function getJarPath() {
       const latestPath = "/app" + JAR_DIRECTORY + LATEST_JAR_NAME;
       const version = (new URLSearchParams(window.location.search).get("version") || "").trim();
       if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(version) || version === "0.0.0" || version === "latest") {
         return latestPath;
       }
-      const jarName = "violetumleditor-" + version + ".jar";
+      const jarName = JAR_PREFIX + version + ".jar";
       try {
         const response = await fetch(JAR_DIRECTORY + jarName, { method: "HEAD", cache: "no-store" });
         if (response.ok) {
@@ -302,7 +338,8 @@
         await cheerpjInit({ version: 17 });
         showStatus(text("writing"));
         // java -jar violetumleditor.jar -writeSkill /files/violet-uml-editor-skill.zip: no window, exits when written
-        const exitCode = await cheerpjRunJar(await jarPathPromise, "-writeSkill", ARCHIVE_PATH);
+        const mainClass = isHomeEditor ? "com.horstmann.violet.HomeEditorApplication" : "com.horstmann.violet.UMLEditorApplication";
+        const exitCode = await cheerpjRunMain(mainClass, await jarPathPromise, "-writeSkill", ARCHIVE_PATH);
         if (exitCode !== 0) {
           throw new Error("exit code " + exitCode);
         }

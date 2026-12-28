@@ -188,6 +188,24 @@ public class GraphToolsBar implements IGraphToolsBar
     }
 
     /**
+     * @return the tool of a node, as the category it belongs to wants it
+     */
+    private GraphTool createNodeTool(IGraph graph, INode prototype)
+    {
+        for (ToolCategory aCategory : graph.getToolCategories())
+        {
+            for (Object anElement : aCategory.prototypes())
+            {
+                if (anElement == prototype)
+                {
+                    return new GraphTool(prototype, prototype.getToolTip(), aCategory.getDescription(prototype), aCategory.isLarge());
+                }
+            }
+        }
+        return new GraphTool(prototype, prototype.getToolTip());
+    }
+
+    /**
      * Splits the prototypes of the graph between its own tools and the common ones
      */
     private void dispatchTools(IGraph graph)
@@ -197,7 +215,7 @@ public class GraphToolsBar implements IGraphToolsBar
         {
             // The marker of this tool bar keeps its own style, whereas the prototypes are shared by all the diagrams of a type
             INode aNode = aPrototype instanceof MarkerNode ? MarkerNode.createToolPrototype() : aPrototype;
-            GraphTool aTool = new GraphTool(aNode, aNode.getToolTip());
+            GraphTool aTool = createNodeTool(graph, aNode);
             int commonIndex = COMMON_NODE_CLASSES.indexOf(aNode.getClass());
             if (commonIndex >= 0 && commonNodes[commonIndex] == null)
             {
@@ -464,7 +482,10 @@ public class GraphToolsBar implements IGraphToolsBar
             this.compactPanel.addIconActions(createActionButtons());
             this.compactPanel.addIconTools(this.commonNodeTools);
             // The common links take one button, as a category: one icon each would make the rail too long
-            this.compactPanel.addCategoryButton(new GraphToolCategory(this.linksTitle, this.commonEdgeTools));
+            if (!this.commonEdgeTools.isEmpty())
+            {
+                this.compactPanel.addCategoryButton(new GraphToolCategory(this.linksTitle, this.commonEdgeTools));
+            }
             this.compactPanel.addSeparatorLine();
             // One button per category, which opens its tools beside the rail
             for (GraphToolCategory aCategory : this.categories)

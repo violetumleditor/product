@@ -14,11 +14,9 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
 import java.text.MessageFormat;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -27,16 +25,12 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -74,7 +68,6 @@ import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjecto
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
 import com.horstmann.violet.framework.injection.resources.ResourceBundleInjector;
 import com.horstmann.violet.framework.injection.resources.annotation.ResourceBundleBean;
-import com.horstmann.violet.framework.plugin.IDiagramPlugin;
 import com.horstmann.violet.framework.plugin.PluginRegistry;
 import com.horstmann.violet.framework.userpreferences.UserPreferencesService;
 import com.horstmann.violet.workspace.IWorkspace;
@@ -682,48 +675,12 @@ class StoredFilesManager {
 	 */
 	private List<StoredFile> readStoredFiles() {
 		List<StoredFile> result = new ArrayList<StoredFile>();
-		File[] files = new File(FILES_DIRECTORY).listFiles(File::isFile);
-		if (files == null) {
-			return result;
-		}
-		Arrays.sort(files, Comparator.comparingLong(File::lastModified).reversed());
-		for (File aFile : files) {
-			if (aFile.getName().toLowerCase(Locale.ROOT).endsWith(FILE_SUFFIX)) {
-				String type = getDiagramType(aFile);
-				result.add(new StoredFile(aFile.getName(), type, aFile.lastModified(), aFile.length()));
-			}
+		for (StoredDiagrams.StoredDiagram aDiagram : new StoredDiagrams(new File(FILES_DIRECTORY), this.pluginRegistry).list()) {
+			File file = aDiagram.file();
+			result.add(new StoredFile(file.getName(), aDiagram.type(), file.lastModified(), file.length()));
 		}
 		return result;
 	}
-
-	/**
-	 * @return the name of the diagram type ("Class diagram"), told by the root element of the file's content, which names its
-	 * graph class (the file name tells nothing: every diagram ends with ".violet.html"), or an empty text if unknown
-	 */
-	private String getDiagramType(File file) {
-		IDiagramPlugin plugin = this.pluginRegistry.findDiagramPlugin(readRootElementName(file));
-		// Menu order prefixes such as "1." are not part of the name
-		return plugin != null ? plugin.getName().replaceFirst("^\\d+\\.", "") : "";
-	}
-
-	/**
-	 * @return the name of the first element of the XML content of a diagram file ("classDiagramGraph"), or null if it can't be
-	 * read. Files of the browser storage have no images, so they are small enough to be read whole.
-	 */
-	private String readRootElementName(File file) {
-		try (InputStream in = new FileInputStream(file)) {
-			String text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-			Matcher matcher = ROOT_ELEMENT_PATTERN.matcher(text);
-			return matcher.find() ? matcher.group(1) : null;
-		} catch (IOException e) {
-			return null;
-		}
-	}
-
-	/** The XML content of a diagram file, in its script block, and its first element */
-	private static final Pattern ROOT_ELEMENT_PATTERN = Pattern.compile(
-			"id=\"content\"[^>]*>\\s*<!\\[CDATA\\[\\s*(?:<\\?xml[^>]*\\?>\\s*)?<([A-Za-z_][\\w.\\-]*)",
-			Pattern.CASE_INSENSITIVE);
 
 	/**
 	 * @return the file name without ".violet.html" ("order"; "order.class" for a file named by an older version)

@@ -6,6 +6,7 @@ import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.util.ServiceLoader;
+import java.util.function.Predicate;
 
 
 import com.horstmann.violet.framework.file.persistence.IFilePersistenceService;
@@ -24,6 +25,17 @@ public class PluginLoader extends ClassLoader
      */
     public void installPlugins()
     {
+        installPlugins(aPlugin -> true);
+    }
+
+    /**
+     * Registers the plugins listed by the jars, once, for an application which offers some kinds of diagrams only
+     *
+     * @param offered tells whether the application offers a plugin; the others are only known, so that their files are told
+     *            from unknown ones ({@link PluginRegistry#findLeftOutPlugin})
+     */
+    public void installPlugins(Predicate<IDiagramPlugin> offered)
+    {
         if (!this.pluginRegistry.getDiagramPlugins().isEmpty())
         {
             return;
@@ -31,7 +43,14 @@ public class PluginLoader extends ClassLoader
         ServiceLoader<IDiagramPlugin> list = ServiceLoader.load(IDiagramPlugin.class, this.getClass().getClassLoader());
         for (IDiagramPlugin aPlugin : list)
         {
-            this.pluginRegistry.register(aPlugin);
+            if (offered.test(aPlugin))
+            {
+                this.pluginRegistry.register(aPlugin);
+            }
+            else
+            {
+                this.pluginRegistry.registerLeftOut(aPlugin);
+            }
         }
     }
 

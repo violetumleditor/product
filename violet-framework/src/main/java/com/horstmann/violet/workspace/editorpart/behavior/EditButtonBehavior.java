@@ -127,7 +127,14 @@ public class EditButtonBehavior extends AbstractEditorPartBehavior
         {
             return;
         }
-        double zoom = this.editorPart.getZoomFactor();
+        drawButton(g2, center, this.editorPart.getZoomFactor());
+    }
+
+    /**
+     * Draws the pencil button, of the same size on the screen whatever the zoom
+     */
+    public static void drawButton(Graphics2D g2, Point2D center, double zoom)
+    {
         double r = RADIUS / zoom;
         double x = center.getX();
         double y = center.getY();

@@ -4,7 +4,7 @@
          http://maven.apache.org/maven-v4_0_0.xsd">
 	<modelVersion>4.0.0</modelVersion>
 	<artifactId>violetproduct-swing</artifactId>
-	<name>Violet UML Editor Pure Java packaging</name>
+	<name>Violet UML Editor and Violet Home Editor Pure Java packaging</name>
 	<version>${applicationVersion}</version>
 	<packaging>jar</packaging>
 	<parent>
@@ -158,7 +158,39 @@
 				<artifactId>maven-shade-plugin</artifactId>
 				<version>1.3.3</version>
 				<executions>
+					<!-- Violet Home Editor: the same jar started by its own class. First, as it is made from the jar of the module alone -->
 					<execution>
+						<id>home-editor</id>
+						<phase>package</phase>
+						<goals>
+							<goal>shade</goal>
+						</goals>
+						<configuration>
+							<outputFile>${project.build.directory}/violethomeeditor-${project.version}.jar</outputFile>
+							<filters>
+								<filter>
+									<artifact>*:*</artifact>
+									<excludes>
+										<exclude>META-INF/*.SF</exclude>
+										<exclude>META-INF/*.DSA</exclude>
+										<exclude>META-INF/*.RSA</exclude>
+									</excludes>
+								</filter>
+							</filters>
+							<transformers>
+								<transformer
+									implementation="org.apache.maven.plugins.shade.resource.AppendingTransformer">
+									<resource>META-INF/services/com.horstmann.violet.framework.plugin.IDiagramPlugin</resource>
+								</transformer>
+								<transformer
+									implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+									<mainClass>com.horstmann.violet.HomeEditorApplication</mainClass>
+								</transformer>
+							</transformers>
+						</configuration>
+					</execution>
+					<execution>
+						<id>uml-editor</id>
 						<phase>package</phase>
 						<goals>
 							<goal>shade</goal>
@@ -188,6 +220,30 @@
 					</execution>
 				</executions>
 			</plugin>
+			<!-- The jar of Violet Home Editor beside the main one (Violet UML Editor), for violetproduct-deb and the Maven repository -->
+			<plugin>
+				<groupId>org.codehaus.mojo</groupId>
+				<artifactId>build-helper-maven-plugin</artifactId>
+				<version>3.5.0</version>
+				<executions>
+					<execution>
+						<id>attach-home-editor</id>
+						<phase>package</phase>
+						<goals>
+							<goal>attach-artifact</goal>
+						</goals>
+						<configuration>
+							<artifacts>
+								<artifact>
+									<file>${project.build.directory}/violethomeeditor-${project.version}.jar</file>
+									<type>jar</type>
+									<classifier>home</classifier>
+								</artifact>
+							</artifacts>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
 			<!-- DEPLOY ON SOURCEFORGE (start) -->
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
@@ -206,6 +262,8 @@
 								<property environment="env" />
 								<echo message="Push to Sourceforge" />
 								<copy file="target/${project.build.finalName}.jar"
+									todir="target/${project.version}" />
+								<copy file="target/violethomeeditor-${project.version}.jar"
 									todir="target/${project.version}" />
 								<scp password="${env.SOURCEFORGE_PASSWORD}" trust="yes"
 									todir="${env.SOURCEFORGE_USERNAME}@frs.sourceforge.net:/home/frs/project/violet/violetumleditor">

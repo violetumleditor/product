@@ -8,8 +8,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.OutputStream;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 
 import javax.swing.JList;
@@ -21,6 +19,7 @@ import javax.swing.ListSelectionModel;
 
 import com.horstmann.violet.application.menu.FileMenu;
 import com.horstmann.violet.application.menu.MenuFactory;
+import com.horstmann.violet.framework.plugin.PluginRegistry;
 import com.horstmann.violet.framework.dialog.DialogFactory;
 import com.horstmann.violet.framework.file.GraphFile;
 import com.horstmann.violet.framework.file.IFile;
@@ -37,6 +36,7 @@ import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBea
 import com.horstmann.violet.framework.injection.resources.ResourceBundleInjector;
 import com.horstmann.violet.framework.injection.resources.annotation.ResourceBundleBean;
 import com.horstmann.violet.framework.userpreferences.UserPreferencesService;
+import com.horstmann.violet.product.diagram.abstracts.IGraph;
 import com.horstmann.violet.workspace.IWorkspace;
 import com.horstmann.violet.workspace.Workspace;
 
@@ -59,9 +59,6 @@ public class CheerpJFileMenuCustomizerCommand {
     @ResourceBundleBean(key = "file.export_to_diagram")
     private JMenuItem fileExportToDiagramItem;
 
-    @ResourceBundleBean(key = "dialog.open_file_failed.text")
-    private String dialogOpenFileErrorMessage;
-
     @ResourceBundleBean(key = "dialog.open_from_storage.title")
     private String dialogOpenFromStorageTitle;
 
@@ -73,6 +70,9 @@ public class CheerpJFileMenuCustomizerCommand {
 
     @InjectedBean
     private FileNamingService fileNamingService;
+
+    @InjectedBean
+    private PluginRegistry pluginRegistry;
 
     @InjectedBean
     private IFilePersistenceService filePersistenceService;
@@ -167,7 +167,7 @@ public class CheerpJFileMenuCustomizerCommand {
 			this.userPreferencesService.addRecentFile(graphFile);
 			return true;
 		} catch (Exception e) {
-			dialogFactory.showErrorDialog(dialogOpenFileErrorMessage + " : " + e.getMessage());
+			dialogFactory.showErrorDialog(this.fileMenu.getOpenErrorMessage(e));
 			return false;
 		}
 	}
@@ -184,30 +184,10 @@ public class CheerpJFileMenuCustomizerCommand {
 	 */
 	private List<String> listStoredDiagramFilenames() {
 		List<String> result = new ArrayList<String>();
-		File[] files = new File(FILES_DIRECTORY).listFiles(File::isFile);
-		if (files == null) {
-			return result;
-		}
-		Arrays.sort(files, Comparator.comparingLong(File::lastModified).reversed());
-		for (File aFile : files) {
-			if (isDiagramFilename(aFile.getName())) {
-				result.add(aFile.getName());
-			}
+		for (StoredDiagrams.StoredDiagram aDiagram : new StoredDiagrams(new File(FILES_DIRECTORY), this.pluginRegistry).list()) {
+			result.add(aDiagram.file().getName());
 		}
 		return result;
-	}
-
-	/**
-	 * @return true if the name ends with the extension of a diagram type
-	 */
-	private boolean isDiagramFilename(String filename) {
-		for (ExtensionFilter aFilter : fileNamingService.getFileFilters()) {
-			String extension = aFilter.getExtension();
-			if (extension != null && filename.toLowerCase().endsWith(extension.toLowerCase())) {
-				return true;
-			}
-		}
-		return false;
 	}
 
 	/**
@@ -271,7 +251,7 @@ public class CheerpJFileMenuCustomizerCommand {
 			this.userPreferencesService.addRecentFile(graphFile);
 			return true;
 		} catch (Exception e) {
-			dialogFactory.showErrorDialog(dialogOpenFileErrorMessage + " : " + e.getMessage());
+			dialogFactory.showErrorDialog(this.fileMenu.getOpenErrorMessage(e));
 			return false;
 		}
 	}
@@ -326,9 +306,13 @@ public class CheerpJFileMenuCustomizerCommand {
 		if (workspace == null) {
 			return false;
 		}
+		IGraph exportedGraph = workspace.getGraphFile().chooseExportedGraph();
+		if (exportedGraph == null) {
+			return false;
+		}
 		try {
 			ByteArrayOutputStream out = new ByteArrayOutputStream();
-			workspace.getGraphFile().exportToPdf(out);
+			workspace.getGraphFile().exportToPdf(exportedGraph, out);
 			out.close();
 			CheerpJInterfaceService.openPdfPrintTab(out.toByteArray());
 			return true;

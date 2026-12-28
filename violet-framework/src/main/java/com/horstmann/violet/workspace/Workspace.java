@@ -40,6 +40,8 @@ import com.horstmann.violet.workspace.editorpart.EditorPart;
 import com.horstmann.violet.workspace.editorpart.IEditorPart;
 import com.horstmann.violet.workspace.editorpart.IEditorPartBehaviorManager;
 import com.horstmann.violet.workspace.editorpart.behavior.AddToShapeLibraryBehavior;
+import com.horstmann.violet.workspace.editorpart.behavior.IBehaviorProvider;
+import com.horstmann.violet.workspace.editorpart.behavior.IEditorPartBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.AddContainerByFrameBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.MoveHandleBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.AddEdgeBehavior;
@@ -213,6 +215,15 @@ public class Workspace implements IWorkspace
             behaviorManager.addBehavior(new EditPointsBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
             // Then, as it consumes the gestures of the line tool, upon any element, but not those on the pencil nor on a point
             behaviorManager.addBehavior(new DrawLineBehavior(this.graphEditor, this.getSideBar().getGraphToolsBar()));
+            // Then the gestures of the diagram itself, if it has some, which consume those of its own tools
+            if (this.graphFile.getGraph() instanceof IBehaviorProvider)
+            {
+                for (IEditorPartBehavior aBehavior : ((IBehaviorProvider) this.graphFile.getGraph()).createBehaviors(
+                        this.graphEditor, this.getSideBar().getGraphToolsBar()))
+                {
+                    behaviorManager.addBehavior(aBehavior);
+                }
+            }
             // Before the "+", which consumes the second press of a double tap: double tap and drag moves the view
             behaviorManager.addBehavior(new DragGraphBehavior(this));
             // Then, for the same reason: it consumes the gestures started on its "+"

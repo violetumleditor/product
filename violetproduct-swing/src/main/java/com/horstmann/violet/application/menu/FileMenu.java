@@ -47,7 +47,10 @@ import javax.swing.event.MenuListener;
 import com.horstmann.violet.application.ApplicationStopper;
 import com.horstmann.violet.application.gui.MainFrame;
 import com.horstmann.violet.application.ai.ArtificialIntelligenceDialog;
+import com.horstmann.violet.application.product.IVioletProduct;
+import com.horstmann.violet.application.product.ProductFamily;
 import com.horstmann.violet.framework.dialog.DialogFactory;
+import com.horstmann.violet.framework.file.export.IPagedGraph;
 import com.horstmann.violet.framework.file.GraphFile;
 import com.horstmann.violet.framework.file.IFile;
 import com.horstmann.violet.framework.file.IGraphFile;
@@ -63,6 +66,7 @@ import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBea
 import com.horstmann.violet.framework.injection.resources.ResourceBundleInjector;
 import com.horstmann.violet.framework.injection.resources.annotation.ResourceBundleBean;
 import com.horstmann.violet.framework.plugin.IDiagramPlugin;
+import com.horstmann.violet.framework.plugin.OtherProductDiagramException;
 import com.horstmann.violet.framework.plugin.PluginRegistry;
 import com.horstmann.violet.framework.userpreferences.LaunchingPreferences;
 import com.horstmann.violet.framework.userpreferences.UserPreferencesService;
@@ -105,6 +109,14 @@ public class FileMenu extends JMenu
     public JMenu getFileNewMenu()
     {
         return this.fileNewMenu;
+    }
+
+    /**
+     * @return the items writing the diagram in the format of other diagram editors (draw.io, Visio)
+     */
+    public List<JMenuItem> getFileExportToOtherEditorItems()
+    {
+        return List.of(this.fileExportToDrawioItem, this.fileExportToVisioItem);
     }
 
     /**
@@ -311,6 +323,11 @@ public class FileMenu extends JMenu
                 {
                     try
                     {
+                        IGraph exportedGraph = workspace.getGraphFile().chooseExportedGraph();
+                        if (exportedGraph == null)
+                        {
+                            return;
+                        }
                         ExtensionFilter exportFilter = fileNamingService.getImageExportExtensionFilter();
                         String filename = fileNamingService.getExportFilename(workspace.getGraphFile().getFilename(), exportFilter);
                         IFileWriter fileSaver = fileChooserService.chooseAndGetFileWriter(filename, exportFilter);
@@ -323,7 +340,7 @@ public class FileMenu extends JMenu
                         if (out != null)
                         {
                             String format = exportFilter.getExtension().replace(".", "");
-                            workspace.getGraphFile().exportImage(out, format);
+                            workspace.getGraphFile().exportImage(exportedGraph, out, format);
                         }
                     }
                     catch (Exception e1)
@@ -346,6 +363,14 @@ public class FileMenu extends JMenu
                 if (workspace != null)
                 {
                     try {
+                        // A graph composing its pages gives a whole document: nothing to choose
+                        IGraph graph = workspace.getGraphFile().getGraph();
+                        boolean isPaged = graph instanceof IPagedGraph && !((IPagedGraph) graph).getPages().isEmpty();
+                        IGraph exportedGraph = isPaged ? graph : workspace.getGraphFile().chooseExportedGraph();
+                        if (exportedGraph == null)
+                        {
+                            return;
+                        }
                         ExtensionFilter extensionFilter = fileNamingService.getPdfExtensionFilter();
                         String filename = fileNamingService.getExportFilename(workspace.getGraphFile().getFilename(), extensionFilter);
                         IFileWriter fileSaver = fileChooserService.chooseAndGetFileWriter(filename, extensionFilter);
@@ -360,7 +385,7 @@ public class FileMenu extends JMenu
                             throw new IOException("Unable to get output stream for extension "
                                                     + extensionFilter.getExtension());
                         }
-                        workspace.getGraphFile().exportToPdf(out);
+                        workspace.getGraphFile().exportToPdf(exportedGraph, out);
                     }
                     catch (IOException | java.io.UncheckedIOException e1)
                     {
@@ -401,6 +426,11 @@ public class FileMenu extends JMenu
         {
             return;
         }
+        IGraph exportedGraph = workspace.getGraphFile().chooseExportedGraph();
+        if (exportedGraph == null)
+        {
+            return;
+        }
         try
         {
             String filename = this.fileNamingService.getExportFilename(workspace.getGraphFile().getFilename(), extensionFilter);
@@ -418,7 +448,7 @@ public class FileMenu extends JMenu
                 {
                     throw new IOException("Unable to get output stream for extension " + extensionFilter.getExtension());
                 }
-                export.write(workspace.getGraphFile().getGraph(), title, out);
+                export.write(exportedGraph, title, out);
             }
         }
         catch (IOException | RuntimeException e1)
@@ -559,7 +589,7 @@ public class FileMenu extends JMenu
      */
     private void initFileArtificialIntelligenceItem()
     {
-        this.fileArtificialIntelligenceItem.addActionListener(e -> new ArtificialIntelligenceDialog(this.mainFrame).setVisible(true));
+        this.fileArtificialIntelligenceItem.addActionListener(e -> new ArtificialIntelligenceDialog(this.mainFrame, this.product.getSkill()).setVisible(true));
     }
 
     private void initFilePrintItem()
@@ -707,7 +737,7 @@ public class FileMenu extends JMenu
                 }
                 catch (Exception e)
                 {
-                    dialogFactory.showErrorDialog(dialogOpenFileErrorMessage + " : " + e.getMessage());
+                    dialogFactory.showErrorDialog(getOpenErrorMessage(e));
                 }
             }
         });
@@ -760,14 +790,37 @@ public class FileMenu extends JMenu
         {
             public void actionPerformed(ActionEvent event)
             {
-                IGraphFile graphFile = new GraphFile(plugin.getGraphClass());
-                IWorkspace diagramPanel = new Workspace(graphFile);
-                String name = unsavedPrefix + " " + label.toLowerCase();
-                diagramPanel.setTitle(name);
-                mainFrame.addWorkspace(diagramPanel);
+                createNewDiagram(plugin);
             }
         });
         return item;
+    }
+
+    /**
+     * Creates a new diagram of this kind and shows it
+     */
+    public void createNewDiagram(IDiagramPlugin plugin)
+    {
+        IGraphFile graphFile = new GraphFile(plugin.getGraphClass());
+        IWorkspace diagramPanel = new Workspace(graphFile);
+        diagramPanel.setTitle(this.unsavedPrefix + " " + withoutOrderPrefix(plugin.getName()).toLowerCase());
+        this.mainFrame.addWorkspace(diagramPanel);
+    }
+
+    /**
+     * @param error raised by the opening of a file
+     * @return what to tell the user: for a diagram of another application of the family, the name of that application
+     */
+    public String getOpenErrorMessage(Throwable error)
+    {
+        OtherProductDiagramException otherProduct = OtherProductDiagramException.findIn(error);
+        if (otherProduct == null)
+        {
+            return this.dialogOpenFileErrorMessage + " : " + error.getMessage();
+        }
+        IDiagramPlugin plugin = otherProduct.getPlugin();
+        return MessageFormat.format(this.dialogOpenOtherProductMessage, withoutOrderPrefix(plugin.getName()),
+                this.product.getName(), ProductFamily.getProductOffering(plugin));
     }
 
     /**
@@ -874,7 +927,7 @@ public class FileMenu extends JMenu
                     }
                     catch (Exception e)
                     {
-                        dialogFactory.showErrorDialog(dialogOpenFileErrorMessage + " : " + e.getMessage());
+                        dialogFactory.showErrorDialog(getOpenErrorMessage(e));
                         userPreferencesService.removeOpenedFile(aFile);
                         userPreferencesService.removeRecentFile(aFile);
                     }
@@ -893,6 +946,13 @@ public class FileMenu extends JMenu
      * Application stopper
      */
     private ApplicationStopper stopper = new ApplicationStopper();
+
+    /** The application running: its name and its skill */
+    @InjectedBean
+    private IVioletProduct product;
+
+    @ResourceBundleBean(key = "dialog.open_file_of_other_product.text")
+    private String dialogOpenOtherProductMessage;
 
     /**
      * Plugin registry

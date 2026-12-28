@@ -3,6 +3,7 @@ package com.horstmann.violet.workspace.editorpart.behavior;
 import java.awt.Component;
 import java.awt.Graphics2D;
 import java.awt.Point;
+import java.awt.Shape;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
@@ -326,6 +327,11 @@ public class AddNodeBehavior extends AbstractEditorPartBehavior implements IGrap
 			return;
 		}
 		if (!graph.canAddNode(this.pendingNodeFromTools, this.pendingDropPoint)) {
+			return;
+		}
+		Shape dropShape = graph.getDropShape(this.pendingNodeFromTools, this.pendingDropPoint);
+		if (dropShape != null) {
+			BehaviorUtils.drawDropOutline(g2, dropShape);
 			return;
 		}
 		INode target = graph.findNodeUnderMarkers(this.pendingDropPoint);

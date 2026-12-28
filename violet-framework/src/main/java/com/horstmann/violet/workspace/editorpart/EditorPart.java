@@ -57,6 +57,7 @@ import javax.swing.Timer;
 import com.horstmann.violet.framework.theme.ITheme;
 import com.horstmann.violet.framework.util.ErrorRecovery;
 import com.horstmann.violet.framework.util.KeyModifierUtil;
+import com.horstmann.violet.framework.util.ScreenDrawing;
 import com.horstmann.violet.framework.theme.ThemeManager;
 import com.horstmann.violet.product.diagram.abstracts.ChangingElements;
 import com.horstmann.violet.product.diagram.abstracts.GeometryCache;
@@ -67,6 +68,7 @@ import com.horstmann.violet.product.diagram.abstracts.edge.IEdge;
 import com.horstmann.violet.product.diagram.abstracts.edge.ITransitionPoint;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.workspace.editorpart.behavior.EditPointsBehavior;
+import com.horstmann.violet.workspace.editorpart.behavior.IOwnSelectionBehavior;
 import com.horstmann.violet.workspace.editorpart.behavior.IEditorPartBehavior;
 
 /**
@@ -205,6 +207,11 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
                     GeometryCache.end();
                     overlayRepaintDepth--;
                 }
+                if (boundsBeingDrawn != null)
+                {
+                    // Once every behavior has read the point of the event, which is relative to the former area
+                    updateDrawingArea();
+                }
             }
         });
         addComponentListener(new ComponentAdapter() {
@@ -249,6 +256,13 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
         for (EditPointsBehavior aBehavior : this.behaviorManager.getBehaviors(EditPointsBehavior.class))
         {
             if (aBehavior.removeSelectedPoint())
+            {
+                return;
+            }
+        }
+        for (IEditorPartBehavior aBehavior : this.behaviorManager.getBehaviors(IEditorPartBehavior.class))
+        {
+            if (aBehavior instanceof IOwnSelectionBehavior && ((IOwnSelectionBehavior) aBehavior).removeOwnSelection())
             {
                 return;
             }
@@ -330,7 +344,8 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
             initializeDrawingArea(area, visible.getSize());
             return;
         }
-        if (isVisiblePartFitted && !this.isMousePressed && !getViewAnimation().isRunning())
+        boolean isGrowingOnly = this.isMousePressed || this.boundsBeingDrawn != null;
+        if (isVisiblePartFitted && !isGrowingOnly && !getViewAnimation().isRunning())
         {
             // Not during a drag: the diagram would move under the mouse
             Rectangle fitted = new Rectangle(visible);
@@ -342,7 +357,7 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
             }
         }
         area = addVisiblePart(area, visible);
-        if (this.isMousePressed)
+        if (isGrowingOnly)
         {
             area.add(new Rectangle(this.origin, getSize()));
         }
@@ -388,12 +403,27 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
      */
     private Rectangle getContentArea()
     {
-        Rectangle area = getElementsArea();
+        Rectangle area = addMargins(getElementsArea());
+        return this.boundsBeingDrawn == null ? area : area.union(addMargins(toZoomedBounds(this.boundsBeingDrawn)));
+    }
+
+    /**
+     * @param area in pixels (zoomed graph coordinates)
+     * @return this area with the margin around it
+     */
+    private Rectangle addMargins(Rectangle area)
+    {
         int left = area.x - DRAWING_AREA_MARGIN;
         int top = area.y - this.graph.getTopMargin();
         int right = area.x + area.width + DRAWING_AREA_MARGIN;
         int bottom = area.y + area.height + DRAWING_AREA_MARGIN;
         return new Rectangle(left, top, right - left, bottom - top);
+    }
+
+    private Rectangle toZoomedBounds(Rectangle2D boundsOnGraph)
+    {
+        return new Rectangle2D.Double(boundsOnGraph.getX() * this.zoom, boundsOnGraph.getY() * this.zoom,
+                boundsOnGraph.getWidth() * this.zoom, boundsOnGraph.getHeight() * this.zoom).getBounds();
     }
 
     /**
@@ -435,18 +465,13 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
         {
             GeometryCache.end();
         }
+        bounds = add(bounds, this.boundsBeingDrawn);
         if (bounds == null)
         {
             // Nothing moves (a link or a lasso followed by the mouse): the area stays as it is
             return new Rectangle(this.origin.x, this.origin.y, getWidth(), getHeight());
         }
-        Rectangle area = new Rectangle2D.Double(bounds.getX() * this.zoom, bounds.getY() * this.zoom, bounds.getWidth() * this.zoom,
-                bounds.getHeight() * this.zoom).getBounds();
-        int left = area.x - DRAWING_AREA_MARGIN;
-        int top = area.y - this.graph.getTopMargin();
-        int right = area.x + area.width + DRAWING_AREA_MARGIN;
-        int bottom = area.y + area.height + DRAWING_AREA_MARGIN;
-        return new Rectangle(left, top, right - left, bottom - top);
+        return addMargins(toZoomedBounds(bounds));
     }
 
     private static Rectangle2D add(Rectangle2D bounds, Rectangle2D other)
@@ -472,9 +497,7 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
         {
             return new Rectangle();
         }
-        Rectangle2D bounds = this.graph.getClipBounds();
-        return new Rectangle2D.Double(bounds.getX() * this.zoom, bounds.getY() * this.zoom, bounds.getWidth() * this.zoom,
-                bounds.getHeight() * this.zoom).getBounds();
+        return toZoomedBounds(this.graph.getClipBounds());
     }
 
     /**
@@ -603,6 +626,19 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
     public boolean isDrawingAreaFrozen()
     {
         return this.isDrawingAreaFrozen;
+    }
+
+    @Override
+    public void setBoundsBeingDrawn(Rectangle2D boundsOnGraph)
+    {
+        // The area itself follows at the end of the mouse event, or after the next paint
+        this.boundsBeingDrawn = boundsOnGraph;
+    }
+
+    @Override
+    public Rectangle2D getBoundsBeingDrawn()
+    {
+        return this.boundsBeingDrawn;
     }
 
     @Override
@@ -1256,6 +1292,8 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
             this.grid.paint(g2);
         }
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        // So that the elements know they are drawn on the screen, not printed nor exported
+        ScreenDrawing.mark(g2);
         // The texts come from images of their characters, under the theme so that they have the colors shown (the same pixels
         // as a direct filling, see TextSprites)
         Graphics2D screenGraphics = GeometryCache.isEnabled() ? new TextSpriteGraphics2D(g2, this.textSprites) : g2;
@@ -1973,6 +2011,9 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
     private boolean isDrawingAreaFrozen;
 
     private boolean isMousePressed;
+
+    /** Where something is being drawn that is not an element of the graph yet, null most of the time */
+    private Rectangle2D boundsBeingDrawn;
 
     /** True while a node dragged from the tool bar follows the mouse, see startMovingFromTools */
     private boolean isMovingFromTools;

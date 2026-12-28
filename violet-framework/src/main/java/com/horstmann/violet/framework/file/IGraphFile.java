@@ -85,19 +85,28 @@ public interface IGraphFile extends IFile
     public abstract void exportToClipboard();
 
     /**
-     * Exports the current graph to an image file.
+     * Asks what to print or export, if the graph is made of several drawings
      * 
+     * @return the graph to give to {@link #exportImage} or {@link #exportToPdf}, null if the user gave up
+     */
+    public abstract IGraph chooseExportedGraph();
+
+    /**
+     * Exports a graph to an image file.
+     * 
+     * @param exportedGraph the one of {@link #chooseExportedGraph()}
      * @param out the output stream
      * @param format the desired file format
      */
-    public abstract void exportImage(OutputStream out, String format);
+    public abstract void exportImage(IGraph exportedGraph, OutputStream out, String format);
 
     /**
-     * Exports the current graph to a PDF file.
+     * Exports a graph to a PDF file.
      *
+     * @param exportedGraph the one of {@link #chooseExportedGraph()}
      * @param out the output stream
      */
-    public abstract void exportToPdf(OutputStream out);
+    public abstract void exportToPdf(IGraph exportedGraph, OutputStream out);
 
     /**
      * Prints the graph

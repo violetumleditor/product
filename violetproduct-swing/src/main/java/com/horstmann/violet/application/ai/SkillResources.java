@@ -26,27 +26,20 @@ import java.util.zip.ZipOutputStream;
 import com.horstmann.violet.framework.injection.resources.ResourceBundleConstant;
 
 /**
- * The skill {@value #SKILL_NAME} packaged with Violet (resources folder {@code ai/}: {@code ai/violet/SKILL.md}, its
- * references, scripts and assets), handed out as a zip archive by File &gt; Artificial intelligence, by the command line
- * ({@code -writeSkill}) and by the page get-skill.html of the website. Read once from the jar (or the classes folder) and kept: a
- * few hundred kilobytes of text. Read with {@link ZipFile}, not a zip file system, which the browser's Java may not have.
+ * The files of the skill of the running application ({@link AiSkill}), packaged with Violet (resources folder {@code ai/}),
+ * handed out as a zip archive by File &gt; Artificial intelligence, by the command line ({@code -writeSkill}) and by the page
+ * get-skill.html of the website. Read once from the jar (or the classes folder) and kept: a few hundred kilobytes of text. Read
+ * with {@link ZipFile}, not a zip file system, which the browser's Java may not have.
  */
 public class SkillResources
 {
-    /** Name of the skill and of its folder */
-    public static final String SKILL_NAME = "violet";
-
-    /**
-     * Start of the name offered for the archive of the skill, followed by the version of Violet and {@code .zip}
-     * ({@link #getArchiveName()}): telling where it comes from among the user's downloads. Only the file's name: the folder inside
-     * it, and the name in SKILL.md, stay {@value #SKILL_NAME}, which is what the assistants call it (/violet)
-     */
-    private static final String ARCHIVE_PREFIX = "violet-uml-editor-skill-";
+    /** Folder of the skill whose files the others share */
+    private static final String SHARED_SKILL = "violet";
 
     /** Folder of the resources holding the skill's folder */
     private static final String FOLDER = "ai";
 
-    private static final String MAIN_FILE = SKILL_NAME + "/SKILL.md";
+    private static final String MAIN_FILE = "SKILL.md";
 
     /**
      * Written in the skill's files (catalog.json, SKILL.md) where the version of Violet goes, replaced when they are read by the
@@ -55,13 +48,28 @@ public class SkillResources
     public static final String VERSION_TOKEN = "@VIOLET_VERSION@";
 
     /** Where Violet's jar goes in the archive of the skill, as its script looks for it */
-    public static final String JAR_ENTRY = SKILL_NAME + "/assets/violetumleditor.jar";
+    private static final String JAR_FILE = "assets/violetumleditor.jar";
 
     /** Version of a development build, whose number isn't known (the page then says "development build") */
     private static final String UNKNOWN_VERSION = "0.0.0";
 
     /** The files of the skill: path under {@value #FOLDER} (e.g. {@code violet/SKILL.md}) to text, SKILL.md first */
     private Map<String, String> files;
+
+    private final AiSkill skill;
+
+    public SkillResources(AiSkill skill)
+    {
+        this.skill = skill;
+    }
+
+    /**
+     * @return where Violet's jar goes in the archive
+     */
+    public String getJarEntry()
+    {
+        return this.skill.name() + "/" + JAR_FILE;
+    }
 
     /**
      * @return the number of files of the skill
@@ -77,7 +85,7 @@ public class SkillResources
      */
     public String getArchiveName()
     {
-        return ARCHIVE_PREFIX + getVioletVersion() + ".zip";
+        return this.skill.archivePrefix() + getVioletVersion() + ".zip";
     }
 
     /**
@@ -86,7 +94,7 @@ public class SkillResources
      * its {@link #getArchiveName() name}, which get-skill.html reads to offer it under that name.
      *
      * @param out where to write it, left open
-     * @param violetJar Violet's jar, put in the skill as {@link #JAR_ENTRY}, or null for a skill without it (files written without
+     * @param violetJar Violet's jar, put in the skill as {@link #getJarEntry()}, or null for a skill without it (files written without
      *            pictures)
      */
     public void writeArchive(OutputStream out, Path violetJar) throws IOException
@@ -95,7 +103,7 @@ public class SkillResources
         zip.setComment(getArchiveName());
         if (violetJar != null)
         {
-            zip.putNextEntry(new ZipEntry(JAR_ENTRY));
+            zip.putNextEntry(new ZipEntry(getJarEntry()));
             Files.copy(violetJar, zip);
             zip.closeEntry();
         }
@@ -123,33 +131,50 @@ public class SkillResources
 
     private Map<String, String> readFiles()
     {
-        URL main = SkillResources.class.getClassLoader().getResource(FOLDER + "/" + MAIN_FILE);
+        String version = getVioletVersion();
+        Map<String, byte[]> found = new TreeMap<String, byte[]>(readFolder(this.skill.name()));
+        if (!this.skill.sharedFiles().isEmpty())
+        {
+            Map<String, byte[]> shared = readFolder(SHARED_SKILL);
+            for (String aFile : this.skill.sharedFiles())
+            {
+                if (!shared.containsKey(aFile))
+                {
+                    throw new IllegalStateException("The skill isn't packaged: " + aFile + " not found");
+                }
+                found.putIfAbsent(aFile, shared.get(aFile));
+            }
+        }
+        Map<String, String> sorted = new LinkedHashMap<String, String>();
+        sorted.put(this.skill.name() + "/" + MAIN_FILE, null);
+        for (Map.Entry<String, byte[]> aFile : found.entrySet())
+        {
+            sorted.put(this.skill.name() + "/" + aFile.getKey(),
+                    new String(aFile.getValue(), StandardCharsets.UTF_8).replace(VERSION_TOKEN, version));
+        }
+        return sorted;
+    }
+
+    /**
+     * @return the files of a skill's folder, by path within it
+     */
+    private Map<String, byte[]> readFolder(String name)
+    {
+        String folder = FOLDER + "/" + name + "/";
+        URL main = SkillResources.class.getClassLoader().getResource(folder + MAIN_FILE);
         if (main == null)
         {
-            throw new IllegalStateException("The skill isn't packaged: " + FOLDER + "/" + MAIN_FILE + " not found");
+            throw new IllegalStateException("The skill isn't packaged: " + folder + MAIN_FILE + " not found");
         }
         try
         {
-            Map<String, byte[]> found;
             if ("jar".equals(main.getProtocol()))
             {
                 // jar:file:/.../violetumleditor.jar!/ai/violet/SKILL.md
                 String path = main.toString();
-                URI jar = new URI(path.substring("jar:".length(), path.indexOf("!/")));
-                found = readFromJar(new File(jar));
+                return readFromJar(new File(new URI(path.substring("jar:".length(), path.indexOf("!/")))), folder);
             }
-            else
-            {
-                found = readFromFolder(Path.of(main.toURI()).getParent().getParent());
-            }
-            String version = getVioletVersion();
-            Map<String, String> sorted = new LinkedHashMap<String, String>();
-            sorted.put(MAIN_FILE, null);
-            for (Map.Entry<String, byte[]> aFile : new TreeMap<String, byte[]>(found).entrySet())
-            {
-                sorted.put(aFile.getKey(), new String(aFile.getValue(), StandardCharsets.UTF_8).replace(VERSION_TOKEN, version));
-            }
-            return sorted;
+            return readFromFolder(Path.of(main.toURI()).getParent());
         }
         catch (URISyntaxException | IllegalArgumentException e)
         {
@@ -161,21 +186,20 @@ public class SkillResources
         }
     }
 
-    private Map<String, byte[]> readFromJar(File jar) throws IOException
+    private Map<String, byte[]> readFromJar(File jar, String folder) throws IOException
     {
         Map<String, byte[]> found = new TreeMap<String, byte[]>();
-        String prefix = FOLDER + "/" + SKILL_NAME + "/";
         try (ZipFile zip = new ZipFile(jar))
         {
             Enumeration<? extends ZipEntry> entries = zip.entries();
             while (entries.hasMoreElements())
             {
                 ZipEntry anEntry = entries.nextElement();
-                if (!anEntry.isDirectory() && anEntry.getName().startsWith(prefix))
+                if (!anEntry.isDirectory() && anEntry.getName().startsWith(folder))
                 {
                     try (InputStream in = zip.getInputStream(anEntry))
                     {
-                        found.put(anEntry.getName().substring(FOLDER.length() + 1), in.readAllBytes());
+                        found.put(anEntry.getName().substring(folder.length()), in.readAllBytes());
                     }
                 }
             }
@@ -186,8 +210,7 @@ public class SkillResources
     private Map<String, byte[]> readFromFolder(Path folder) throws IOException
     {
         Map<String, byte[]> found = new TreeMap<String, byte[]>();
-        Path skill = folder.resolve(SKILL_NAME);
-        try (Stream<Path> walk = Files.walk(skill))
+        try (Stream<Path> walk = Files.walk(folder))
         {
             for (Path aPath : (Iterable<Path>) walk.filter(Files::isRegularFile)::iterator)
             {

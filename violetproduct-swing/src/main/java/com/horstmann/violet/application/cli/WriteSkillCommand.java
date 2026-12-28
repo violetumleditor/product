@@ -6,11 +6,12 @@ import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import com.horstmann.violet.application.ai.AiSkill;
 import com.horstmann.violet.application.ai.RunningJar;
 import com.horstmann.violet.application.ai.SkillResources;
 
 /**
- * {@code java -jar violetumleditor.jar -writeSkill <file.zip>}: writes the skill violet as the zip archive assistants
+ * {@code java -jar violetumleditor.jar -writeSkill <file.zip>}: writes the skill of the application as the zip archive assistants
  * install, Violet's jar inside, without any window. The page get-skill.html of the website runs it in the browser to hand the
  * skill out without opening the editor, under the name the archive's comment gives (suffixed with the version of Violet).
  */
@@ -18,6 +19,13 @@ public class WriteSkillCommand
 {
     /** The option, first argument of the command line */
     public static final String OPTION = "-writeSkill";
+
+    private final AiSkill skill;
+
+    public WriteSkillCommand(AiSkill skill)
+    {
+        this.skill = skill;
+    }
 
     /**
      * @param args the archive to write
@@ -44,7 +52,7 @@ public class WriteSkillCommand
             Path violetJar = new RunningJar().find();
             try (OutputStream out = Files.newOutputStream(archive))
             {
-                new SkillResources().writeArchive(out, violetJar);
+                new SkillResources(this.skill).writeArchive(out, violetJar);
             }
             if (violetJar == null)
             {

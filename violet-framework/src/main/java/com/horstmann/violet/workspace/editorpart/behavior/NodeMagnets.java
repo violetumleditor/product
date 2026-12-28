@@ -920,6 +920,27 @@ public class NodeMagnets
             if (isOutlineUsed && node instanceof AbstractNode)
             {
                 readPolygon(((AbstractNode) node).getShape());
+                leaveOutRoomAround();
+            }
+        }
+
+        /**
+         * Bounds larger than the drawing on all its sides only keep room around it (a wall of a building plan): the drawing
+         * attracts, not this invisible box
+         */
+        private void leaveOutRoomAround()
+        {
+            if (this.vertices.isEmpty())
+            {
+                return;
+            }
+            // Enlarged by 1 on each side, see enlarge
+            Rectangle2D box = new Rectangle2D.Double(this.vertexBounds.getX() + 1, this.vertexBounds.getY() + 1,
+                    this.vertexBounds.getWidth() - 2, this.vertexBounds.getHeight() - 2);
+            if (box.getMinX() > this.bounds.getMinX() + 1 && box.getMinY() > this.bounds.getMinY() + 1
+                    && box.getMaxX() < this.bounds.getMaxX() - 1 && box.getMaxY() < this.bounds.getMaxY() - 1)
+            {
+                this.bounds = box;
             }
         }
 
@@ -1083,7 +1104,7 @@ public class NodeMagnets
             return this.vertices.stream().map(p -> (Point2D) new Point2D.Double(p.getX() + dx, p.getY() + dy)).toList();
         }
 
-        final Rectangle2D bounds;
+        Rectangle2D bounds;
 
         final List<Point2D> vertices = new ArrayList<>();
 

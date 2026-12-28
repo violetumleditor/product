@@ -489,7 +489,7 @@ public class AddEdgeByDragBehavior extends AbstractEditorPartBehavior
     {
         List<ISelectable> selectedElements = this.selectionHandler.getSelectedElements();
         if (selectedElements.size() != 1 || !(selectedElements.get(0) instanceof INode)
-                || selectedElements.get(0) instanceof LineNode)
+                || selectedElements.get(0) instanceof LineNode || !this.graph.isLinkHandleShown((INode) selectedElements.get(0)))
         {
             return null; // a line is never linked
         }

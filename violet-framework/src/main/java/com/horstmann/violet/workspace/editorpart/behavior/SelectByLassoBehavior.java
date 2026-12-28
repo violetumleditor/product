@@ -59,8 +59,8 @@ public class SelectByLassoBehavior extends AbstractEditorPartBehavior
             startLassoOfTool(event);
             return;
         }
-        if (this.launchingPreferences.isTouchScreen()) {
-            return; // no lasso on a touch screen: the finger moves the view (DragGraphBehavior)
+        if (this.launchingPreferences.isTouchScreen() || this.graph.isViewMovedByDrag()) {
+            return; // no lasso: the drag moves the view (DragGraphBehavior), as the finger on a touch screen
         }
         if (event.getClickCount() > 1) {
             return;

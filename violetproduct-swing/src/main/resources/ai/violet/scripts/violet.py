@@ -18,6 +18,7 @@ without pictures (a "no picture yet" placeholder) and a WARNING says why.
 import argparse
 import html
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -251,31 +252,458 @@ def node_size(element, diagram):
 
 # ---------------------------------------------------------------- checking
 
-def check(root, report, complete):
+def check_building(root, report, complete):
+    """A house plan: a sheet per level, one for the roofs, the section and the facades, each with its own nodes and edges."""
+    ids = {}
+    sheets = []
+    for sheet in root.find("levels") if root.find("levels") is not None else ():
+        if sheet.tag != "planLevel":
+            report.error(f"<levels> holds <planLevel> elements, not <{sheet.tag}>")
+            continue
+        sheets.append(sheet)
+    if root.find("section") is not None and root.find("section").find("nodes") is not None:
+        sheets.append(root.find("section"))
+    for child in root:
+        if child.tag not in ("levels", "basements", "roofs", "section", "facades", "site", "nodes", "edges", "resources"):
+            report.error(f"unexpected <{child.tag}> under <{root.tag}>")
+    levels = root.find("levels")
+    if levels is None or len(levels) == 0:
+        report.error("<levels> without any <planLevel>")
+        return
+    if root.find("nodes") is not None and len(root.find("nodes")):
+        report.error("with <levels>, every element goes into the <nodes> of its <planLevel>, not under the root")
+    basements = root.findtext("basements")
+    if basements is not None and not (basements.strip().isdigit() and int(basements) < len(levels)):
+        report.error("<basements> is the number of levels below the ground floor: less than the number of levels")
+    for sheet in sheets:
+        check(root, report, complete, sheet, ids)
+    check_roofs(root, report, complete, ids)
+    check_site(root, report, complete, ids)
+    check_house(root, report)
+
+
+def check_house(root, report):
+    """What must hold together in a house: nothing lies upon furniture, doors stay free, no roof cuts a door or a window"""
+    levels = root.find("levels")
+    sheets = list(levels) if levels is not None else [root]
+    for sheet in sheets:
+        check_furniture(sheet, report)
+    check_openings_under_roofs(root, sheets, report)
+
+
+# Width and depth of the furniture written without its own (cm), and how far its chairs come out: behind it, before it
+FURNITURE = {"TABLE": (160, 90, 32, 32), "SOFA": (210, 95, 0, 0), "BED": (140, 200, 0, 0), "STORAGE": (150, 60, 0, 0),
+             "DESK": (140, 70, 0, 26), "TELEVISION": (160, 45, 0, 0), "FIREPLACE": (100, 60, 0, 0), "KITCHEN": (300, 60, 0, 0),
+             "ISLAND": (180, 90, 0, 32), "WASHING_MACHINE": (60, 60, 0, 0), "BATHTUB": (170, 75, 0, 0), "SHOWER": (120, 90, 0, 0),
+             "TOILET": (40, 70, 0, 0), "WASHBASIN": (80, 50, 0, 0), "CAR": (180, 450, 0, 0), "TREE": (300, 300, 0, 0),
+             "POOL": (800, 400, 0, 0)}
+DOORS = ("ENTRY_DOOR", "INTERIOR_DOOR", "DOORWAY", "FRENCH_WINDOW", "SLIDING_BAY")
+FREE_BEFORE_A_DOOR = 60
+FREE_BEFORE_A_WINDOW = 40
+
+
+def enum_of(element, prop, default=""):
+    child = element.find(prop)
+    return child.get("name", default) if child is not None else default
+
+
+def house_name(element):
+    id_el = element.find("id")
+    kind = enum_of(element, "kind", "TABLE" if element.tag == "furnitureNode" else "")
+    return f"{element.tag}{' ' + kind if kind else ''}[{id_el.get('value') if id_el is not None else '?'}]"
+
+
+def furniture_shapes(element):
+    """The rectangles it covers on the plan, chairs included, each as its four corners"""
+    kind = enum_of(element, "kind", "TABLE")
+    style = enum_of(element, "style")
+    w, d, behind, before = ((120, 60, 0, 0) if element.tag == "closetNode" else (20, 20, 0, 0) if element.tag == "postNode"
+                            else FURNITURE.get(kind, (100, 60, 0, 0)))
+    beside = 0
+    if style == "ROUND":
+        w, d, beside = 120, 120, 32
+    elif style in ("SHRUB", "HEDGE"):
+        w, d = (120, 120) if style == "SHRUB" else (600, 80)
+    elif style in ("CORNER_LEFT", "CORNER_RIGHT", "U_SHAPED"):
+        d = 170 if kind == "SOFA" else 210
+    elif style in ("CHEST", "BOOKCASE"):
+        d = 50 if style == "CHEST" else 35
+    w, d = number(element.findtext("width"), w), number(element.findtext("depth"), d)
+    if element.findtext("seats") == "0":
+        behind = before = beside = 0
+    boxes = [(-w / 2 - beside, -behind, w / 2 + beside, d + before)]
+    arm = 95 if kind == "SOFA" else 60
+    if style in ("CORNER_LEFT", "CORNER_RIGHT", "U_SHAPED") and d > arm:
+        boxes = [(-w / 2, 0, w / 2, arm)]
+        if style != "CORNER_RIGHT":
+            boxes.append((-w / 2, 0, -w / 2 + arm, d))
+        if style != "CORNER_LEFT":
+            boxes.append((w / 2 - arm, 0, w / 2, d))
+    location = element.find("location")
+    x, y = (number(location.get("x")), number(location.get("y"))) if location is not None else (0, 0)
+    angle = math.radians(number(element.findtext("angle")))
+    cos, sin = math.cos(angle), math.sin(angle)
+    return [[(x + px * cos - py * sin, y + px * sin + py * cos) for px, py in ((x1, y1), (x2, y1), (x2, y2), (x1, y2))]
+            for x1, y1, x2, y2 in boxes]
+
+
+def overlap(a, b, tolerance=2):
+    """Do two convex shapes lie upon each other by more than a few cm?"""
+    for shape in (a, b):
+        for i in range(len(shape)):
+            (x1, y1), (x2, y2) = shape[i], shape[(i + 1) % len(shape)]
+            length = math.hypot(x2 - x1, y2 - y1)
+            if length < 1e-6:
+                continue
+            nx, ny = (y2 - y1) / length, (x1 - x2) / length
+            pa = [px * nx + py * ny for px, py in a]
+            pb = [px * nx + py * ny for px, py in b]
+            if min(max(pa), max(pb)) - max(min(pa), min(pb)) <= tolerance:
+                return False
+    return True
+
+
+class HouseWall:
+    """The line a wall was drawn on, and its faces along the normal at the right of its way"""
+
+    def __init__(self, element):
+        location = element.find("location")
+        x, y = (number(location.get("x")), number(location.get("y"))) if location is not None else (0, 0)
+        self.x, self.y = x + number(element.findtext("startX")), y + number(element.findtext("startY"))
+        dx, dy = x + number(element.findtext("endX")) - self.x, y + number(element.findtext("endY")) - self.y
+        self.length = math.hypot(dx, dy)
+        self.dx, self.dy = (dx / self.length, dy / self.length) if self.length else (1, 0)
+        kind = enum_of(element, "kind", "EXTERIOR")
+        partition = {"THICK": 10, "INSULATED": 14}.get(enum_of(element, "partition"), 7)
+        t = number(element.findtext("blockThickness"), partition if kind == "PARTITION" else 20)
+        if kind == "EXTERIOR":
+            t += number(element.findtext("insulationThickness"), 12)
+            self.faces = (-t, 0) if element.findtext("reversed") == "true" else (0, t)
+        else:
+            insulation = number(element.findtext("insulationThickness")) if kind == "INTERIOR" else 0
+            is_reversed = element.findtext("reversed") == "true"
+            self.faces = (-t / 2 - (insulation if is_reversed else 0), t / 2 + (0 if is_reversed else insulation))
+        self.is_exterior = kind == "EXTERIOR"
+        self.openings = [o for o in (element.find("children") if element.find("children") is not None else ()) if o.tag == "openingNode"]
+
+    def at(self, along, across=0):
+        return self.x + self.dx * along - self.dy * across, self.y + self.dy * along + self.dx * across
+
+    def part(self, start, end, around=0):
+        near, far = self.faces[0] - around, self.faces[1] + around
+        return [self.at(start, near), self.at(end, near), self.at(end, far), self.at(start, far)]
+
+
+def house_nodes(sheet, *tags):
+    nodes = sheet.find("nodes")
+    return [n for n in (nodes if nodes is not None else ()) if n.tag in tags]
+
+
+def check_furniture(sheet, report):
+    pieces = [(n, furniture_shapes(n)) for n in house_nodes(sheet, "furnitureNode", "closetNode", "postNode")]
+    walls = [(w, HouseWall(w)) for w in house_nodes(sheet, "wallNode")]
+
+    def touches(shapes, others):
+        return any(overlap(a, b) for a in shapes for b in others)
+
+    for i, (piece, shapes) in enumerate(pieces):
+        name = house_name(piece)
+        for other, other_shapes in pieces[i + 1:]:
+            if touches(shapes, other_shapes):
+                report.warn(f"{name} and {house_name(other)} lie upon each other (chairs included): move one, or take a smaller one")
+        is_tall = piece.tag == "closetNode" or enum_of(piece, "kind") == "STORAGE" and enum_of(piece, "style") != "CHEST"
+        for element, wall in walls:
+            if piece.tag != "postNode" and touches(shapes, [wall.part(0, wall.length)]):
+                report.warn(f"{name} goes into {house_name(element)}: its back lies on the inside face of the wall (32 cm inside the "
+                            "line of an exterior wall, 3.5 cm beside the line of a partition)")
+            for opening in wall.openings:
+                kind = enum_of(opening, "kind", "WINDOW")
+                start = number(opening.findtext("offset"))
+                end = start + number(opening.findtext("width"))
+                if kind in DOORS and touches(shapes, [wall.part(start, end, 0 if piece.tag == "postNode" else FREE_BEFORE_A_DOOR)]):
+                    report.warn(f"{name} stands in the way of {house_name(opening)}: leave {FREE_BEFORE_A_DOOR} cm free at least on both "
+                                "sides of a door, and the room its leaf takes")
+                if kind in ("WINDOW", "PORTHOLE") and is_tall and touches(shapes, [wall.part(start, end, FREE_BEFORE_A_WINDOW)]):
+                    report.warn(f"{name} stands before {house_name(opening)}: no wardrobe, bookcase nor cupboard before a window")
+
+
+def structure_height(level):
+    return number(level.findtext("ceilingHeight"), 250) + number(level.findtext("technicalSpace"))
+
+
+class HouseRoof:
+    """The underside of a simple roof (neither turned nor a mansard), above the floor of its level"""
+
+    def __init__(self, element, levels, attic, basements):
+        location = element.find("location")
+        x, y = (number(location.get("x")), number(location.get("y"))) if location is not None else (0, 0)
+        try:
+            self.corners = [(x + float(px), y + float(py)) for px, py in
+                            (pair.split(",") for pair in (element.findtext("outline") or "0,0 1000,0 1000,800 0,800").split())]
+        except ValueError:
+            self.corners = []
+        self.sides = (element.findtext("sides") or "").split()
+        self.level = self.find_level(element, levels, attic, basements)
+        self.start = number(element.findtext("start"), structure_height(levels[self.level]))
+        self.is_known = (len(self.sides) == len(self.corners) > 2 and all(ROOF_SIDE_RE.fullmatch(s) for s in self.sides)
+                         and element.find("breakHeight") is None and element.find("upperPitch") is None
+                         and not number(element.findtext("turn")))
+
+    def find_level(self, element, levels, attic, basements):
+        """The highest level, rooms under the roof aside, whose walls lie around its middle"""
+        carriers = [i for i in range(len(levels)) if i != attic]
+        wanted = element.findtext("level")
+        if wanted is not None and int(number(wanted)) + basements in carriers:
+            return int(number(wanted)) + basements
+        if self.corners:
+            x, y = (sum(c[i] for c in self.corners) / len(self.corners) for i in (0, 1))
+            for i in reversed(carriers):
+                points = [p for w in map(HouseWall, house_nodes(levels[i], "wallNode")) for p in (w.at(0), w.at(w.length))]
+                if points and min(p[0] for p in points) <= x <= max(p[0] for p in points) \
+                        and min(p[1] for p in points) <= y <= max(p[1] for p in points):
+                    return i
+        return carriers[-1] if carriers else 0
+
+    def underside(self, point):
+        """Its height at a point of the plan, None if it doesn't cover it"""
+        lowest = math.inf
+        for i, side in enumerate(self.sides):
+            (x1, y1), (x2, y2) = self.corners[i], self.corners[(i + 1) % len(self.corners)]
+            length = math.hypot(x2 - x1, y2 - y1) or 1
+            inside = ((x2 - x1) * (point[1] - y1) - (y2 - y1) * (point[0] - x1)) / length
+            if inside < -1:
+                return None
+            values = side.split(":")
+            if values[0] == "s":
+                start = float(values[3]) if len(values) > 3 else self.start
+                pitch = float(values[1]) / 100
+                lowest = min(lowest, start + inside * pitch - ROOF_GAP * math.hypot(1, pitch))
+        return self.start - ROOF_GAP if lowest == math.inf else lowest
+
+
+ROOF_THICKNESS = 25
+ROOF_GAP = 12  # what Violet keeps between the head of an opening and the roof, across it
+
+
+def head_points(opening, width, height):
+    """Points of its outline, from its first side and its bottom, that a roof meets first"""
+    kind, arch = enum_of(opening, "kind", "WINDOW"), enum_of(opening, "arch")
+    steps = [i * math.pi / 8 for i in range(9)]
+    if kind == "PORTHOLE":
+        return [(width / 2 * (1 - math.cos(a)), width / 2 * (1 + math.sin(a))) for a in steps]
+    if arch == "ROUND":
+        return [(width / 2 * (1 - math.cos(a)), height - width / 2 * (1 - math.sin(a))) for a in steps]
+    if arch == "LOW":
+        low = height - number(opening.findtext("archHeight"), width * 0.15)
+        return [(0, low), (width / 2, height), (width, low)]
+    return [(0, height), (width / 2, height), (width, height)]
+
+
+def check_window_above_roofs(root, levels, index, roofs, wall, element, report):
+    """A window of a storey standing on a lower part of the house lies above the roof of that part"""
+    outside = 2 if wall.faces[0] < 0 else -2
+    for opening in wall.openings if wall.is_exterior else ():
+        if opening.findtext("sill") is None or enum_of(opening, "kind", "WINDOW") not in ("WINDOW", "PORTHOLE"):
+            continue  # Violet places it above the roof by itself
+        offset = number(opening.findtext("offset"))
+        for roof in roofs:
+            if roof.level >= index or not roof.is_known:
+                continue
+            floor = sum(structure_height(levels[i]) + number(levels[i + 1].findtext("floorThickness"), 20) for i in range(roof.level, index))
+            tops = [roof.underside(wall.at(offset + along, outside)) for along in (0, number(opening.findtext("width")))]
+            tops = [top + ROOF_THICKNESS + ROOF_GAP - floor for top in tops if top is not None]
+            if tops and number(opening.findtext("sill")) < max(tops):
+                report.warn(f"{house_name(opening)} in {house_name(element)} goes into the roof of the lower part of the house: leave its "
+                            f"<sill> out, Violet places it above, or write {int(max(tops)) + 10} at least")
+
+
+def check_openings_under_roofs(root, levels, report):
+    sheet = root.find("roofs")
+    if sheet is None or not levels:
+        return
+    attic = len(levels) - 1 if len(levels) > 1 and levels[-1].findtext("attic") == "true" else None
+    roofs = [HouseRoof(r, levels, attic, int(number(root.findtext("basements")))) for r in house_nodes(sheet, "roofNode")]
+    for index, level in enumerate(levels):
+        for element in house_nodes(level, "wallNode"):
+            wall = HouseWall(element)
+            if index != attic:
+                check_window_above_roofs(root, levels, index, roofs, wall, element, report)
+            above = [r for r in roofs if r.level == index or index == attic and r.level == index - 1]
+            if not above or not all(r.is_known for r in above):
+                continue
+            floor = structure_height(levels[index - 1]) + number(level.findtext("floorThickness"), 20) if above[0].level != index else 0
+            for opening in wall.openings:
+                if enum_of(opening, "arch") in ("SLOPED", "TRIANGLE"):
+                    continue  # its head follows the roof
+                is_round = enum_of(opening, "kind") == "PORTHOLE"
+                width = number(opening.findtext("width"), 60 if is_round else 0)
+                height = width if is_round else number(opening.findtext("height"))
+                if not width or not height:
+                    continue
+                offset = number(opening.findtext("offset"))
+                has_sill = enum_of(opening, "kind", "WINDOW") in ("WINDOW", "PORTHOLE")
+                room = math.inf  # the highest sill leaving it whole
+                for along, up in head_points(opening, width, height):
+                    heights = [u for u in (r.underside(wall.at(offset + along)) for r in above) if u is not None]
+                    if heights:
+                        room = min(room, max(heights) - floor - up)
+                sill = number(opening.findtext("sill"), max(0, 215 - height)) if has_sill else 0
+                if room < sill - 1:
+                    how = f"write <sill>{int(room)}</sill> at most" if has_sill and room >= 0 else \
+                        "there is no room for it at any height: a smaller one, nearer to the ridge, or a dormer or roof window"
+                    report.warn(f"{house_name(opening)} in {house_name(element)} is cut by the roof: {how}")
+
+
+ROOF_SIDE_RE = re.compile(r"[sg]:\d+:\d+(:\d+)?")
+
+
+SITE_NODES = ("plotNode", "compassNode", "drivewayNode", "parkingNode", "fenceNode", "soakawayNode", "groundLevelNode")
+
+
+def check_site(root, report, complete, ids):
+    """The plot of land, on a sheet of its own: one plot around the whole house, one compass, nothing upon the walls"""
+    sheet = root.find("site")
+    if sheet is None:
+        return
+    check(root, report, complete, sheet, ids)
+    for tag in ("plotNode", "compassNode"):
+        if len(house_nodes(sheet, tag)) != 1:
+            report.error(f"<site> needs one <{tag}>, it has {len(house_nodes(sheet, tag))}")
+    plots = house_nodes(sheet, "plotNode")
+    if len(plots) != 1:
+        return
+    location = plots[0].find("location")
+    x, y = (number(location.get("x")), number(location.get("y"))) if location is not None else (0, 0)
+    try:
+        plot = [(x + float(px), y + float(py)) for px, py in (pair.split(",") for pair in (plots[0].findtext("outline") or "").split())]
+    except ValueError:
+        plot = []
+    if len(plot) < 3:
+        report.error('plotNode: <outline> gives its corners from its location, as "0,0 2000,0 2000,3000 0,3000"')
+        return
+    levels = root.find("levels")
+    if levels is not None and len(levels):
+        ground = levels[min(int(number(root.findtext("basements"))), len(levels) - 1)]
+    else:
+        ground = root
+    walls = [HouseWall(w) for w in house_nodes(ground, "wallNode")]
+    walls = [w for w in walls if w.is_exterior and w.length]
+    if any(not is_inside(w.at(along), plot) for w in walls for along in (0, w.length)):
+        report.warn("the house goes out of its plot: the plot lies at the same coordinates as the levels")
+    for element in house_nodes(sheet, "parkingNode", "fenceNode", "soakawayNode", "furnitureNode"):
+        shapes = site_shapes(element)
+        if any(overlap(a, w.part(0, w.length)) for a in shapes for w in walls):
+            report.warn(f"{house_name(element)} goes into a wall of the house: leave it beside")
+        if any(not is_inside(point, plot) for a in shapes for point in a):
+            report.warn(f"{house_name(element)} goes out of the plot")
+    for element in house_nodes(sheet, "groundLevelNode"):
+        location = element.find("location")
+        if location is None or not is_inside((number(location.get("x")), number(location.get("y"))), plot):
+            report.warn(f"{house_name(element)} lies out of the plot: the ground is only known inside")
+        if element.findtext("height") is None:
+            report.warn(f"{house_name(element)} has no <height>: it tells nothing")
+        elif abs(number(element.findtext("height"))) > 1000:
+            report.warn(f"{house_name(element)}: <height> is in cm from the ground around the house")
+
+
+def site_shapes(element):
+    depth = {"parkingNode": 500, "fenceNode": 20, "soakawayNode": 120}.get(element.tag)
+    if depth is None:
+        return furniture_shapes(element)
+    if element.tag == "fenceNode":
+        size = number(element.findtext("width"), 500)
+    elif element.tag == "soakawayNode":
+        size = number(element.findtext("count"), 1) * 120
+    else:
+        width = number(element.findtext("spaceWidth"), 330 if element.findtext("accessible") == "true" else 250)
+        size = number(element.findtext("spaces"), 1) * width
+    location = element.find("location")
+    x, y = (number(location.get("x")), number(location.get("y"))) if location is not None else (0, 0)
+    angle = math.radians(number(element.findtext("angle")))
+    cos, sin = math.cos(angle), math.sin(angle)
+    half = size / 2
+    return [[(x + px * cos - py * sin, y + px * sin + py * cos) for px, py in ((-half, 0), (half, 0), (half, depth), (-half, depth))]]
+
+
+def is_inside(point, polygon, tolerance=15):
+    """Is a point in a polygon, or within a few cm of its sides?"""
+    x, y = point
+    inside = False
+    for i, (x1, y1) in enumerate(polygon):
+        x2, y2 = polygon[(i + 1) % len(polygon)]
+        length = (x2 - x1) ** 2 + (y2 - y1) ** 2
+        t = max(0, min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / length)) if length else 0
+        if math.hypot(x - x1 - t * (x2 - x1), y - y1 - t * (y2 - y1)) <= tolerance:
+            return True
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            inside = not inside
+    return inside
+
+
+def check_roofs(root, report, complete, ids):
+    """The roofs of a house plan, on a sheet of their own: corners clockwise, each pointing outside, one side per corner"""
+    sheet = root.find("roofs")
+    if sheet is None:
+        return
+    check(root, report, complete, sheet, ids)
+    for element in sheet.find("nodes") if sheet.find("nodes") is not None else ():
+        id_el = element.find("id")
+        here = f"roofs/{element.tag}[{id_el.get('value') if id_el is not None else '?'}]"
+        if element.tag != "roofNode":
+            continue
+        corners = []
+        for pair in (element.findtext("outline") or "0,0 1000,0 1000,800 0,800").split():
+            try:
+                x, y = (float(v) for v in pair.split(","))
+                corners.append((x, y))
+            except ValueError:
+                report.error(f"{here}: <outline> is 'x,y x,y ...' from the roof's location, not '{pair}'")
+                return
+        n = len(corners)
+        for i in range(n):
+            (ax, ay), (bx, by), (cx, cy) = corners[i], corners[(i + 1) % n], corners[(i + 2) % n]
+            if n < 3 or (bx - ax) * (cy - by) - (by - ay) * (cx - bx) < -0.01:
+                report.error(f"{here}: the corners of <outline> go clockwise on the screen and each points outside; "
+                             "an L-shaped house takes two roofs, Violet cuts them along each other")
+                break
+        sides = (element.findtext("sides") or "").split()
+        for side in sides:
+            if not ROOF_SIDE_RE.fullmatch(side):
+                report.error(f"{here}: side '{side}' isn't s:pitch:overhang[:start] (slope) nor g:pitch:overhang (gable)")
+        if sides and len(sides) != n:
+            report.error(f"{here}: {len(sides)} <sides> for {n} corners: one side per corner, from it to the next one")
+
+
+def check(root, report, complete, sheet=None, ids=None):
     diagram = diagram_of(root.tag)
-    nodes_el = root.find("nodes")
-    edges_el = root.find("edges")
+    if sheet is None and root.find("levels") is not None:
+        check_building(root, report, complete)
+        return
+    holder = root if sheet is None else sheet
+    nodes_el = holder.find("nodes")
+    edges_el = holder.find("edges")
     if nodes_el is None:
         if complete:
             nodes_el = ET.Element("nodes")
-            root.insert(0, nodes_el)
+            holder.insert(0, nodes_el)
             report.fix("missing <nodes> added")
         else:
             report.error("missing <nodes>")
             return
     if edges_el is None:
         if complete:
-            edges_el = ET.SubElement(root, "edges")
+            edges_el = ET.Element("edges")
+            holder.insert(list(holder).index(nodes_el) + 1, edges_el)
             report.fix("missing <edges> added")
         else:
             report.error("missing <edges>")
             return
-    for child in root:
-        if child.tag not in ("nodes", "edges", "resources"):
+    for child in root if sheet is None else ():
+        if child.tag not in ("nodes", "edges", "resources") and not (child.tag in ("roofs", "section", "facades", "site") and diagram["key"] == "floorplan"):
             report.error(f"unexpected <{child.tag}> under <{root.tag}>")
 
     known_nodes = set(diagram["nodes"])
-    ids = {}
+    ids = {} if ids is None else ids
     parent_of = {}
     top_level = []
 
@@ -339,6 +767,10 @@ def check(root, report, complete):
     for element in nodes_el:
         visit(element, None, "nodes")
     for element in top_level:
+        if element.tag in ("roofNode", "roofElementNode") and holder.tag != "roofs":
+            report.error(f"{describe(element)}: roofs, roof windows, dormers and chimneys go into <roofs><nodes>, not on a level")
+        if element.tag in SITE_NODES and holder.tag != "site":
+            report.error(f"{describe(element)}: the plot, its compass, the driveway and the parking spaces go into <site><nodes>, not on a level")
         if element.tag == "activationBarNode":
             report.error("activationBarNode must be inside the <children> of a lifeline (or of another bar)")
         if element.tag == "fieldNode":
@@ -404,6 +836,11 @@ def check(root, report, complete):
                 report.error(f"activation bar '{bar_id}' is called {len(callers)} times: a bar is called once (one call = one new bar)")
 
     check_overlaps(top_level, diagram, report)
+    if sheet is None:
+        check_roofs(root, report, complete, ids)
+        if diagram["key"] == "floorplan":
+            check_site(root, report, complete, ids)
+            check_house(root, report)
 
 
 def text_of(element):
@@ -547,7 +984,7 @@ def check_bpmn_edge(edge, s, t, top_level, diagram, report, here):
 
 def check_overlaps(top_level, diagram, report):
     if diagram["key"] == "floorplan":
-        return  # openings lie upon walls, furniture upon rooms: overlapping is the rule there
+        return  # openings lie upon walls, furniture upon rooms: see check_house
     boxes = []
     for element in top_level:
         if element.tag in CONTAINERS or element.tag in NEVER_LINKED or element.tag in ("freeTextNode", "noteNode"):
@@ -640,7 +1077,7 @@ def wrap(xml, version):
     """The page Violet writes around the XML, with the placeholder in place of the pictures"""
     page = TEMPLATE.read_text(encoding="utf-8")
     for key, value in (("${version}", version), ("${image}", PLACEHOLDER), ("${imageDark}", PLACEHOLDER),
-                       ("${imageWidth}", "560"), ("${imageHeight}", "150")):
+                       ("${imageWidth}", "560"), ("${imageHeight}", "150"), ("${views}", "")):
         page = page.replace(key, value)
     return page.replace("${content}", xml)
 

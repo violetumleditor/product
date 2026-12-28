@@ -23,6 +23,7 @@ package com.horstmann.violet.application.menu;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.text.MessageFormat;
 
 import javax.swing.JFrame;
 import javax.swing.JMenu;
@@ -33,6 +34,9 @@ import com.horstmann.violet.application.help.AboutDialog;
 import com.horstmann.violet.application.help.GettingStartedDialog;
 import com.horstmann.violet.application.help.HelpManager;
 import com.horstmann.violet.application.help.ShortcutDialog;
+import com.horstmann.violet.application.product.IVioletProduct;
+import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjector;
+import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
 import com.horstmann.violet.framework.injection.resources.ResourceBundleInjector;
 import com.horstmann.violet.framework.injection.resources.annotation.ResourceBundleBean;
 
@@ -56,6 +60,7 @@ public class HelpMenu extends JMenu
     public HelpMenu(MainFrame mainFrame)
     {
         ResourceBundleInjector.getInjector().inject(this);
+        BeanInjector.getInjector().inject(this);
         this.mainFrame = mainFrame;
         this.createMenu();
     }
@@ -69,7 +74,7 @@ public class HelpMenu extends JMenu
         {
             public void actionPerformed(ActionEvent e)
             {
-                GettingStartedDialog.showGuide(mainFrame);
+                GettingStartedDialog.showGuide(mainFrame, product.createGettingStartedScenes());
             }
         });
         this.add(gettingStartedItem);
@@ -89,12 +94,13 @@ public class HelpMenu extends JMenu
         {
             public void actionPerformed(ActionEvent e)
             {
-                HelpManager.getInstance().openHomepage();
+                HelpManager.getInstance().openHomepage(product.getHomePage());
             }
 
         });
         this.add(homepageItem);
         
+        aboutItem.setText(MessageFormat.format(aboutItem.getText(), product.getName()));
         aboutItem.addActionListener(new ActionListener()
         {
             public void actionPerformed(ActionEvent e)
@@ -120,6 +126,18 @@ public class HelpMenu extends JMenu
     }
 
     
+
+    /**
+     * @return the user guide of the website
+     */
+    public JMenuItem getUserGuideItem()
+    {
+        return this.userGuideItem;
+    }
+
+    /** The application running: its name and guide */
+    @InjectedBean
+    private IVioletProduct product;
 
     /**
      * Main app frame where this menu is attached to

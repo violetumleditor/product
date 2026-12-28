@@ -23,6 +23,7 @@ import javax.swing.Timer;
 
 import com.horstmann.violet.framework.dialog.DialogFactory;
 import com.horstmann.violet.framework.file.chooser.IFileChooserService;
+import com.horstmann.violet.framework.file.export.ExportedGraphChooser;
 import com.horstmann.violet.framework.file.export.FileExportService;
 import com.horstmann.violet.framework.file.naming.ExtensionFilter;
 import com.horstmann.violet.framework.file.naming.FileNamingService;
@@ -591,7 +592,12 @@ public class GraphFile implements IGraphFile
     @Override
     public void exportToClipboard()
     {
-        FileExportService.exportToclipBoard(getGraph());
+        IGraph exportedGraph = chooseExportedGraph();
+        if (exportedGraph == null)
+        {
+            return;
+        }
+        FileExportService.exportToclipBoard(exportedGraph);
         JOptionPane optionPane = new JOptionPane();
         optionPane.setIcon(this.clipBoardDialogIcon);
         optionPane.setMessage(this.clipBoardDialogMessage);
@@ -600,7 +606,13 @@ public class GraphFile implements IGraphFile
     }
 
     @Override
-    public void exportImage(OutputStream out, String format)
+    public IGraph chooseExportedGraph()
+    {
+        return new ExportedGraphChooser().choose(getGraph());
+    }
+
+    @Override
+    public void exportImage(IGraph exportedGraph, OutputStream out, String format)
     {
         if (!ImageIO.getImageWritersByFormatName(format).hasNext())
         {
@@ -619,7 +631,7 @@ public class GraphFile implements IGraphFile
 
             try
             {
-                ImageIO.write(FileExportService.getImage(getGraph()), format, out);
+                ImageIO.write(FileExportService.getImage(exportedGraph), format, out);
             }
             finally
             {
@@ -633,15 +645,20 @@ public class GraphFile implements IGraphFile
     }
 
     @Override
-    public void exportToPdf(OutputStream out)
+    public void exportToPdf(IGraph exportedGraph, OutputStream out)
     {
-        FileExportService.exportToPdf(graph, out);
+        FileExportService.exportToPdf(exportedGraph, out);
     }
 
     @Override
     public void exportToPrinter()
     {
-        PrintEngine engine = new PrintEngine(getGraph());
+        IGraph exportedGraph = chooseExportedGraph();
+        if (exportedGraph == null)
+        {
+            return;
+        }
+        PrintEngine engine = new PrintEngine(exportedGraph);
         engine.start();
     }
 

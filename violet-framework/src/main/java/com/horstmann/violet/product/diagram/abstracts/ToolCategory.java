@@ -9,9 +9,20 @@ import java.util.List;
  *
  * @param name shown to the user, already translated
  * @param prototypes the node and edge prototypes of the category, among those of the diagram, in display order
+ * @param descriptions what each of them is for and how to use it, shown as the tool tip of its tool, named by its own tool tip;
+ *            empty when the names are enough
+ * @param isLarge true to draw the icons of its tools larger, for things to be recognized at a glance
  */
-public record ToolCategory(String name, List<Object> prototypes)
+public record ToolCategory(String name, List<Object> prototypes, List<String> descriptions, boolean isLarge)
 {
+
+    /**
+     * Category of tools told by their names alone
+     */
+    public ToolCategory(String name, List<Object> prototypes)
+    {
+        this(name, prototypes, List.of(), false);
+    }
 
     /**
      * Category giving its prototypes one after the other
@@ -19,6 +30,21 @@ public record ToolCategory(String name, List<Object> prototypes)
     public ToolCategory(String name, Object... prototypes)
     {
         this(name, List.of(prototypes));
+    }
+
+    /**
+     * @return what one of its prototypes is for, null if nothing is told
+     */
+    public String getDescription(Object prototype)
+    {
+        for (int i = 0; i < this.descriptions.size(); i++)
+        {
+            if (this.prototypes.get(i) == prototype)
+            {
+                return this.descriptions.get(i);
+            }
+        }
+        return null;
     }
 
 }

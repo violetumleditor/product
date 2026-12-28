@@ -1,0 +1,9 @@
+[Desktop Entry]
+Encoding=UTF-8
+GenericName=House plans editor
+Name=Violet Home Editor
+Exec=/usr/share/violethomeeditor/violethomeeditor.sh
+Icon=violethomeeditor
+Terminal=false
+Type=Application
+Categories=Graphics;

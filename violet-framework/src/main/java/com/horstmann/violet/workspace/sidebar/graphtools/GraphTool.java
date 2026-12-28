@@ -134,18 +134,33 @@ public class GraphTool
      */
     public GraphTool(final INode n, String label)
     {
+        this(n, label, null, false);
+    }
+
+    /**
+     * Constructs a node type tool
+     *
+     * @param n
+     * @param label its name
+     * @param description what it is for, shown as its tool tip; null for its name
+     * @param isLarge true for a larger icon
+     */
+    public GraphTool(final INode n, String label, String description, boolean isLarge)
+    {
+        final int iconSize = isLarge ? LARGE_ICON_SIZE : ICON_SIZE;
+        this.description = description;
         this.nodeOrEdge = n;
         this.label = label;
         this.icon = new CachedIcon(new Icon()
         {
             public int getIconHeight()
             {
-                return ICON_SIZE;
+                return iconSize;
             }
 
             public int getIconWidth()
             {
-                return ICON_SIZE;
+                return iconSize;
             }
 
             public void paintIcon(Component c, Graphics g, int x, int y)
@@ -158,8 +173,8 @@ public class GraphTool
                 // Graphics2D g2 = (Graphics2D) image.getGraphics();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 
-                double scaleX = (ICON_SIZE - OFFSET) / width;
-                double scaleY = (ICON_SIZE - OFFSET) / height;
+                double scaleX = (iconSize - OFFSET) / width;
+                double scaleY = (iconSize - OFFSET) / height;
                 double scale = Math.min(scaleX, scaleY);
 
                 AffineTransform oldTransform = g2.getTransform();
@@ -389,6 +404,14 @@ public class GraphTool
     }
 
     /**
+     * @return what it is for, shown as its tool tip: its name unless the diagram tells more
+     */
+    public String getDescription()
+    {
+        return this.description == null ? this.label : this.description;
+    }
+
+    /**
      * @return node_old or edge associated with this tool
      */
     public Object getNodeOrEdge()
@@ -399,7 +422,9 @@ public class GraphTool
     private Object nodeOrEdge;
     private Icon icon;
     private String label;
+    private String description;
     private static final int ICON_SIZE = 20;
+    private static final int LARGE_ICON_SIZE = 32;
     private static final int OFFSET = 4;
     private static final double SELECTION_ICON_SCALE = 0.75;
     /** Length of the edge drawn in a tool icon, before scaling: arrow heads stay readable */

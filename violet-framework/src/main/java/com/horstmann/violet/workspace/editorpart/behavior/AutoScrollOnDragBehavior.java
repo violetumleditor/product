@@ -3,6 +3,7 @@ package com.horstmann.violet.workspace.editorpart.behavior;
 import java.awt.Dimension;
 import java.awt.Point;
 import java.awt.event.InputEvent;
+import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
@@ -21,7 +22,8 @@ import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBar;
 /**
  * Scrolls the diagram while something is dragged near a border of the view, or beyond it: as the drawing area grows with its
  * elements, they can be dragged as far as wanted. A drag which starts near a border scrolls only once it gets closer to it. Once
- * dropped or added, nodes are shown with some room around.
+ * dropped or added, nodes are shown with some room around. Likewise without button while something is drawn click after click
+ * ({@link IEditorPart#getBoundsBeingDrawn}), until the mouse leaves the diagram.
  * <p>
  * Neither for the drag of the view itself (DragGraphBehavior), nor for the marker, as the diagram must not move under its strokes.
  */
@@ -32,6 +34,17 @@ public class AutoScrollOnDragBehavior extends AbstractEditorPartBehavior
     {
         this.editorPart = editorPart;
         this.graphToolsBar = graphToolsBar;
+        editorPart.getSwingComponent().addMouseListener(new MouseAdapter()
+        {
+            @Override
+            public void mouseExited(MouseEvent event)
+            {
+                if (AutoScrollOnDragBehavior.this.isFollowingMoves)
+                {
+                    stop();
+                }
+            }
+        });
     }
 
     @Override
@@ -46,6 +59,45 @@ public class AutoScrollOnDragBehavior extends AbstractEditorPartBehavior
         }
         this.pressPoint = getPointOnViewport(event);
         this.isPressOnNode = this.editorPart.getGraph().findNode(this.editorPart.toGraphPoint(event.getPoint())) != null;
+    }
+
+    @Override
+    public void onMouseMoved(MouseEvent event)
+    {
+        if (this.editorPart.getBoundsBeingDrawn() == null || getViewport() == null)
+        {
+            if (this.isFollowingMoves)
+            {
+                stop();
+            }
+            return;
+        }
+        this.lastEvent = event;
+        this.dragPoint = getPointOnViewport(event);
+        if (!this.isFollowingMoves || !isNearBorder(this.dragPoint))
+        {
+            // A corner laid near a border doesn't scroll by itself, only once the mouse gets closer or comes back
+            this.pressPoint = this.dragPoint;
+        }
+        this.isFollowingMoves = true;
+        if (getStep().equals(new Point()))
+        {
+            getTimer().stop();
+        }
+        else if (!getTimer().isRunning())
+        {
+            // Not at once: the mouse may only be on its way to the tools
+            getTimer().setInitialDelay(MOVE_DELAY);
+            getTimer().start();
+        }
+    }
+
+    private boolean isNearBorder(Point point)
+    {
+        Dimension size = getViewport().getSize();
+        int zoneX = Math.min(ZONE, size.width / 4);
+        int zoneY = Math.min(ZONE, size.height / 4);
+        return point.x < zoneX || point.y < zoneY || point.x > size.width - zoneX || point.y > size.height - zoneY;
     }
 
     @Override
@@ -143,7 +195,8 @@ public class AutoScrollOnDragBehavior extends AbstractEditorPartBehavior
         // The mouse didn't move on screen, but it did on the diagram
         MouseEvent last = this.lastEvent;
         Point point = SwingUtilities.convertPoint(viewport, this.dragPoint, diagram);
-        diagram.dispatchEvent(new MouseEvent(diagram, MouseEvent.MOUSE_DRAGGED, System.currentTimeMillis(), last.getModifiersEx(),
+        int id = this.isFollowingMoves ? MouseEvent.MOUSE_MOVED : MouseEvent.MOUSE_DRAGGED;
+        diagram.dispatchEvent(new MouseEvent(diagram, id, System.currentTimeMillis(), last.getModifiersEx(),
                 point.x, point.y, last.getXOnScreen(), last.getYOnScreen(), last.getClickCount(), false, last.getButton()));
     }
 
@@ -190,6 +243,8 @@ public class AutoScrollOnDragBehavior extends AbstractEditorPartBehavior
     private void stop()
     {
         getTimer().stop();
+        getTimer().setInitialDelay(TICK);
+        this.isFollowingMoves = false;
         this.pressPoint = null;
         this.dragPoint = null;
         this.lastEvent = null;
@@ -218,6 +273,9 @@ public class AutoScrollOnDragBehavior extends AbstractEditorPartBehavior
     /** In ms */
     private static final int TICK = 20;
 
+    /** Time near a border before the first scroll when no button is pressed, in ms */
+    private static final int MOVE_DELAY = 150;
+
     private final IEditorPart editorPart;
 
     private final IGraphToolsBar graphToolsBar;
@@ -234,5 +292,8 @@ public class AutoScrollOnDragBehavior extends AbstractEditorPartBehavior
     private boolean isDragging;
 
     private boolean isPressOnNode;
+
+    /** True while the mouse is followed without button, as something is being drawn click after click */
+    private boolean isFollowingMoves;
 
 }

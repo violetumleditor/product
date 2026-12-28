@@ -183,7 +183,13 @@ class SkillCatalogDumpTest
     {
         Class<? extends IGraph> graphClass = plugin.getGraphClass();
         IGraph graph = graphClass.getDeclaredConstructor().newInstance();
-        List<INode> nodes = graph.getNodePrototypes();
+        List<INode> nodes = new java.util.ArrayList<>(graph.getNodePrototypes());
+        for (Class<? extends INode> aClass : graph.getNodeClassesWithoutTool())
+        {
+            INode node = aClass.getDeclaredConstructor().newInstance();
+            ((com.horstmann.violet.product.diagram.abstracts.node.AbstractNode) node).setToolTip(aClass.getSimpleName().replace("Node", ""));
+            nodes.add(node);
+        }
         List<IEdge> edges = graph.getEdgePrototypes();
         StringBuilder j = new StringBuilder();
         j.append("{\"plugin\":").append(q(plugin.getName()));

@@ -4,6 +4,7 @@
 # The branch's index.html is published as preview-<that name>.html, to try changes of the page:
 #   https://violetumleditor.github.io/product/preview-<that name>.html?version=<that name>
 # and its get-skill.html as get-skill-preview-<that name>.html (same ?version=<that name>).
+# The same jar holds Violet Home Editor: add &app=home to any of these addresses.
 # Nothing else changes on the site: index.html, violetumleditor-latest.jar and the version jars stay those of master,
 # and nothing is deployed to GitHub Packages nor SourceForge.
 
@@ -61,10 +62,12 @@ jobs:
         {
           echo "### Preview of ${GITHUB_REF_NAME}"
           echo ""
-          echo "- Latest build of the branch: https://violetumleditor.github.io/product/?version=${SLUG}"
+          echo "- Violet UML Editor, latest build of the branch: https://violetumleditor.github.io/product/?version=${SLUG}"
+          echo "- Violet Home Editor, latest build of the branch: https://violetumleditor.github.io/product/?version=${SLUG}&app=home"
           echo "- This commit: https://violetumleditor.github.io/product/?version=${SLUG}-${SHORT_SHA}"
           echo "- Page and jar of the branch: https://violetumleditor.github.io/product/preview-${SLUG}.html?version=${SLUG}"
           echo "- Skill of the branch: https://violetumleditor.github.io/product/get-skill-preview-${SLUG}.html?version=${SLUG}"
+          echo "- Pages of the branch for Violet Home Editor: the two links above with &app=home"
         } >> "$GITHUB_STEP_SUMMARY"
 
     - name: Publish the branch jar to GitHub Pages

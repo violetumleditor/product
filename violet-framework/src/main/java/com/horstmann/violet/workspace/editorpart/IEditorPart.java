@@ -120,6 +120,19 @@ public interface IEditorPart
     public void ensureVisible(Rectangle2D boundsOnGraph);
 
     /**
+     * Tells where something is being drawn that is not an element of the graph yet (a line from the last click to the mouse...): the
+     * drawing area grows with it as with an element, and the view scrolls while the mouse is near its border, button pressed or not.
+     *
+     * @param boundsOnGraph where, or null once nothing is being drawn
+     */
+    public void setBoundsBeingDrawn(Rectangle2D boundsOnGraph);
+
+    /**
+     * @return where something is being drawn that is not an element of the graph yet, or null
+     */
+    public Rectangle2D getBoundsBeingDrawn();
+
+    /**
      * @return the awt object displaying this editor part
      */
     public JComponent getSwingComponent();

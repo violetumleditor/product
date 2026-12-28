@@ -1,6 +1,7 @@
 package com.horstmann.violet.framework.file.persistence;
 
 import java.awt.Dimension;
+import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -8,14 +9,20 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.regex.Pattern;
 
 import javax.imageio.ImageIO;
 
 
 import com.horstmann.violet.framework.file.export.FileExportService;
+import com.horstmann.violet.framework.file.export.IFileViews;
+import com.horstmann.violet.framework.file.export.IFileViews.FileView;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.ManagedBean;
 import com.horstmann.violet.framework.util.VersionChecker;
@@ -43,6 +50,9 @@ public class XHTMLPersistenceService implements IFilePersistenceService
     private static final String TEMPLATE_IMAGE_WIDTH_KEY = "${imageWidth}";
 
     private static final String TEMPLATE_IMAGE_HEIGHT_KEY = "${imageHeight}";
+
+    /** The drawings of a graph having several ({@link IFileViews}), as JSON; empty for any other */
+    private static final String TEMPLATE_VIEWS_KEY = "${views}";
 
     private static final String TEMPLATE_XMLCONTENT_KEY = "${content}";
 
@@ -113,12 +123,102 @@ public class XHTMLPersistenceService implements IFilePersistenceService
         graphPersistenceService.write(graph, graphOutputStream);
         if (!this.isWithImages)
         {
-            return new PreparedFile(graphOutputStream, null, null, null);
+            return new PreparedFile(graphOutputStream, null, null);
         }
-        Dimension imageSize = FileExportService.getImageSize(graph);
-        double scale = getImageScale(imageSize);
-        return new PreparedFile(graphOutputStream, FileExportService.getImage(graph, scale), FileExportService.getDarkImage(graph, scale),
-                imageSize);
+        List<FileView> views = getViews(graph);
+        List<Picture> pictures = createPictures(graph, views);
+        for (Picture aPicture : pictures)
+        {
+            aPicture.image = aPicture.isDark ? FileExportService.getDarkImage(aPicture.graph, aPicture.scale)
+                    : FileExportService.getImage(aPicture.graph, aPicture.scale);
+            if (!views.isEmpty())
+            {
+                aPicture.encode(); // one large image at a time in memory
+            }
+        }
+        return new PreparedFile(graphOutputStream, pictures, views);
+    }
+
+    /**
+     * @return the drawings the page shows under tabs, none for a graph with a single drawing
+     */
+    private List<FileView> getViews(IGraph graph)
+    {
+        List<FileView> views = graph instanceof IFileViews ? ((IFileViews) graph).getFileViews() : List.of();
+        // The first picture is the one of a page read without its script
+        return views.stream().anyMatch(aView -> aView.model() == null) ? views : List.of();
+    }
+
+    /**
+     * @return the pictures to draw: the light and the dark one of the graph, or one for each of its flat drawings (their dark side is
+     *         made by the page: twice as many pictures would make the file heavy)
+     */
+    private List<Picture> createPictures(IGraph graph, List<FileView> views)
+    {
+        List<Picture> pictures = new ArrayList<Picture>();
+        if (views.isEmpty())
+        {
+            pictures.add(new Picture(graph, false));
+            pictures.add(new Picture(graph, true));
+        }
+        for (FileView aView : views)
+        {
+            if (aView.model() == null)
+            {
+                pictures.add(new Picture(aView.graph(), false));
+            }
+        }
+        return pictures;
+    }
+
+    /**
+     * A picture of the page
+     */
+    private final class Picture
+    {
+        Picture(IGraph graph, boolean isDark)
+        {
+            this.graph = graph;
+            this.isDark = isDark;
+            this.size = FileExportService.getImageSize(graph);
+            this.scale = getImageScale(this.size);
+            this.origin = graph.getClipBounds();
+        }
+
+        /**
+         * Turns the pixels into the text the page holds, and forgets them
+         */
+        synchronized String encode()
+        {
+            if (this.encoded == null)
+            {
+                try
+                {
+                    this.encoded = getInlineImage(this.image);
+                }
+                catch (IOException e)
+                {
+                    throw new UncheckedIOException(e);
+                }
+                this.image = null;
+            }
+            return this.encoded;
+        }
+
+        final IGraph graph;
+
+        final boolean isDark;
+
+        final double scale;
+
+        /** On the page, in graph units */
+        final Dimension size;
+
+        final Rectangle2D origin;
+
+        BufferedImage image;
+
+        private String encoded;
     }
 
     /**
@@ -145,17 +245,16 @@ public class XHTMLPersistenceService implements IFilePersistenceService
         /** The geometry of the graph, computed once for all the bands */
         private final GeometryCache.Snapshot snapshot = GeometryCache.newSnapshot();
 
-        private Dimension imageSize;
+        private List<FileView> views;
 
-        private double scale;
+        private List<Picture> pictures;
 
-        private BufferedImage image;
-
-        private BufferedImage darkImage;
+        /** The one being drawn */
+        private int rank;
 
         private BufferedImage buffer;
 
-        /** First line of the next band, the dark image's lines following the light one's */
+        /** First line of the next band of this picture */
         private int nextLine;
 
         private PreparedFile preparedFile;
@@ -181,37 +280,48 @@ public class XHTMLPersistenceService implements IFilePersistenceService
             GeometryCache.begin(this.snapshot);
             try
             {
-                if (this.image == null)
+                if (this.pictures == null)
                 {
                     if (!isWithImages)
                     {
                         this.preparedFile = prepare(this.graph);
                         return true;
                     }
-                    this.imageSize = FileExportService.getImageSize(this.graph);
-                    this.scale = getImageScale(this.imageSize);
-                    this.image = FileExportService.createEmptyImage(this.graph, this.scale);
-                    this.darkImage = FileExportService.createEmptyImage(this.graph, this.scale);
-                    this.buffer = new BufferedImage(this.image.getWidth(), FileExportService.getBandBufferHeight(BAND_HEIGHT),
-                            this.image.getType());
+                    this.views = getViews(this.graph);
+                    this.pictures = createPictures(this.graph, this.views);
                 }
-                int height = this.image.getHeight();
                 do
                 {
-                    if (this.nextLine >= 2 * height)
+                    if (this.rank >= this.pictures.size())
                     {
                         ByteArrayOutputStream graphOutputStream = new ByteArrayOutputStream();
                         graphPersistenceService.write(this.graph, graphOutputStream);
-                        this.preparedFile = new PreparedFile(graphOutputStream, this.image, this.darkImage, this.imageSize);
+                        this.preparedFile = new PreparedFile(graphOutputStream, this.pictures, this.views);
                         this.buffer = null;
                         return true;
                     }
-                    boolean isDark = this.nextLine >= height;
-                    int top = this.nextLine - (isDark ? height : 0);
-                    int bottom = Math.min(height, top + BAND_HEIGHT);
-                    FileExportService.renderBand(this.graph, isDark ? this.darkImage : this.image, this.buffer, isDark, this.scale, top,
+                    Picture picture = this.pictures.get(this.rank);
+                    if (picture.image == null)
+                    {
+                        picture.image = FileExportService.createEmptyImage(picture.graph, picture.scale);
+                        this.buffer = this.buffer != null && this.buffer.getWidth() == picture.image.getWidth() ? this.buffer
+                                : new BufferedImage(picture.image.getWidth(), FileExportService.getBandBufferHeight(BAND_HEIGHT),
+                                        picture.image.getType());
+                    }
+                    int bottom = Math.min(picture.image.getHeight(), this.nextLine + BAND_HEIGHT);
+                    FileExportService.renderBand(picture.graph, picture.image, this.buffer, picture.isDark, picture.scale, this.nextLine,
                             bottom);
-                    this.nextLine += bottom - top;
+                    this.nextLine = bottom;
+                    if (bottom >= picture.image.getHeight())
+                    {
+                        this.rank++;
+                        this.nextLine = 0;
+                        if (!this.views.isEmpty())
+                        {
+                            // Many pictures: each one is encoded, beside the event thread, while the next ones are drawn
+                            CompletableFuture.runAsync(picture::encode);
+                        }
+                    }
                 }
                 while (System.nanoTime() - start < budgetNanos);
                 return false;
@@ -241,18 +351,61 @@ public class XHTMLPersistenceService implements IFilePersistenceService
     {
         private final ByteArrayOutputStream graphOutputStream;
 
-        private final BufferedImage image;
+        /** Null for a file without images */
+        private final List<Picture> pictures;
 
-        private final BufferedImage darkImage;
+        private final List<FileView> views;
 
-        private final Dimension imageSize;
-
-        private PreparedFile(ByteArrayOutputStream graphOutputStream, BufferedImage image, BufferedImage darkImage, Dimension imageSize)
+        private PreparedFile(ByteArrayOutputStream graphOutputStream, List<Picture> pictures, List<FileView> views)
         {
             this.graphOutputStream = graphOutputStream;
-            this.image = image;
-            this.darkImage = darkImage;
-            this.imageSize = imageSize;
+            this.pictures = pictures;
+            this.views = views;
+        }
+
+        /**
+         * @return the drawings of the page, as JSON: the first picture is already in the page
+         */
+        private String getViewsText()
+        {
+            StringBuilder out = new StringBuilder();
+            int rank = 0;
+            for (FileView aView : this.views)
+            {
+                out.append(out.length() == 0 ? "[" : ",\n").append("{\"name\":").append(quote(aView.name())).append(",\"group\":")
+                        .append(quote(aView.group())).append(",\"aligned\":").append(aView.isAligned());
+                if (aView.model() != null)
+                {
+                    out.append(",\"model\":").append(aView.model()).append('}');
+                    continue;
+                }
+                Picture picture = this.pictures.get(rank);
+                out.append(",\"x\":").append(Math.round(picture.origin.getX())).append(",\"y\":").append(Math.round(picture.origin.getY()))
+                        .append(",\"width\":").append(picture.size.width).append(",\"height\":").append(picture.size.height)
+                        .append(",\"image\":").append(rank == 0 ? "null" : quote(picture.encode())).append('}');
+                rank++;
+            }
+            return out.length() == 0 ? "" : out.append(']').toString();
+        }
+
+        /**
+         * @return a text in JSON, which can't close the script holding it
+         */
+        private String quote(String text)
+        {
+            StringBuilder out = new StringBuilder("\"");
+            for (char c : text.toCharArray())
+            {
+                if (c == '"' || c == '\\' || c == '<' || c < ' ' || c > '~')
+                {
+                    out.append(String.format("\\u%04x", (int) c));
+                }
+                else
+                {
+                    out.append(c);
+                }
+            }
+            return out.append('"').toString();
         }
 
         /**
@@ -270,19 +423,21 @@ public class XHTMLPersistenceService implements IFilePersistenceService
                     template = getInputStreamContent(templateAsStream);
                 }
                 template = template.replace(TEMPLATE_VERSION_KEY, versionChecker.getAppVersionNumber());
-                if (this.image != null)
+                if (this.pictures != null)
                 {
-                    template = template.replace(TEMPLATE_IMAGE_KEY, getInlineImage(this.image));
-                    template = template.replace(TEMPLATE_DARK_IMAGE_KEY, getInlineImage(this.darkImage));
-                    template = template.replace(TEMPLATE_IMAGE_WIDTH_KEY, String.valueOf(this.imageSize.width));
-                    template = template.replace(TEMPLATE_IMAGE_HEIGHT_KEY, String.valueOf(this.imageSize.height));
+                    Picture picture = this.pictures.get(0);
+                    template = template.replace(TEMPLATE_IMAGE_KEY, picture.encode());
+                    template = template.replace(TEMPLATE_DARK_IMAGE_KEY, this.views.isEmpty() ? this.pictures.get(1).encode() : "");
+                    template = template.replace(TEMPLATE_IMAGE_WIDTH_KEY, String.valueOf(picture.size.width));
+                    template = template.replace(TEMPLATE_IMAGE_HEIGHT_KEY, String.valueOf(picture.size.height));
+                    template = template.replace(TEMPLATE_VIEWS_KEY, getViewsText());
                 }
                 else
                 {
                     // Files only Violet reads back (web browser storage): no image, nor their size, which measures the whole
                     // diagram
                     template = template.replace(TEMPLATE_IMAGE_KEY, "").replace(TEMPLATE_DARK_IMAGE_KEY, "")
-                            .replace(TEMPLATE_IMAGE_WIDTH_KEY, "").replace(TEMPLATE_IMAGE_HEIGHT_KEY, "");
+                            .replace(TEMPLATE_IMAGE_WIDTH_KEY, "").replace(TEMPLATE_IMAGE_HEIGHT_KEY, "").replace(TEMPLATE_VIEWS_KEY, "");
                 }
                 // The content last, so that a text of the diagram looking like a key is kept as typed; written around the
                 // template rather than replaced in it, which made one more copy of the whole file in memory

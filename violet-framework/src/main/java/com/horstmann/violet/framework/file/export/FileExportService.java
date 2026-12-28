@@ -29,11 +29,14 @@ import com.horstmann.violet.framework.util.ClipboardPipe;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 
 import java.awt.*;
+import java.awt.geom.Dimension2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.List;
 
 public class FileExportService
 {
@@ -114,7 +117,7 @@ public class FileExportService
     }
 
     /**
-     * Export graph to PDF file
+     * Export graph to PDF file: a page of its size, or the pages it composes itself ({@link IPagedGraph})
      *
      * @param graph
      * @param out   output stream to file
@@ -122,6 +125,12 @@ public class FileExportService
      */
     public static void exportToPdf(IGraph graph, OutputStream out)
     {
+        List<IPagedGraph.Page> pages = graph instanceof IPagedGraph ? ((IPagedGraph) graph).getPages() : List.of();
+        if (!pages.isEmpty())
+        {
+            exportPagesToPdf(pages, out);
+            return;
+        }
         Rectangle2D bounds = graph.getClipBounds();
         PdfGraphics2D g = new PdfGraphics2D(Math.max(1, bounds.getWidth()), Math.max(1, bounds.getHeight()));
         renderIGraphToGraphics2D(graph, g, 1);
@@ -133,6 +142,60 @@ public class FileExportService
         {
             throw new UncheckedIOException(e);
         }
+    }
+
+    private static void exportPagesToPdf(List<IPagedGraph.Page> pages, OutputStream out)
+    {
+        List<Dimension2D> sizes = new ArrayList<Dimension2D>();
+        for (IPagedGraph.Page aPage : pages)
+        {
+            sizes.add(new PageSize(aPage.getWidth(), aPage.getHeight()));
+        }
+        List<PdfGraphics2D> drawings = PdfGraphics2D.createPages(sizes);
+        for (int i = 0; i < pages.size(); i++)
+        {
+            pages.get(i).draw(drawings.get(i));
+        }
+        try
+        {
+            PdfGraphics2D.writePdf(drawings, out);
+        }
+        catch (IOException e)
+        {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** A size that isn't rounded, as {@link Dimension} does */
+    private static final class PageSize extends Dimension2D
+    {
+        PageSize(double width, double height)
+        {
+            setSize(width, height);
+        }
+
+        @Override
+        public double getWidth()
+        {
+            return this.width;
+        }
+
+        @Override
+        public double getHeight()
+        {
+            return this.height;
+        }
+
+        @Override
+        public void setSize(double newWidth, double newHeight)
+        {
+            this.width = newWidth;
+            this.height = newHeight;
+        }
+
+        private double width;
+
+        private double height;
     }
 
     /**

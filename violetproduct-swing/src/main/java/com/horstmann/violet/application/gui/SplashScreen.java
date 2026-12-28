@@ -27,14 +27,11 @@ import java.awt.Toolkit;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 
-import javax.swing.ImageIcon;
+import javax.swing.Icon;
 import javax.swing.JLabel;
 import javax.swing.JWindow;
 import javax.swing.SwingUtilities;
 
-import com.horstmann.violet.application.help.AboutDialog;
-import com.horstmann.violet.framework.injection.resources.ResourceBundleInjector;
-import com.horstmann.violet.framework.injection.resources.annotation.ResourceBundleBean;
 
 /**
  * Violet's splash screen
@@ -42,26 +39,18 @@ import com.horstmann.violet.framework.injection.resources.annotation.ResourceBun
  * @author Alexandre de Pellegrin
  * 
  */
-@ResourceBundleBean(resourceReference = AboutDialog.class)
 public class SplashScreen extends JWindow
 {
 
-    public SplashScreen()
-    {
-        super();
-        prepare();
-    }
-
-    public SplashScreen(MainFrame editorFrame)
+    public SplashScreen(MainFrame editorFrame, Icon picture)
     {
         super(editorFrame);
-        prepare();
+        prepare(picture);
     }
 
-    private void prepare()
+    private void prepare(Icon picture)
     {
-    	ResourceBundleInjector.getInjector().inject(this);
-        JLabel l = new JLabel(this.image);
+        JLabel l = new JLabel(picture);
         getContentPane().add(l, BorderLayout.CENTER);
         pack();
 
@@ -72,7 +61,11 @@ public class SplashScreen extends JWindow
         setLocation(screenSize.width / 2 - (labelSize.width / 2), screenSize.height / 2 - (labelSize.height / 2));
     }
 
-    public static void displayOverEditor(MainFrame editorFrame, int waitTime)
+    /**
+     * @param picture that of the application
+     * @param waitTime milliseconds it stays; none if 0
+     */
+    public static void displayOverEditor(MainFrame editorFrame, Icon picture, int waitTime)
     {
         // If waitTime is 0 or negative, do not display the splash screen
         if (waitTime <= 0)
@@ -81,7 +74,7 @@ public class SplashScreen extends JWindow
         }
       
         
-        final SplashScreen splashScreen = new SplashScreen(editorFrame);
+        final SplashScreen splashScreen = new SplashScreen(editorFrame, picture);
 
         splashScreen.addMouseListener(new MouseAdapter()
         {
@@ -122,8 +115,5 @@ public class SplashScreen extends JWindow
         Thread splashThread = new Thread(waitRunner, "SplashThread");
         splashThread.start();
     }
-
-    @ResourceBundleBean(key="dialog.about.image")
-    private ImageIcon image;
     
 }

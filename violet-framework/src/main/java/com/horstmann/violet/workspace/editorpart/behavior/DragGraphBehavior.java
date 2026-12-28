@@ -39,7 +39,8 @@ import com.horstmann.violet.workspace.sidebar.graphtools.IGraphToolsBarListener;
  * moved, and the selection stays. As soon as Ctrl is pressed with the mouse over such a spot, the cursor is an open hand. The same with the finger (CheerpJ gives it to Java as a mouse) and the mouse.
  * <p>
  * On a touch screen (web page on a tablet or a phone, launch argument <code>-touchScreen</code>), there is no lasso: a plain drag
- * on an empty spot with the selection tool moves the view, as the finger does in any other application.
+ * on an empty spot with the selection tool moves the view, as the finger does in any other application. So it does with the mouse on a
+ * diagram that asks for it ({@link IGraph#isViewMovedByDrag()}).
  * <p>
  * With the navigation tool, a plain drag moves the view wherever it starts, even on an element: its gestures are consumed, so the
  * elements and the selection stay as they are. The cursor is then an open hand until the diagram is held.
@@ -126,8 +127,9 @@ public class DragGraphBehavior extends AbstractEditorPartBehavior
         }
         boolean isCtrl = KeyModifierUtil.isCtrl(event);
         boolean isDoubleTap = event.getClickCount() == 2 && isSelectionTool();
-        boolean isFingerDrag = this.launchingPreferences.isTouchScreen() && event.getClickCount() == 1 && isSelectionTool();
-        if (!isCtrl && !isDoubleTap && !isFingerDrag)
+        boolean isPlainDrag = (this.launchingPreferences.isTouchScreen() || this.editorPart.getGraph().isViewMovedByDrag())
+                && event.getClickCount() == 1 && isSelectionTool();
+        if (!isCtrl && !isDoubleTap && !isPlainDrag)
         {
             return;
         }
@@ -241,6 +243,15 @@ public class DragGraphBehavior extends AbstractEditorPartBehavior
             };
         }
         return this.ctrlKeyDispatcher;
+    }
+
+    /**
+     * Moves the view for the rest of a gesture another behavior took first, the element pressed being none that moves
+     */
+    public void takeOver(MouseEvent event)
+    {
+        this.isGestureConsumed = true;
+        hold(event);
     }
 
     private void hold(MouseEvent event)

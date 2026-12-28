@@ -43,6 +43,7 @@ import com.horstmann.violet.framework.injection.bean.ManiocFramework.BeanInjecto
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.ManagedBean;
 import com.horstmann.violet.framework.plugin.IDiagramPlugin;
+import com.horstmann.violet.framework.plugin.OtherProductDiagramException;
 import com.horstmann.violet.framework.plugin.PluginRegistry;
 import com.horstmann.violet.framework.util.SerializableEnumeration;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
@@ -54,6 +55,7 @@ import com.horstmann.violet.product.diagram.abstracts.edge.ITransitionPoint;
 import com.horstmann.violet.product.diagram.abstracts.node.CropInsets;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.abstracts.property.MultiLineString;
+import com.horstmann.violet.product.diagram.abstracts.AbstractGraph;
 import com.horstmann.violet.product.diagram.common.GenericEdge;
 
 @ManagedBean(registeredManually = true)
@@ -118,7 +120,8 @@ public class XMLPersistenceService implements IFilePersistenceService {
      * every diagram type took a long time at the start of the browser version. Those of the others are learnt if an element
      * remains unknown (see resolveValueClass).
      */
-    private void learnTagTypesOf(String rootElementName) {
+    private void learnTagTypesOf(String rootElementName) throws OtherProductDiagramException {
+        learnCommonTagTypes();
         for (IDiagramPlugin aPlugin : getDiagramPlugins()) {
             String simpleName = aPlugin.getGraphClass().getSimpleName();
             String elementName = Character.toLowerCase(simpleName.charAt(0)) + simpleName.substring(1);
@@ -127,7 +130,21 @@ public class XMLPersistenceService implements IFilePersistenceService {
                 return;
             }
         }
+        IDiagramPlugin leftOut = this.pluginRegistry == null ? null : this.pluginRegistry.findLeftOutPlugin(rootElementName);
+        if (leftOut != null) {
+            throw new OtherProductDiagramException(leftOut);
+        }
         learnEveryTagType();
+    }
+
+    /**
+     * The elements common to every diagram, whatever the tools a diagram offers now: a file may hold one it offered before
+     */
+    private void learnCommonTagTypes() {
+        for (Class<? extends INode> aClass : AbstractGraph.COMMON_NODE_CLASSES) {
+            registerTagType(aClass);
+        }
+        registerTagType(GenericEdge.class);
     }
 
     /**
@@ -185,6 +202,9 @@ public class XMLPersistenceService implements IFilePersistenceService {
             for (INode nodePrototype : graph.getNodePrototypes()) {
                 registerTagType(nodePrototype.getClass());
             }
+            for (Class<? extends INode> aNodeClass : graph.getNodeClassesWithoutTool()) {
+                registerTagType(aNodeClass);
+            }
             for (IEdge edgePrototype : graph.getEdgePrototypes()) {
                 registerTagType(edgePrototype.getClass());
             }
@@ -212,6 +232,8 @@ public class XMLPersistenceService implements IFilePersistenceService {
             LegacyContext context = new LegacyContext();
             preloadResources(root, context);
             return readElement(root, null, context);
+        } catch (OtherProductDiagramException e) {
+            throw e;
         } catch (Exception e) {
             throw new IOException("Unable to parse legacy XML", e);
         }

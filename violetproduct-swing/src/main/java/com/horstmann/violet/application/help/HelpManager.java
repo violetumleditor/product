@@ -59,23 +59,25 @@ public class HelpManager
     }
 
     /**
-     * Goes to homepage
+     * Goes to the website of the application
+     * 
+     * @param url its address
      */
-    public void openHomepage()
+    public void openHomepage(String url)
     {
         // Try using the JS bridge first; call openUrl directly and fall back
         // to the desktop launcher if it fails. This attempts the native bridge
         // even if availability check earlier returned false due to timing.
         try {
-            CheerpJInterfaceService.openUrl(this.homePageURL);
+            CheerpJInterfaceService.openUrl(url);
             return;
         } catch (Exception ex) {
             // fall back to desktop behavior
         }
-        boolean isOK = BrowserLauncher.openURL(this.homePageURL);
+        boolean isOK = BrowserLauncher.openURL(url);
         if (!isOK)
         {
-            showErrorMessage(this.homePageURL);
+            showErrorMessage(url);
         }
 
     }
@@ -113,9 +115,6 @@ public class HelpManager
 
     @ResourceBundleBean(key = "help.userguide.url")
     private String userGuideURL;
-    
-    @ResourceBundleBean(key = "help.homepage.url")
-    private String homePageURL;
     
     @ResourceBundleBean(key = "dialog.open_url_failed.ok")
     private String errorMessageTemplate;

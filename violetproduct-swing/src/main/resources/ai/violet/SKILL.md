@@ -1,6 +1,6 @@
 ---
 name: violet
-description: Writes Violet UML Editor diagram files (*.violet.html) from scratch, without the application, for any of its 16 diagram types - UML class, sequence, state, use case, activity, object; BPMN business process; database ERD; flowchart; org chart; IT & network architecture; interface mockup (wireframe); building plan; electrical and electronic schematics; blank diagram - with elements, links, texts, fonts, colors, line styles and thicknesses that Violet opens exactly as drawn. Use it whenever someone wants a diagram "for Violet", a .violet.html file, or asks to model/draw one of these diagrams and Violet is their tool, and also to read, fix or extend an existing .violet.html.
+description: Writes Violet UML Editor diagram files (*.violet.html) from scratch, without the application, for any of its 15 diagram types - UML class, sequence, state, use case, activity, object; BPMN business process; database ERD; flowchart; org chart; IT & network architecture; interface mockup (wireframe); electrical and electronic schematics; blank diagram - with elements, links, texts, fonts, colors, line styles and thicknesses that Violet opens exactly as drawn. Use it whenever someone wants a diagram "for Violet", a .violet.html file, or asks to model/draw one of these diagrams and Violet is their tool, and also to read, fix or extend an existing .violet.html.
 ---
 
 # Violet diagram files
@@ -38,10 +38,11 @@ If you can't run Python, write the complete form yourself (HTML texts with their
 | orgchart | `orgChartDiagramGraph` | Organization chart / Organigramme | references/orgchart.md |
 | infrastructure | `infrastructureDiagramGraph` | IT & network architecture, datacenter racks / Architecture IT & Réseau | references/infrastructure.md |
 | mockup | `mockupDiagramGraph` | Interface mockup (wireframe) / Maquette d'interface | references/mockup.md |
-| floorplan | `floorPlanDiagramGraph` | Building plan 2D / Plan de bâtiment | references/floorplan.md |
 | electrical | `electricalDiagramGraph` | Electrical installation schematic / Schéma électrique | references/electrical.md |
 | electronic | `electronicDiagramGraph` | Electronic schematic / Schéma électronique | references/electronic.md |
 | free | `freeDiagramGraph` | Blank diagram (basic shapes) / Diagramme vierge | references/free.md |
+
+House plans are made with another application, Violet Home Editor, which has a skill of its own (`violet-home`).
 
 Choose the most specific type: a UML class model goes in `class`, not in `free`. Every type also offers the common elements and the generic links.
 
@@ -133,7 +134,7 @@ The `div` style carries the alignment, default size, underline and bold of the t
 
 ## Shapes
 
-Shape diagrams (flowchart, org chart, IT architecture, mockup, building plan, electrical, electronic, blank) use `<shapeNode>`, which keeps its own copy of the drawing in `<definition>`. With the build, write `<shapeNode shape="Decision">` (English name from the reference table, or the French one) and it fills the definition and size. Texts go in `<text>`, `<text2>`, ... in the order of the zones listed for the shape (e.g. resistor: `text` = name "R1", `text2` = value "10 kΩ"). Give each shape a `<text>` when it has a zone: Violet names a shape after its tool only when the user drops it. `python scripts/violet.py shapes <key>` lists the shapes; `shape <key> "<name>"` prints one complete.
+Shape diagrams (flowchart, org chart, IT architecture, mockup, electrical, electronic, blank) use `<shapeNode>`, which keeps its own copy of the drawing in `<definition>`. With the build, write `<shapeNode shape="Decision">` (English name from the reference table, or the French one) and it fills the definition and size. Texts go in `<text>`, `<text2>`, ... in the order of the zones listed for the shape (e.g. resistor: `text` = name "R1", `text2` = value "10 kΩ"). Give each shape a `<text>` when it has a zone: Violet names a shape after its tool only when the user drops it. `python scripts/violet.py shapes <key>` lists the shapes; `shape <key> "<name>"` prints one complete.
 
 Components with **pins** (electronic, electrical, rack equipment): links attach to the pin nearest to `startLocation`/`endLocation` (relative to the component, pin coordinates in the reference). Without a location Violet picks the free pin facing the other end. Wires are `genericEdge` "Line" (SOLID, AUTO): they leave each pin along its leg and run orthogonally.
 

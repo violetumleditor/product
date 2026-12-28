@@ -45,7 +45,6 @@ import com.horstmann.violet.product.diagram.common.GenericEdge;
 import com.horstmann.violet.product.diagram.common.IStrokeNode;
 import com.horstmann.violet.product.diagram.electrical.ElectricalDiagramGraph;
 import com.horstmann.violet.product.diagram.electronic.ElectronicDiagramGraph;
-import com.horstmann.violet.product.diagram.floorplan.FloorPlanDiagramGraph;
 import com.horstmann.violet.product.diagram.flowchart.FlowchartDiagramGraph;
 import com.horstmann.violet.product.diagram.free.FreeDiagramGraph;
 import com.horstmann.violet.product.diagram.infrastructure.InfrastructureDiagramGraph;
@@ -76,7 +75,7 @@ class LayeredDrawingTest
         diagrams.add(Arguments.of("large activity diagram", RenderingOptimizationTest.createActivityDiagram(12)));
         diagrams.add(Arguments.of("large BPMN diagram", createLargeProcessDiagram(6)));
         for (IGraph aGraph : new IGraph[] { new FreeDiagramGraph(), new InfrastructureDiagramGraph(), new MockupDiagramGraph(),
-                new FlowchartDiagramGraph(), new OrgChartDiagramGraph(), new FloorPlanDiagramGraph(), new ElectricalDiagramGraph(),
+                new FlowchartDiagramGraph(), new OrgChartDiagramGraph(), new ElectricalDiagramGraph(),
                 new ElectronicDiagramGraph() })
         {
             diagrams.add(Arguments.of(aGraph.getClass().getSimpleName(), fillShapeDiagram(aGraph)));

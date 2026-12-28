@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Regenerates the generated parts of the violet skill (violetproduct-swing/src/main/resources/ai/violet) from the catalogs that
-SkillCatalogDumpTest writes. See README.md next to this file.
+Regenerates the generated parts of both skills (violet and violet-home, in violetproduct-swing/src/main/resources/ai) from the
+catalogs that SkillCatalogDumpTest writes. See README.md next to this file.
 
-    python generate_skill_references.py <dump dir holding catalog-en.json and catalog-fr.json> <skill dir>
+    python generate_skill_references.py <dump dir holding catalog-en.json and catalog-fr.json> <ai dir>
 """
 import html
 import json
@@ -30,7 +30,12 @@ KEYS = {
     "electricalDiagramGraph": "electrical",
     "electronicDiagramGraph": "electronic",
 }
-ORDER = list(KEYS)
+
+# The skill of each application, and the diagrams it draws
+SKILLS = {
+    "violet": [root for root in KEYS if root != "floorPlanDiagramGraph"],
+    "violet-home": ["floorPlanDiagramGraph"],
+}
 
 COMMON_TAGS = ["noteNode", "imageNode", "containerNode", "freeTextNode", "markerNode", "lineNode", "basicRectangleNode",
                "basicPolygonNode", "basicEllipseNode", "basicArrowNode"]
@@ -62,7 +67,8 @@ def element_of(graph_xml, kind):
     if not graph_xml:
         return None
     root = ET.fromstring(graph_xml)
-    container = root.find(kind)
+    # A building plan holds its elements in its levels
+    container = root.find(kind) if root.find(kind) is not None else root.find("levels/planLevel/" + kind)
     return None if container is None or len(container) == 0 else container[0]
 
 
@@ -147,16 +153,77 @@ def write_generated(path, generated, title_if_new):
     path.write_text(head + BEGIN + "\n\n" + generated.strip() + "\n\n" + END + "\n", encoding="utf-8", newline="\n")
 
 
-def main(dump_dir, skill_dir):
+def write_links(out, entry, nodes, edges, fredges, rules):
+    """The links of a diagram and which elements they may join"""
+    out.append("### Links\n")
+    out.append("| # | XML tag | Tool (EN / FR) | Drawn as (start head / end head / line / path) | Properties that make this variant |")
+    out.append("|---|---|---|---|---|")
+    for i, e in enumerate(edges):
+        ef = fredges[i]
+        look = e.get("look", {})
+        drawn = " / ".join(str(look.get(k, "-")) for k in ("StartArrowHead", "EndArrowHead", "LineStyle", "BentStyle")) if look else "fixed drawing"
+        variant = edge_variant_xml(e)
+        if e["tag"] not in ("genericEdge", "useCaseRelationshipEdge", "relationshipEdge"):
+            variant = ""
+        out.append(f"| {i} | `{e['tag']}` | {md_escape(e['tip'])} / {md_escape(ef['tip'])} | {drawn} | {('`' + md_escape(variant) + '`') if variant else '(none)'} |")
+        entry["edges"].setdefault(e["tag"], {"tools": [], "texts": {}})
+        entry["edges"][e["tag"]]["tools"].append(e["tip"])
+        for prop, sample in e["texts"].items():
+            style = text_style(sample)
+            if style is not None:
+                entry["edges"][e["tag"]]["texts"][prop] = style
+    out.append("")
+    out.append("Text properties of the links and their default block style:\n")
+    groups = {}
+    for tag, info in entry["edges"].items():
+        groups.setdefault(json.dumps(info["texts"], sort_keys=True), []).append(tag)
+    for texts, tags in groups.items():
+        out.append("- " + ", ".join(f"`{t}`" for t in tags) + ": " + (", ".join(
+            f"`{k}` = `{v}`" for k, v in json.loads(texts).items()) or "no text"))
+    out.append("")
+
+    # ---------- rules ----------
+    def label(i):
+        n = nodes[i]
+        return n["tip"] if n["tag"] == "shapeNode" else f"{n['tip']} `{n['tag']}`"
+
+    out.append("### Connection rules (which link may go from which element to which)\n")
+    out.append("The generic links (`genericEdge`: Line, Arrow, Double arrow, Dotted line, Curved arrow) join any two elements "
+               "but markers and free lines, including an element to itself. Grouping areas (`containerNode`) and free texts "
+               "accept no other link. The diagram's own links follow these rules (start element -> end element : links):\n")
+    rule_lines = []
+    rule_sets = {}
+    for r in rules:
+        own_edges = [k for k in r["e"] if edges[k]["tag"] != "genericEdge"]
+        s_tag, t_tag = nodes[r["s"]]["tag"], nodes[r["t"]]["tag"]
+        rule_key = (s_tag, t_tag, r["self"])
+        rule_set = rule_sets.setdefault(rule_key, set())
+        rule_set.update(edges[k]["tag"] for k in r["e"])
+        if own_edges:
+            line = f"- {label(r['s'])} -> {'itself' if r['self'] else label(r['t'])} : " + ", ".join(
+                f"{edges[k]['tip']} `{edges[k]['tag']}`" for k in own_edges)
+            if line not in rule_lines:
+                rule_lines.append(line)
+    out.extend(rule_lines or ["- (only the generic links)"])
+    entry["rules"] = [{"s": k[0], "t": k[1], "self": k[2], "e": sorted(v)} for k, v in rule_sets.items()
+                      if v != {"genericEdge"}]
+    out.append("")
+
+
+def main(dump_dir, ai_dir):
     en = {p["rootTag"]: p for p in json.loads((Path(dump_dir) / "catalog-en.json").read_text(encoding="utf-8"))}
     fr = {p["rootTag"]: p for p in json.loads((Path(dump_dir) / "catalog-fr.json").read_text(encoding="utf-8"))}
-    skill = Path(skill_dir)
+    for name, roots in SKILLS.items():
+        generate(en, fr, Path(ai_dir) / name, roots)
+
+
+def generate(en, fr, skill, roots):
     refs = skill / "references"
     refs.mkdir(parents=True, exist_ok=True)
     # Violet writes its own version there when it hands the skill out (SkillResources.VERSION_TOKEN)
     catalog = {"version": "@VIOLET_VERSION@", "diagrams": {}}
 
-    for root in ORDER:
+    for root in roots:
         p, pf = en[root], fr[root]
         key = KEYS[root]
         nodes, edges = p["nodes"], p["edges"]
@@ -278,63 +345,15 @@ def main(dump_dir, skill_dir):
 
         common_present = [t for t in COMMON_TAGS if any(n["tag"] == t for n in nodes)]
         out.append("### Common elements available here\n")
-        out.append(", ".join(f"`{t}`" for t in common_present) + " (see references/common.md)\n")
+        out.append(", ".join(f"`{t}`" for t in common_present)
+                   + (" (see references/common.md)\n" if "freeDiagramGraph" in roots else " (see SKILL.md)\n"))
 
         # ---------- edges ----------
-        out.append("### Links\n")
-        out.append("| # | XML tag | Tool (EN / FR) | Drawn as (start head / end head / line / path) | Properties that make this variant |")
-        out.append("|---|---|---|---|---|")
-        for i, e in enumerate(edges):
-            ef = fredges[i]
-            look = e.get("look", {})
-            drawn = " / ".join(str(look.get(k, "-")) for k in ("StartArrowHead", "EndArrowHead", "LineStyle", "BentStyle")) if look else "fixed drawing"
-            variant = edge_variant_xml(e)
-            if e["tag"] not in ("genericEdge", "useCaseRelationshipEdge", "relationshipEdge"):
-                variant = ""
-            out.append(f"| {i} | `{e['tag']}` | {md_escape(e['tip'])} / {md_escape(ef['tip'])} | {drawn} | {('`' + md_escape(variant) + '`') if variant else '(none)'} |")
-            entry["edges"].setdefault(e["tag"], {"tools": [], "texts": {}})
-            entry["edges"][e["tag"]]["tools"].append(e["tip"])
-            for prop, sample in e["texts"].items():
-                style = text_style(sample)
-                if style is not None:
-                    entry["edges"][e["tag"]]["texts"][prop] = style
-        out.append("")
-        out.append("Text properties of the links and their default block style:\n")
-        groups = {}
-        for tag, info in entry["edges"].items():
-            groups.setdefault(json.dumps(info["texts"], sort_keys=True), []).append(tag)
-        for texts, tags in groups.items():
-            out.append("- " + ", ".join(f"`{t}`" for t in tags) + ": " + (", ".join(
-                f"`{k}` = `{v}`" for k, v in json.loads(texts).items()) or "no text"))
-        out.append("")
-
-        # ---------- rules ----------
-        def label(i):
-            n = nodes[i]
-            return n["tip"] if n["tag"] == "shapeNode" else f"{n['tip']} `{n['tag']}`"
-
-        out.append("### Connection rules (which link may go from which element to which)\n")
-        out.append("The generic links (`genericEdge`: Line, Arrow, Double arrow, Dotted line, Curved arrow) join any two elements "
-                   "but markers and free lines, including an element to itself. Grouping areas (`containerNode`) and free texts "
-                   "accept no other link. The diagram's own links follow these rules (start element -> end element : links):\n")
-        rule_lines = []
-        rule_sets = {}
-        for r in p["rules"]:
-            own_edges = [k for k in r["e"] if edges[k]["tag"] != "genericEdge"]
-            s_tag, t_tag = nodes[r["s"]]["tag"], nodes[r["t"]]["tag"]
-            rule_key = (s_tag, t_tag, r["self"])
-            rule_set = rule_sets.setdefault(rule_key, set())
-            rule_set.update(edges[k]["tag"] for k in r["e"])
-            if own_edges:
-                line = f"- {label(r['s'])} -> {'itself' if r['self'] else label(r['t'])} : " + ", ".join(
-                    f"{edges[k]['tip']} `{edges[k]['tag']}`" for k in own_edges)
-                if line not in rule_lines:
-                    rule_lines.append(line)
-        out.extend(rule_lines or ["- (only the generic links)"])
-        entry["rules"] = [{"s": k[0], "t": k[1], "self": k[2], "e": sorted(v)} for k, v in rule_sets.items()
-                          if v != {"genericEdge"}]
-        out.append("")
-
+        if not edges:
+            out.append("### Links\n")
+            out.append("None: nothing is linked on this diagram, `<edges/>` stays empty.\n")
+        else:
+            write_links(out, entry, nodes, edges, fredges, p["rules"])
         # ---------- children ----------
         child_lines = []
         for i, n in enumerate(nodes):
@@ -352,6 +371,14 @@ def main(dump_dir, skill_dir):
         catalog["diagrams"][root] = entry
         write_generated(refs / f"{key}.md", "\n".join(out), f"{entry['name_en']} ({entry['name_fr']})")
 
+    scripts = skill / "scripts"
+    scripts.mkdir(exist_ok=True)
+    (scripts / "catalog.json").write_text(json.dumps(catalog, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+    if "freeDiagramGraph" in roots:
+        write_shared_files(en, fr, skill, refs)
+
+
+def write_shared_files(en, fr, skill, refs):
     # ---------- common.md: common elements and generic edges, from the blank diagram ----------
     p, pf = en["freeDiagramGraph"], fr["freeDiagramGraph"]
     out = ["## Common elements and links (generated)\n",
@@ -383,11 +410,8 @@ def main(dump_dir, skill_dir):
     out.append("")
     write_generated(refs / "common.md", "\n".join(out), "Common elements and links")
 
-    scripts = skill / "scripts"
-    scripts.mkdir(exist_ok=True)
-    (scripts / "catalog.json").write_text(json.dumps(catalog, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
-
-    # the page Violet writes around the XML, for those who wrap a diagram without the script
+    # the page Violet writes around the XML, for those who wrap a diagram without the script; the other skill
+    # takes it from this one
     template = Path(__file__).resolve().parents[4] / "violet-framework/src/main/java/com/horstmann/violet/framework/file/persistence/XHTMLFileTemplate.violet.html"
     assets = skill / "assets"
     assets.mkdir(exist_ok=True)

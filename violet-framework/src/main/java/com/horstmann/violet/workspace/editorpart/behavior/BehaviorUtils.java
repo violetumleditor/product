@@ -10,6 +10,7 @@ import javax.swing.undo.UndoableEdit;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Shape;
 import java.awt.Stroke;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
@@ -401,9 +402,14 @@ public class BehaviorUtils
             return;
         }
         UndoRedoCompoundBehavior undoRedoBehavior = undoRedoBehaviors.get(0);
+        // During an addition or an edit, it is part of what is being recorded
+        boolean isCapturing = undoRedoBehavior.getCurrentCapturedEdit() != null;
         undoRedoBehavior.startHistoryCapture();
         undoRedoBehavior.getCurrentCapturedEdit().addEdit(edit);
-        undoRedoBehavior.stopHistoryCapture();
+        if (!isCapturing)
+        {
+            undoRedoBehavior.stopHistoryCapture();
+        }
     }
 
     /**
@@ -519,9 +525,9 @@ public class BehaviorUtils
     }
 
     /**
-     * Draws a dashed violet rectangle, as the drop target
+     * Draws a dashed violet outline, as the drop target
      */
-    public static void drawDropOutline(Graphics2D g2, Rectangle2D outline)
+    public static void drawDropOutline(Graphics2D g2, Shape outline)
     {
         Color oldColor = g2.getColor();
         Stroke oldStroke = g2.getStroke();

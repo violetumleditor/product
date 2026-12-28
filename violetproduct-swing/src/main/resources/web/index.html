@@ -1,4 +1,6 @@
-<html>
+<!-- data-application: the application of the website this page is published on, "uml" or "home" (replaced by maven-publish.yml
+     for the website of Violet Home Editor) -->
+<html data-application="uml">
 <head>
   <meta charset="utf-8">
   <!-- The online editor is an application, not content: keep it out of search engines. -->
@@ -163,7 +165,24 @@
   </script>
   <div id="startup-screen" role="status" aria-live="polite">
     <svg class="startup-icon" viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(12 12.5) scale(0.8)"><path transform="rotate(-84)" d="M2.2 0C5.050 -3.410 9.690 -4.185 11.4 0C9.690 4.185 5.050 3.410 2.2 0Z"/><path transform="rotate(-8)" d="M2.2 0C5.000 -3.080 9.520 -3.780 11.2 0C9.520 3.780 5.000 3.080 2.2 0Z"/><path transform="rotate(58)" d="M2.2 0C4.450 -2.970 7.650 -3.645 9.0 0C7.650 3.645 4.450 2.970 2.2 0Z"/><path transform="rotate(124)" d="M2.2 0C4.450 -2.970 7.650 -3.645 9.0 0C7.650 3.645 4.450 2.970 2.2 0Z"/><path transform="rotate(188)" d="M2.2 0C5.000 -3.080 9.520 -3.780 11.2 0C9.520 3.780 5.000 3.080 2.2 0Z"/></g></svg>
-    <div class="startup-title">Violet UML Editor</div>
+    <div class="startup-title" id="startup-title">Violet UML Editor</div>
+    <script>
+      // The application of the family this page runs: Violet Home Editor (plans of houses) on its own website or with
+      // "?app=home", else Violet UML Editor
+      window.violetApplication = document.documentElement.dataset.application === "home"
+          || new URLSearchParams(location.search).get("app") === "home"
+        ? { name: "Violet Home Editor", mainClass: "com.horstmann.violet.HomeEditorApplication" }
+        : { name: "Violet UML Editor", mainClass: "com.horstmann.violet.UMLEditorApplication" };
+      document.getElementById("startup-title").textContent = window.violetApplication.name;
+      if (window.violetApplication.name === "Violet Home Editor") {
+        // Its icon: the flower in a house (HomeLogo)
+        const icon = document.querySelector("#startup-screen .startup-icon");
+        const flower = icon.innerHTML.replace("translate(12 12.5) scale(0.8)", "translate(12 14.4) scale(0.46)");
+        icon.innerHTML = '<g transform="translate(3.36 3.36) scale(0.72)">'
+          + '<path style="fill: none; stroke: #FFFFFF; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"'
+          + ' d="M1.6 11.6L12 2.2L22.4 11.6M4.4 9.4V21.6H19.6V9.4"/>' + flower + '</g>';
+      }
+    </script>
     <div class="startup-bar"></div>
     <div class="startup-step" id="startup-step">Starting Java…</div>
     <div class="startup-credit">
@@ -185,7 +204,7 @@
 
     const INCOMING_TRANSFER_PREFIX = "violet-import-v1:";
     const MAX_INCOMING_IMPORT_BYTES = 16 * 1024 * 1024;
-    const TRUSTED_TRANSFER_ORIGIN = "https://violetumleditor.github.io";
+    const TRUSTED_TRANSFER_ORIGINS = ["https://violetumleditor.github.io", "https://violethomeeditor.github.io"];
 
     function base64ToBytes(base64) {
       const binary = atob(base64);
@@ -296,7 +315,7 @@
     window.addEventListener("message", (event) => {
       console.log(`[VioletTransfer] message event from origin "${event.origin}", type:`, event.data && event.data.type);
       // Accept same-origin messages and file:// (origin "null") exports.
-      if (event.origin !== TRUSTED_TRANSFER_ORIGIN && event.origin !== "null") {
+      if (!TRUSTED_TRANSFER_ORIGINS.includes(event.origin) && event.origin !== "null") {
         console.log(`[VioletTransfer] Ignored message from untrusted origin "${event.origin}"`);
         return;
       }
@@ -412,7 +431,8 @@
 
     // Jars published next to this page: the latest build, and one per version (see maven-publish.yml)
     const JAR_DIRECTORY = "/product/";
-    const LATEST_JAR_NAME = "violetumleditor-latest.jar";
+    const JAR_PREFIX = document.documentElement.dataset.application === "home" ? "violethomeeditor-" : "violetumleditor-";
+    const LATEST_JAR_NAME = JAR_PREFIX + "latest.jar";
 
     // The jar to run: the one named by the "version" parameter of the page (index.html?version=2.3.2-SNAPSHOT),
     // as a diagram file opens the version that saved it, else the latest one. A version never published
@@ -423,7 +443,7 @@
       if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(version) || version === "0.0.0" || version === "latest") {
         return latestPath;
       }
-      const jarName = "violetumleditor-" + version + ".jar";
+      const jarName = JAR_PREFIX + version + ".jar";
       try {
         const response = await fetch(JAR_DIRECTORY + jarName, { method: "HEAD", cache: "no-store" });
         if (response.ok) {
@@ -1052,7 +1072,7 @@
     }
     const jarPath = await jarPathPromise;
     markStartup("starting " + jarPath);
-    await cheerpjRunJar(jarPath, ...runArgs);
+    await cheerpjRunMain(window.violetApplication.mainClass, jarPath, ...runArgs);
   </script>
 </body>  
 </html>

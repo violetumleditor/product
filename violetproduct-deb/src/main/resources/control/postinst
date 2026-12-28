@@ -1,5 +1,5 @@
 #!/bin/sh
-chmod 777 /usr/share/violetumleditor/violetumleditor.sh
+chmod 755 /usr/share/violetumleditor/violetumleditor.sh
 if update-menus; then
         echo "Debian menu updated!"
 else

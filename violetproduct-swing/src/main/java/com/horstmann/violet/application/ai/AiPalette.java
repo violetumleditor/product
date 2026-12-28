@@ -12,7 +12,7 @@ import com.horstmann.violet.framework.theme.ThemeManager;
  * Colors and fonts of the artificial intelligence dialog, for the light or the dark theme, the same family as the getting
  * started guide's. Read each time it is painted, as the theme switches live.
  */
-final class AiPalette
+public final class AiPalette
 {
     private AiPalette(boolean isDark)
     {
@@ -66,7 +66,7 @@ final class AiPalette
     /**
      * @return the colors of the current theme
      */
-    static AiPalette current()
+    public static AiPalette current()
     {
         ITheme theme = ThemeManager.getInstance().getTheme();
         return new AiPalette(theme != null && theme.isDark());
@@ -75,7 +75,7 @@ final class AiPalette
     /**
      * @return the font of the dialog's texts, of this style and size
      */
-    static Font font(int style, float size)
+    public static Font font(int style, float size)
     {
         Font base = UIManager.getFont("Label.font");
         if (base == null)
@@ -88,38 +88,38 @@ final class AiPalette
     /**
      * @return this color with this alpha (0 to 1, multiplied by its own)
      */
-    static Color alpha(Color color, double alpha)
+    public static Color alpha(Color color, double alpha)
     {
         int a = (int) Math.round(color.getAlpha() * Math.max(0, Math.min(1, alpha)));
         return new Color(color.getRed(), color.getGreen(), color.getBlue(), a);
     }
 
-    final boolean isDark;
+    public final boolean isDark;
 
     /** Violet of the logo, the same in both themes: filled buttons, icon */
-    final Color brand = new Color(0x6C4EBE);
-    final Color brandLight = new Color(0x8C70E2);
-    final Color brandDark = new Color(0x52379E);
+    public final Color brand = new Color(0x6C4EBE);
+    public final Color brandLight = new Color(0x8C70E2);
+    public final Color brandDark = new Color(0x52379E);
 
     /** Violet for texts and lines upon the theme's background: the Close button, the diagram of the picture */
-    final Color accent;
-    final Color bandTop;
-    final Color bandBottom;
-    final Color background;
-    final Color card;
-    final Color cardBorder;
-    final Color shadow;
-    final Color text;
-    final Color textMuted;
-    final Color separator;
-    final Color tileHover;
+    public final Color accent;
+    public final Color bandTop;
+    public final Color bandBottom;
+    public final Color background;
+    public final Color card;
+    public final Color cardBorder;
+    public final Color shadow;
+    public final Color text;
+    public final Color textMuted;
+    public final Color separator;
+    public final Color tileHover;
     /** Teal: the skill */
-    final Color common;
-    final Color success;
-    final Color error;
-    final Color neutral;
-    final Color elementFill;
-    final Color elementBorder;
-    final Color canvas;
-    final Color line;
+    public final Color common;
+    public final Color success;
+    public final Color error;
+    public final Color neutral;
+    public final Color elementFill;
+    public final Color elementBorder;
+    public final Color canvas;
+    public final Color line;
 }

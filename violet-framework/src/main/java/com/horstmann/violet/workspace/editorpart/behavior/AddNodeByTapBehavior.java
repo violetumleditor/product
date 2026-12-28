@@ -467,12 +467,13 @@ public class AddNodeByTapBehavior extends AbstractEditorPartBehavior
     }
 
     /**
-     * @return the center of the "+" of the column on the graph (unzoomed coordinates), below the link handle, itself below the edit
-     *         button, or {@code null} if it is not shown
+     * @return the center of the "+" of the column on the graph (unzoomed coordinates), below the link handle if there is one, itself below
+     *         the edit button, or {@code null} if it is not shown
      */
     private Point2D getNodeButtonCenter()
     {
-        if (getNodeButtonNode() == null)
+        INode node = getNodeButtonNode();
+        if (node == null)
         {
             return null;
         }
@@ -483,7 +484,8 @@ public class AddNodeByTapBehavior extends AbstractEditorPartBehavior
             return null;
         }
         double zoom = this.editorPart.getZoomFactor();
-        return new Point2D.Double(editButtonCenter.getX(), editButtonCenter.getY() + 2 * COLUMN_STEP / zoom);
+        int rank = this.editorPart.getGraph().isLinkHandleShown(node) ? 2 : 1;
+        return new Point2D.Double(editButtonCenter.getX(), editButtonCenter.getY() + rank * COLUMN_STEP / zoom);
     }
 
     /**

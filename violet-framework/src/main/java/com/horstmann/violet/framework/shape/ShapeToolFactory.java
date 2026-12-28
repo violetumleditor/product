@@ -6,6 +6,7 @@ import java.util.Locale;
 import java.util.ResourceBundle;
 
 import com.horstmann.violet.framework.shape.library.ShapeLibrary;
+import com.horstmann.violet.product.diagram.abstracts.AbstractGraph;
 import com.horstmann.violet.product.diagram.abstracts.ToolCategory;
 import com.horstmann.violet.product.diagram.abstracts.node.INode;
 import com.horstmann.violet.product.diagram.common.AbstractBasicShapeNode;
@@ -82,6 +83,21 @@ public class ShapeToolFactory
         prototypes.add(MarkerNode.createToolPrototype());
         prototypes.add(LineNode.createToolPrototype());
         prototypes.addAll(AbstractBasicShapeNode.createToolPrototypes());
+        return prototypes;
+    }
+
+    /**
+     * For a diagram which needs a few of the common elements only
+     *
+     * @param categories the categories of its own elements
+     * @param commonClasses the common elements it offers
+     * @return the prototypes of its elements, then of these common elements
+     */
+    public List<INode> createNodePrototypes(List<ToolCategory> categories, List<Class<? extends INode>> commonClasses)
+    {
+        List<INode> prototypes = createNodePrototypes(categories);
+        prototypes.removeIf(aPrototype -> AbstractGraph.COMMON_NODE_CLASSES.contains(aPrototype.getClass())
+                && !commonClasses.contains(aPrototype.getClass()));
         return prototypes;
     }
 }

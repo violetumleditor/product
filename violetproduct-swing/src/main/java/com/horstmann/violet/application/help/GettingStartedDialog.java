@@ -22,7 +22,6 @@ import java.awt.event.WindowEvent;
 import java.awt.geom.RoundRectangle2D;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.ResourceBundle;
 
 import javax.swing.AbstractAction;
 import javax.swing.JButton;
@@ -43,10 +42,9 @@ import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBea
 import com.horstmann.violet.framework.userpreferences.UserPreferencesService;
 
 /**
- * Getting started guide, shown at startup until "Don't show at startup" is checked, and from the Help menu: an express course
- * on a BPMN process diagram. An introduction telling what Violet is good for, nine steps whose gestures a cursor mimes
- * (create, the tools, the diagram's elements, its links, texts and properties, paths, the common elements, the common links,
- * saving and sharing), then a last page closed by "Let's go!". Sober on purpose: only the demonstrations move.
+ * Getting started guide, shown at startup until "Don't show at startup" is checked, and from the Help menu: the pages of the course
+ * of the running product ({@link GettingStartedScenes}), an introduction, steps whose gestures a cursor mimes, then a last page
+ * closed by "Let's go!". Sober on purpose: only the demonstrations move.
  * <p>
  * It is a page on a phone (see {@link FullPageDialogSupport}): the illustration takes the room left by the text and the
  * buttons, which go on two rows when narrow; a swipe or the arrow keys change the page.
@@ -58,9 +56,10 @@ public class GettingStartedDialog extends JDialog
      * Shows the guide once the main window is shown, unless the user asked not to
      *
      * @param owner the main window
+     * @param scenes the course
      * @param delay milliseconds to wait, so that a splash screen is gone
      */
-    public static void showAtStartupIfWanted(JFrame owner, int delay)
+    public static void showAtStartupIfWanted(JFrame owner, GettingStartedScenes scenes, int delay)
     {
         UserPreferencesService preferences = getPreferences();
         if (preferences == null || !preferences.isGettingStartedShownAtStartup())
@@ -70,7 +69,7 @@ public class GettingStartedDialog extends JDialog
         Timer timer = new Timer(Math.max(0, delay), e -> {
             if (owner.isShowing())
             {
-                new GettingStartedDialog(owner).setVisible(true);
+                new GettingStartedDialog(owner, scenes).setVisible(true);
             }
         });
         timer.setRepeats(false);
@@ -80,9 +79,9 @@ public class GettingStartedDialog extends JDialog
     /**
      * Shows the guide now (Help menu)
      */
-    public static void showGuide(JFrame owner)
+    public static void showGuide(JFrame owner, GettingStartedScenes scenes)
     {
-        new GettingStartedDialog(owner).setVisible(true);
+        new GettingStartedDialog(owner, scenes).setVisible(true);
     }
 
     private static UserPreferencesService getPreferences()
@@ -91,12 +90,12 @@ public class GettingStartedDialog extends JDialog
         return holder.preferences;
     }
 
-    private GettingStartedDialog(JFrame owner)
+    private GettingStartedDialog(JFrame owner, GettingStartedScenes scenes)
     {
         super(owner);
         BeanInjector.getInjector().inject(this);
-        this.bundle = ResourceBundle.getBundle(GettingStartedDialog.class.getName());
-        setTitle(this.bundle.getString("dialog.title"));
+        this.scenes = scenes;
+        setTitle(getString("dialog.title"));
         setModal(true);
         setResizable(false);
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
@@ -114,20 +113,20 @@ public class GettingStartedDialog extends JDialog
                 GettingStartedDialog.this.timer.stop();
             }
         });
-        this.scenes = new GettingStartedScenes(this.bundle, this::move);
+        this.scenes.setSwipeListener(this::move);
         this.text = new PageText();
         this.progress = new ProgressBar();
-        this.dontShowCheckBox = new JCheckBox(this.bundle.getString("checkbox.dontshow"));
+        this.dontShowCheckBox = new JCheckBox(getString("checkbox.dontshow"));
         this.dontShowCheckBox.setOpaque(false);
         this.dontShowCheckBox.setFocusable(false);
         this.dontShowCheckBox.setSelected(this.preferences != null && !this.preferences.isGettingStartedShownAtStartup());
-        this.skipButton = new PillButton(this.bundle.getString("button.skip"), PillButton.LINK);
+        this.skipButton = new PillButton(getString("button.skip"), PillButton.LINK);
         this.skipButton.addActionListener(e -> close());
-        this.previousButton = new PillButton(this.bundle.getString("button.previous"), PillButton.SECONDARY);
+        this.previousButton = new PillButton(getString("button.previous"), PillButton.SECONDARY);
         this.previousButton.addActionListener(e -> move(-1));
-        this.nextButton = new PillButton(this.bundle.getString("button.next"), PillButton.PRIMARY);
+        this.nextButton = new PillButton(getString("button.next"), PillButton.PRIMARY);
         this.nextButton.addActionListener(e -> {
-            if (this.page == PAGE_COUNT - 1)
+            if (this.page == this.scenes.getPageCount() - 1)
             {
                 close();
             }
@@ -192,7 +191,7 @@ public class GettingStartedDialog extends JDialog
     private void move(int delta)
     {
         int target = this.page + delta;
-        if (target >= 0 && target < PAGE_COUNT)
+        if (target >= 0 && target < this.scenes.getPageCount())
         {
             showPage(target);
         }
@@ -204,8 +203,8 @@ public class GettingStartedDialog extends JDialog
         this.scenes.showPage(page);
         this.text.showPage(page);
         this.progress.repaint();
-        boolean isLast = page == PAGE_COUNT - 1;
-        this.nextButton.setText(this.bundle.getString(page == 0 ? "button.begin" : isLast ? "button.start" : "button.next"));
+        boolean isLast = page == this.scenes.getPageCount() - 1;
+        this.nextButton.setText(getString(page == 0 ? "button.begin" : isLast ? "button.start" : "button.next"));
         if (this.timer != null)
         {
             updateTimer();
@@ -222,7 +221,7 @@ public class GettingStartedDialog extends JDialog
 
     private void updateTimer()
     {
-        if (GettingStartedScenes.isAnimated(this.page))
+        if (this.scenes.isAnimated(this.page))
         {
             this.timer.start();
         }
@@ -361,7 +360,7 @@ public class GettingStartedDialog extends JDialog
         {
             int textWidth = Math.max(120, Math.min(MAX_TEXT_WIDTH, width - 2 * SIDE_MARGIN));
             int max = 0;
-            for (int i = 0; i < PAGE_COUNT; i++)
+            for (int i = 0; i < scenes.getPageCount(); i++)
             {
                 max = Math.max(max, layOut(i, textWidth).height);
             }
@@ -427,7 +426,7 @@ public class GettingStartedDialog extends JDialog
 
         private boolean bundleHasKey(String key)
         {
-            return bundle.containsKey(key);
+            return scenes.hasString(key);
         }
 
         private void addParagraph(List<Line> lines, String text, Font plain, Font bold, int width, boolean isTitle,
@@ -564,7 +563,7 @@ public class GettingStartedDialog extends JDialog
 
         private double getRowStart()
         {
-            return (getWidth() - (PAGE_COUNT - 1) * DOT_STEP - CURRENT_WIDTH) / 2.0;
+            return (getWidth() - (scenes.getPageCount() - 1) * DOT_STEP - CURRENT_WIDTH) / 2.0;
         }
 
         private double getDotX(int index)
@@ -574,7 +573,7 @@ public class GettingStartedDialog extends JDialog
 
         private int findDot(int x)
         {
-            for (int i = 0; i < PAGE_COUNT; i++)
+            for (int i = 0; i < scenes.getPageCount(); i++)
             {
                 double width = i == page ? CURRENT_WIDTH : DOT_SIZE;
                 double center = getDotX(i) + width / 2;
@@ -593,7 +592,7 @@ public class GettingStartedDialog extends JDialog
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             double cy = getHeight() / 2.0 - 2;
-            for (int i = 0; i < PAGE_COUNT; i++)
+            for (int i = 0; i < scenes.getPageCount(); i++)
             {
                 double width = i == page ? CURRENT_WIDTH : DOT_SIZE;
                 g2.setColor(i == page ? palette.brand : palette.track);
@@ -854,7 +853,7 @@ public class GettingStartedDialog extends JDialog
 
     private String getString(String key)
     {
-        return this.bundle.getString(key);
+        return this.scenes.getString(key);
     }
 
     /**
@@ -871,8 +870,6 @@ public class GettingStartedDialog extends JDialog
         private UserPreferencesService preferences;
     }
 
-    /** Introduction, nine steps, then the end */
-    static final int PAGE_COUNT = 11;
 
     private static final int PREFERRED_WIDTH = 640;
     private static final int MAX_TEXT_WIDTH = 520;
@@ -890,7 +887,6 @@ public class GettingStartedDialog extends JDialog
     @InjectedBean
     private UserPreferencesService preferences;
 
-    private final ResourceBundle bundle;
     private final GettingStartedScenes scenes;
     private final PageText text;
     private final ProgressBar progress;

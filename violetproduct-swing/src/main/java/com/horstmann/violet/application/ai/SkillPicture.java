@@ -34,8 +34,14 @@ class SkillPicture extends JComponent implements HeightForWidth
 
     private final ResourceBundle bundle;
 
-    SkillPicture(ResourceBundle bundle)
+    private final AiSkill.Sketch sketch;
+
+    /**
+     * @param sketch the small diagram shown by the assistant, then by Violet
+     */
+    SkillPicture(ResourceBundle bundle, AiSkill.Sketch sketch)
     {
+        this.sketch = sketch;
         this.bundle = bundle;
     }
 
@@ -99,7 +105,7 @@ class SkillPicture extends JComponent implements HeightForWidth
         g2.setColor(AiPalette.alpha(p.common, 0.65));
         g2.setStroke(new BasicStroke(1.2f));
         g2.draw(preview);
-        paintMiniDiagram(g2, p, new Rectangle2D.Double(16, 35, 110, 42));
+        this.sketch.paint(g2, p, new Rectangle2D.Double(16, 35, 110, 42));
         String extension = ".violet.html";
         Font extensionFont = AiPalette.font(Font.BOLD, 7.5f);
         FontMetrics metrics = g2.getFontMetrics(extensionFont);
@@ -172,52 +178,7 @@ class SkillPicture extends JComponent implements HeightForWidth
             g2.setColor(new Color(255, 255, 255, 150));
             g2.fill(new Ellipse2D.Double(r.getMaxX() - 26 + i * 7, r.getY() + 5.5, 4, 4));
         }
-        paintMiniDiagram(g2, p, new Rectangle2D.Double(r.getX() + 6, r.getY() + 21, r.getWidth() - 12, r.getHeight() - 27));
-    }
-
-    /**
-     * Three classes linked
-     */
-    private void paintMiniDiagram(Graphics2D g2, AiPalette p, Rectangle2D r)
-    {
-        double x = r.getX();
-        double y = r.getY();
-        double w = r.getWidth();
-        double h = r.getHeight();
-        Rectangle2D a = new Rectangle2D.Double(x + w * 0.03, y + h * 0.04, w * 0.32, h * 0.44);
-        Rectangle2D b = new Rectangle2D.Double(x + w * 0.65, y + h * 0.04, w * 0.32, h * 0.44);
-        Rectangle2D c = new Rectangle2D.Double(x + w * 0.34, y + h * 0.58, w * 0.32, h * 0.4);
-        g2.setColor(p.elementBorder);
-        g2.setStroke(new BasicStroke(0.8f));
-        g2.draw(new Line2D.Double(a.getMaxX(), a.getCenterY(), b.getX(), b.getCenterY()));
-        Path2D elbow = new Path2D.Double();
-        elbow.moveTo(a.getCenterX(), a.getMaxY());
-        elbow.lineTo(a.getCenterX(), c.getCenterY());
-        elbow.lineTo(c.getX(), c.getCenterY());
-        g2.draw(elbow);
-        Path2D head = new Path2D.Double();
-        head.moveTo(b.getX(), b.getCenterY());
-        head.lineTo(b.getX() - 4, b.getCenterY() - 2.4);
-        head.lineTo(b.getX() - 4, b.getCenterY() + 2.4);
-        head.closePath();
-        g2.fill(head);
-        paintClass(g2, p, a, p.accent);
-        paintClass(g2, p, b, p.accent);
-        paintClass(g2, p, c, p.common);
-    }
-
-    private void paintClass(Graphics2D g2, AiPalette p, Rectangle2D r, Color tint)
-    {
-        g2.setColor(p.elementFill);
-        g2.fill(r);
-        g2.setColor(AiPalette.alpha(tint, p.isDark ? 0.4 : 0.22));
-        g2.fill(new Rectangle2D.Double(r.getX(), r.getY(), r.getWidth(), r.getHeight() * 0.38));
-        g2.setColor(p.elementBorder);
-        g2.setStroke(new BasicStroke(0.8f));
-        g2.draw(r);
-        g2.setColor(AiPalette.alpha(p.elementBorder, 0.45));
-        double lineY = r.getY() + r.getHeight() * 0.62;
-        g2.draw(new Line2D.Double(r.getX() + 3, lineY, r.getX() + r.getWidth() * 0.7, lineY));
+        this.sketch.paint(g2, p, new Rectangle2D.Double(r.getX() + 6, r.getY() + 21, r.getWidth() - 12, r.getHeight() - 27));
     }
 
     /**

@@ -401,8 +401,9 @@ mvn clean package
 This compiles every module, runs the tests and packages everything. Each module puts its result in its own `target` directory, for example:
 
 + `violetproduct-swing/target/violetumleditor-<version>.jar`: the application (a single runnable JAR with all plugins)
-+ `violetproduct-exe/target/violetumleditor-<version>.exe`: the Windows executable
-+ `violetproduct-deb/target/*.deb`: the Debian package
++ `violetproduct-swing/target/violethomeeditor-<version>.jar`: Violet Home Editor, the application for plans of houses
++ `violetproduct-exe/target/violetumleditor-<version>.exe` and `violethomeeditor-<version>.exe`: the Windows executables
++ `violetproduct-deb/target/violetumleditor-<version>.deb` and `violethomeeditor-<version>.deb`: the Debian packages
 
 To build and run only the application:
 

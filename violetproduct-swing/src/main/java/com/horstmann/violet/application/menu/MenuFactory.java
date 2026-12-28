@@ -23,6 +23,7 @@ package com.horstmann.violet.application.menu;
 
 import com.horstmann.violet.application.cheerpj.CheerpJFileMenuCustomizerCommand;
 import com.horstmann.violet.application.gui.MainFrame;
+import com.horstmann.violet.application.product.IVioletProduct;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.InjectedBean;
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.ManagedBean;
 import com.horstmann.violet.framework.userpreferences.LaunchingPreferences;
@@ -66,6 +67,7 @@ public class MenuFactory
                 CheerpJFileMenuCustomizerCommand command = new CheerpJFileMenuCustomizerCommand(this.fileMenu);
                 this.fileMenu = command.execute();
             }
+            this.product.customizeFileMenu(this.fileMenu);
         }
         return this.fileMenu;
     }
@@ -79,21 +81,9 @@ public class MenuFactory
         if (this.helpMenu == null)
         {
             this.helpMenu = new HelpMenu(editorFrame);
+            this.product.customizeHelpMenu(this.helpMenu);
         }
         return this.helpMenu;
-    }
-
-    /**
-     * @param editorFrame
-     * @return library menu
-     */
-    public LibraryMenu getLibraryMenu(MainFrame editorFrame)
-    {
-        if (this.libraryMenu == null)
-        {
-            this.libraryMenu = new LibraryMenu(editorFrame);
-        }
-        return this.libraryMenu;
     }
 
     /**
@@ -113,10 +103,13 @@ public class MenuFactory
     @InjectedBean
     private LaunchingPreferences launchingPreferences;
 
+    /** Adapts the menus to the application running */
+    @InjectedBean
+    private IVioletProduct product;
+
     private EditMenu editMenu;
     private FileMenu fileMenu;
     private HelpMenu helpMenu;
-    private LibraryMenu libraryMenu;
     private DocumentMenu documentMenu;
 
 }

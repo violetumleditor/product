@@ -68,11 +68,17 @@ public class ArtificialIntelligenceDialog extends JDialog
 
     private final WrappedText skillMessage = new WrappedText("", Font.PLAIN, 12.5f, WrappedText.Tone.TEXT);
 
+    private final AiSkill skill;
+
     private SkillResources skillResources;
 
-    public ArtificialIntelligenceDialog(JFrame owner)
+    /**
+     * @param skill of the running application
+     */
+    public ArtificialIntelligenceDialog(JFrame owner, AiSkill skill)
     {
         super(owner);
+        this.skill = skill;
         BeanInjector.getInjector().inject(this);
         this.bundle = ResourceBundle.getBundle(ArtificialIntelligenceDialog.class.getName());
         setTitle(this.bundle.getString("dialog.title"));
@@ -148,8 +154,8 @@ public class ArtificialIntelligenceDialog extends JDialog
                 }
             }
         };
-        header.add(new WrappedText(this.bundle.getString("header.title"), Font.BOLD, 21f, WrappedText.Tone.TEXT));
-        header.add(new WrappedText(this.bundle.getString("header.text"), Font.PLAIN, 13.5f, WrappedText.Tone.MUTED));
+        header.add(new WrappedText(this.skill.texts().getString("header.title"), Font.BOLD, 21f, WrappedText.Tone.TEXT));
+        header.add(new WrappedText(this.skill.texts().getString("header.text"), Font.PLAIN, 13.5f, WrappedText.Tone.MUTED));
         return header;
     }
 
@@ -158,7 +164,7 @@ public class ArtificialIntelligenceDialog extends JDialog
         SkillCard card = new SkillCard();
 
         ColumnPanel explanation = new ColumnPanel(0, new Insets(0, 0, 0, 0), 0);
-        explanation.add(new WrappedText(this.bundle.getString("skill.text"), Font.PLAIN, 13f, WrappedText.Tone.TEXT));
+        explanation.add(new WrappedText(this.skill.texts().getString("skill.text"), Font.PLAIN, 13f, WrappedText.Tone.TEXT));
         addPoints(explanation, "skill.point.", WrappedText.Mark.COMMON);
 
         ColumnPanel action = new ColumnPanel(0, new Insets(0, 0, 0, 0), 0);
@@ -170,15 +176,15 @@ public class ArtificialIntelligenceDialog extends JDialog
         this.skillMessage.setVisible(false);
         action.addWithGap(this.skillMessage, 8);
 
-        card.add(new SkillBody(new SkillPicture(this.bundle), explanation, action));
+        card.add(new SkillBody(new SkillPicture(this.bundle, this.skill.sketch()), explanation, action));
         return card;
     }
 
     private void addPoints(ColumnPanel column, String prefix, WrappedText.Mark mark)
     {
-        for (int i = 1; this.bundle.containsKey(prefix + i); i++)
+        for (int i = 1; this.skill.texts().containsKey(prefix + i); i++)
         {
-            column.addWithGap(new WrappedText(this.bundle.getString(prefix + i), Font.PLAIN, 13f, WrappedText.Tone.TEXT, mark),
+            column.addWithGap(new WrappedText(this.skill.texts().getString(prefix + i), Font.PLAIN, 13f, WrappedText.Tone.TEXT, mark),
                     i == 1 ? 12 : 6);
         }
     }
@@ -232,12 +238,12 @@ public class ArtificialIntelligenceDialog extends JDialog
         try
         {
             this.skillState.setState(StatusPill.State.ON, MessageFormat.format(this.bundle.getString("skill.state"),
-                    SkillResources.SKILL_NAME, getSkillResources().getSkillFileCount()));
+                    this.skill.name(), getSkillResources().getSkillFileCount()));
         }
         catch (RuntimeException e)
         {
             this.skillState.setState(StatusPill.State.MISSING,
-                    MessageFormat.format(this.bundle.getString("skill.state.missing"), SkillResources.SKILL_NAME));
+                    MessageFormat.format(this.bundle.getString("skill.state.missing"), this.skill.name()));
         }
     }
 
@@ -318,7 +324,7 @@ public class ArtificialIntelligenceDialog extends JDialog
     {
         if (this.skillResources == null)
         {
-            this.skillResources = new SkillResources();
+            this.skillResources = new SkillResources(this.skill);
         }
         return this.skillResources;
     }

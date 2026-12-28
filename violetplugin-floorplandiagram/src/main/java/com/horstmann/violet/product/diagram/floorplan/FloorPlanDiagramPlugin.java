@@ -8,7 +8,7 @@ import com.horstmann.violet.framework.plugin.IDiagramPlugin;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 
 /**
- * Describes the building plan: walls, doors, windows, rooms and furniture, at 50 px per meter
+ * Describes the building plan: walls, joinery, rooms, levels, section and furniture, at 1 px per centimeter
  */
 public class FloorPlanDiagramPlugin implements IDiagramPlugin
 {
@@ -16,7 +16,7 @@ public class FloorPlanDiagramPlugin implements IDiagramPlugin
     @Override
     public String getDescription()
     {
-        return "Building plan: walls, doors, windows and furniture";
+        return "Building plan for a building permit: walls, joinery, rooms, levels, generated section, roofs, furniture";
     }
 
     @Override
@@ -40,16 +40,7 @@ public class FloorPlanDiagramPlugin implements IDiagramPlugin
     @Override
     public List<String> getPath()
     {
-        return List.of(getResourceBundle().getString("menu.floorplan_diagram.category"));
-    }
-
-    /**
-     * New kind of diagram: shown as a preview in File &gt; New
-     */
-    @Override
-    public boolean isPreview()
-    {
-        return true;
+        return List.of();
     }
 
     @Override
