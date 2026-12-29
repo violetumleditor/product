@@ -1,5 +1,5 @@
 ---
-name: violet
+name: violet-uml-editor
 description: Writes Violet UML Editor diagram files (*.violet.html) from scratch, without the application, for any of its 15 diagram types - UML class, sequence, state, use case, activity, object; BPMN business process; database ERD; flowchart; org chart; IT & network architecture; interface mockup (wireframe); electrical and electronic schematics; blank diagram - with elements, links, texts, fonts, colors, line styles and thicknesses that Violet opens exactly as drawn. Use it whenever someone wants a diagram "for Violet", a .violet.html file, or asks to model/draw one of these diagrams and Violet is their tool, and also to read, fix or extend an existing .violet.html.
 ---
 
@@ -42,7 +42,7 @@ If you can't run Python, write the complete form yourself (HTML texts with their
 | electronic | `electronicDiagramGraph` | Electronic schematic / Schéma électronique | references/electronic.md |
 | free | `freeDiagramGraph` | Blank diagram (basic shapes) / Diagramme vierge | references/free.md |
 
-House plans are made with another application, Violet Home Editor, which has a skill of its own (`violet-home`).
+House plans are made with another application, Violet Home Editor, which has a skill of its own (`violet-home-editor`).
 
 Choose the most specific type: a UML class model goes in `class`, not in `free`. Every type also offers the common elements and the generic links.
 

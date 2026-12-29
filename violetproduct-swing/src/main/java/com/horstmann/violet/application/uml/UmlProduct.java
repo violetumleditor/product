@@ -113,7 +113,7 @@ public class UmlProduct implements IVioletProduct
     @Override
     public AiSkill getSkill()
     {
-        return new AiSkill("violet", "violet-uml-editor-skill-", List.of(),
+        return new AiSkill("violet-uml-editor", "violet-uml-editor-skill-", List.of(),
                 ResourceBundle.getBundle(UmlProduct.class.getPackageName() + ".UmlSkill"), new ClassDiagramSketch());
     }
 
