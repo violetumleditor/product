@@ -283,11 +283,14 @@ def check_building(root, report, complete):
 
 
 def check_house(root, report):
-    """What must hold together in a house: nothing lies upon furniture, doors stay free, no roof cuts a door or a window"""
+    """What must hold together in a house: nothing lies upon furniture, doors stay free, windows suit the kitchen and
+    line up on the facades, no roof cuts a door or a window"""
     levels = root.find("levels")
     sheets = list(levels) if levels is not None else [root]
     for sheet in sheets:
         check_furniture(sheet, report)
+        check_kitchen_windows(sheet, report)
+    check_facades(sheets, report)
     check_openings_under_roofs(root, sheets, report)
 
 
@@ -410,7 +413,9 @@ def check_furniture(sheet, report):
         name = house_name(piece)
         for other, other_shapes in pieces[i + 1:]:
             if touches(shapes, other_shapes):
-                report.warn(f"{name} and {house_name(other)} lie upon each other (chairs included): move one, or take a smaller one")
+                message = f"{name} and {house_name(other)} lie upon each other (chairs included): move one, or take a smaller one"
+                is_plant = "TREE" in (enum_of(piece, "kind"), enum_of(other, "kind"))  # it may spread over a table or a car
+                (report.warn if is_plant else report.error)(message)
         is_tall = piece.tag == "closetNode" or enum_of(piece, "kind") == "STORAGE" and enum_of(piece, "style") != "CHEST"
         for element, wall in walls:
             if piece.tag != "postNode" and touches(shapes, [wall.part(0, wall.length)]):
@@ -425,6 +430,88 @@ def check_furniture(sheet, report):
                                 "sides of a door, and the room its leaf takes")
                 if kind in ("WINDOW", "PORTHOLE") and is_tall and touches(shapes, [wall.part(start, end, FREE_BEFORE_A_WINDOW)]):
                     report.warn(f"{name} stands before {house_name(opening)}: no wardrobe, bookcase nor cupboard before a window")
+
+
+KITCHEN_REACH = 15  # how far from the wall a kitchen still stands against it
+WORKTOP_HEIGHT = 90
+REFRIGERATOR = 60
+
+
+def along_wall(wall, shape):
+    """From where to where a shape goes along a wall, and how near to it and far from it, across"""
+    along = [(x - wall.x) * wall.dx + (y - wall.y) * wall.dy for x, y in shape]
+    across = [(y - wall.y) * wall.dx - (x - wall.x) * wall.dy for x, y in shape]
+    return min(along), max(along), min(across), max(across)
+
+
+def check_kitchen_windows(sheet, report):
+    """A window lies wholly above the worktop or wholly beside it, and never behind the refrigerator"""
+    kitchens = [k for k in house_nodes(sheet, "furnitureNode") if enum_of(k, "kind") == "KITCHEN"]
+    for element in house_nodes(sheet, "wallNode") if kitchens else ():
+        wall = HouseWall(element)
+        tops, cold = [], []
+        for kitchen in kitchens:
+            shapes = furniture_shapes(kitchen)
+            for i, shape in enumerate(shapes):
+                start, end, near, far = along_wall(wall, shape)
+                if near > wall.faces[1] + KITCHEN_REACH or far < wall.faces[0] - KITCHEN_REACH or end < 0 or start > wall.length:
+                    continue
+                tops.append((start, end))
+                (x1, y1), (x2, y2), (x3, y3), (x4, y4) = shape
+                width = math.hypot(x2 - x1, y2 - y1)
+                if len(shapes) == 1 and width >= 230:
+                    part = REFRIGERATOR / width
+                    fridge = [(x1, y1), (x1 + (x2 - x1) * part, y1 + (y2 - y1) * part),
+                              (x4 + (x3 - x4) * part, y4 + (y3 - y4) * part), (x4, y4)]
+                    cold.append(along_wall(wall, fridge)[:2])
+        for opening in wall.openings if tops else ():
+            if enum_of(opening, "kind", "WINDOW") not in ("WINDOW", "PORTHOLE"):
+                continue
+            start = number(opening.findtext("offset"))
+            width = number(opening.findtext("width"), 60)
+            height = number(opening.findtext("height"), width)
+            end = start + width
+            covered, reached = 0, start
+            for a, b in sorted(tops):
+                covered += max(0, min(b, end) - max(a, reached))
+                reached = max(reached, min(b, end))
+            name = f"{house_name(opening)} in {house_name(element)}"
+            if 5 < covered < width - 5:
+                report.warn(f"{name} is partly above the kitchen worktop ({covered:.0f} cm of {width:.0f}) and partly beside it: put it wholly "
+                            "above the worktop, at best above the sink, or wholly beside the kitchen")
+            elif covered > 5 and number(opening.findtext("sill"), max(0, 215 - height)) < WORKTOP_HEIGHT:
+                report.warn(f"{name} goes below the kitchen worktop: its <sill> is 100 or more there, with a smaller <height>")
+            if any(min(b, end) - max(a, start) > 5 for a, b in cold):
+                report.warn(f"{name} is behind the refrigerator, the first {REFRIGERATOR} cm of the kitchen (its left end, facing the wall): "
+                            "move the window or the kitchen")
+
+
+NEARLY_IN_LINE = 40
+
+
+def check_facades(sheets, report):
+    """Openings of two storeys standing on each other that are nearly in line, but not quite, look like a mistake"""
+    levels = [[(house_name(w), HouseWall(w)) for w in house_nodes(s, "wallNode") if enum_of(w, "kind", "EXTERIOR") == "EXTERIOR"]
+              for s in sheets]
+    for lower, upper in zip(levels, levels[1:]):
+        for upper_name, wall in upper:
+            below = []
+            for lower_name, other in lower:
+                start, end, near, far = along_wall(wall, [other.at(0), other.at(other.length)])
+                if near < -5 or far > 5 or end < 0 or start > wall.length:
+                    continue  # not the same facade
+                for o in other.openings:
+                    offset = number(o.findtext("offset"))
+                    a, b, _, _ = along_wall(wall, [other.at(offset), other.at(offset + number(o.findtext("width"), 60))])
+                    below.append((a, b, f"{house_name(o)} in {lower_name}"))
+            for opening in wall.openings:
+                start = number(opening.findtext("offset"))
+                end = start + number(opening.findtext("width"), 60)
+                gaps = [(min(abs(start + end - a - b) / 2, abs(start - a), abs(end - b)), (a + b - start - end) / 2, name) for a, b, name in below]
+                gap, shift, name = min(gaps, default=(0, 0, ""))
+                if 2 < gap and abs(shift) <= NEARLY_IN_LINE:
+                    report.warn(f"{house_name(opening)} in {upper_name} is nearly in line with {name} below it, but not quite: "
+                                f"add {shift:.0f} to its <offset> to center it on it, if the rooms allow it")
 
 
 def structure_height(level):
