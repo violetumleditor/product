@@ -21,7 +21,7 @@ State on 29 December 2026, written by Claude for ChatGPT, which goes on with the
 
 None is urgent, and none was asked for by Alex yet: ask before starting one.
 
-- The README still gives the former address of the repository (`violetumleditor/product`) and speaks of FlatLaf and of a View menu, both gone.
+- The README still speaks of FlatLaf and of a View menu, both gone.
 - The issues of GitHub are mostly old, and may be solved already: try them on the present version first.
 - Exports to draw.io and Visio were tested here only, never opened in those two programs.
 - Kept for later in the menus: mind map, Gantt, SWOT, SysML, P&ID.

@@ -13,7 +13,7 @@ Instructions for any coding assistant (ChatGPT, Codex...) working in this reposi
    grep -noE '.{0,300}MoveSegmentBehavior.{0,700}' CLAUDE.md     # what it says of a class
    ```
 
-When documents disagree: the code, then CLAUDE.md, then the rest. Known to be out of date in CLAUDE.md: the version (now `2.8.0-SNAPSHOT`, `applicationVersion` in the root `pom.xml`) and the number of tests (now about 870). `.github/copilot-instructions.md` is out of date as a whole. Some documents call this repository `violetumleditor/product`, its former name.
+When documents disagree: the code, then CLAUDE.md, then the rest. Known to be out of date in CLAUDE.md: the version (now `2.8.0-SNAPSHOT`, `applicationVersion` in the root `pom.xml`) and the number of tests (now about 870). `.github/copilot-instructions.md` is out of date as a whole.
 
 ## The project
 
@@ -21,8 +21,10 @@ An editor of diagrams in Java (Swing): UML, BPMN, database, flowchart, org chart
 
 | Repository | Content |
 |---|---|
-| `violetumleditor/violetumleditor` (this one, public, `master`) | The framework, the diagram plugins, the desktop application |
+| `violetumleditor/product` (this one, public, `master`) | The framework, the diagram plugins, the desktop application |
 | `violethomeeditor/product` (private, `master`) | Violet Home Editor (house plans) and the web versions of both applications |
+
+Both are named `product`: mind the organization. The other address of this one, `violetumleditor/violetumleditor`, leads to the same repository.
 
 The second one depends on the Maven artifacts of this one. **Nothing here may depend on it, nor need it to build.** A change of the framework, of `violetproduct-common` or of the shared skill script reaches it at its next build: keep what it uses.
 
