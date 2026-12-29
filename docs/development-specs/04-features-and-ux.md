@@ -16,21 +16,19 @@ Options actually parsed by `LaunchingPreferences`:
 | `-english` | Forces English | Acts before the interface is created |
 | `-help` | Displays help then exits (`exit 0`) | — |
 | `-kioskMode` | **Undecorated** window (`setUndecorated`); splash screen displayed for 0 ms instead of 1000 ms | The help text announces "no menu, no toolbar, no status bar": **the actual hiding of menus has not been verified** [?] |
-| `-cheerpjMode` | Enables the browser's file chooser (see 1.2) | — |
+| `-browserMode` | Enables the browser's file chooser (see 1.2) | — |
 | *free arguments* | Files to open at startup | The first argument is treated as a file [D] |
 
-**Documentation anomalies [V]:**
-- The help displays `-cheeprjMode` (wrong spelling): the code expects `-cheerpjMode`.
-- The help announces `-autoSave`: **this option is not parsed**. Auto-save is always active (see 4.5).
+**Documentation anomaly [V]:** the help announces `-autoSave`: **this option is not parsed**. Auto-save is always active (see 4.5).
 
-### 1.2 "CheerpJ" browser mode [V]
+### 1.2 Browser mode [V]
 
-The Swing product can run in a browser through **CheerpJ** (execution of Java bytecode via WebAssembly). In this mode:
+The Swing product can run in a browser (`-browserMode`). In this mode:
 - the file dialogs are replaced by the browser's native picker;
-- opening reads the file that was sent (`CheerpJFileReader`);
-- saving triggers a download (`CheerpJDownloadFileWriter`) or writes to the browser's storage (`CheerpJStorageFileWriter`, `CheerpJStorageFileDeleter`).
+- opening reads the file that was sent (`BrowserFileReader`);
+- saving triggers a download (`BrowserDownloadFileWriter`) or writes to the browser's storage (`BrowserStorageFileWriter`, `BrowserStorageFileDeleter`).
 
-Files concerned: 8 classes in `com.horstmann.violet.application.cheerpj`, plus `index.html` (404 lines) in `src/main/resources/web/` [V]. This mode is **published on GitHub Pages** by the CI workflow (see 01, section 10).
+Files concerned: the package `com.horstmann.violet.application.browser` [V].
 
 > **Migration issue [D]:** this mode is the only "web" version in production. A native web target would advantageously replace it, but the "open / save in the browser" flow must be covered identically.
 
@@ -230,10 +228,10 @@ The language follows the system language; `-english` forces English. Changing la
 | F-5 | PNG, PDF, clipboard export, printing | Mandatory carry-over |
 | F-6 | **Java / Python code export** | **Not implemented**: drop or implement (decision) |
 | F-7 | Online editor (diagram transfer) | Decide: keep, replace or remove (03, section 6) |
-| F-8 | CheerpJ browser mode | Replace with a native web version or drop |
+| F-8 | Browser mode | Replace with a native web version or drop |
 | F-9 | Dark and light themes | Carry over, desirable |
 | F-10 | Internationalisation (4 languages) | Carry over; reuse the existing translations |
 | F-11 | Preferences and recent files | Carry over with preference migration |
-| F-12 | CLI options | Carry over; fix the help (`-cheerpjMode`, `-autoSave`) |
+| F-12 | CLI options | Carry over; fix the help (`-autoSave`) |
 | F-13 | Kiosk mode | Carry over, to confirm [?] |
 | F-14 | Applet / peer-to-peer mode | **Dead code**: drop (05) |

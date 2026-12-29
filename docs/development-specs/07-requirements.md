@@ -93,14 +93,14 @@ Priorities: **M** = mandatory (parity or compatibility); **S** = desirable; **C*
 | FR-PRF-01 | User preferences are kept between sessions | 04, §7 | M | SC-19 |
 | FR-PRF-02 | Automatic migration of preferences from the current version | 06, R-7 | M | SC-20 |
 | FR-PRF-03 | `-reset` option: resets preferences | 04, §1.1 | M | SC-21 |
-| FR-PRF-04 | CLI options: `-english`, `-help`, `-kioskMode`, `-cheerpjMode` (or target equivalent) | 04, §1.1 | M | Correct help (fixes A-9) |
+| FR-PRF-04 | CLI options: `-english`, `-help`, `-kioskMode`, `-browserMode` (or target equivalent) | 04, §1.1 | M | Correct help (fixes A-9) |
 | FR-PRF-05 | Opening one or several files passed as arguments | 04, §1.1 | M | SC-22 |
 
 ### 1.8 Browser mode and integration
 
 | ID | Requirement | Origin | Prio | Acceptance criterion |
 |---|---|---|:---:|---|
-| FR-WEB-01 | Use in a browser without installation | 04, §1.2 | **C** | **[DECISION]**: replacement of CheerpJ by a native version |
+| FR-WEB-01 | Use in a browser without installation | 04, §1.2 | **C** | **[DECISION]**: replacement of the Java browser mode by a native version |
 | FR-WEB-02 | Open and save files through the browser's dialogs | 04, §1.2 | M if FR-WEB-01 | SC-23 |
 | FR-WEB-03 | Transfer of a diagram to the online editor | 03, §6 | **C** | **[DECISION]**: keep, replace or remove |
 

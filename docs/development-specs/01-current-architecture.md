@@ -76,8 +76,8 @@ Entry point: `com.horstmann.violet.UMLEditorApplication.main`. Sequence observed
 2. Manual registration in the `BeanFactory` factory:
    - `IFilePersistenceService` → `XHTMLPersistenceService`
    - `IUserPreferencesDao` → `DefaultUserPreferencesDao`
-   - `IFileChooserService` → `CheerpJFileChooserService` if `-cheerpjMode`, otherwise `JFileChooserService`
-   - `CheerpJInterfaceService` (registered **in all cases**)
+   - `IFileChooserService` → `BrowserFileChooserService` if `-browserMode`, otherwise `JFileChooserService`
+   - `BrowserInterfaceService` (registered **in all cases**)
 3. Injection of the application's dependencies (`BeanInjector`).
 4. If `-reset`: user preferences are reset.
 5. If `-english`: `Locale.setDefault(Locale.ENGLISH)`.

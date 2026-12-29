@@ -1,6 +1,6 @@
 # Violet UML Editor — Specifications for a Technology Migration
 
-> **Since this analysis** (2026-12-28): the browser version no longer runs with CheerpJ. It is compiled to JavaScript by TeaVM, with a port of Swing drawn on HTML canvases (modules `violet-teavm-swing` and `violetproduct-web`; see `CLAUDE.md`). What these documents say of CheerpJ is history.
+> **Since this analysis** (2026-12-28): the browser version is compiled to JavaScript by TeaVM, with a port of Swing drawn on HTML canvases, and built in a separate repository (see `CLAUDE.md`). Where these documents describe the browser mode, they use the current names (option `-browserMode`, package `application.browser`).
 
 ## 1. Purpose
 
@@ -31,7 +31,7 @@ Each important statement is tagged with its level of evidence:
 
 1. **The build could not be run.** Maven Central was unreachable from the analysis environment (DNS resolution failure for the `maven-resources-plugin`). A direct `javac` compilation of the `violet-framework` module reports 100 errors, all caused by missing third-party dependencies (FlatLaf, FreeHEP, commons-vfs, pgslookandfeel, l2fprod, etc.). **Consequence: no unit test was executed, and the behaviour was not observed at runtime.**
 2. **Static analysis only.** The behaviours described in documents 04 and 05 are deduced from the code. A reference corpus (document 06, phase 0) is needed to validate them.
-3. **Git history not analysed** (shallow clone). The historical reasons for some choices (removal of XStream, abandonment of CheerpJ, etc.) are inferred from test and file names.
+3. **Git history not analysed** (shallow clone). The historical reasons for some choices (removal of XStream, etc.) are inferred from test and file names.
 
 ## 5. Discrepancies between the repository documentation and the code
 
@@ -46,8 +46,7 @@ Several repository documents are outdated. These specifications follow the **cod
 | `.github/copilot-instructions.md` | Persistence via XStream 1.4.21 | **No XStream import** anywhere in the code (0 files) |
 | `.github/copilot-instructions.md` | "The project has no unit tests" | **6 test classes** exist and the Surefire plugin is configured |
 | `.github/copilot-instructions.md` | Do not introduce Spring | No Spring import, but a `spring-boot-maven-plugin` is configured in the Swing POM [V] |
-| `CHEERPJ-MIGRATION-COMPLETE.md` | CheerpJ files created and `violetproduct-cheeprj` module removed | **Verified**: the 4 files cited exist, the module is no longer in the root POM. The document remains imprecise (see document 04, CLI section). |
-| CLI help (`LaunchingPreferences` / `UMLEditorApplication`) | Options `-cheeprjMode` and `-autoSave` | The code parses **`-cheerpjMode`** (different spelling). **No `-autoSave` option** is parsed. Auto-save is in fact **always active**. |
+| CLI help (`LaunchingPreferences` / `UMLEditorApplication`) | Option `-autoSave` | **No `-autoSave` option** is parsed. Auto-save is in fact **always active**. |
 | `README.md` | JDK 17 minimum | Consistent with the root POM |
 
 These discrepancies are themselves useful for the migration: the documentation must not be used as the source of truth.

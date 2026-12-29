@@ -78,7 +78,7 @@ Plugins, detail: activity 9/12; class 3/24; object 4/8; sequence 5/8; state 4/7;
 | Theme classes | 6 |
 | Menu entries (`MenuFactory.properties`) | 146 lines |
 | Java files of the side bar (`workspace/sidebar/`) | 21 |
-| CLI options parsed | 5 (`-reset`, `-english`, `-help`, `-kioskMode`, `-cheerpjMode`) |
+| CLI options parsed | 5 (`-reset`, `-english`, `-help`, `-kioskMode`, `-browserMode`) |
 | Interface languages | 4 (en, fr, de, pl) |
 
 ## F. Persistence
@@ -135,7 +135,7 @@ Plugins, detail: activity 9/12; class 3/24; object 4/8; sequence 5/8; state 4/7;
 | JNLP | Velocity template, keystore | Disabled |
 | SourceForge | scp in `maven-antrun-plugin` | Active on `deploy` |
 | GitHub Packages | `distributionManagement` | Active on `deploy` |
-| GitHub Pages | JAR and `index.html` (CheerpJ) | Active on `master` |
+| GitHub Pages | JAR and `index.html` | Active on `master` |
 | Certificate workflow | cosign | Disabled (branch `disabled`) |
 
 ## J. Declared versions (inconsistencies)

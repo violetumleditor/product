@@ -63,7 +63,7 @@ Ranked by estimated migration difficulty [D].
 | C-14 | **Preferences** (`java.util.prefs`) | `DefaultUserPreferencesDao` | Low | Storage of the target + migration (04, section 7) |
 | C-15 | **FlatLaf / pgslookandfeel themes** | `framework.theme` | Low (to replace) | Do not port: use the target's theme |
 | C-16 | **SWT bridge** (Eclipse) | `violetproduct-eclipseplugin` (21 files) | — | Drop (obsolete module, section 3) |
-| C-17 | **CheerpJ interoperability** (JavaScript native methods) | `cheerpj` (8 classes) | — | Replace with a native web version |
+| C-17 | **Browser interoperability** (storage, file dialogs, downloads) | `application.browser` | — | Replace with a native web version |
 
 ### 2.1 Detail of point C-1: HTML text [V]
 
@@ -116,7 +116,7 @@ Ranked by subjective severity [D].
 | A-6 | **HTML parsing with a regular expression** | `XHTMLPersistenceService.extractXmlContent` | Fragile if the page is modified | HTML parser, or documented fixed position |
 | A-7 | **Thumbnail generated at every save** | `XHTMLPersistenceService.write` | Full rendering cost at every save, including the auto-save every 2 s | Regenerate only if the diagram changed; cost to measure |
 | A-8 | **Whole XML document built in memory** (`StringBuilder`) | `XMLPersistenceService.write` | Memory roughly doubled for large diagrams [D] | Streamed writing |
-| A-9 | **Wrong CLI help** (`-cheeprjMode`, `-autoSave`) | `UMLEditorApplication` | Misleading documentation | Fix the help |
+| A-9 | **Wrong CLI help** (`-autoSave`) | `UMLEditorApplication` | Misleading documentation | Fix the help |
 | A-10 | **Outdated repository documentation** (XStream, Java 21, missing web module, "no tests") | `.github/copilot-instructions.md` | Bad decisions for contributors | Rewrite the documentation (see 00, section 5) |
 | A-11 | **Inconsistent JUnit versions** (5.10.2 and 5.11.3) | Framework / Swing POMs | Confusion, risk of conflict | Align |
 | A-12 | **External Maven repository** (SourceForge) declared | Root POM | Build depends on a third-party service | Move artefacts to a repository you control |

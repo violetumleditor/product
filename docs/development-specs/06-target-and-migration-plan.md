@@ -9,8 +9,8 @@ The target technology has not been chosen. This document compares the options ag
 | Rendering fidelity (text, arrows, routing) | Existing files must display in a comparable way (05, C-1 to C-3) |
 | Reuse of business logic | The model and rules (02) are the most stable part |
 | Compatibility of `.violet.html` files | Non-negotiable data contract (03) |
-| Platform coverage | Currently: Windows (`.exe`), Debian (`.deb`), browser (CheerpJ) |
-| Native web mode | Would replace CheerpJ and the online editor (04, F-7/F-8) |
+| Platform coverage | Currently: Windows (`.exe`), Debian (`.deb`), browser |
+| Native web mode | Would replace the Java browser mode and the online editor (04, F-7/F-8) |
 | Available skills | Not provided; **to be supplied by the team** (R-14) |
 | GPLv2+ licence | The target and its dependencies must be compatible (R-12) |
 | Rewrite cost | Depends on how much Java code can be kept (61 % touches AWT, 05, 1.1) |
@@ -25,11 +25,11 @@ Qualitative assessment [D], to be validated by a prototype (phase 1).
 | **B. Desktop wrapper: option A in Electron or Tauri** | Same UI as A, packaged | Same as A | Same as A | Yes (Windows, macOS, Linux) | Yes | Size and memory use (Electron); signing to redo |
 | **C. Modern JVM: Kotlin + Compose Multiplatform** | Java → Kotlin translation, Skia drawing | **High** (Kotlin ≈ Java, direct interop) | Good; text through the Skia engine (not HTML) | Yes | Experimental (Wasm) | Web maturity; HTML rendering must be re-implemented |
 | **D. .NET: C# + Avalonia** | Rewrite in C#, Avalonia UI | Low | Good | Yes | Via WebAssembly (beta) | Full rewrite; new build chain |
-| **E. Stay on Java: JavaFX (Canvas)** | Replace Swing with JavaFX | Medium (domain kept) | Canvas; text via `WebView` or a custom engine | Yes | No (CheerpJ does not apply to JavaFX) | Does not solve the dependency on Swing HTML; Java 17 legacy |
+| **E. Stay on Java: JavaFX (Canvas)** | Replace Swing with JavaFX | Medium (domain kept) | Canvas; text via `WebView` or a custom engine | Yes | No | Does not solve the dependency on Swing HTML; Java 17 legacy |
 
 ### 2.1 Quick reading
 
-- **Web first** (and desktop derived from it): option **A** or **B**. It removes CheerpJ and the online editor, replacing them with a native application. It requires a complete rewrite of the UI and of the drawing logic.
+- **Web first** (and desktop derived from it): option **A** or **B**. It removes the Java browser mode and the online editor, replacing them with a native application. It requires a complete rewrite of the UI and of the drawing logic.
 - **Continuity of code first**: option **C**. It keeps the structure of the model, the rules and the tests, and leads to a progressive Java → Kotlin migration.
 - **Desktop delivery only, simplest path**: option **E** is the least costly, but it keeps the debt (JVM, unresolved Swing HTML).
 
@@ -85,7 +85,7 @@ A diagram type should be described **declaratively** (nodes, edges, editable fie
 
 | Element | Action | Justification |
 |---|---|---|
-| CheerpJ and the Java browser mode | Replace with the target's web version | Dependency on a third-party technology; the purpose of the migration |
+| Java browser mode | Replace with the target's web version | The purpose of the migration |
 | Online editor (transfer via `postMessage` and `window.name`) | Decision (03, section 6; S-3, S-4) | Moderate security risk |
 | Dead code (05, section 3) | Delete | Reduces scope by about 1,700 lines |
 | Eclipse module | Drop | Obsolete, outside the reactor |
@@ -181,14 +181,14 @@ Prototype (time-boxed): **one class diagram** end to end, with reading and writi
 
 - Define the **delivery channels** of the target (Windows, Debian, browser, others) and their signing (R-11).
 - Set up continuous integration: build, tests, corpus, visual tests.
-- Publish the web version on the chosen hosting, replacing GitHub Pages / CheerpJ.
+- Publish the web version on the chosen hosting, replacing the current one.
 
 **Exit criteria:** an installable version per channel, produced automatically.
 
 ### Phase 7 — Transition and retirement
 
 - Coexistence period: the current application remains available; both versions read and write the same files (phase 2 criterion).
-- Communication plan for users (removed features: code export, CheerpJ browser mode, peer-to-peer) and contributors.
+- Communication plan for users (removed features: code export, Java browser mode, peer-to-peer) and contributors.
 - Removal of the old code once parity is validated by users.
 
 ## 7. Cross-cutting test strategy
