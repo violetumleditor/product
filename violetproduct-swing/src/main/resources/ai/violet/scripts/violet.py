@@ -428,7 +428,7 @@ def check_furniture(sheet, report):
                 if kind in DOORS and touches(shapes, [wall.part(start, end, 0 if piece.tag == "postNode" else FREE_BEFORE_A_DOOR)]):
                     report.warn(f"{name} stands in the way of {house_name(opening)}: leave {FREE_BEFORE_A_DOOR} cm free at least on both "
                                 "sides of a door, and the room its leaf takes")
-                if kind in ("WINDOW", "PORTHOLE") and is_tall and touches(shapes, [wall.part(start, end, FREE_BEFORE_A_WINDOW)]):
+                if kind in ("WINDOW", "PORTHOLE", "HOPPER") and is_tall and touches(shapes, [wall.part(start, end, FREE_BEFORE_A_WINDOW)]):
                     report.warn(f"{name} stands before {house_name(opening)}: no wardrobe, bookcase nor cupboard before a window")
 
 
@@ -465,7 +465,7 @@ def check_kitchen_windows(sheet, report):
                               (x4 + (x3 - x4) * part, y4 + (y3 - y4) * part), (x4, y4)]
                     cold.append(along_wall(wall, fridge)[:2])
         for opening in wall.openings if tops else ():
-            if enum_of(opening, "kind", "WINDOW") not in ("WINDOW", "PORTHOLE"):
+            if enum_of(opening, "kind", "WINDOW") not in ("WINDOW", "PORTHOLE", "HOPPER"):
                 continue
             start = number(opening.findtext("offset"))
             width = number(opening.findtext("width"), 60)
@@ -590,7 +590,7 @@ def check_window_above_roofs(root, levels, index, roofs, wall, element, report):
     """A window of a storey standing on a lower part of the house lies above the roof of that part"""
     outside = 2 if wall.faces[0] < 0 else -2
     for opening in wall.openings if wall.is_exterior else ():
-        if opening.findtext("sill") is None or enum_of(opening, "kind", "WINDOW") not in ("WINDOW", "PORTHOLE"):
+        if opening.findtext("sill") is None or enum_of(opening, "kind", "WINDOW") not in ("WINDOW", "PORTHOLE", "HOPPER"):
             continue  # Violet places it above the roof by itself
         offset = number(opening.findtext("offset"))
         for roof in roofs:
@@ -628,7 +628,7 @@ def check_openings_under_roofs(root, levels, report):
                 if not width or not height:
                     continue
                 offset = number(opening.findtext("offset"))
-                has_sill = enum_of(opening, "kind", "WINDOW") in ("WINDOW", "PORTHOLE")
+                has_sill = enum_of(opening, "kind", "WINDOW") in ("WINDOW", "PORTHOLE", "HOPPER")
                 room = math.inf  # the highest sill leaving it whole
                 for along, up in head_points(opening, width, height):
                     heights = [u for u in (r.underside(wall.at(offset + along)) for r in above) if u is not None]
