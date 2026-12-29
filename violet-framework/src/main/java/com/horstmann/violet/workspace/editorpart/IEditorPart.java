@@ -128,6 +128,13 @@ public interface IEditorPart
     public void ensureVisible(Rectangle2D boundsOnGraph);
 
     /**
+     * Puts a part of the graph in the middle of the view, at once and at the same zoom, even where nothing is drawn around it.
+     *
+     * @param boundsOnGraph what to show
+     */
+    public void showCentered(Rectangle2D boundsOnGraph);
+
+    /**
      * Tells where something is being drawn that is not an element of the graph yet (a line from the last click to the mouse...): the
      * drawing area grows with it as with an element, and the view scrolls while the mouse is near its border, button pressed or not.
      *

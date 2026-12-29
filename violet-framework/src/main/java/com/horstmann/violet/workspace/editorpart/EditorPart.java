@@ -371,9 +371,28 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
      */
     private void fitVisiblePart(Rectangle visible, Rectangle contentArea)
     {
+        if (this.centeredPart != null)
+        {
+            fitVisiblePartAroundTheCenter(visible, contentArea);
+            return;
+        }
         Rectangle area = addTopLeft(contentArea);
         visible.x = Math.max(area.x, Math.min(visible.x, area.x + area.width - visible.width));
         visible.y = Math.max(area.y, Math.min(visible.y, area.y + area.height - visible.height));
+    }
+
+    /**
+     * The same for a drawing shown in the middle of the view: the room around it then stays, and it is still in the middle once the
+     * zoom makes it smaller than the view
+     */
+    private void fitVisiblePartAroundTheCenter(Rectangle visible, Rectangle contentArea)
+    {
+        Rectangle centered = toZoomedBounds(this.centeredPart);
+        Rectangle area = contentArea.union(centered);
+        visible.x = visible.width > area.width ? (int) Math.round(centered.getCenterX() - visible.width / 2.0)
+                : Math.max(area.x, Math.min(visible.x, area.x + area.width - visible.width));
+        visible.y = visible.height > area.height ? (int) Math.round(centered.getCenterY() - visible.height / 2.0)
+                : Math.max(area.y, Math.min(visible.y, area.y + area.height - visible.height));
     }
 
     /**
@@ -650,6 +669,24 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
         bounds = addNearBorders(bounds).intersection(getContentArea().union(visible));
         moveView(new Point(getScrolledPosition(visible.x, visible.width, bounds.x, bounds.width),
                 getScrolledPosition(visible.y, visible.height, bounds.y, bounds.height)));
+    }
+
+    @Override
+    public void showCentered(Rectangle2D boundsOnGraph)
+    {
+        JViewport viewport = getViewport();
+        if (viewport == null || viewport.getExtentSize().width <= 0 || viewport.getExtentSize().height <= 0)
+        {
+            return;
+        }
+        getViewAnimation().stop();
+        Dimension size = viewport.getExtentSize();
+        Point location = new Point((int) Math.round(boundsOnGraph.getCenterX() * this.zoom - size.width / 2.0),
+                (int) Math.round(boundsOnGraph.getCenterY() * this.zoom - size.height / 2.0));
+        this.centeredPart = new Rectangle2D.Double(location.x / this.zoom, location.y / this.zoom, size.width / this.zoom,
+                size.height / this.zoom);
+        this.isDrawingAreaInitialized = true;
+        showViewAt(location);
     }
 
     /**
@@ -1995,6 +2032,9 @@ public class EditorPart extends JPanel implements IEditorPart, ErrorRecovery.Rec
 
     /** Where something is being drawn that is not an element of the graph yet, null most of the time */
     private Rectangle2D boundsBeingDrawn;
+
+    /** What the view showed, on the graph, when a drawing was put in its middle; null if none was */
+    private Rectangle2D centeredPart;
 
     /** True while a node dragged from the tool bar follows the mouse, see startMovingFromTools */
     private boolean isMovingFromTools;

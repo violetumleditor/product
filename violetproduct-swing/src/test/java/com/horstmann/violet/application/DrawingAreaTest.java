@@ -92,6 +92,35 @@ class DrawingAreaTest
     }
 
     @Test
+    void shouldKeepADrawingInTheMiddleOfTheView() throws Exception
+    {
+        for (Point location : new Point[] { new Point(20, 20), new Point(-700, 900) })
+        {
+            this.node.setLocation(location);
+            this.editorPart.repaint();
+            SwingUtilities.invokeAndWait(() -> this.editorPart.showCentered(this.graph.getClipBounds()));
+            assertNodeInTheMiddle();
+            // Neither the fitting of the view after a while nor the zoom puts it aside
+            layOut();
+            Thread.sleep(400);
+            layOut();
+            assertNodeInTheMiddle();
+            for (int steps : new int[] { -3, 5, -2 })
+            {
+                SwingUtilities.invokeAndWait(() -> this.editorPart.changeZoom(steps));
+                assertNodeInTheMiddle();
+            }
+        }
+    }
+
+    private void assertNodeInTheMiddle()
+    {
+        Rectangle2D bounds = this.graph.getClipBounds();
+        Point2D middle = new Point2D.Double(bounds.getCenterX(), bounds.getCenterY());
+        assertTrue(middle.distance(getCenterOfView()) < 2, middle + " in the middle, not " + getCenterOfView());
+    }
+
+    @Test
     void shouldKeepPointsWhenZoomed() throws Exception
     {
         addFarNodes();
