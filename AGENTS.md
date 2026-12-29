@@ -33,7 +33,7 @@ The second one depends on the Maven artifacts of this one. **Nothing here may de
 | `violet-framework` | Model, canvas, behaviors, files, themes, translations |
 | `violetplugin-*` | One kind of diagram each |
 | `violetproduct-common` | What both applications share: main window, menus, startup, browser bridge |
-| `violetproduct-swing` | Violet UML Editor, its tests with every plugin, its AI skill (`src/main/resources/ai/violet`) |
+| `violetproduct-swing` | Violet UML Editor, its tests with every plugin, its AI skill (`src/main/resources/ai/violet-uml-editor`) |
 | `violetproduct-exe`, `violetproduct-deb` | Packages, no Java |
 
 ## Set up, build, test
@@ -61,7 +61,7 @@ Stack traces beginning with "[Violet] Unexpected error" or about a missing file 
 - **Never an `if` on the application**: a difference between Violet UML Editor and Violet Home Editor is a method of `IVioletProduct`.
 - **Texts shown to the user**: in English, French and German at least (`Foo.properties`, `Foo_fr`, `Foo_de`, beside the class).
 - **The skill follows the diagrams**: when an element, link, property, rule, shape or default changes, update the AI skill as `violetproduct-swing/src/test/skill/README.md` tells.
-- **`violet.py` serves both skills**: `violetproduct-swing/src/main/resources/ai/violet/scripts/violet.py` also builds and checks the house plans of the private repository.
+- **`violet.py` serves both skills**: `violetproduct-swing/src/main/resources/ai/violet-uml-editor/scripts/violet.py` also builds and checks the house plans of the private repository.
 - **License header** at the top of every Java file, as in its neighbors. Never copy code of Violet 0.16.
 - **Style**: that of the file you edit, mostly braces on their own line and 4 spaces.
 - **Public repository**: no secret, no personal data, nothing of the private repository's code or business.

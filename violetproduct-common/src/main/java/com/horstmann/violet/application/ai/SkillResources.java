@@ -44,7 +44,7 @@ import com.horstmann.violet.framework.injection.resources.ResourceBundleConstant
 public class SkillResources
 {
     /** Folder of the skill whose files the others share */
-    private static final String SHARED_SKILL = "violet";
+    private static final String SHARED_SKILL = "violet-uml-editor";
 
     /** Folder of the resources holding the skill's folder */
     private static final String FOLDER = "ai";
@@ -63,7 +63,7 @@ public class SkillResources
     /** Version of a development build, whose number isn't known (the page then says "development build") */
     private static final String UNKNOWN_VERSION = "0.0.0";
 
-    /** The files of the skill: path under {@value #FOLDER} (e.g. {@code violet/SKILL.md}) to text, SKILL.md first */
+    /** The files of the skill: path under {@value #FOLDER} (e.g. {@code violet-uml-editor/SKILL.md}) to text, SKILL.md first */
     private Map<String, String> files;
 
     private final AiSkill skill;
@@ -127,7 +127,7 @@ public class SkillResources
     }
 
     /**
-     * @return the files of the skill, path (e.g. {@code violet/SKILL.md}) to text, the version of Violet written in; SKILL.md
+     * @return the files of the skill, path (e.g. {@code violet-uml-editor/SKILL.md}) to text, the version of Violet written in; SKILL.md
      *         first, then by path
      */
     public Map<String, String> getFiles()
@@ -180,7 +180,7 @@ public class SkillResources
         {
             if ("jar".equals(main.getProtocol()))
             {
-                // jar:file:/.../violetumleditor.jar!/ai/violet/SKILL.md
+                // jar:file:/.../violetumleditor.jar!/ai/violet-uml-editor/SKILL.md
                 String path = main.toString();
                 return readFromJar(new File(new URI(path.substring("jar:".length(), path.indexOf("!/")))), folder);
             }

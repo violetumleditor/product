@@ -48,8 +48,8 @@ class SkillArchiveTest
 
         Map<String, byte[]> entries = read(jar);
         assertArrayEquals(content, entries.get(createResources().getJarEntry()));
-        assertTrue(entries.containsKey("violet/SKILL.md"));
-        assertTrue(entries.containsKey("violet/scripts/violet.py"));
+        assertTrue(entries.containsKey("violet-uml-editor/SKILL.md"));
+        assertTrue(entries.containsKey("violet-uml-editor/scripts/violet.py"));
     }
 
     @Test
@@ -57,7 +57,7 @@ class SkillArchiveTest
     {
         Map<String, byte[]> entries = read(null);
         assertFalse(entries.containsKey(createResources().getJarEntry()));
-        assertTrue(entries.containsKey("violet/SKILL.md"));
+        assertTrue(entries.containsKey("violet-uml-editor/SKILL.md"));
     }
 
     @Test

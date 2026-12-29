@@ -1,6 +1,6 @@
-# Maintenance of the skill `violet`
+# Maintenance of the skill `violet-uml-editor`
 
-The skill `violetproduct-swing/src/main/resources/ai/violet` lets an AI write `.violet.html` files without the application. Most of what it
+The skill `violetproduct-swing/src/main/resources/ai/violet-uml-editor` lets an AI write `.violet.html` files without the application. Most of what it
 knows about the diagrams (tags, default sizes and text styles, links, connection rules, containment, shapes with their
 drawings and pins) is **extracted from Violet itself**, so it must be regenerated when the diagrams change: a new
 element, link, property, rule, shape or library, a renamed tag, another default.
@@ -54,6 +54,6 @@ mvn -B -q test -pl violetproduct-swing -Dtest=SkillRenderCheckTest -Dskill.check
 ```
 
 After a regeneration, extract the example of each reference (the `xml` block under "Example (checked in Violet)"),
-build it with `python violetproduct-swing/src/main/resources/ai/violet/scripts/violet.py build <file>.xml`, run this check on them and look
+build it with `python violetproduct-swing/src/main/resources/ai/violet-uml-editor/scripts/violet.py build <file>.xml`, run this check on them and look
 at the pictures. In a sequence diagram, "edge not allowed now" for calls is expected: a call already made can't be made
 again.

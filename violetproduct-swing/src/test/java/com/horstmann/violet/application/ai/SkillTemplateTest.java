@@ -29,7 +29,7 @@ class SkillTemplateTest
     void shouldKeepTheSkillTemplateTheSameAsViolets() throws IOException
     {
         String violet = read("/com/horstmann/violet/framework/file/persistence/XHTMLFileTemplate.violet.html");
-        String skill = read("/ai/violet/assets/template.violet.html");
+        String skill = read("/ai/violet-uml-editor/assets/template.violet.html");
         assertEquals(violet, skill, "Copy XHTMLFileTemplate.violet.html to the skill's assets/template.violet.html");
     }
 

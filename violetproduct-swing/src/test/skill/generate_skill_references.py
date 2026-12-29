@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Regenerates the generated parts of the skill violet (in violetproduct-swing/src/main/resources/ai) from the
+Regenerates the generated parts of the skill violet-uml-editor (in violetproduct-swing/src/main/resources/ai) from the
 catalogs that SkillCatalogDumpTest writes. See README.md next to this file.
 
     python generate_skill_references.py <dump dir holding catalog-en.json and catalog-fr.json> <ai dir>
@@ -31,7 +31,7 @@ KEYS = {
 }
 
 # The skill, and the diagrams it draws
-SKILLS = {"violet": list(KEYS)}
+SKILLS = {"violet-uml-editor": list(KEYS)}
 
 COMMON_TAGS = ["noteNode", "imageNode", "containerNode", "freeTextNode", "markerNode", "lineNode", "basicRectangleNode",
                "basicPolygonNode", "basicEllipseNode", "basicArrowNode"]

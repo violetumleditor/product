@@ -22,7 +22,7 @@ import java.util.ResourceBundle;
  * @param name its name and folder, what the user types after "/" in the prompt; its own files are in the resources folder
  *            {@code ai/<name>}
  * @param archivePrefix start of the name of its zip archive, followed by the version
- * @param sharedFiles the files it takes from {@code ai/violet} (script, template, style guide), relative to that folder, so that
+ * @param sharedFiles the files it takes from {@code ai/violet-uml-editor} (script, template, style guide), relative to that folder, so that
  *            they exist once
  * @param texts what the dialog says about it (header.title, header.text, skill.text, skill.point.1...)
  * @param sketch the small diagram of the dialog's picture
