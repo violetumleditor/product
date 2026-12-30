@@ -262,6 +262,12 @@
 		cursor: pointer;
 	}
 
+	.model-tools { position: fixed; z-index: 3; right: 12px; bottom: 12px; display: flex;
+		background: var(--glass); border: 1px solid var(--line); border-radius: 12px; padding: 3px; }
+	.model-tools[hidden] { display: none; }
+	.model-tools .tool { width: 40px; height: 40px; }
+	.model-tools .tool[aria-pressed="true"] { background: var(--violet); color: white; }
+	@media (max-width: 720px) { .has-views .credit { max-width: calc(100% - 220px); } }
 	.tool:hover { background: var(--hover); }
 	.tool svg { width: 18px; height: 18px; }
 
@@ -584,13 +590,24 @@
 			filename = filename.substring(0, dot);
 		}
 		if (!filename || filename === "diagram") {
-			filename = "Violet UML Diagram";
+			filename = getApplication() === HOME_EDITOR ? HOME_EDITOR.name : "Violet UML Diagram";
 		}
 		document.getElementById("diagramName").textContent = filename;
 		document.getElementById("diagramNotation").textContent = type ? type.notation : "";
 		document.getElementById("diagramTypeName").textContent = type ? type.name : "";
 		document.getElementById("diagramType").hidden = !type;
 		var application = getApplication();
+		if (application === HOME_EDITOR) {
+			var logo = document.querySelector(".logo");
+			logo.setAttribute("aria-label", application.name);
+			logo.innerHTML = '<rect width="24" height="24" rx="5.4" fill="#6C4EBE"/><g transform="translate(3.36 3.36) scale(.72)"><path fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M1.6 11.6L12 2.2L22.4 11.6M4.4 9.4V21.6H19.6V9.4"/><g fill="white" transform="translate(12 14.4) scale(.46)"><path transform="rotate(-84)" d="M2.2 0C5.050 -3.410 9.690 -4.185 11.4 0C9.690 4.185 5.050 3.410 2.2 0Z"/><path transform="rotate(-8)" d="M2.2 0C5.000 -3.080 9.520 -3.780 11.2 0C9.520 3.780 5.000 3.080 2.2 0Z"/><path transform="rotate(58)" d="M2.2 0C4.450 -2.970 7.650 -3.645 9.0 0C7.650 3.645 4.450 2.970 2.2 0Z"/><path transform="rotate(124)" d="M2.2 0C4.450 -2.970 7.650 -3.645 9.0 0C7.650 3.645 4.450 2.970 2.2 0Z"/><path transform="rotate(188)" d="M2.2 0C5.000 -3.080 9.520 -3.780 11.2 0C9.520 3.780 5.000 3.080 2.2 0Z"/></g></g>';
+			document.querySelector('link[rel="icon"]').href = "data:image/svg+xml," +
+				encodeURIComponent(new XMLSerializer().serializeToString(logo));
+			document.title = filename === application.name ? filename : filename + " – " + application.name;
+			document.querySelector('meta[name="generator"]').content = application.name + " " + APP_VERSION;
+			document.querySelector('meta[name="description"]').content = application.name + " house plan";
+			document.querySelector('meta[name="keywords"]').content = "Violet, House plan";
+		}
 		var credit = document.getElementById("creditApplication");
 		var getTheApp = document.getElementById("getTheApp");
 		credit.textContent = application.name;
@@ -667,6 +684,37 @@
 		} catch (e) {
 			return []; // The first drawing is in the page anyway
 		}
+	}
+
+	// Bounds in the same frame as drawModel, before zoom and pan. The frame supplied by
+	// the file allows for rotation and may have large margins at the chosen angle.
+	function projectedBox(model) {
+		var around = model.azimuth * Math.PI / 180, up = model.heightAngle * Math.PI / 180;
+		var cos = Math.cos(around), sin = Math.sin(around), rise = Math.sin(up), depth = Math.cos(up);
+		var left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+		function include(face) {
+			var p = face.p;
+			for (var i = 0; i < p.length; i += 3) {
+				var x = p[i] - model.center[0], y = p[i+1] - model.center[1], z = p[i+2] - model.center[2];
+				var u = model.width / 2 + model.scale * (x * cos - y * sin);
+				var v = model.height / 2 + model.scale * ((x * sin + y * cos) * rise - z * depth);
+				left = Math.min(left, u);
+				right = Math.max(right, u);
+				top = Math.min(top, v);
+				bottom = Math.max(bottom, v);
+			}
+		}
+		function visit(node) {
+			if (!node) return;
+			node.f.forEach(include);
+			visit(node.a);
+			visit(node.b);
+		}
+		include(model.ground);
+		(model.earth || []).forEach(include);
+		visit(model.buried);
+		visit(model.tree);
+		return { x: left, y: top, width: right - left, height: bottom - top, maxScale: 3 };
 	}
 
 	// Draws a solid on a canvas covering the window, without perspective: its faces come sorted in a tree, so that they are painted
@@ -850,6 +898,18 @@
 		var modelCanvas = document.getElementById("model");
 		var isModelAsked = false;
 		var leftViews = {};
+		var panMode = document.getElementById("panMode");
+		panMode.addEventListener("click", function() {
+			panMode.setAttribute("aria-pressed", String(panMode.getAttribute("aria-pressed") !== "true"));
+			hideZoomNotice();
+		});
+		document.getElementById("fitModel").addEventListener("click", function() {
+			touchedByUser = false;
+			fit();
+		});
+		canvas.addEventListener("contextmenu", function(event) {
+			if (isModelShown()) event.preventDefault();
+		});
 
 		function isModelShown() {
 			return !!(shown && shown.model);
@@ -906,6 +966,7 @@
 
 		function refreshShownView() {
 			var isModel = isModelShown();
+			document.getElementById("modelTools").hidden = !isModel;
 			modelCanvas.hidden = !isModel;
 			stage.hidden = isModel;
 			if (!isModel) {
@@ -947,22 +1008,17 @@
 			refreshShownView();
 		}
 
-		// The box fitted in the window: the drawing with its margins, or that of all the aligned ones together
+		// The box fitted in the window: the selected drawing with its margins
 		function getFittedBox() {
 			if (!shown) {
 				return { x: 0, y: 0, width: stage.offsetWidth, height: stage.offsetHeight, maxScale: 1 };
 			}
 			if (shown.model) {
-				return { x: 0, y: 0, width: shown.model.width, height: shown.model.height, maxScale: 3 };
+				return projectedBox(shown.model);
 			}
-			var box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
-			(shown.aligned ? views.filter(function(aView) { return aView.aligned; }) : [shown]).forEach(function(aView) {
-				box.left = Math.min(box.left, aView.x);
-				box.top = Math.min(box.top, aView.y);
-				box.right = Math.max(box.right, aView.x + aView.width);
-				box.bottom = Math.max(box.bottom, aView.y + aView.height);
-			});
-			return { x: box.left - shown.x, y: box.top - shown.y, width: box.right - box.left + 32, height: box.bottom - box.top + 32, maxScale: 1 };
+			// Center this sheet, including the 16px padding on each side. Once moved, aligned
+			// levels still share their world coordinates through getPlaceKey.
+			return { x: 0, y: 0, width: shown.width + 32, height: shown.height + 32, maxScale: 3 };
 		}
 
 		function apply() {
@@ -1025,14 +1081,18 @@
 			var margin = 16;
 			var availableWidth = window.innerWidth - 2 * margin;
 			var credit = document.getElementById("credit").getBoundingClientRect();
-			var availableHeight = Math.min(window.innerHeight - margin, credit.top - 12) - top;
+			var bottom = Math.min(window.innerHeight - margin, credit.top - 12);
+			if (isModelShown()) {
+				bottom = Math.min(bottom, document.getElementById("modelTools").getBoundingClientRect().top - 8);
+			}
+			var availableHeight = bottom - top;
 			var box = getFittedBox();
 			var width = box.width;
 			var height = box.height;
 			if (!width || !height) {
 				return;
 			}
-			// The whole diagram, never enlarged, even below MIN_SCALE for a very large one
+			// Fit even below MIN_SCALE for a very large drawing
 			var scale = Math.min(availableWidth / width, availableHeight / height, box.maxScale);
 			if (!(scale > 0)) {
 				return;
@@ -1101,7 +1161,7 @@
 			}
 			pointers[event.pointerId] = { x: event.clientX, y: event.clientY };
 			var ids = Object.keys(pointers);
-			if (gesture.type === "pan" && ids.length === 1 && isModelShown() && !event.shiftKey && !(event.buttons & 6)) {
+			if (gesture.type === "pan" && ids.length === 1 && isModelShown() && panMode.getAttribute("aria-pressed") !== "true" && !event.shiftKey && !(event.buttons & 6)) {
 				turnModel(event.clientX - gesture.startX, event.clientY - gesture.startY);
 				gesture = { type: "pan", startX: event.clientX, startY: event.clientY, viewX: view.x, viewY: view.y };
 			} else if (gesture.type === "pan" && ids.length === 1) {
@@ -1222,7 +1282,16 @@
 		</div>
 	</main>
 
-	<div class="zoom-notice" id="zoomNotice" role="status" aria-live="polite"><span id="zoomedOut">Zoomed out to <strong id="zoomNoticeLevel">100 %</strong> to show the whole diagram</span><span id="turnHint" hidden>Drag to turn, scroll to zoom</span></div>
+	<div class="zoom-notice" id="zoomNotice" role="status" aria-live="polite"><span id="zoomedOut">Zoomed out to <strong id="zoomNoticeLevel">100 %</strong> to show the whole diagram</span><span id="turnHint" hidden>Drag to rotate · Shift + drag or use the arrows to move</span></div>
+
+	<div class="model-tools" id="modelTools" role="group" aria-label="3D view" hidden>
+		<button class="tool" id="panMode" type="button" aria-pressed="false" aria-label="Pan 3D view" title="Drag to move instead of rotating (Shift + drag)">
+			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4"/></svg>
+		</button>
+		<button class="tool" id="fitModel" type="button" aria-label="Center 3D view" title="Center 3D view (0)">
+			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/><circle cx="12" cy="12" r="3"/></svg>
+		</button>
+	</div>
 
 	<nav class="tabs" id="tabs" role="tablist" aria-label="Drawings" hidden></nav>
 

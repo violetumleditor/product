@@ -78,7 +78,7 @@ public class SkillResources
      */
     public String getJarEntry()
     {
-        return this.skill.name() + "/" + JAR_FILE;
+        return "skills/" + this.skill.name() + "/" + JAR_FILE;
     }
 
     /**
@@ -119,9 +119,32 @@ public class SkillResources
         }
         for (Map.Entry<String, String> aFile : getFiles().entrySet())
         {
-            zip.putNextEntry(new ZipEntry(aFile.getKey()));
+            zip.putNextEntry(new ZipEntry("skills/" + aFile.getKey()));
             zip.write(aFile.getValue().getBytes(StandardCharsets.UTF_8));
             zip.closeEntry();
+        }
+        // Keep binary artwork outside the UTF-8 skill folder. Only the running product supplies metadata.
+        for (String entry : new String[] { ".codex-plugin/plugin.json", ".claude-plugin/plugin.json", "assets/icon.png" })
+        {
+            String resource = "/plugins/" + this.skill.name() + "/" + entry;
+            try (InputStream in = SkillResources.class.getResourceAsStream(resource))
+            {
+                if (in == null)
+                {
+                    throw new IOException("Missing plugin resource: " + resource);
+                }
+                zip.putNextEntry(new ZipEntry(entry));
+                if (entry.endsWith(".json"))
+                {
+                    String manifest = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                    zip.write(manifest.replace(VERSION_TOKEN, getVioletVersion()).getBytes(StandardCharsets.UTF_8));
+                }
+                else
+                {
+                    in.transferTo(zip);
+                }
+                zip.closeEntry();
+            }
         }
         zip.finish();
     }
