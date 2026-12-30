@@ -219,11 +219,13 @@ class FreeTextRotationTest
     {
         IFilePersistenceService persistenceService = new XHTMLPersistenceService(false);
         BeanInjector.getInjector().inject(persistenceService);
-        assertFalse(write(persistenceService).contains("rotation"), "nothing written while not turned");
+        assertFalse(write(persistenceService).contains("<rotation>"), "nothing written while not turned");
 
         this.text.setRotation(30.0);
         Point2D location = this.text.getLocation();
-        IGraph reloaded = persistenceService.read(new ByteArrayInputStream(write(persistenceService).getBytes(StandardCharsets.UTF_8)));
+        String saved = write(persistenceService);
+        assertTrue(saved.contains("<rotation>"), "the angle must be written when turned");
+        IGraph reloaded = persistenceService.read(new ByteArrayInputStream(saved.getBytes(StandardCharsets.UTF_8)));
 
         INode node = reloaded.getAllNodes().iterator().next();
         assertEquals(30.0, ((FreeTextNode) node).getRotation());
