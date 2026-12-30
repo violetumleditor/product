@@ -162,3 +162,7 @@ The skill `violet-uml-editor` teaches an AI assistant to write Violet files **wi
 
 - `.github/copilot-instructions.md`: wrong Java version (21), version (2.3.0), mentions XStream, `violetproduct-web`, communication plugin, "no tests".
 - `docs/development-specs/00…08` (2026-10-17, commit `70c092a`): thorough, technology-neutral migration specs — the best deep reference for domain model (02), file format (03), features/behaviors/shortcuts (04), coupling/dead code/risks (05), migration plan (06), requirements (07), inventory (08). Its web distribution (GitHub Pages from this repository) is the former one, replaced since by the build of `violethomeeditor/product`.
+
+## 2026-12-30 – archive and HTML viewer
+SkillResources writes a universal plugin archive. Keep the two manifests and icon in src/main/resources/plugins/<skill>/, outside ai/ (read as UTF-8). The skill and optional jar live under skills/<skill>/ in the ZIP. Keep getFiles() paths relative to ai/ for callers. MainFrame uses the same white-on-violet product drawing in the menu and taskbar.
+Keep XHTMLFileTemplate.violet.html and the skill template identical. Plan files set the house logo and metadata from the graph type. Fit uses each sheet and the projected solid bounds. Manually positioned levels still share coordinates. Drag rotates, the four-arrow toggle or Shift+drag pans, the target centers without changing angles.

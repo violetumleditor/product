@@ -47,9 +47,16 @@ class SkillArchiveTest
         Files.write(jar, content);
 
         Map<String, byte[]> entries = read(jar);
-        assertArrayEquals(content, entries.get(createResources().getJarEntry()));
-        assertTrue(entries.containsKey("violet-uml-editor/SKILL.md"));
-        assertTrue(entries.containsKey("violet-uml-editor/scripts/violet.py"));
+        assertArrayEquals(content, entries.get("skills/violet-uml-editor/assets/violetumleditor.jar"));
+        for (String host : new String[] { "codex", "claude" })
+        {
+            String manifest = new String(entries.get("." + host + "-plugin/plugin.json"), StandardCharsets.UTF_8);
+            assertTrue(manifest.contains("\"name\": \"violet-uml-editor\""));
+            assertFalse(manifest.contains(SkillResources.VERSION_TOKEN));
+        }
+        assertEquals(512, javax.imageio.ImageIO.read(new ByteArrayInputStream(entries.get("assets/icon.png"))).getWidth());
+        assertTrue(entries.containsKey("skills/violet-uml-editor/SKILL.md"));
+        assertTrue(entries.containsKey("skills/violet-uml-editor/scripts/violet.py"));
     }
 
     @Test
@@ -57,7 +64,7 @@ class SkillArchiveTest
     {
         Map<String, byte[]> entries = read(null);
         assertFalse(entries.containsKey(createResources().getJarEntry()));
-        assertTrue(entries.containsKey("violet-uml-editor/SKILL.md"));
+        assertTrue(entries.containsKey("skills/violet-uml-editor/SKILL.md"));
     }
 
     @Test

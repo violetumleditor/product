@@ -1,0 +1,8 @@
+{
+  "name": "violet-uml-editor",
+  "version": "@VIOLET_VERSION@",
+  "description": "Create and edit diagrams in Violet UML Editor format.",
+  "author": {
+    "name": "Violet UML Editor"
+  }
+}

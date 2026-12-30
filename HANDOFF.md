@@ -36,5 +36,6 @@ The branches `perf/*`, `preview/*`, `refactor/*`, `feat/*` and `claude/*` are fi
 
 One line per piece of work, the latest first: date, what changed, commit or pull request, what is left to do. It lets the next assistant, Claude included, take over.
 
+- 2026-12-30: feat/universal-skill-logo – universal plugin archive, application icons and shared multi-view HTML viewer. Publish packages before the dependent web build.
 - 2026-12-29: the AI skill is named `violet-uml-editor` (it was `violet`), at Alex's request: folder `ai/violet-uml-editor`, what one types in the assistant. The name of its .zip doesn't change. One already installed keeps its former name: install the new one, remove the former one.
 - 2026-12-29: handoff written, nothing changed in the code.

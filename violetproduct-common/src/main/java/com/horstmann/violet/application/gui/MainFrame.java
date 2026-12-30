@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import javax.swing.JFrame;
+import javax.swing.ImageIcon;
 import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
@@ -55,7 +56,6 @@ import com.horstmann.violet.framework.injection.bean.ManiocFramework.ManagedBean
 import com.horstmann.violet.framework.injection.bean.ManiocFramework.PostConstruct;
 import com.horstmann.violet.framework.injection.resources.ResourceBundleInjector;
 import com.horstmann.violet.framework.injection.resources.annotation.ResourceBundleBean;
-import com.horstmann.violet.framework.swingextension.ShapeIcon;
 import com.horstmann.violet.framework.theme.ThemeManager;
 import com.horstmann.violet.framework.userpreferences.LaunchingPreferences;
 import com.horstmann.violet.framework.userpreferences.UserPreferencesService;
@@ -152,12 +152,11 @@ public class MainFrame extends JFrame
     }
 
     /**
-     * @return the drawing of the application in the menu bar foreground color, as the window icon stays colored in the task bar
+     * @return the same rounded application icon as the window and the task bar
      */
     private JLabel createMenuBarLogo()
     {
-        Color foreground = this.themeManager.getTheme().getMenubarForegroundColor();
-        JLabel logoLabel = new JLabel(new ShapeIcon(this.product.getLogo(), MENU_BAR_LOGO_SIZE, foreground, true));
+        JLabel logoLabel = new JLabel(new ImageIcon(createApplicationIcon(MENU_BAR_LOGO_SIZE)));
         logoLabel.setBorder(new EmptyBorder(0, 8, 0, 8));
         return logoLabel;
     }

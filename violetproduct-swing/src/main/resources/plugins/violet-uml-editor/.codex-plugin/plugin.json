@@ -1,0 +1,24 @@
+{
+  "name": "violet-uml-editor",
+  "version": "@VIOLET_VERSION@",
+  "description": "Create and edit diagrams in Violet UML Editor format.",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Violet UML Editor",
+    "shortDescription": "Create and edit diagrams",
+    "longDescription": "Create and modify UML and other diagrams in Violet UML Editor format using the bundled skill, catalog, scripts and resources. Rendering requires a compatible Java runtime.",
+    "developerName": "Violet UML Editor",
+    "category": "Productivity",
+    "capabilities": [
+      "Create diagrams",
+      "Edit diagrams",
+      "Generate Violet UML Editor files"
+    ],
+    "logo": "./assets/icon.png",
+    "composerIcon": "./assets/icon.png",
+    "brandColor": "#6C4EBE"
+  },
+  "author": {
+    "name": "Violet UML Editor"
+  }
+}
