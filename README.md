@@ -1,10 +1,10 @@
 # Violet UML Editor
 
-THE PROJECT HAS MOVED TO [violetdiagram.com](https://violetdiagram.com/).
+THE PROJECT HAS MOVED TO [violetdiagram.com](https://www.violetdiagram.com/).
 
 **Violet UML Editor**, the original desktop application, remains free and open source under the GNU General Public License (GPL), version 2 or later. Releases and source code continue to be distributed through [SourceForge](https://sourceforge.net/projects/violet/files/violetumleditor/).
 
-[Download Violet UML Editor](https://sourceforge.net/projects/violet/files/violetumleditor/) · [Use Violet Diagram Editor in your browser](https://violetdiagram.com/product/)
+[Download Violet UML Editor](https://sourceforge.net/projects/violet/files/violetumleditor/) · [Use Violet Diagram Editor in your browser](https://www.violetdiagram.com/product/)
 
 ## Why move to Violet Diagram Editor, which is not open source?
 
