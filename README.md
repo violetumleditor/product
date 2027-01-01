@@ -12,7 +12,7 @@ That's the result of a long period of reflection. I've been developing Violet UM
 
 As time passed and technology evolved, the need for a cloud version of Violet became increasingly obvious. I even discussed this with Richard Stallman himself a decade ago, and he told me that the cloud was evil! Nevertheless, I eventually decided to develop and promote a web version, but this comes with unavoidable costs that I personally cover. Recurring expenses have always been a limiting factor for me. That's why I decided to move forward with Violet Diagram Editor.
 
-[Violet Diagram Editor](https://www.violetdiagram.com) is an extended version of Violet that supports more diagram types. I'll do my best to keep it free for everyone for as long as possible. I will also offer a commercial version to help cover my expenses, aimed at companies that need custom plugins or self-hosting capabilities.
+[Violet Diagram Editor](https://www.violetdiagram.com) is an extended version of Violet that supports more diagram types. I'll do my best to keep it free to use for everyone for as long as possible. I will also offer a commercial version to help cover my expenses, aimed at companies that need custom plugins or self-hosting capabilities.
 
 I've been developing Violet's underlying framework for years. I've rewritten every line of code from the [Classic Violet version](https://horstmann.com/violet/index.html) I inherited in 2005. As I continue to develop this engine, I will also continue to actively maintain and release Violet UML Editor as open-source software under a dual-licensing model: the GPL, as always, and a separate license for other products I develop using the same framework.
 
